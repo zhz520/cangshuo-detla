@@ -5,7 +5,7 @@
     <view v-if="actionError" class="action-error" role="alert">{{ actionError }}</view>
     <view v-for="a in accounts" :key="a.id" class="account-card">
       <view class="card-top">
-        <AppImage class="type-icon" :src="a.type === 'ALIPAY' ? '/static/icons/钞票.svg' : a.type === 'WECHAT' ? '/static/icons/钞票.svg' : '/static/icons/理财.svg'" mode="aspectFit" />
+        <image class="type-icon v3-icon" :src="a.type === 'WECHAT' ? '/static/icons/svc-wechat.svg' : '/static/icons/svc-bank.svg'" mode="aspectFit" />
         <text class="type-name">{{ a.type === 'ALIPAY' ? '支付宝' : a.type === 'WECHAT' ? '微信' : '银行卡' }}</text>
         <view v-if="Number(a.isDefault) === 1" class="default-tag">默认</view>
       </view>
@@ -96,20 +96,65 @@ async function doDelete(id) {
 }
 </script>
 <style lang="scss" scoped>
-.account-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); box-sizing: border-box; padding: 24rpx 24rpx calc(32rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
-.refresh-tip { color: var(--store-regular); font-size: 24rpx; text-align: center; padding: 16rpx; }
-.action-error { color: #b84b55; background: var(--store-surface); border-radius: 16rpx; padding: 24rpx; margin-bottom: 20rpx; font-size: 25rpx; }
-.account-card { background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; padding: 24rpx; margin-bottom: 20rpx;
-  .card-top { display: flex; align-items: center; gap: 8rpx; margin-bottom: 12rpx;
-    .type-icon { width: 36rpx; height: 36rpx; } .type-name { font-size: 28rpx; font-weight: bold; }
-    .default-tag { font-size: 20rpx; color: var(--store-text); background: var(--store-soft); padding: 2rpx 12rpx; border-radius: 4rpx; margin-left: auto; }
+.account-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+  padding: 24rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+}
+.refresh-tip { color: var(--store-muted); font-size: 23rpx; text-align: center; padding: 12rpx; }
+.action-error { color: var(--store-danger, #AE3838); background: var(--store-surface); border-radius: 28rpx; padding: 24rpx 28rpx; margin-bottom: 20rpx; font-size: 25rpx; }
+.account-card {
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 30rpx 32rpx;
+  margin-bottom: 22rpx;
+  box-shadow: var(--store-shadow);
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 14rpx;
+    margin-bottom: 14rpx;
+    .type-icon { width: 38rpx; height: 38rpx; flex-shrink: 0; }
+    .type-name { font-size: 29rpx; font-weight: 600; color: var(--store-text); }
+    .default-tag { font-size: 21rpx; font-weight: 600; color: var(--store-text); background: var(--store-soft); padding: 4rpx 14rpx; border-radius: 999rpx; margin-left: auto; }
   }
-  .account-no { font-size: 32rpx; color: var(--store-text); letter-spacing: 2rpx; display: block; word-break: break-all; }
-  .real-name { font-size: 24rpx; color: var(--store-regular); display: block; margin-top: 4rpx; }
-  .identity-warning { font-size: 22rpx; line-height: 1.5; color: #a04b55; display: block; margin-top: 6rpx; }
-  .card-actions { display: flex; justify-content: flex-end; gap: 24rpx; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #f7f7f7;
-    .action-btn { margin: 0; padding: 8rpx 16rpx; background: var(--store-soft); font-size: 26rpx; line-height: 1.6; color: var(--store-text); border-radius: 12rpx; &::after { border: 0; } &[disabled] { opacity: .5; } &.danger { color: #b84b55; } }
+  .account-no { font-size: 32rpx; font-weight: 600; color: var(--store-text); letter-spacing: 1rpx; display: block; word-break: break-all; font-variant-numeric: tabular-nums; }
+  .real-name { font-size: 24rpx; color: var(--store-muted); display: block; margin-top: 6rpx; }
+  .identity-warning { font-size: 22rpx; line-height: 1.5; color: var(--store-danger, #AE3838); display: block; margin-top: 8rpx; }
+  .card-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 16rpx;
+    margin-top: 22rpx;
+    .action-btn {
+      margin: 0;
+      padding: 8rpx 24rpx;
+      background: var(--store-soft);
+      font-size: 25rpx;
+      font-weight: 500;
+      line-height: 1.6;
+      color: var(--store-text);
+      border-radius: 999rpx;
+      border: 0;
+      &::after { border: 0; }
+      &[disabled] { opacity: 0.5; }
+      &.danger { color: var(--store-danger, #AE3838); }
+    }
   }
 }
-.add-btn { text-align: center; line-height: 1.6; padding: 24rpx; background: var(--store-primary); border-radius: 999rpx; font-size: 28rpx; color: #fff; margin-top: 20rpx; &::after { border: 0; } &[disabled] { opacity: .5; } }
+.add-btn {
+  text-align: center;
+  height: 92rpx;
+  line-height: 92rpx;
+  background: var(--store-primary);
+  border-radius: 30rpx;
+  font-size: 30rpx;
+  font-weight: 600;
+  color: var(--store-onprimary);
+  margin-top: 24rpx;
+  border: 0;
+  &::after { border: 0; }
+  &[disabled] { opacity: 0.5; }
+}
 </style>

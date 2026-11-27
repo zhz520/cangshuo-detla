@@ -2,7 +2,7 @@
   <view class="support-float" :style="positionStyle" role="button" aria-label="在线客服，可拖动位置" tabindex="0"
     @touchstart.stop="startTouch" @touchmove.stop.prevent="moveTouch" @touchend.stop="finish" @touchcancel.stop="cancel"
     @mousedown.prevent="startMouse" @click.stop="activate" @keydown.enter="activate">
-    <image src="/static/icons/客服.svg" mode="aspectFit" class="support-icon" :draggable="false" />
+    <image src="/static/icons/svc-chat.svg" mode="aspectFit" class="support-icon v3-icon-onprimary" :draggable="false" />
   </view>
 </template>
 <script setup>
@@ -79,7 +79,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <style scoped>
-.support-float { position: fixed; right: calc(var(--app-content-left, 0px) + 24rpx); bottom: calc(150rpx + var(--app-safe-bottom, 0px)); width: 100rpx; height: 100rpx; border-radius: 50%; background: var(--store-primary); display: flex; align-items: center; justify-content: center; box-shadow: 0 8rpx 24rpx rgba(23,25,28,.12); z-index: 100; touch-action: none; user-select: none; cursor: grab; }
+.support-float { position: fixed; right: calc(var(--app-content-left, 0px) + 28rpx); bottom: calc(154rpx + var(--app-safe-bottom, 0px)); width: 96rpx; height: 96rpx; border-radius: 50%; background: var(--store-primary); display: flex; align-items: center; justify-content: center; box-shadow: 0 10rpx 28rpx rgba(18, 18, 22, 0.16); z-index: 100; touch-action: none; user-select: none; cursor: grab; }
 .support-float:active { cursor: grabbing; }
-.support-icon { width: 52rpx; height: 52rpx; filter: brightness(0) saturate(100%) invert(100%); pointer-events: none; }
+.support-icon { width: 44rpx; height: 44rpx; pointer-events: none; }
 </style>

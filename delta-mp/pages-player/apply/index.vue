@@ -30,7 +30,7 @@
     <view v-else-if="siteStore.depositMode === 'BEFORE_WITHDRAW'" class="deposit-tip">入驻无需缴纳押金；后续提现前按平台等级要求补交押金。</view>
     <view class="agreement-row">
       <checkbox-group @change="agreed = $event.detail.value.includes('agree'); clearField('agreement')">
-        <label><checkbox value="agree" :checked="agreed" :disabled="locked" color="#171717" />我已阅读并同意</label>
+        <label><checkbox value="agree" :checked="agreed" :disabled="locked" color="#171719" />我已阅读并同意</label>
       </checkbox-group>
       <text @click="goAgreement('user')">《用户协议》</text>
       <text @click="goAgreement('privacy')">《隐私政策》</text>
@@ -245,23 +245,52 @@ async function reopenPayment() {
 }
 </script>
 <style lang="scss" scoped>
-.apply-page { box-sizing: border-box; padding: 24rpx 24rpx calc(28rpx + env(safe-area-inset-bottom)); background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.apply-section, .apply-footer { padding: 22rpx 26rpx; border-radius: 24rpx; background: var(--store-surface); margin-bottom: 18rpx; }
-.section-heading { display: block; font-size: 30rpx; font-weight: 750; margin-bottom: 8rpx; }
-.form-item { padding: 16rpx 0; }
-.form-item + .form-item { border-top: 1rpx solid var(--store-line); }
-.label { display: block; margin-bottom: 8rpx; font-size: 27rpx; font-weight: 600; }
-.form-item input { box-sizing: border-box; min-height: 44px; padding: 0 16rpx; border-radius: 12rpx; background: var(--store-soft); font-size: 28rpx; box-shadow: inset 0 0 0 1px transparent; }
-.form-item input:focus-within { box-shadow: inset 0 0 0 1px #777; }
-.form-item input.invalid { box-shadow: inset 0 0 0 1px #a63842; }
-.form-item input[disabled] { color: #777; }
+.apply-page {
+  box-sizing: border-box;
+  padding: 24rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+}
+.apply-section, .apply-footer {
+  padding: 30rpx 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+  margin-bottom: 24rpx;
+}
+.section-heading { display: block; font-size: 31rpx; font-weight: 600; color: var(--store-text); margin-bottom: 12rpx; }
+.form-item { padding: 14rpx 0; }
+.label { display: block; margin-bottom: 10rpx; font-size: 27rpx; font-weight: 600; color: var(--store-text); }
+.form-item input {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 22rpx;
+  border-radius: 22rpx;
+  background: var(--store-soft);
+  color: var(--store-text);
+  font-size: 28rpx;
+  box-shadow: inset 0 0 0 1px transparent;
+}
+.form-item input:focus-within { box-shadow: inset 0 0 0 1px var(--store-text); }
+.form-item input.invalid { box-shadow: inset 0 0 0 1px var(--store-danger, #AE3838); }
+.form-item input[disabled] { color: var(--store-muted); }
 .form-item :deep(.uni-input-input) { outline: none; }
-.deposit-tip { display: block; font-size: 24rpx; color: var(--store-regular); margin: 10rpx 0 16rpx; }
+.deposit-tip { display: block; font-size: 24rpx; color: var(--store-muted); margin: 10rpx 0 16rpx; line-height: 1.6; }
 .deposit-tip text, .agreement-row > text { color: var(--store-text); text-decoration: underline; }
 .upload-tip { display: block; font-size: 22rpx; color: var(--store-muted); margin-top: 10rpx; }
-.agreement-row { display: flex; align-items: center; flex-wrap: wrap; font-size: 24rpx; line-height: 1.6; column-gap: 4rpx; }
+.agreement-row { display: flex; align-items: center; flex-wrap: wrap; font-size: 24rpx; line-height: 1.6; column-gap: 4rpx; color: var(--store-regular); }
 .agreement-row label { display: flex; align-items: center; min-height: 44px; }
-.apply-error { display: block; color: #a63842; font-size: 24rpx; margin-top: 8rpx; }
-.apply-submit { margin-top: 18rpx; min-height: 44px; padding: 12rpx; background: var(--store-primary); color: #fff; font-weight: 700; line-height: 1.5; font-size: 28rpx; border-radius: 16rpx; }
+.apply-error { display: block; color: var(--store-danger, #AE3838); font-size: 24rpx; margin-top: 8rpx; }
+.apply-submit {
+  margin-top: 20rpx;
+  height: 92rpx;
+  line-height: 92rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+  border: 0;
+}
 .apply-submit::after { border: 0; }
 </style>

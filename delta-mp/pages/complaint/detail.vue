@@ -113,7 +113,7 @@ import {
 } from '@/api/complaint'
 import { COMPLAINT_STATUS_TEXT } from '@/utils/constants'
 
-const complaintColorMap = { PENDING: '#ff9900', PROCESSING: '#ff4544', RESOLVED: '#07c160', APPEALING: '#ee0a24', APPEAL_RESOLVED: '#07c160' }
+const complaintColorMap = { PENDING: '#6D6E73', PROCESSING: '#171719', RESOLVED: '#171719', APPEALING: '#AE3838', APPEAL_RESOLVED: '#6D6E73' }
 const complaint = ref(null)
 const order = ref(null)
 const progress = ref([])
@@ -276,25 +276,79 @@ onUnload(disposePage)
 onBeforeUnmount(disposePage)
 </script>
 <style lang="scss" scoped>
-.complaint-detail { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.card { margin-top: 20rpx; padding: 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); }
-.card-title { font-size: 28rpx; font-weight: bold; display: block; margin-bottom: 16rpx; color: var(--store-text); }
-.info-row { display: flex; align-items: center; padding: 8rpx 0; .label { font-size: 26rpx; color: var(--store-regular); width: 140rpx; } .value { font-size: 26rpx; color: var(--store-text); &.refund { color: #d44955; font-weight: bold; } } }
-.content-text { font-size: 28rpx; color: var(--store-text); line-height: 1.6; display: block; }
-.attachment-section { margin-top: 16rpx; }
-.attachment-label { display: block; font-size: 26rpx; color: var(--store-regular); margin-bottom: 12rpx; }
-.evidence-images { display: flex; gap: 12rpx; margin-top: 16rpx; flex-wrap: wrap; }
-.attachment-cell { width: 160rpx; height: 160rpx; border-radius: 8rpx; overflow: hidden; }
-.ev-img { width: 160rpx; height: 160rpx; border-radius: 8rpx; }
-.attachment-unavailable { width: 160rpx; min-height: 160rpx; box-sizing: border-box; padding: 16rpx; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 8rpx; background: var(--store-soft); color: var(--store-regular); font-size: 22rpx; line-height: 1.4; }
+.complaint-detail {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  box-sizing: border-box;
+}
+.card {
+  margin-bottom: 24rpx;
+  padding: 30rpx 32rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+}
+.card-title { font-size: 30rpx; font-weight: 600; display: block; margin-bottom: 16rpx; color: var(--store-text); }
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10rpx 0;
+  .label { font-size: 26rpx; color: var(--store-muted); width: 150rpx; }
+  .value { font-size: 26rpx; color: var(--store-text); &.refund { color: var(--store-danger, #AE3838); font-weight: 600; } }
+}
+.content-text { font-size: 28rpx; color: var(--store-text); line-height: 1.65; display: block; }
+.attachment-section { margin-top: 20rpx; }
+.attachment-label { display: block; font-size: 26rpx; color: var(--store-muted); margin-bottom: 12rpx; }
+.evidence-images { display: flex; gap: 14rpx; margin-top: 12rpx; flex-wrap: wrap; }
+.attachment-cell { width: 160rpx; height: 160rpx; border-radius: 20rpx; overflow: hidden; }
+.ev-img { width: 160rpx; height: 160rpx; border-radius: 20rpx; }
+.attachment-unavailable { width: 160rpx; min-height: 160rpx; box-sizing: border-box; padding: 16rpx; display: flex; align-items: center; justify-content: center; text-align: center; border-radius: 20rpx; background: var(--store-soft); color: var(--store-muted); font-size: 22rpx; line-height: 1.4; }
 .legacy-attachment { margin-top: 16rpx; }
-.expected { margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid var(--store-line); }
-.actions { padding: 40rpx 24rpx; }
-.btn { height: 88rpx; line-height: 88rpx; text-align: center; background: var(--store-primary); color: #ffffff; font-weight: bold; font-size: 32rpx; border-radius: 999rpx; }
-.modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 999; }
-.modal-body { width: 80%; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 16rpx; padding: 40rpx; textarea { width: 100%; height: 200rpx; background: var(--store-soft); border: 1rpx solid var(--store-line); border-radius: 8rpx; padding: 20rpx; font-size: 28rpx; margin: 20rpx 0; color: var(--store-text); } }
-.modal-title { font-size: 32rpx; font-weight: bold; text-align: center; display: block; color: var(--store-text); }
-.modal-subtitle { font-size: 26rpx; color: var(--store-regular); display: block; margin: 8rpx 0 12rpx; }
-.modal-btns { display: flex; gap: 24rpx; }
-.modal-btn { flex: 1; height: 76rpx; line-height: 76rpx; text-align: center; border-radius: 999rpx; font-size: 28rpx; &.cancel { background: var(--store-soft); color: var(--store-regular); } &.confirm { background: var(--store-primary); color: #ffffff; font-weight: bold; &.disabled { opacity: 0.6; } } }
+.expected { margin-top: 18rpx; padding-top: 14rpx; }
+.actions { padding: 28rpx 0; }
+.btn {
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+}
+.modal-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.48); display: flex; align-items: flex-end; justify-content: center; z-index: 999; }
+.modal-body {
+  width: 100%;
+  background: var(--store-surface);
+  border-radius: 52rpx 52rpx 0 0;
+  padding: 36rpx 36rpx calc(36rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  box-sizing: border-box;
+  textarea {
+    width: 100%;
+    height: 200rpx;
+    background: var(--store-soft);
+    border-radius: 24rpx;
+    padding: 22rpx;
+    box-sizing: border-box;
+    font-size: 28rpx;
+    margin: 20rpx 0;
+    color: var(--store-text);
+  }
+}
+.modal-title { font-size: 34rpx; font-weight: 700; text-align: center; display: block; color: var(--store-text); }
+.modal-subtitle { font-size: 26rpx; color: var(--store-muted); display: block; margin: 8rpx 0 12rpx; }
+.modal-btns { display: flex; gap: 20rpx; margin-top: 24rpx; }
+.modal-btn {
+  flex: 1;
+  height: 84rpx;
+  line-height: 84rpx;
+  text-align: center;
+  border-radius: 28rpx;
+  font-size: 28rpx;
+  font-weight: 600;
+  &.cancel { background: var(--store-soft); color: var(--store-text); }
+  &.confirm { background: var(--store-primary); color: var(--store-onprimary); &.disabled { opacity: 0.6; } }
+}
 </style>

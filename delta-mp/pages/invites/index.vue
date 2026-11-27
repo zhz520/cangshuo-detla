@@ -83,20 +83,48 @@ onMounted(load)
 </script>
 
 <style lang="scss" scoped>
-.invite-page { min-height: var(--app-page-height, 100vh); padding: 28rpx; background: var(--store-soft); box-sizing: border-box; }
-.hero { padding: 42rpx 30rpx; border-radius: 24rpx; background: var(--store-primary); color: #fff; }
-.eyebrow { font-size: 20rpx; letter-spacing: 3rpx; opacity: .6; }
-.title { display: block; margin-top: 14rpx; font-size: 42rpx; font-weight: 700; }
-.hint { display: block; margin-top: 12rpx; font-size: 24rpx; opacity: .7; line-height: 1.6; }
-.card { margin-top: 20rpx; padding: 28rpx; border-radius: 20rpx; background: var(--store-surface); }
+.invite-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.hero {
+  padding: 40rpx 36rpx;
+  border-radius: 36rpx;
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  box-shadow: var(--store-shadow);
+}
+.eyebrow { font-size: 21rpx; letter-spacing: 3rpx; color: rgba(255, 255, 255, 0.56); }
+.title { display: block; margin-top: 12rpx; font-size: 40rpx; font-weight: 700; color: #FFFFFF; }
+.hint { display: block; margin-top: 10rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.72); line-height: 1.6; }
+.card {
+  margin-top: 28rpx;
+  padding: 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+}
 .row { display: flex; align-items: center; justify-content: space-between; padding: 16rpx 0; }
-.label { color: var(--store-regular); font-size: 25rpx; }
+.label { color: var(--store-regular); font-size: 27rpx; }
 .code { font-size: 34rpx; font-weight: 700; letter-spacing: 4rpx; color: var(--store-text); }
-.value { font-size: 27rpx; font-weight: 600; color: var(--store-text); }
-.copy, .bind { margin-top: 16rpx; height: 72rpx; line-height: 72rpx; border-radius: 36rpx; background: var(--store-primary); color: #fff; font-size: 25rpx; }
-.card-title { display: block; font-size: 28rpx; font-weight: 700; color: var(--store-text); margin-bottom: 18rpx; }
-.input { height: 78rpx; padding: 0 22rpx; border-radius: 12rpx; background: var(--store-soft); font-size: 26rpx; }
-.small { display: block; margin-top: 12rpx; font-size: 22rpx; color: var(--store-regular); line-height: 1.6; }
-.relation { display: flex; justify-content: space-between; padding: 18rpx 0; border-top: 1rpx solid #f0f1f2; font-size: 24rpx; color: var(--store-regular); }
-.time { color: var(--store-regular); }
+.value { font-size: 28rpx; font-weight: 600; color: var(--store-text); font-variant-numeric: tabular-nums; }
+.copy, .bind {
+  margin-top: 22rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 28rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 28rpx;
+  font-weight: 600;
+  border: 0;
+  &::after { border: 0; }
+}
+.card-title { display: block; font-size: 30rpx; font-weight: 600; color: var(--store-text); margin-bottom: 18rpx; }
+.input { height: 84rpx; padding: 0 24rpx; border-radius: 24rpx; background: var(--store-soft); color: var(--store-text); font-size: 28rpx; }
+.small { display: block; margin-top: 14rpx; font-size: 22rpx; color: var(--store-muted); line-height: 1.6; }
+.relation { display: flex; justify-content: space-between; padding: 16rpx 0; font-size: 26rpx; color: var(--store-text); }
+.time { color: var(--store-muted); font-size: 23rpx; }
 </style>

@@ -1,45 +1,45 @@
-/* ==================== 主题色 ==================== */
-$primary-color: #17191c;
-$primary-light: #51565e;
-$primary-dark: #17191c;
-$success-color: #347a5b;
-$warning-color: #996b30;
-$danger-color: #c94f59;
-$info-color: #73777e;
+/* ==================== 主题色 (V3 iOS Monochrome) ==================== */
+$primary-color: #171719;
+$primary-light: #4A4B50;
+$primary-dark: #171719;
+$success-color: #171719;
+$warning-color: #6D6E73;
+$danger-color: #AE3838;
+$info-color: #6D6E73;
 
 /* ==================== 渐变 ==================== */
-$gradient-primary: linear-gradient(135deg, #17191c, #30343a);
-$gradient-accent: linear-gradient(135deg, #17191c, #454a52);
-$gradient-cool: linear-gradient(135deg, #17191c, #555b63);
-$gradient-hero: linear-gradient(135deg, #17191c, #17191c);
+$gradient-primary: linear-gradient(135deg, #171719, #262629);
+$gradient-accent: linear-gradient(135deg, #171719, #35353A);
+$gradient-cool: linear-gradient(135deg, #171719, #424248);
+$gradient-hero: linear-gradient(135deg, #171719, #171719);
 
 /* ==================== 文字色 ==================== */
-$text-color: #17191c;
-$text-color-secondary: #666b73;
-$text-color-placeholder: #73777e;
-$text-color-disabled: #b9bdc4;
+$text-color: #171719;
+$text-color-secondary: #6D6E73;
+$text-color-placeholder: #929398;
+$text-color-disabled: #B9BDC4;
 
 /* ==================== 背景色 ==================== */
-$bg-color: #ffffff;
-$bg-color-page: #f4f5f6;
-$bg-color-hover: rgba(23, 25, 28, 0.04);
-$bg-color-mask: rgba(23, 25, 28, 0.6);
+$bg-color: #FFFFFF;
+$bg-color-page: #F5F5F6;
+$bg-color-hover: rgba(23, 23, 25, 0.04);
+$bg-color-mask: rgba(17, 17, 19, 0.42);
 
 /* ==================== 强调色 ==================== */
-$accent: #17191c;
-$accent-light: #454a52;
-$accent-dark: #17191c;
+$accent: #171719;
+$accent-light: #4A4B50;
+$accent-dark: #171719;
 
 /* ==================== 卡片 ==================== */
-$card-bg: #ffffff;
-$card-bg-solid: #ffffff;
+$card-bg: #FFFFFF;
+$card-bg-solid: #FFFFFF;
 
-/* ==================== 边框 ==================== */
-$border-color: #e6e7e9;
-$border-color-light: #f4f5f6;
-$border-radius-sm: 8rpx;
-$border-radius: 16rpx;
-$border-radius-lg: 24rpx;
+/* ==================== 边框与圆角 ==================== */
+$border-color: #E9E9EB;
+$border-color-light: #F0F0F2;
+$border-radius-sm: 16rpx;
+$border-radius: 30rpx;
+$border-radius-lg: 38rpx;
 $border-radius-round: 999rpx;
 
 /* ==================== 字号 ==================== */
@@ -49,7 +49,7 @@ $font-size-base: 28rpx;
 $font-size-md: 30rpx;
 $font-size-lg: 32rpx;
 $font-size-xl: 36rpx;
-$font-size-xxl: 40rpx;
+$font-size-xxl: 44rpx;
 
 /* ==================== 间距 ==================== */
 $spacing-xs: 8rpx;
@@ -59,17 +59,17 @@ $spacing-md: 32rpx;
 $spacing-lg: 40rpx;
 $spacing-xl: 48rpx;
 
-/* ==================== 订单状态颜色 ==================== */
-$status-pending-pay: #996b30;
-$status-paid: #17191c;
-$status-assigned: #51565e;
-$status-accepted: #17191c;
-$status-in-progress: #555b63;
-$status-completed: #347a5b;
-$status-confirmed: #347a5b;
-$status-cancelled: #73777e;
-$status-refunded: #c94f59;
-$status-dispute: #c94f59;
+/* ==================== 订单状态颜色 (Monochrome + Danger) ==================== */
+$status-pending-pay: #171719;
+$status-paid: #171719;
+$status-assigned: #171719;
+$status-accepted: #171719;
+$status-in-progress: #171719;
+$status-completed: #171719;
+$status-confirmed: #171719;
+$status-cancelled: #929398;
+$status-refunded: #AE3838;
+$status-dispute: #AE3838;
 
 /* ==================== tabBar高度 ==================== */
-$tabbar-height: 110rpx;
+$tabbar-height: 136rpx;

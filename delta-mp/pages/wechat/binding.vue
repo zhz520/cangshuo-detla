@@ -23,4 +23,26 @@ async function start(){
 }
 async function remove(){const result=await uni.showModal({title:'解除通知绑定',content:'解除后将不再接收此身份的公众号服务通知。'});if(!result.confirm)return;busy.value=true;try{await del('/common/wechat/binding',{}, {role});await load()}catch(_){}finally{busy.value=false}}
 </script>
-<style scoped>.binding-page{padding:40rpx;background:var(--store-surface);min-height:100vh}.title{font-size:36rpx;font-weight:700;display:block}.tip{display:block;color:var(--store-muted);font-size:26rpx;line-height:1.8;margin:32rpx 0}button{margin-top:36rpx;font-size:28rpx}</style>
+<style scoped>
+.binding-page {
+  padding: 28rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+  color: var(--store-text);
+}
+.title { font-size: 36rpx; font-weight: 700; display: block; color: var(--store-text); }
+.tip { display: block; color: var(--store-regular); font-size: 26rpx; line-height: 1.75; margin: 24rpx 0; }
+button {
+  margin-top: 36rpx;
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: 30rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 29rpx;
+  font-weight: 600;
+  border: 0;
+}
+button::after { border: 0; }
+</style>

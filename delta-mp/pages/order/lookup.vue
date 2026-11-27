@@ -75,16 +75,44 @@ function openLogin() {
 </script>
 
 <style lang="scss" scoped>
-.lookup-page { min-height: var(--app-page-height, 100vh); padding: 28rpx; background: var(--store-soft); box-sizing: border-box; }
-.lookup-card { padding: 34rpx 28rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; box-shadow: 0 12rpx 36rpx rgba(20, 28, 40, .05); }
-.title { display: block; color: var(--store-text); font-size: 38rpx; font-weight: 700; }
-.subtitle, .hint { display: block; color: var(--store-regular); font-size: 25rpx; line-height: 1.7; }
-.subtitle { margin-top: 12rpx; }
+.lookup-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 28rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.lookup-card {
+  padding: 36rpx 32rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+}
+.title { display: block; color: var(--store-text); font-size: 36rpx; font-weight: 700; }
+.subtitle, .hint { display: block; color: var(--store-muted); font-size: 24rpx; line-height: 1.7; }
+.subtitle { margin-top: 10rpx; }
 .field { margin-top: 28rpx; }
 .label { display: block; margin-bottom: 12rpx; color: var(--store-text); font-size: 27rpx; font-weight: 600; }
-input { height: 84rpx; padding: 0 24rpx; box-sizing: border-box; border: 1rpx solid var(--store-line); border-radius: 14rpx; background: var(--store-soft); color: var(--store-text); font-size: 28rpx; }
-.button { height: 88rpx; margin-top: 32rpx; border-radius: 999rpx; background: var(--store-primary); color: #fff; font-size: 30rpx; font-weight: 700; line-height: 88rpx; text-align: center; }
-.button.disabled { opacity: .55; }
+input {
+  height: 86rpx;
+  padding: 0 24rpx;
+  box-sizing: border-box;
+  border-radius: 24rpx;
+  background: var(--store-soft);
+  color: var(--store-text);
+  font-size: 28rpx;
+}
+.button {
+  height: 92rpx;
+  margin-top: 34rpx;
+  border-radius: 30rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 92rpx;
+  text-align: center;
+}
+.button.disabled { opacity: 0.55; }
 .hint { margin-top: 22rpx; }
-.login-link { margin-top: 28rpx; color: var(--store-regular); font-size: 26rpx; text-align: center; }
+.login-link { margin-top: 28rpx; color: var(--store-text); font-size: 26rpx; font-weight: 500; text-align: center; }
 </style>

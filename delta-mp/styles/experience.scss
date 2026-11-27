@@ -1,47 +1,81 @@
-/* Shared interaction rhythm. Only opacity/transform animate; content never waits for animation. */
-page { --ui-radius: 24rpx; --ui-duration: var(--delta-motion-feedback); }
-button, .menu-item, .action, .action-row, .tabbar-item, .filter-item, .tab, .btn-accept, .switch-btn, .submit-btn {
+/* V3 iOS interaction rhythm. Only transform/opacity animate; content never waits for animation. */
+page {
+  --ui-radius: 36rpx;
+  --ui-duration: 180ms;
+  --motion-fast: 100ms;
+  --motion-state: 180ms;
+  --motion-tab: 220ms;
+  --motion-push: 300ms;
+  --motion-shared: 340ms;
+  --motion-sheet: 280ms;
+  --ease-standard: cubic-bezier(.22,.75,.2,1);
+  --ease-enter: cubic-bezier(.22,.8,.2,1);
+  --ease-exit: cubic-bezier(.4,0,.8,.2);
+  --ease-shared: cubic-bezier(.21,.8,.2,1);
+}
+
+button, .menu-item, .menu-row, .action, .action-row, .tabbar-item, .filter-item, .tab, .btn-accept, .switch-btn, .submit-btn, .buy-btn, .book-btn, .recharge-btn, .product-card, .product-row {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  transition: background-color var(--ui-duration, 160ms) ease, opacity var(--ui-duration, 160ms) ease, transform var(--ui-duration, 160ms) ease;
+  transition: background-color 140ms var(--ease-standard), opacity 100ms var(--ease-standard), transform 90ms var(--ease-standard);
 }
-button:active:not([disabled]), .menu-item:active, .action:active, .action-row:active, .tabbar-item:active, .btn-accept:active { opacity: .72; }
+
+button:active:not([disabled]), .btn-accept:active, .submit-btn:active, .buy-btn:active, .book-btn:active, .recharge-btn:active {
+  transform: scale(0.98);
+  opacity: 0.9;
+}
+.menu-item:active, .menu-row:active, .action:active, .action-row:active, .product-card:active, .product-row:active {
+  transform: scale(0.99);
+  opacity: 0.82;
+}
+
 .tabbar-item { min-height: 88rpx; }
-.num, .amount, .total-amount, .stat-num { font-variant-numeric: tabular-nums; }
-.menu-item, .form-item, .action-row { min-height: 100rpx; }
-.loading-tip { color: #73777e; font-size: 25rpx; text-align: center; padding: 28rpx; line-height: 1.6; }
-.hall-page, .player-order-list, .player-home, .player-mine, .earnings-page, .withdraw-page { background: #f5f6f8; }
-.hall-page .order-card-wrap { background: #fff; border-color: #e8eaee; border-radius: 24rpx; box-shadow: 0 6rpx 22rpx rgba(23,25,28,.025); }
-.hall-page .accept-bar { background: #fafbfc; }
+.num, .amount, .total-amount, .stat-num, .price, .balance-amount, .income-number { font-variant-numeric: tabular-nums; }
+.menu-item, .form-item, .action-row { min-height: 96rpx; }
+.loading-tip { color: var(--store-muted, #929398); font-size: 24rpx; text-align: center; padding: 28rpx; line-height: 1.6; }
+.hall-page, .player-order-list, .player-home, .player-mine, .earnings-page, .withdraw-page { background: var(--store-bg, #F5F5F6); }
+.hall-page .order-card-wrap { background: var(--store-surface, #FFFFFF); border: 0; border-radius: 36rpx; box-shadow: none; }
+.hall-page .accept-bar { background: var(--store-surface, #FFFFFF); }
+
 /* #ifdef H5 */
 @media (prefers-reduced-motion: no-preference) {
-  [data-delta-enter] { animation: delta-page-fade var(--delta-motion-enter) var(--delta-motion-ease); }
+  [data-delta-enter] { animation: delta-page-fade var(--delta-motion-enter) var(--ease-enter); }
   [data-delta-enter="back"] { animation-duration: var(--delta-motion-back); }
   [data-delta-enter="tab"] { animation-duration: var(--delta-motion-tab); }
-  [data-delta-content][data-delta-enter="enter"], [data-delta-layer="enter"] { animation: delta-page-in var(--delta-motion-enter) var(--delta-motion-ease); }
-  [data-delta-content][data-delta-enter="back"], [data-delta-layer="back"] { animation: delta-page-back var(--delta-motion-back) var(--delta-motion-ease); }
-  [data-delta-content][data-delta-enter="tab"], [data-delta-layer="tab"] { animation: delta-tab-in var(--delta-motion-tab) var(--delta-motion-ease); }
+  [data-delta-content][data-delta-enter="enter"], [data-delta-layer="enter"] { animation: delta-page-in var(--delta-motion-enter) var(--ease-enter); }
+  [data-delta-content][data-delta-enter="back"], [data-delta-layer="back"] { animation: delta-page-back var(--delta-motion-back) var(--ease-enter); }
+  [data-delta-content][data-delta-enter="tab"], [data-delta-layer="tab"] { animation: delta-tab-in var(--delta-motion-tab) var(--ease-standard); }
 }
-@keyframes delta-page-fade { from { opacity: .64; } to { opacity: 1; } }
-@keyframes delta-page-in { from { opacity: .76; transform: translate3d(var(--delta-motion-distance),0,0); } to { opacity: 1; transform: none; } }
-@keyframes delta-page-back { from { opacity: .86; transform: translate3d(calc(0px - var(--delta-motion-distance) * .65),0,0); } to { opacity: 1; transform: none; } }
-@keyframes delta-tab-in { from { opacity: .84; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+@keyframes delta-page-fade { from { opacity: .68; } to { opacity: 1; } }
+@keyframes delta-page-in { from { opacity: .78; transform: translate3d(var(--delta-motion-distance),0,0); } to { opacity: 1; transform: none; } }
+@keyframes delta-page-back { from { opacity: .88; transform: translate3d(calc(0px - var(--delta-motion-distance) * .65),0,0); } to { opacity: 1; transform: none; } }
+@keyframes delta-tab-in { from { opacity: .86; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+
+@keyframes v3-sheet-up {
+  from { opacity: 0.4; transform: translate3d(0, 36px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes v3-mask-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.v3-sheet-mask { animation: v3-mask-in 200ms var(--ease-standard) both; }
+.v3-sheet-panel { animation: v3-sheet-up var(--motion-sheet) var(--ease-enter) both; }
+
 @supports (view-transition-name: none) {
   @media (prefers-reduced-motion: no-preference) {
-    /* Keep the root out of the snapshot: otherwise fixed tab bars appear twice. */
     html[data-delta-view="tab"] { view-transition-name: none; }
     html[data-delta-view="tab"] uni-page-wrapper { view-transition-name: delta-page; }
-    /* The tab bar is one stable surface; only the page behind it changes. */
-    html[data-delta-view="tab"] .custom-tabbar { view-transition-name: delta-tabbar; }
-    /* Only the pill travels across slots. Icons and labels stay in their slots. */
+    html[data-delta-view="tab"] .custom-tabbar-shell { view-transition-name: delta-tabbar; }
     html[data-delta-view="tab"] .custom-tabbar .tabbar-pill { view-transition-name: delta-pill; }
     ::view-transition-group(delta-page) { animation: none; z-index: 2; }
     ::view-transition-group(delta-tabbar) { animation: none; z-index: 3; }
     ::view-transition-old(delta-tabbar) { animation: none; opacity: 0; }
     ::view-transition-new(delta-tabbar) { animation: none; opacity: 1; }
     ::view-transition-group(delta-pill) {
-      animation-duration: 420ms;
-      animation-timing-function: var(--delta-motion-ease);
+      animation-duration: 220ms;
+      animation-timing-function: var(--ease-standard);
       z-index: 4;
     }
     ::view-transition-old(delta-pill) { animation: none; opacity: 0; }
@@ -59,6 +93,7 @@ button:active:not([disabled]), .menu-item:active, .action:active, .action-row:ac
     }
   }
 }
+
 html[data-delta-direction="forward"] { --delta-tab-shift: 18px; --delta-tab-exit: -12px; }
 html[data-delta-direction="back"] { --delta-tab-shift: -18px; --delta-tab-exit: 12px; }
 @keyframes delta-vt-tab-out { to { opacity: 0; transform: translateX(var(--delta-tab-exit, -12px)); } }
@@ -68,31 +103,35 @@ html[data-delta-direction="back"] { --delta-tab-shift: -18px; --delta-tab-exit: 
     animation: delta-tab-directional var(--delta-motion-tab) var(--delta-motion-ease);
   }
 }
-@keyframes delta-tab-directional { from { opacity: .84; transform: translateX(var(--delta-tab-shift, 18px)); } }
+@keyframes delta-tab-directional { from { opacity: .86; transform: translateX(var(--delta-tab-shift, 18px)); } }
+
 @supports (view-transition-name: none) {
   @media (prefers-reduced-motion: no-preference) {
     ::view-transition-group(delta-shared-media) {
-      animation-duration: 380ms;
-      animation-timing-function: cubic-bezier(.2,.7,.2,1);
+      animation-duration: 340ms;
+      animation-timing-function: var(--ease-shared);
     }
     ::view-transition-old(delta-shared-media),
     ::view-transition-new(delta-shared-media) {
-      animation-duration: 380ms;
+      animation-duration: 340ms;
+      object-fit: cover;
+      overflow: hidden;
     }
     ::view-transition-old(delta-shared-media) { opacity: 0; animation: none; }
     ::view-transition-new(delta-shared-media) { opacity: 1; animation: none; }
     html[data-delta-view="shared"]::view-transition-old(root) {
-      animation: delta-shared-root-out 120ms ease both;
+      animation: delta-shared-root-out 100ms ease both;
     }
     html[data-delta-view="shared"]::view-transition-new(root) {
-      animation: delta-shared-root-in 220ms ease 100ms both;
+      animation: delta-shared-root-in 240ms var(--ease-enter) 70ms both;
     }
   }
 }
 @keyframes delta-shared-root-out { to { opacity: 0; } }
 @keyframes delta-shared-root-in { from { opacity: 0; } to { opacity: 1; } }
-uni-page-body input, uni-page-body textarea { caret-color: #17191c; }
+uni-page-body input, uni-page-body textarea { caret-color: var(--store-text, #171719); }
 /* #endif */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }

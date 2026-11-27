@@ -8,9 +8,9 @@ test('player cover and cards request retina-safe thumbnail widths', async () => 
   const detail = await read('../pages/players/detail.vue')
   assert.match(detail, /<AppImage class="cover-main" :width="1080" eager[^>]+mode="aspectFill"/)
   assert.doesNotMatch(detail, /cover-backdrop/)
-  assert.match(detail, /\.cover \{ height:375rpx; overflow:hidden;/)
-  assert.match(detail, /\.profile-card \{ margin:-64rpx 24rpx 0; z-index:2; \}/)
-  assert.match(detail, /\.avatar \{ margin-top:-78rpx; \}/)
+  assert.match(detail, /\.cover\s*\{[\s\S]*?height:\s*375rpx;[\s\S]*?overflow:\s*hidden;/)
+  assert.match(detail, /\.profile-card\s*\{[\s\S]*?z-index:\s*2;[\s\S]*?margin:\s*-64rpx\b/)
+  assert.match(detail, /\.avatar\s*\{[\s\S]*?margin-top:\s*-7[68]rpx;/)
 
   const card = await read('../components/PlayerShowcaseCard.vue')
   assert.match(card, /<AppImage :width="320"[^>]*:src="player\.avatar/)

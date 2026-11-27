@@ -107,34 +107,85 @@ onShow(load)
 </script>
 
 <style lang="scss" scoped>
-.deposit-refund-page { min-height: var(--app-page-height, 100vh); padding: 24rpx; background: var(--store-soft); box-sizing: border-box; }
-.summary-card { padding: 32rpx; border-radius: 20rpx; background: var(--store-primary); color: #fff; }
-.summary-label { display: block; font-size: 24rpx; opacity: .82; }
-.summary-amount { display: block; margin-top: 8rpx; font-size: 52rpx; font-weight: 800; }
-.summary-sub { display: block; margin-top: 10rpx; font-size: 23rpx; opacity: .82; }
-.section { margin-top: 26rpx; padding: 24rpx; border-radius: 20rpx; background: var(--store-surface); }
-.section-title { display: block; margin-bottom: 18rpx; font-size: 29rpx; font-weight: 700; color: var(--store-text); }
-.payment-card, .history-card { padding: 20rpx 0; border-top: 1rpx solid var(--store-line); }
-.payment-card:first-of-type, .history-card:first-of-type { border-top: 0; }
+.deposit-refund-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.summary-card {
+  padding: 36rpx;
+  border-radius: 36rpx;
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  box-shadow: var(--store-shadow);
+}
+.summary-label { display: block; font-size: 24rpx; color: rgba(255, 255, 255, 0.68); }
+.summary-amount { display: block; margin-top: 10rpx; font-size: 52rpx; font-weight: 700; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+.summary-sub { display: block; margin-top: 10rpx; font-size: 23rpx; color: rgba(255, 255, 255, 0.72); }
+.section {
+  margin-top: 28rpx;
+  padding: 30rpx 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+}
+.section-title { display: block; margin-bottom: 14rpx; font-size: 30rpx; font-weight: 600; color: var(--store-text); }
+.payment-card, .history-card { padding: 20rpx 0; }
 .payment-head, .history-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16rpx; }
-.payment-amount, .history-amount { font-size: 32rpx; font-weight: 700; color: var(--store-text); }
+.payment-amount, .history-amount { font-size: 32rpx; font-weight: 700; color: var(--store-text); font-variant-numeric: tabular-nums; }
 .payment-time, .history-time { color: var(--store-muted); font-size: 22rpx; }
 .payment-no, .history-reason, .history-note { display: block; margin-top: 8rpx; color: var(--store-regular); font-size: 23rpx; word-break: break-all; }
-.payment-block { display: block; margin-top: 10rpx; color: #a15c00; font-size: 23rpx; line-height: 1.6; }
-.refund-button, .cancel-button { margin: 16rpx 0 0; padding: 12rpx 24rpx; border-radius: 999rpx; font-size: 25rpx; }
-.refund-button { background: var(--store-primary); color: #fff; }
-.cancel-button { background: var(--store-line); color: var(--store-text); }
-.history-status { font-size: 23rpx; color: var(--store-muted); }
-.history-status.pending, .history-status.refunding { color: #a15c00; }
-.history-status.refunded { color: #1f7a4d; }
-.history-status.rejected, .history-status.failed { color: #a63842; }
-.mask { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; background: rgba(17,19,22,.55); }
-.reason-panel { width: 100%; padding: 30rpx 28rpx calc(28rpx + env(safe-area-inset-bottom)); border-radius: 24rpx 24rpx 0 0; background: var(--store-surface); box-sizing: border-box; }
-.reason-title { display: block; font-size: 32rpx; font-weight: 800; color: var(--store-text); }
+.payment-block { display: block; margin-top: 10rpx; color: var(--store-muted); font-size: 23rpx; line-height: 1.6; }
+.refund-button, .cancel-button {
+  margin: 18rpx 0 0;
+  padding: 0 28rpx;
+  height: 70rpx;
+  line-height: 70rpx;
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 600;
+  border: 0;
+  &::after { border: 0; }
+}
+.refund-button { background: var(--store-primary); color: var(--store-onprimary); }
+.cancel-button { background: var(--store-soft); color: var(--store-text); }
+.history-status { font-size: 23rpx; color: var(--store-muted); font-weight: 500; }
+.history-status.pending, .history-status.refunding { color: var(--store-regular); }
+.history-status.refunded { color: var(--store-text); font-weight: 600; }
+.history-status.rejected, .history-status.failed { color: var(--store-danger, #AE3838); }
+.mask { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: flex-end; background: rgba(0, 0, 0, 0.45); }
+.reason-panel {
+  width: 100%;
+  padding: 36rpx 36rpx calc(36rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  border-radius: 52rpx 52rpx 0 0;
+  background: var(--store-surface);
+  box-sizing: border-box;
+}
+.reason-title { display: block; font-size: 32rpx; font-weight: 700; color: var(--store-text); }
 .reason-tip { display: block; margin-top: 8rpx; color: var(--store-muted); font-size: 23rpx; }
-.reason-input { box-sizing: border-box; width: 100%; min-height: 180rpx; margin-top: 20rpx; padding: 18rpx; border-radius: 14rpx; background: var(--store-soft); font-size: 27rpx; }
-.reason-actions { display: flex; gap: 16rpx; margin-top: 22rpx; }
-.reason-cancel, .reason-submit { flex: 1; padding: 20rpx; border-radius: 999rpx; font-size: 27rpx; }
-.reason-cancel { background: var(--store-line); color: var(--store-text); }
-.reason-submit { background: var(--store-primary); color: #fff; }
+.reason-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 180rpx;
+  margin-top: 20rpx;
+  padding: 20rpx;
+  border-radius: 24rpx;
+  background: var(--store-soft);
+  color: var(--store-text);
+  font-size: 27rpx;
+}
+.reason-actions { display: flex; gap: 18rpx; margin-top: 24rpx; }
+.reason-cancel, .reason-submit {
+  flex: 1;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 28rpx;
+  font-size: 27rpx;
+  font-weight: 600;
+  border: 0;
+  &::after { border: 0; }
+}
+.reason-cancel { background: var(--store-soft); color: var(--store-text); }
+.reason-submit { background: var(--store-primary); color: var(--store-onprimary); }
 </style>

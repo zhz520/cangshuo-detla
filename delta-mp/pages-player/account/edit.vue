@@ -7,7 +7,7 @@
         <text class="label">账户类型</text>
         <view class="type-selector">
           <view v-for="t in types" :key="t.value" class="type-opt" :class="{active: form.type===t.value}" @click="selectType(t.value)">
-            <text>{{ t.icon }} {{ t.label }}</text>
+            <text>{{ t.label }}</text>
           </view>
         </view>
       </view>
@@ -27,14 +27,14 @@
             <text class="qrcode-tip">{{ uploading ? '上传中…' : '点击更换' }}</text>
           </view>
           <view v-else class="qrcode-placeholder" @click="chooseQrcode">
-            <text class="placeholder-icon">📷</text>
+            <image class="placeholder-icon-img v3-icon" src="/static/icons/svc-image.svg" mode="aspectFit" />
             <text class="placeholder-text">{{ uploading ? '上传中…' : '上传收款码' }}</text>
           </view>
         </view>
       </view>
       <view class="form-item">
         <text class="label">设为默认</text>
-        <switch :disabled="saving || saved" :checked="form.isDefault===1" @change="form.isDefault=$event.detail.value?1:0" />
+        <switch color="#171719" :disabled="saving || saved" :checked="form.isDefault===1" @change="form.isDefault=$event.detail.value?1:0" />
       </view>
     </view>
     <view class="btn-area">
@@ -53,9 +53,9 @@ import { upload } from '@/api/file'
 import PageState from '@/components/PageState.vue'
 
 const types = [
-  { value: 'ALIPAY', label: '支付宝', icon: '💙' },
-  { value: 'WECHAT', label: '微信', icon: '💚' },
-  { value: 'BANK', label: '银行卡', icon: '🏦' }
+  { value: 'ALIPAY', label: '支付宝' },
+  { value: 'WECHAT', label: '微信' },
+  { value: 'BANK', label: '银行卡' }
 ]
 const isEdit = ref(false)
 const form = reactive({ id: '', type: 'ALIPAY', accountNo: '', accountName: '', qrcodeUrl: '', isDefault: 0 })
@@ -141,21 +141,67 @@ async function doSave() {
 }
 </script>
 <style lang="scss" scoped>
-.edit-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); box-sizing: border-box; padding: 1rpx 0 var(--app-safe-bottom, env(safe-area-inset-bottom)); }
-.form-card { margin: 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; padding: 0 24rpx; }
-.form-item { display: flex; align-items: center; padding: 24rpx 0; border-bottom: 1rpx solid rgba(0,0,0,0.04);
-  .label { font-size: 28rpx; color: var(--store-text); width: 160rpx; flex-shrink: 0; } .input { flex: 1; font-size: 28rpx; }
+.edit-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+  padding: 24rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
 }
-.form-item-col { flex-direction: column; align-items: flex-start; }
-.qrcode-upload { margin-top: 12rpx; }
-.qrcode-preview, .qrcode-placeholder { width: 200rpx; height: 200rpx; border: 2rpx dashed rgba(0,0,0,0.15); border-radius: 12rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--store-soft); }
-.qrcode-img { width: 180rpx; height: 180rpx; }
-.qrcode-tip { font-size: 22rpx; color: var(--store-regular); margin-top: 8rpx; }
-.placeholder-icon { font-size: 48rpx; margin-bottom: 8rpx; }
-.placeholder-text { font-size: 24rpx; color: var(--store-regular); }
+.form-card {
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 12rpx 32rpx;
+  box-shadow: var(--store-shadow);
+}
+.form-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 98rpx;
+  padding: 18rpx 0;
+  .label { font-size: 28rpx; color: var(--store-regular); width: 160rpx; flex-shrink: 0; }
+  .input { flex: 1; font-size: 28rpx; color: var(--store-text); }
+}
+.form-item-col { flex-direction: column; align-items: flex-start; gap: 16rpx; }
+.qrcode-upload { margin-top: 6rpx; }
+.qrcode-preview, .qrcode-placeholder {
+  width: 204rpx;
+  height: 204rpx;
+  border-radius: 24rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10rpx;
+  background: var(--store-soft);
+}
+.qrcode-img { width: 180rpx; height: 180rpx; border-radius: 16rpx; }
+.qrcode-tip { font-size: 22rpx; color: var(--store-muted); margin-top: 8rpx; }
+.placeholder-icon-img { width: 48rpx; height: 48rpx; }
+.placeholder-text { font-size: 24rpx; color: var(--store-muted); }
 .type-selector { display: flex; flex-wrap: wrap; gap: 12rpx; flex: 1; }
-.type-opt { padding: 12rpx 20rpx; background: var(--store-soft); border-radius: 8rpx; font-size: 24rpx; &.active { background: var(--store-primary); color: #ffffff; font-weight:bold; } }
-.btn-area { padding: 40rpx 24rpx; }
-.submit-error { display: block; color: #b84b55; font-size: 25rpx; line-height: 1.6; margin-bottom: 20rpx; }
-.submit-btn { background: var(--store-primary); color: #fff; font-weight:bold; text-align: center; line-height: 1.6; padding: 24rpx; border-radius: 999rpx; font-size: 30rpx; &::after { border: 0; } &[disabled] { opacity: .5; } }
+.type-opt {
+  padding: 12rpx 24rpx;
+  background: var(--store-soft);
+  color: var(--store-text);
+  border-radius: 999rpx;
+  font-size: 25rpx;
+  font-weight: 500;
+  &.active { background: var(--store-primary); color: var(--store-onprimary); font-weight: 600; }
+}
+.btn-area { padding: 40rpx 0 16rpx; }
+.submit-error { display: block; color: var(--store-danger, #AE3838); font-size: 24rpx; line-height: 1.6; margin-bottom: 20rpx; }
+.submit-btn {
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  text-align: center;
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: 30rpx;
+  font-size: 30rpx;
+  border: 0;
+  &::after { border: 0; }
+  &[disabled] { opacity: 0.5; }
+}
 </style>

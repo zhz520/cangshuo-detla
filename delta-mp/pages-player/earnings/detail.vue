@@ -56,13 +56,36 @@ function parseRemark(remark) {
 
 </script>
 <style lang="scss" scoped>
-.detail-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.list { height: var(--app-page-height, 100vh); box-sizing: border-box; padding-bottom: var(--app-safe-bottom, env(safe-area-inset-bottom)); }
-.record-item { display: flex; justify-content: space-between; align-items: center; gap: 20rpx; margin: 20rpx 24rpx 0; padding: 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx;
-  .left { flex: 1; .desc { font-size: 28rpx; color: var(--store-text); display: block; } .time { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; }
-    .remark-info { margin-top: 8rpx; text { display: block; font-size: 22rpx; color: var(--store-regular); line-height: 1.6; } }
-  }
-  .amount { font-size: 30rpx; color: var(--store-text); font-weight: bold; &.income { color: #347a5b; } }
+.detail-page { background: var(--store-bg, #F5F5F6); min-height: var(--app-page-height, 100vh); }
+.list {
+  height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+  padding: 20rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
 }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-regular); }
+.record-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20rpx;
+  margin-bottom: 20rpx;
+  padding: 28rpx 30rpx;
+  background: var(--store-surface);
+  border-radius: 32rpx;
+  box-shadow: var(--store-shadow);
+  .left {
+    flex: 1;
+    min-width: 0;
+    .desc { font-size: 29rpx; font-weight: 600; color: var(--store-text); display: block; }
+    .time { font-size: 22rpx; color: var(--store-muted); display: block; margin-top: 6rpx; }
+    .remark-info { margin-top: 8rpx; text { display: block; font-size: 22rpx; color: var(--store-muted); line-height: 1.6; } }
+  }
+  .amount {
+    font-size: 31rpx;
+    color: var(--store-regular);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    &.income { color: var(--store-text); }
+  }
+}
+.loading-tip { text-align: center; padding: 32rpx; font-size: 23rpx; color: var(--store-muted); }
 </style>

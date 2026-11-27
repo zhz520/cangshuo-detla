@@ -68,18 +68,35 @@ onMounted(load)
 </script>
 
 <style lang="scss" scoped>
-.membership-page { min-height: var(--app-page-height, 100vh); padding: 28rpx; background: var(--store-soft); box-sizing: border-box; }
-.hero { padding: 44rpx 32rpx; border-radius: 24rpx; background: var(--store-primary); color: #fff; }
-.eyebrow { font-size: 20rpx; letter-spacing: 3rpx; opacity: .65; }
-.tier { display: block; margin-top: 18rpx; font-size: 44rpx; font-weight: 700; }
-.spend { display: block; margin-top: 12rpx; font-size: 25rpx; opacity: .72; }
-.card { margin-top: 22rpx; padding: 28rpx; border-radius: 20rpx; background: var(--store-surface); }
-.row { display: flex; justify-content: space-between; padding: 16rpx 0; font-size: 26rpx; color: var(--store-text); }
+.membership-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.hero {
+  padding: 40rpx 36rpx;
+  border-radius: 36rpx;
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  box-shadow: var(--store-shadow);
+}
+.eyebrow { font-size: 21rpx; letter-spacing: 3rpx; color: rgba(255, 255, 255, 0.56); }
+.tier { display: block; margin-top: 14rpx; font-size: 42rpx; font-weight: 700; color: #FFFFFF; }
+.spend { display: block; margin-top: 10rpx; font-size: 25rpx; color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; }
+.card {
+  margin-top: 28rpx;
+  padding: 24rpx 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+}
+.row { display: flex; justify-content: space-between; align-items: center; padding: 18rpx 0; font-size: 28rpx; color: var(--store-text); }
 .label { color: var(--store-regular); }
-.value { font-weight: 600; }
-.progress-track { height: 12rpx; margin-top: 20rpx; border-radius: 12rpx; background: var(--store-soft); overflow: hidden; }
-.progress-fill { height: 100%; border-radius: 12rpx; background: var(--store-primary); }
-.progress-text { display: block; margin-top: 12rpx; font-size: 23rpx; color: var(--store-regular); }
-.hint { margin-top: 24rpx; padding: 22rpx; font-size: 23rpx; line-height: 1.7; color: var(--store-regular); }
-.empty { padding: 180rpx 0; text-align: center; color: var(--store-regular); font-size: 25rpx; }
+.value { font-weight: 600; color: var(--store-text); }
+.progress-track { height: 12rpx; margin-top: 20rpx; border-radius: 999rpx; background: var(--store-soft); overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 999rpx; background: var(--store-primary); }
+.progress-text { display: block; margin-top: 14rpx; font-size: 23rpx; color: var(--store-muted); }
+.hint { margin-top: 24rpx; padding: 0 8rpx; font-size: 23rpx; line-height: 1.7; color: var(--store-muted); }
+.empty { padding: 180rpx 0; text-align: center; color: var(--store-muted); font-size: 26rpx; }
 </style>

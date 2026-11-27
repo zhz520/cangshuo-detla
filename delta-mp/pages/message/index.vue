@@ -139,33 +139,19 @@ async function markAllReadClick() {
 }
 </script>
 <style lang="scss" scoped>
-.message-page { display: flex; flex-direction: column; height: var(--app-page-height, 100vh); min-height: 0; background: var(--store-soft); overflow: hidden; }
-.read-all { padding: 9rpx 16rpx; border: 1rpx solid #171717; border-radius: 14rpx; color: var(--store-text); font-size: 20rpx; font-weight: 700; }
-.header-row { display: flex; align-items: center; justify-content: space-between; padding: 24rpx 24rpx 20rpx; background: var(--store-soft); border-bottom: 1rpx solid var(--store-line); }
-.page-title { font-size: 32rpx; font-weight: bold; color: var(--store-text); }
-.btn-read-all { font-size: 28rpx; color: var(--store-text); }
-.list { flex: 1; height: 0; min-height: 0; padding: 0 24rpx 30rpx; box-sizing: border-box; }
-.msg-item { padding: 22rpx; margin-top: 12rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; }
-.msg-header { display: flex; align-items: center; gap: 8rpx;
-  .msg-title { font-size: 28rpx; font-weight: 500; color: var(--store-text); flex: 1; }
-  .dot { width: 14rpx; height: 14rpx; background: #d44955; border-radius: 50%; flex-shrink: 0; }
+.message-page { display: flex; flex-direction: column; height: var(--app-page-height, 100vh); min-height: 0; background: var(--store-bg); overflow: hidden; }
+.read-all { padding: 10rpx 8rpx; color: var(--store-regular); font-size: 25rpx; font-weight: 600; }
+.list { flex: 1; height: 0; min-height: 0; padding: 8rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); box-sizing: border-box; }
+.msg-item { padding: 28rpx 30rpx; margin-top: 18rpx; background: var(--store-surface); border: 0; border-radius: 36rpx; }
+.msg-header { display: flex; align-items: center; gap: 12rpx;
+  .msg-title { font-size: 29rpx; font-weight: 650; color: var(--store-text); flex: 1; }
+  .dot { width: 14rpx; height: 14rpx; background: var(--store-text); border-radius: 50%; flex-shrink: 0; }
 }
-.msg-content { font-size: 26rpx; color: var(--store-regular); margin-top: 8rpx; display: block; }
-.notice-expand { color: var(--store-regular); font-size: 22rpx; flex-shrink: 0; }
-.msg-time { font-size: 22rpx; color: var(--store-regular); margin-top: 8rpx; display: block; }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-regular); }
-</style>
-<style lang="scss" scoped>
-.read-all { padding: 0; border: 0; color: var(--store-regular); font-size: 23rpx; font-weight: 650; }
-.list { padding: 8rpx 28rpx calc(34rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
-.msg-item { padding: 26rpx; margin-top: 14rpx; background: var(--store-surface); border: 0; border-radius: 24rpx; }
-.msg-header .msg-title { font-size: 30rpx; font-weight: 800; color: var(--store-text); }
-.msg-header .dot { width: 14rpx; height: 14rpx; background: #e24d4d; }
-.msg-content { font-size: 24rpx; color: var(--store-regular); line-height: 1.7; margin-top: 14rpx; }
-.notice-expand { color: var(--store-text); font-size: 22rpx; font-weight: 650; }
-.msg-time { font-size: 21rpx; color: var(--store-muted); margin-top: 10rpx; }
-.empty-page { display: flex; flex-direction: column; align-items: center; padding: 90rpx 24rpx; margin-top: 14rpx; border-radius: 24rpx; background: var(--store-surface); }
-.empty-page-icon { width: 112rpx; height: 112rpx; opacity: .45; }
-.empty-page-title { margin-top: 18rpx; color: var(--store-text); font-size: 30rpx; font-weight: 800; }
-.empty-page-desc { margin-top: 8rpx; color: var(--store-muted); font-size: 22rpx; }
+.msg-content { font-size: 25rpx; color: var(--store-regular); line-height: 1.65; margin-top: 12rpx; display: block; }
+.notice-expand { color: var(--store-text); font-size: 23rpx; font-weight: 600; flex-shrink: 0; }
+.msg-time { font-size: 22rpx; color: var(--store-muted); margin-top: 10rpx; display: block; font-variant-numeric: tabular-nums; }
+.empty-page { display: flex; flex-direction: column; align-items: center; padding: 96rpx 28rpx; margin-top: 18rpx; border-radius: 38rpx; background: var(--store-surface); }
+.empty-page-icon { width: 72rpx; height: 72rpx; opacity: 0.9; }
+.empty-page-title { margin-top: 20rpx; color: var(--store-text); font-size: 29rpx; font-weight: 650; }
+.empty-page-desc { margin-top: 8rpx; color: var(--store-muted); font-size: 24rpx; }
 </style>

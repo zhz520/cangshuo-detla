@@ -4,23 +4,62 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="format-detection" content="telephone=no, email=no, address=no" />
-    <meta name="color-scheme" content="light" />
-    <meta name="theme-color" content="#f7f8f9" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#F5F5F6" />
     <title>三角洲游戏平台</title>
+    <script>
+      (function () {
+        try {
+          var prefix = (window.__CANGSHUO_INSTANCE__ && window.__CANGSHUO_INSTANCE__.storagePrefix) || ''
+          var readStore = function (key) {
+            var raw = localStorage.getItem(prefix + key)
+            if (!raw) return null
+            try {
+              var parsed = JSON.parse(raw)
+              return parsed && typeof parsed === 'object' && 'type' in parsed && 'data' in parsed ? parsed.data : parsed
+            } catch (_) {
+              return raw
+            }
+          }
+          var theme = 'default'
+          var cfg = readStore('theme-config-v1')
+          var data = cfg && cfg.data ? cfg.data : cfg
+          if (data && (data.id === 'dark' || data.id === 'neumorphism' || data.id === 'default')) theme = data.id
+          if (data && data.userSwitchEnabled === 'true') {
+            var pref = readStore('h5-theme-preference')
+            if (pref === 'dark' || pref === 'default') theme = pref
+          }
+          if (theme === 'dark' || theme === 'neumorphism') {
+            document.documentElement.setAttribute('data-theme', theme)
+          }
+          if (theme === 'dark') {
+            document.documentElement.style.colorScheme = 'dark'
+            var meta = document.querySelector('meta[name="theme-color"]')
+            if (meta) meta.setAttribute('content', '#111113')
+          }
+        } catch (_) {}
+      })()
+    </script>
     <style>
+      html, body { background: #F5F5F6; }
+      html[data-theme='dark'], html[data-theme='dark'] body { background: #111113; color: #F7F7F8; }
       #boot-tabbar {
-        position: fixed; right: 0; bottom: 0; left: 0; z-index: 998; pointer-events: none;
+        position: fixed; right: 14px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); left: 14px;
+        max-width: 512px; margin: 0 auto; z-index: 998; pointer-events: none;
         display: flex; align-items: center; justify-content: space-around;
-        height: calc(57px + env(safe-area-inset-bottom, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        background: #fff; border-top: 1px solid #eceef1;
+        height: 60px; padding: 0 10px; border-radius: 999px;
+        background: #FFFFFF; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.08);
         transition: opacity 120ms ease;
+      }
+      html[data-theme='dark'] #boot-tabbar {
+        background: #202022; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
       }
       #boot-tabbar.is-hiding { opacity: 0; pointer-events: none; }
       #boot-tabbar span {
-        width: 18px; height: 18px; border-radius: 6px;
-        background: #e7e9ec;
+        width: 22px; height: 22px; border-radius: 7px;
+        background: #F0F0F2;
       }
+      html[data-theme='dark'] #boot-tabbar span { background: #2B2B2D; }
     </style>
     <!--preload-links-->
     <!--app-context-->

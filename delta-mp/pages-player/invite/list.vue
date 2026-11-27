@@ -38,7 +38,7 @@ import { getInviteList, acceptInvite, rejectInvite } from '@/api/player'
 import { usePagedList } from '@/composables/usePagedList'
 
 const INVITE_STATUS_TEXT = { INVITED: '待处理', ACCEPTED: '已接受', REJECTED: '已拒绝', CANCELLED: '已作废', EXPIRED: '已过期', REPLACED: '已退出' }
-const INVITE_STATUS_COLOR = { INVITED: '#996b30', ACCEPTED: '#347a5b', REJECTED: '#b84b55', CANCELLED: '#777777' }
+const INVITE_STATUS_COLOR = { INVITED: '#6D6E73', ACCEPTED: '#171719', REJECTED: '#AE3838', CANCELLED: '#929398' }
 const SPLIT_TYPE_TEXT = { FIFTY_FIFTY: '五五开', FORTY_SIXTY: '四六开', THIRTY_SEVENTY: '三七开', CUSTOM: '自定义' }
 const pendingActions = ref({})
 let highlightedOrder = ''
@@ -120,22 +120,65 @@ async function doReject(item) {
 }
 </script>
 <style lang="scss" scoped>
-.invite-list-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.tabs { display: flex; background: var(--store-surface); border-bottom: 1rpx solid var(--store-line);
-  .tab { flex: 1; text-align: center; padding: 24rpx 0; font-size: 28rpx; color: var(--store-regular); position: relative;
-    &.active { color: var(--store-text); &::after { content: ''; position: absolute; bottom: 0; left: 30%; right: 30%; height: 4rpx; background: var(--store-primary); border-radius: 2rpx; } }
+.invite-list-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  padding: 20rpx var(--store-gutter, 36rpx) 0;
+  box-sizing: border-box;
+}
+.tabs {
+  display: flex;
+  padding: 8rpx;
+  border-radius: 24rpx;
+  background: var(--store-surface-2, #EBECEF);
+  margin-bottom: 20rpx;
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 16rpx 0;
+    border-radius: 18rpx;
+    font-size: 27rpx;
+    font-weight: 500;
+    color: var(--store-regular);
+    &.active {
+      background: var(--store-surface);
+      color: var(--store-text);
+      font-weight: 600;
+      box-shadow: 0 2rpx 8rpx rgba(18, 18, 22, 0.06);
+    }
   }
 }
-.list { height: calc(var(--app-page-height, 100vh) - 100rpx); box-sizing: border-box; padding: 20rpx 24rpx calc(24rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
-.invite-card { background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; padding: 24rpx; margin-bottom: 16rpx;
-  .card-top { display: flex; align-items: center; gap: 16rpx; }
-  .avatar { width: 72rpx; height: 72rpx; border-radius: 50%; }
-  .info { flex: 1; .name { font-size: 28rpx; font-weight: bold; display: block; } .order-no { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; } .split-info { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; } }
-  .status-label { font-size: 24rpx; font-weight: 500; white-space: nowrap; }
-  .card-actions { display: flex; justify-content: flex-end; gap: 20rpx; margin-top: 16rpx; padding-top: 16rpx; border-top: 1rpx solid #f7f7f7; }
-  .btn-accept, .btn-reject { margin: 0; line-height: 1.6; padding: 10rpx 32rpx; font-size: 26rpx; border-radius: 999rpx; &::after { border: 0; } &[disabled] { opacity: .5; } }
-  .btn-accept { background: var(--store-primary); color: #fff; font-weight: bold; }
-  .btn-reject { background: var(--store-surface); border: 1rpx solid #b84b55; color: #b84b55; }
+.list { height: calc(var(--app-page-height, 100vh) - 120rpx); box-sizing: border-box; padding-bottom: calc(32rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
+.invite-card {
+  background: var(--store-surface);
+  border-radius: 32rpx;
+  padding: 28rpx 30rpx;
+  margin-bottom: 20rpx;
+  box-shadow: var(--store-shadow);
+  .card-top { display: flex; align-items: center; gap: 18rpx; }
+  .avatar { width: 76rpx; height: 76rpx; border-radius: 50%; flex-shrink: 0; }
+  .info {
+    flex: 1;
+    min-width: 0;
+    .name { font-size: 29rpx; font-weight: 600; color: var(--store-text); display: block; }
+    .order-no { font-size: 22rpx; color: var(--store-muted); display: block; margin-top: 6rpx; }
+    .split-info { font-size: 23rpx; color: var(--store-regular); display: block; margin-top: 4rpx; }
+  }
+  .status-label { font-size: 24rpx; font-weight: 600; white-space: nowrap; }
+  .card-actions { display: flex; justify-content: flex-end; gap: 16rpx; margin-top: 22rpx; }
+  .btn-accept, .btn-reject {
+    margin: 0;
+    line-height: 1.6;
+    padding: 10rpx 32rpx;
+    font-size: 25rpx;
+    font-weight: 600;
+    border-radius: 999rpx;
+    border: 0;
+    &::after { border: 0; }
+    &[disabled] { opacity: 0.5; }
+  }
+  .btn-accept { background: var(--store-primary); color: var(--store-onprimary); }
+  .btn-reject { background: var(--store-soft); color: var(--store-danger, #AE3838); }
 }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-regular); }
+.loading-tip { text-align: center; padding: 32rpx; font-size: 23rpx; color: var(--store-muted); }
 </style>

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.21.0",
-  "inputDigest": "sha256:be3eaa39e855e4bff106e7e39bba717fc2e92a2c672e8951347742c972b244b2",
+  "inputDigest": "sha256:e4559290ebfc2abef732a9015c4e3e2a592722bf8c61c1ab5e05f739a0e23f4e",
   "counts": {
     "modules": 19,
     "controllers": 117,
@@ -12,7 +12,7 @@
     "migrations": 42,
     "backendTests": 137,
     "adminTests": 50,
-    "h5Tests": 28
+    "h5Tests": 29
   },
   "modules": [
     {
@@ -1906,6 +1906,7 @@
       "delta-mp/test/staff-binding-entry.test.mjs",
       "delta-mp/test/staff-entry.test.mjs",
       "delta-mp/test/ui-remediation.test.mjs",
+      "delta-mp/test/ui-v3-contract.test.mjs",
       "delta-mp/test/uni-header-shadows.test.mjs",
       "delta-mp/test/usePagedList.test.mjs",
       "delta-mp/test/websocket.test.mjs",

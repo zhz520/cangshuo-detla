@@ -1,23 +1,33 @@
 <template>
-  <view class="custom-tabbar" :class="{ 'tabbar-switching': switching }" :style="{ paddingBottom: safeBottom + 'px' }">
-    <view class="tabbar-content">
-      <view v-if="currentIndex >= 0" class="tabbar-pill"
-        :class="{ 'is-flowing': pillOffset !== 0 }" :style="pillStyle" aria-hidden="true" />
-      <view
-        v-for="(tab, index) in currentTabs"
-        :key="tab.pagePath"
-        class="tabbar-item"
-        :class="{ active: currentIndex === index }"
-        @click="switchTab(tab, index)"
-      >
-        <view class="tabbar-icon">
-          <AppImage class="icon-img" :src="currentIndex === index ? tab.iconActive : tab.icon" mode="aspectFit" :eager="true" />
-          <view v-if="tabBadgeCount(tab) > 0" class="badge">
-            {{ tabBadgeCount(tab) > 99 ? '99+' : tabBadgeCount(tab) }}
+  <view class="custom-tabbar-shell" :style="{ paddingBottom: safeBottom + 'px' }">
+    <view class="custom-tabbar" :class="{ 'tabbar-switching': switching }">
+      <view class="tabbar-content">
+        <view
+          v-if="currentIndex >= 0"
+          class="tabbar-pill"
+          :class="{ 'is-flowing': pillOffset !== 0 }"
+          :style="pillStyle"
+          aria-hidden="true"
+        />
+        <view
+          v-for="(tab, index) in currentTabs"
+          :key="tab.pagePath"
+          class="tabbar-item"
+          :class="{ active: currentIndex === index }"
+          role="tab"
+          :aria-selected="currentIndex === index"
+          :aria-label="tab.text"
+          @click="switchTab(tab, index)"
+        >
+          <view class="tabbar-icon">
+            <AppImage class="icon-img" :src="currentIndex === index ? tab.iconActive : tab.icon" mode="aspectFit" :eager="true" />
+            <view v-if="tabBadgeCount(tab) > 0" class="badge">
+              {{ tabBadgeCount(tab) > 99 ? '99+' : tabBadgeCount(tab) }}
+            </view>
+            <view v-else-if="tabRedDot(tab)" class="red-dot" />
           </view>
-          <view v-else-if="tabRedDot(tab)" class="red-dot" />
+          <text class="tabbar-text">{{ tab.text }}</text>
         </view>
-        <text class="tabbar-text">{{ tab.text }}</text>
       </view>
     </view>
   </view>
@@ -69,9 +79,10 @@ const switching = ref(false)
 const pillStyle = computed(() => {
   const count = Math.max(1, currentTabs.value.length)
   const index = Math.max(0, currentIndex.value)
+  const cell = 100 / count
   return {
-    left: ((index * 100 + 10) / count) + '%',
-    width: (80 / count) + '%',
+    left: (index * cell + cell * 0.04) + '%',
+    width: (cell * 0.92) + '%',
     '--tab-pill-offset': pillOffset.value + '%'
   }
 })
@@ -84,9 +95,7 @@ const mineRedDot = computed(() => {
 
 function badgeCount(tab) {
   const role = appStore.role
-  if (tab.text === '消息') {
-    return remindStore.messageUnread
-  }
+  if (tab.text === '消息') return remindStore.messageUnread
   if (role === 'cs' && tab.text === '投诉') return remindStore.complaintUnread
   return 0
 }
@@ -134,16 +143,13 @@ function playTabMotion() {
   const play = () => {
     flowFrame = null
     switching.value = true
-    flowTimer = setTimeout(stopTabMotion, 430)
+    flowTimer = setTimeout(stopTabMotion, 260)
   }
   if (document.documentElement.dataset.deltaView === 'tab') {
-    // Snapshots move the pill. Only start the selected icon/label feedback live.
     flowFrame = requestAnimationFrame(play)
   } else {
     const from = Math.min(currentTabs.value.length - 1, motion.from)
-    // The pill covers 80% of a cell. Animate transform from the previous
-    // cell without changing its layout or waiting another frame to paint it.
-    pillOffset.value = (from - target) * 125
+    pillOffset.value = (from - target) * 108.7
     play()
   }
   // #endif
@@ -211,119 +217,163 @@ function switchTab(tab, index) {
     uni.redirectTo({ url: tab.pagePath, complete })
   }
 }
-
 </script>
 
 <style lang="scss" scoped>
-.custom-tabbar {
+.custom-tabbar-shell {
   position: fixed;
+  left: var(--app-content-left, 0px);
+  right: var(--app-content-left, 0px);
   bottom: 0;
-  left: 0;
-  right: 0;
-  height: 110rpx;
-  box-sizing: content-box;
-  background: var(--store-surface);
-  border-top: 1rpx solid var(--store-line);
-  box-shadow: none;
   z-index: 999;
+  padding: 0 28rpx calc(18rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  pointer-events: none;
+  box-sizing: border-box;
+}
+
+.custom-tabbar {
+  position: relative;
+  width: 100%;
+  height: 118rpx;
+  padding: 8rpx 10rpx;
+  border-radius: 999rpx;
+  background: var(--store-surface, #FFFFFF);
+  box-shadow: 0 12rpx 36rpx rgba(0, 0, 0, 0.08), 0 2rpx 8rpx rgba(0, 0, 0, 0.04);
+  pointer-events: auto;
+  box-sizing: border-box;
+}
+
+html[data-theme='dark'] .custom-tabbar {
+  background: var(--store-surface, #202022);
+  box-shadow: 0 16rpx 40rpx rgba(0, 0, 0, 0.44), 0 0 0 1rpx rgba(255, 255, 255, 0.06);
 }
 
 .tabbar-content {
   position: relative;
   display: flex;
   align-items: center;
-  height: 110rpx;
+  width: 100%;
+  height: 100%;
 }
 
 .tabbar-pill {
   position: absolute;
-  bottom: 10rpx;
-  height: 84rpx;
-  border-radius: 28rpx;
-  background: rgba(23, 25, 28, .075);
+  top: 0;
+  bottom: 0;
+  border-radius: 999rpx;
+  background: var(--store-primary, #171719);
   pointer-events: none;
   transform-origin: center;
   z-index: 0;
-  &.is-flowing { animation: tab-pill-flow 420ms var(--delta-motion-ease) both; }
+  &.is-flowing { animation: tab-pill-flow 220ms cubic-bezier(.22,.75,.2,1) both; }
 }
-@supports (background: color-mix(in srgb, white 10%, transparent)) {
-  .tabbar-pill { background: color-mix(in srgb, var(--store-text) 10%, transparent); }
+
+html[data-theme='dark'] .tabbar-pill {
+  background: var(--store-primary, #F7F7F8);
 }
-html[data-theme='dark'] .tabbar-pill { background: rgba(255,255,255,.12); }
-html[data-theme='neumorphism'] .tabbar-pill { background: var(--store-soft); box-shadow: inset 0 2rpx 5rpx rgba(255,255,255,.7), 0 2rpx 6rpx rgba(23,25,28,.08); }
+
+html[data-theme='neumorphism'] .tabbar-pill {
+  background: var(--store-soft);
+  box-shadow: inset 0 2rpx 5rpx rgba(255,255,255,.7), 0 2rpx 6rpx rgba(23,25,28,.08);
+}
 
 .tabbar-item {
   z-index: 1;
   flex: 1;
+  height: 100%;
+  min-height: 88rpx;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4rpx;
   position: relative;
+  border-radius: 999rpx;
+  transition: transform 90ms cubic-bezier(.22,.75,.2,1);
+
+  &:active {
+    transform: scale(0.96);
+    opacity: 1;
+  }
 
   .tabbar-icon {
     position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44rpx;
+    height: 44rpx;
 
     .icon-img {
-      width: 48rpx;
-      height: 48rpx;
+      width: 42rpx;
+      height: 42rpx;
       background-color: transparent !important;
+      opacity: 1 !important;
     }
 
     .badge {
       position: absolute;
-      top: -10rpx;
-      right: -20rpx;
-      min-width: 32rpx;
-      height: 32rpx;
-      line-height: 32rpx;
-      padding: 0 8rpx;
-      font-size: 20rpx;
+      top: -8rpx;
+      right: -18rpx;
+      min-width: 30rpx;
+      height: 30rpx;
+      line-height: 30rpx;
+      padding: 0 7rpx;
+      font-size: 18rpx;
+      font-weight: 700;
       color: #fff;
-      background: #d44955;
-      border-radius: 32rpx;
+      background: var(--store-danger, #AE3838);
+      border-radius: 999rpx;
       text-align: center;
     }
+
     .red-dot {
       position: absolute;
-      top: -4rpx;
+      top: -2rpx;
       right: -4rpx;
-      width: 16rpx;
-      height: 16rpx;
-      background: #d44955;
+      width: 14rpx;
+      height: 14rpx;
+      background: var(--store-danger, #AE3838);
       border-radius: 50%;
-      border: 2rpx solid #fff;
+      border: 2rpx solid var(--store-surface, #FFFFFF);
     }
   }
 
   .tabbar-text {
     font-size: 20rpx;
-    color: var(--store-muted);
-    margin-top: 4rpx;
-    transition: color 320ms cubic-bezier(.2,.7,.2,1);
+    line-height: 1.15;
+    color: var(--store-text, #171719);
+    font-weight: 500;
+    transition: color 180ms cubic-bezier(.22,.75,.2,1);
   }
 
   &.active {
-    .tabbar-icon {
-      color: var(--store-text);
-    }
     .tabbar-text {
-      color: var(--store-text);
-      font-weight: bold;
+      color: var(--store-onprimary, #FFFFFF);
+      font-weight: 650;
     }
   }
 }
 
-.tabbar-switching .tabbar-item.active {
-  .tabbar-icon { animation: tab-icon-settle 280ms var(--delta-motion-ease); }
-  .tabbar-text { animation: tab-text-activate 320ms cubic-bezier(.2,.7,.2,1); }
+html[data-theme='dark'] .tabbar-item .icon-img {
+  filter: brightness(0) invert(0.97);
+}
+html[data-theme='dark'] .tabbar-item.active .icon-img {
+  filter: brightness(0) !important;
+}
+html[data-theme='dark'] .tabbar-item.active .tabbar-text {
+  color: var(--store-onprimary, #18181A) !important;
 }
 
-@keyframes tab-text-activate {
-  from { color: var(--store-muted); }
-  to { color: var(--store-text); }
+.tabbar-switching .tabbar-item.active {
+  .tabbar-icon { animation: tab-icon-settle 200ms cubic-bezier(.22,.75,.2,1); }
 }
-@keyframes tab-icon-settle { from { transform: scale(.92); } to { transform: scale(1); } }
+
+@keyframes tab-icon-settle {
+  from { transform: scale(.92); }
+  to { transform: scale(1); }
+}
+
 @keyframes tab-pill-flow {
   from { transform: translateX(var(--tab-pill-offset)); }
   to { transform: translateX(0); }

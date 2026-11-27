@@ -13,7 +13,7 @@
         <text class="arrival">到账 ¥{{ money(Number(item.amount) + Number(item.bonus)) }}</text>
       </view>
     </view>
-    <EmptyState v-if="!loading && packages.length === 0" text="暂无可用充值套餐" image="/static/icons/暂无纪录.svg" />
+    <EmptyState v-if="!loading && packages.length === 0" text="暂无可用充值套餐" image="/static/icons/svc-empty.svg" />
     <view class="bottom-area">
       <text class="selected-info" v-if="selected">实付 ¥{{ money(selected.amount) }}，到账 ¥{{ money(Number(selected.amount) + Number(selected.bonus)) }}</text>
       <view class="pay-button" :class="{ disabled: !selected || paying }" @click="pay">{{ paying ? '支付中...' : payButtonText }}</view>
@@ -106,22 +106,67 @@ async function pay() {
 </script>
 
 <style lang="scss" scoped>
-.recharge-page { min-height: var(--app-page-height, 100vh); padding: 24rpx 24rpx 220rpx; background: var(--store-soft); box-sizing: border-box; }
-.hero { padding: 34rpx 30rpx; border-radius: 24rpx; color: #fff; background: var(--store-primary); box-shadow: 0 12rpx 28rpx rgba(23, 25, 28, .18); }
-.hero-title { display: block; font-size: 40rpx; font-weight: 800; }
-.hero-desc { display: block; margin-top: 12rpx; font-size: 24rpx; opacity: .86; }
-.section-title { padding: 30rpx 4rpx 18rpx; color: var(--store-regular); font-size: 30rpx; font-weight: 800; }
-.package-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18rpx; }
-.package-card { padding: 28rpx 22rpx; min-height: 210rpx; border: 2rpx solid transparent; border-radius: 22rpx; background: var(--store-surface); box-shadow: 0 8rpx 24rpx rgba(23, 25, 28, .06); box-sizing: border-box; }
-.package-card.selected { border-color: var(--store-text); background: #f8f8f9; }
+.recharge-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 220rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.hero {
+  padding: 36rpx;
+  border-radius: 36rpx;
+  color: #FFFFFF;
+  background: var(--store-hero-bg, #18181A);
+  box-shadow: var(--store-shadow);
+}
+.hero-title { display: block; font-size: 38rpx; font-weight: 700; color: #FFFFFF; letter-spacing: -0.02em; }
+.hero-desc { display: block; margin-top: 10rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.7); }
+.section-title { padding: 34rpx 6rpx 18rpx; color: var(--store-text); font-size: 31rpx; font-weight: 600; }
+.package-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20rpx; }
+.package-card {
+  padding: 28rpx 26rpx;
+  min-height: 204rpx;
+  border-radius: 32rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+  box-sizing: border-box;
+  transition: transform 90ms ease, box-shadow 180ms ease;
+}
+.package-card.selected {
+  box-shadow: inset 0 0 0 3rpx var(--store-primary), var(--store-shadow);
+}
 .package-name, .bonus, .arrival { display: block; }
-.package-name { color: var(--store-regular); font-size: 24rpx; font-weight: 700; }
-.pay-amount { margin: 18rpx 0 8rpx; color: var(--store-text); font-size: 48rpx; font-weight: 800; }
+.package-name { color: var(--store-regular); font-size: 24rpx; font-weight: 500; }
+.pay-amount {
+  margin: 16rpx 0 8rpx;
+  color: var(--store-text);
+  font-size: 46rpx;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
 .unit { margin-right: 4rpx; font-size: 26rpx; }
-.bonus { color: var(--store-text); font-size: 24rpx; font-weight: 700; }
-.arrival { margin-top: 8rpx; color: var(--store-regular); font-size: 22rpx; }
-.bottom-area { position: fixed; left: 0; right: 0; bottom: 0; padding: 18rpx 24rpx calc(18rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); background: rgba(255,255,255,.96); box-shadow: 0 -8rpx 24rpx rgba(23, 25, 28, .06); }
-.selected-info { display: block; margin-bottom: 12rpx; color: var(--store-regular); text-align: center; font-size: 23rpx; }
-.pay-button { height: 88rpx; line-height: 88rpx; border-radius: 999rpx; color: #fff; background: var(--store-primary); text-align: center; font-size: 30rpx; font-weight: 800; }
-.pay-button.disabled { color: var(--store-regular); background: var(--store-soft); }
+.bonus { color: var(--store-text); font-size: 24rpx; font-weight: 600; }
+.arrival { margin-top: 6rpx; color: var(--store-muted); font-size: 22rpx; }
+.bottom-area {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 20rpx var(--store-gutter, 36rpx) calc(20rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  background: var(--store-surface);
+  box-shadow: 0 -8rpx 24rpx rgba(18, 18, 22, 0.05);
+}
+.selected-info { display: block; margin-bottom: 14rpx; color: var(--store-regular); text-align: center; font-size: 24rpx; }
+.pay-button {
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: 30rpx;
+  color: var(--store-onprimary);
+  background: var(--store-primary);
+  text-align: center;
+  font-size: 30rpx;
+  font-weight: 600;
+}
+.pay-button.disabled { color: var(--store-muted); background: var(--store-soft); }
 </style>

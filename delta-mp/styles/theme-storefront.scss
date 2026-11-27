@@ -1,7 +1,7 @@
 /* H5-only refinements. Page components own dimensions; themes own surfaces and states. */
 html:root[data-theme='dark'] {
-  --field-focus: #adbcff;
-  --field-error: #ff9aa2;
+  --field-focus: #F7F7F8;
+  --field-error: #FF9C99;
 }
 html:root[data-theme='neumorphism'] {
   --field-focus: var(--neo-accent-deep);

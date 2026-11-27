@@ -48,10 +48,28 @@ onPullDownRefresh(async () => {
 })
 </script>
 <style lang="scss" scoped>
-.player-order-list { width: 100%; overflow: hidden; box-sizing: border-box; background: var(--store-surface); position: relative; }
-.tabs { background: var(--store-soft); border-bottom:1rpx solid #f7f7f7; white-space:nowrap; }
-.tabs-inner { display:inline-flex; padding:0 12rpx; }
-.tab { padding:24rpx 24rpx; font-size:26rpx; color: var(--store-regular); flex-shrink:0; &.active { color: var(--store-text); border-bottom:4rpx solid var(--store-line); } }
-.list { height: calc(var(--app-page-height, 100vh) - 190rpx - var(--app-safe-bottom, env(safe-area-inset-bottom))); padding: 20rpx 24rpx; box-sizing: border-box; overflow-x: hidden; }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-regular); }
+.player-order-list { width: 100%; overflow: hidden; box-sizing: border-box; background: var(--store-bg, #F5F5F6); position: relative; }
+.tabs { background: var(--store-bg, #F5F5F6); white-space: nowrap; padding: 16rpx 0 8rpx; }
+.tabs-inner { display: inline-flex; gap: 12rpx; padding: 0 var(--store-gutter, 36rpx); }
+.tab {
+  padding: 12rpx 26rpx;
+  font-size: 26rpx;
+  font-weight: 500;
+  color: var(--store-regular);
+  background: var(--store-surface);
+  border-radius: 999rpx;
+  flex-shrink: 0;
+  &.active {
+    background: var(--store-primary);
+    color: var(--store-onprimary);
+    font-weight: 600;
+  }
+}
+.list {
+  height: calc(var(--app-page-height, 100vh) - 190rpx - var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  padding: 16rpx var(--store-gutter, 36rpx) 40rpx;
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+.loading-tip { text-align: center; padding: 32rpx; font-size: 23rpx; color: var(--store-muted); }
 </style>

@@ -41,10 +41,14 @@
     <!-- 操作入口 -->
     <view class="action-list">
       <view class="action-row" @click="goDetail">
-        <text>📋 收益明细</text><text class="arrow">></text>
+        <image class="row-icon v3-icon" src="/static/icons/svc-doc.svg" mode="aspectFit" />
+        <text class="row-label">收益明细</text>
+        <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
       </view>
       <view class="action-row" @click="goWithdraw">
-        <text>💳 去提现</text><text class="arrow">></text>
+        <image class="row-icon v3-icon" src="/static/icons/svc-bank.svg" mode="aspectFit" />
+        <text class="row-label">去提现</text>
+        <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
       </view>
     </view>
   </view>
@@ -86,23 +90,60 @@ function goDetail() { uni.navigateTo({ url: '/pages-player/earnings/detail' }) }
 function goWithdraw() { uni.navigateTo({ url: '/pages-player/withdraw/index' }) }
 </script>
 <style lang="scss" scoped>
-.earnings-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); padding: 1rpx 0 calc(32rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); box-sizing: border-box; }
-.refresh-tip { color: var(--store-regular); font-size: 24rpx; text-align: center; padding: 16rpx; }
-.reward-total { display:block;font-size:24rpx;opacity:.85;margin:-12rpx 0 28rpx; }
-.summary-card { background: var(--store-primary); color: #ffffff; font-weight:bold; margin: 24rpx; border-radius: 16rpx; padding: 40rpx 32rpx;
-  .card-label { font-size: 26rpx; opacity: 0.85; display: block; }
-  .total-amount { font-size: 56rpx; font-weight: bold; display: block; margin: 16rpx 0 32rpx; }
-  .wallet-split { display:flex; justify-content:space-between; gap:16rpx; font-size:23rpx; opacity:.88; margin:-18rpx 0 30rpx; }
-  .row { display: flex; align-items: center; }
-  .col { flex: 1; text-align: center; .num { font-size: 30rpx; font-weight: bold; display: block; } .desc { font-size: 22rpx; opacity: 0.8; display: block; margin-top: 4rpx; } }
-  .divider { width: 1rpx; height: 48rpx; background: rgba(255,255,255,0.3); }
+.earnings-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  box-sizing: border-box;
 }
-.stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20rpx; padding: 0 24rpx 24rpx;
-  .stat-item { background: var(--store-surface); border: 1rpx solid var(--store-line); padding: 24rpx; border-radius: 20rpx; text-align: center;
-    .stat-num { font-size: 32rpx; font-weight: bold; color: var(--store-text); display: block; }
-    .stat-label { font-size: 24rpx; color: var(--store-regular); display: block; margin-top: 8rpx; }
+.refresh-tip { color: var(--store-muted); font-size: 23rpx; text-align: center; padding: 12rpx 0 18rpx; }
+.reward-total { display: block; font-size: 23rpx; color: rgba(255, 255, 255, 0.72); margin: -12rpx 0 24rpx; }
+.summary-card {
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  border-radius: 36rpx;
+  padding: 36rpx;
+  box-shadow: var(--store-shadow);
+  .card-label { font-size: 24rpx; color: rgba(255, 255, 255, 0.68); display: block; }
+  .total-amount { font-size: 54rpx; font-weight: 700; display: block; margin: 14rpx 0 28rpx; font-variant-numeric: tabular-nums; color: #FFFFFF; }
+  .wallet-split { display: flex; justify-content: space-between; gap: 16rpx; font-size: 24rpx; color: rgba(255, 255, 255, 0.84); margin: -14rpx 0 26rpx; font-variant-numeric: tabular-nums; }
+  .row { display: flex; align-items: center; padding-top: 12rpx; }
+  .col {
+    flex: 1;
+    text-align: center;
+    .num { font-size: 30rpx; font-weight: 700; display: block; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+    .desc { font-size: 22rpx; color: rgba(255, 255, 255, 0.65); display: block; margin-top: 6rpx; }
+  }
+  .divider { width: 0; }
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20rpx;
+  margin: 28rpx 0;
+  .stat-item {
+    background: var(--store-surface);
+    padding: 28rpx 24rpx;
+    border-radius: 32rpx;
+    text-align: center;
+    box-shadow: var(--store-shadow);
+    .stat-num { font-size: 34rpx; font-weight: 700; color: var(--store-text); display: block; font-variant-numeric: tabular-nums; }
+    .stat-label { font-size: 23rpx; color: var(--store-muted); display: block; margin-top: 8rpx; }
   }
 }
-.action-list { margin: 0 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; overflow: hidden; }
-.action-row { display: flex; justify-content: space-between; align-items: center; padding: 28rpx 24rpx; border-bottom: 1rpx solid #f7f7f7; font-size: 28rpx; .arrow { color: var(--store-muted); } }
+.action-list {
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 10rpx 32rpx;
+  box-shadow: var(--store-shadow);
+}
+.action-row {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  min-height: 98rpx;
+}
+.row-icon { width: 38rpx; height: 38rpx; flex-shrink: 0; }
+.row-label { flex: 1; font-size: 29rpx; font-weight: 500; color: var(--store-text); }
+.arrow-icon { width: 28rpx; height: 28rpx; opacity: 0.45; flex-shrink: 0; }
 </style>

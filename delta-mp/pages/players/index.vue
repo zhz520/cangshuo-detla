@@ -1,58 +1,67 @@
 <template>
   <view class="directory-page tab-page">
-    <ScreenHeader title="打手">
-      <view class="screen-icon-btn" role="button" aria-label="搜索打手" @click="toggleSearch">
-        <image src="/static/icons/header-search.svg" mode="aspectFit" />
-      </view>
-    </ScreenHeader>
+    <ScreenHeader title="打手" />
     <view v-if="siteStore.themeId === 'neumorphism'" class="neo-directory-head">
       <text class="neo-hero-kicker">TEAM / COMMUNITY</text>
       <text class="neo-hero-title">{{ siteStore.siteName }}</text>
       <text class="neo-hero-sub">找一位默契的队友，开始这一单</text>
     </view>
-    <view v-if="searchOpen" class="search-bar">
-      <input v-model="keyword" maxlength="50" placeholder="搜索打手昵称" confirm-type="search" @confirm="refresh" />
-      <text @click="refresh">搜索</text>
-    </view>
-    <scroll-view scroll-x class="category-tabs" :show-scrollbar="false">
-      <view class="tabs-inner">
-        <text class="level-item" :class="{active:selectedLevel===null}" @click="selectLevel(null)">全部打手</text>
-        <text v-for="level in levels" :key="level.id" class="level-item" :class="{active:selectedLevel===level.id}" @click="selectLevel(level.id)">{{ level.name }}</text>
+
+    <view class="directory-controls">
+      <view class="search-bar">
+        <image class="search-icon" src="/static/icons/header-search.svg" mode="aspectFit" />
+        <input
+          v-model="keyword"
+          class="search-input"
+          maxlength="50"
+          placeholder="搜索打手昵称"
+          placeholder-class="search-placeholder"
+          confirm-type="search"
+          @confirm="refresh"
+        />
+        <view v-if="keyword" class="search-clear" role="button" aria-label="清空搜索" @click="clearKeyword">
+          <image class="v3-icon" src="/static/icons/svc-close.svg" mode="aspectFit" />
+        </view>
       </view>
-    </scroll-view>
-    <view class="directory-filters">
-      <picker :range="sortOptions" :value="sortIndex" @change="onSortChange">
-        <view class="filter-pill"><text>{{ sortOptions[sortIndex] }}</text><text class="filter-chevron">⌄</text></view>
-      </picker>
-      <picker :range="levelOptions" range-key="name" :value="levelIndex" @change="onLevelChange">
-        <view class="filter-pill"><text>{{ levelOptions[levelIndex]?.name || '全部段位' }}</text><text class="filter-chevron">⌄</text></view>
-      </picker>
-      <picker :range="onlineOptions" :value="onlineIndex" @change="onOnlineChange">
-        <view class="filter-pill"><text>{{ onlineOptions[onlineIndex] }}</text><text class="filter-chevron">⌄</text></view>
-      </picker>
-      <text class="filter-total">{{ total }} 位</text>
+
+      <scroll-view scroll-x class="category-tabs" :show-scrollbar="false">
+        <view class="segmented-track">
+          <view class="level-item" :class="{ active: selectedLevel === null }" @click="selectLevel(null)">全部打手</view>
+          <view v-for="level in levels" :key="level.id" class="level-item" :class="{ active: selectedLevel === level.id }" @click="selectLevel(level.id)">{{ level.name }}</view>
+        </view>
+      </scroll-view>
+
+      <view class="directory-filters">
+        <picker :range="sortOptions" :value="sortIndex" @change="onSortChange">
+          <view class="sort-trigger">
+            <image class="sort-icon" src="/static/icons/svc-sort.svg" mode="aspectFit" />
+            <text>{{ sortOptions[sortIndex] }}</text>
+          </view>
+        </picker>
+        <view class="online-toggle">
+          <text class="online-label">仅在线</text>
+          <switch :checked="onlineOnly" color="#171719" style="transform: scale(0.76);" @change="onOnlineSwitch" />
+        </view>
+      </view>
     </view>
+
     <scroll-view data-delta-content="tab" scroll-y class="directory-scroll" @scrolltolower="loadMore">
       <view class="directory-content">
-      <LoadFeedback v-if="(initializing || loading) && !players.length" />
-      <view v-else-if="loadError && !players.length" class="hint" @click="retry">加载失败，点击重试</view>
-      <template v-else>
-        <view class="result-heading">
-          <text>{{ selectedName }}</text>
-          <text>{{ total }} 位打手</text>
-        </view>
-        <view v-if="layout==='grid'" class="player-grid">
-          <PlayerShowcaseCard v-for="player in visiblePlayers" :key="player.id" :player="player" />
-        </view>
-        <view v-if="layout!=='grid'" class="player-list" :class="{ compact: layout==='compact' }">
-          <PlayerListCard v-for="player in visiblePlayers" :key="player.id" :player="player" :compact="layout==='compact'" />
-        </view>
-        <EmptyState v-if="!loading && !loadError && !visiblePlayers.length" text="暂无符合条件的打手" />
-        <view v-if="loadError && players.length" class="hint" @click="retry">加载失败，点击重试</view>
-        <LoadFeedback v-else-if="loading && players.length && pageNum > 1" phase="more" />
-        <view v-else-if="finished && players.length" class="hint">没有更多了</view>
-      </template>
-      <view class="bottom-space" />
+        <LoadFeedback v-if="(initializing || loading) && !players.length" />
+        <view v-else-if="loadError && !players.length" class="hint" @click="retry">加载失败，点击重试</view>
+        <template v-else>
+          <view v-if="layout === 'grid'" class="player-grid">
+            <PlayerShowcaseCard v-for="player in visiblePlayers" :key="player.id" :player="player" />
+          </view>
+          <view v-if="layout !== 'grid'" class="player-list" :class="{ compact: layout === 'compact' }">
+            <PlayerListCard v-for="player in visiblePlayers" :key="player.id" :player="player" :compact="layout === 'compact'" />
+          </view>
+          <EmptyState v-if="!loading && !loadError && !visiblePlayers.length" :text="onlineOnly ? '暂无在线打手' : '暂无符合条件的打手'" />
+          <view v-if="loadError && players.length" class="hint" @click="retry">加载失败，点击重试</view>
+          <LoadFeedback v-else-if="loading && players.length && pageNum > 1" phase="more" />
+          <view v-else-if="finished && visiblePlayers.length" class="hint">没有更多了</view>
+        </template>
+        <view class="bottom-space" />
       </view>
     </scroll-view>
     <CustomTabBar :current="2" />
@@ -70,8 +79,8 @@ import PlayerListCard from '@/components/PlayerListCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import { getPlayerCategories, getPublicPlayerLayout, getPublicPlayers } from '@/api/player'
 import { useSiteStore } from '@/store/site'
-const siteStore = useSiteStore()
 
+const siteStore = useSiteStore()
 const levels = ref([])
 const players = ref([])
 const keyword = ref('')
@@ -83,27 +92,17 @@ const loadError = ref(false)
 const finished = ref(false)
 const total = ref(0)
 const layout = ref('grid')
-const searchOpen = ref(false)
 const sortOptions = ['综合排序', '评分优先', '接单最多']
 const sortMode = ref('default')
-const onlineOptions = ['全部状态', '只看在线']
 const onlineOnly = ref(false)
 const sortIndex = computed(() => Math.max(0, ['default', 'rating', 'orders'].indexOf(sortMode.value)))
-const onlineIndex = computed(() => (onlineOnly.value ? 1 : 0))
-const levelOptions = computed(() => [{ id: null, name: '全部段位' }, ...levels.value])
-const levelIndex = computed(() => {
-  const index = levelOptions.value.findIndex(level => level.id === selectedLevel.value)
-  return index < 0 ? 0 : index
-})
 const visiblePlayers = computed(() => {
   const list = onlineOnly.value ? players.value.filter(player => player.isOnline === 1) : players.value.slice()
-  if (sortMode.value === 'rating') {
-    list.sort((left, right) => Number(right.avgRating || 0) - Number(left.avgRating || 0))
-  } else if (sortMode.value === 'orders') {
-    list.sort((left, right) => Number(right.orderCount || 0) - Number(left.orderCount || 0))
-  }
+  if (sortMode.value === 'rating') list.sort((left, right) => Number(right.avgRating || 0) - Number(left.avgRating || 0))
+  else if (sortMode.value === 'orders') list.sort((left, right) => Number(right.orderCount || 0) - Number(left.orderCount || 0))
   return list
 })
+
 let generation = 0
 const pageNum = ref(1)
 let visible = false
@@ -114,11 +113,6 @@ let levelsLoaded = false
 let layoutLoaded = false
 let lastLoadedAt = 0
 const PLAYERS_TTL = 30000
-
-const selectedName = computed(() => {
-  if (submittedKeyword.value) return '搜索结果'
-  return levels.value.find(level => level.id === selectedLevel.value)?.name || '全部打手'
-})
 
 onShow(async () => {
   const show = ++pageShowGeneration
@@ -135,9 +129,7 @@ onShow(async () => {
   }
   initializing.value = false
   loadMetadata()
-  if (!loading.value && !loadError.value &&
-      (!lastLoadedAt || Date.now() - lastLoadedAt > PLAYERS_TTL)) {
-    // Keep a paginated view intact on tab return instead of snapping back to page one.
+  if (!loading.value && !loadError.value && (!lastLoadedAt || Date.now() - lastLoadedAt > PLAYERS_TTL)) {
     if (pageNum.value <= 2) startRefresh(true)
   }
 })
@@ -164,34 +156,15 @@ function loadMetadata() {
   ]).finally(() => { metaRequest = null })
 }
 
-function selectLevel(id) {
-  selectedLevel.value = id
-  refresh()
-}
-
-function toggleSearch() {
-  searchOpen.value = !searchOpen.value
-}
-
-function onSortChange(event) {
-  sortMode.value = ['default', 'rating', 'orders'][Number(event.detail.value)] || 'default'
-}
-
-function onLevelChange(event) {
-  const level = levelOptions.value[Number(event.detail.value)]
-  selectedLevel.value = level?.id ?? null
-  refresh()
-}
-
-function onOnlineChange(event) {
-  onlineOnly.value = Number(event.detail.value) === 1
-}
+function selectLevel(id) { selectedLevel.value = id; refresh() }
+function clearKeyword() { keyword.value = ''; refresh() }
+function onSortChange(event) { sortMode.value = ['default', 'rating', 'orders'][Number(event.detail.value)] || 'default' }
+function onOnlineSwitch(event) { onlineOnly.value = Boolean(event?.detail?.value) }
 
 function refresh() {
   submittedKeyword.value = keyword.value.trim()
   return startRefresh(false)
 }
-
 function startRefresh(preserve) {
   generation++
   pageNum.value = 1
@@ -232,10 +205,7 @@ async function loadPlayers() {
   }
 }
 
-function loadMore() {
-  if (pageNum.value > 1 && !loadError.value) loadPlayers()
-}
-
+function loadMore() { if (pageNum.value > 1 && !loadError.value) loadPlayers() }
 function retry() { return loadPlayers() }
 </script>
 
@@ -246,129 +216,118 @@ function retry() { return loadPlayers() }
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--store-soft);
+  background: var(--store-bg);
 }
-
+.directory-controls {
+  flex-shrink: 0;
+  padding: 4rpx var(--store-gutter, 36rpx) 8rpx;
+}
 .search-bar {
   display: flex;
   align-items: center;
   gap: 14rpx;
-  padding: 0 24rpx 12rpx;
-  flex-shrink: 0;
-  input {
-    flex: 1;
-    min-width: 0;
-    height: 70rpx;
-    padding: 0 24rpx;
-    border-radius: 999rpx;
-    background: var(--store-surface);
-    color: var(--store-text);
-    font-size: 24rpx;
-  }
-  text {
-    flex-shrink: 0;
-    color: var(--store-text);
-    font-size: 23rpx;
-    font-weight: 750;
-  }
+  height: 84rpx;
+  padding: 0 24rpx;
+  border-radius: 28rpx;
+  background: var(--store-surface);
+  box-sizing: border-box;
+}
+.search-icon { width: 34rpx; height: 34rpx; flex-shrink: 0; }
+.search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--store-text);
+  font-size: 26rpx;
+}
+.search-clear {
+  width: 44rpx;
+  height: 44rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  image { width: 28rpx; height: 28rpx; }
 }
 
-.category-tabs {
-  width: 100%;
-  flex-shrink: 0;
-  background: transparent;
-}
-.tabs-inner {
+.category-tabs { width: 100%; margin-top: 18rpx; white-space: nowrap; }
+.segmented-track {
   display: flex;
-  gap: 10rpx;
-  width: max-content;
-  min-width: 100%;
-  padding: 2rpx 24rpx 12rpx;
+  width: 100%;
+  min-width: max-content;
+  padding: 6rpx;
+  border-radius: 24rpx;
+  background: var(--store-soft);
   box-sizing: border-box;
-  white-space: nowrap;
+  gap: 6rpx;
 }
 .level-item {
+  flex: 1;
+  min-width: 136rpx;
+  height: 60rpx;
+  padding: 0 22rpx;
   display: inline-flex;
   align-items: center;
-  flex-shrink: 0;
-  padding: 12rpx 22rpx;
-  border: 1rpx solid transparent;
-  border-radius: 999rpx;
+  justify-content: center;
+  border-radius: 18rpx;
   color: var(--store-regular);
-  font-size: 22rpx;
+  font-size: 24rpx;
+  font-weight: 500;
   white-space: nowrap;
   &.active {
-    border-color: var(--store-text);
-    background: var(--store-primary);
-    color: #ffffff;
-    font-weight: 750;
+    background: var(--store-surface);
+    color: var(--store-text);
+    font-weight: 650;
   }
 }
 
 .directory-filters {
   display: flex;
   align-items: center;
-  gap: 9rpx;
-  padding: 0 24rpx 14rpx;
-  flex-shrink: 0;
+  justify-content: space-between;
+  padding: 16rpx 2rpx 6rpx;
 }
-.filter-pill {
+.sort-trigger {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 7rpx;
-  height: 56rpx;
-  padding: 0 15rpx;
-  border-radius: 999rpx;
-  background: var(--store-surface);
-  color: var(--store-regular);
-  font-size: 19rpx;
-  white-space: nowrap;
+  gap: 10rpx;
+  color: var(--store-text);
+  font-size: 25rpx;
+  font-weight: 600;
 }
-.filter-chevron { color: var(--store-muted); font-size: 16rpx; }
-.filter-total {
-  margin-left: auto;
-  color: var(--store-muted);
-  font-size: 18rpx;
-  white-space: nowrap;
+.sort-icon { width: 32rpx; height: 32rpx; }
+.online-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8rpx;
 }
+.online-label { color: var(--store-regular); font-size: 24rpx; }
 
 .directory-scroll {
   flex: 1;
   height: 0;
   min-height: 0;
-  padding: 0 24rpx;
+  padding: 4rpx var(--store-gutter, 36rpx) 0;
   box-sizing: border-box;
 }
 .directory-content { padding-bottom: 4rpx; }
-.result-heading { display: none; }
 .player-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14rpx;
+  gap: 18rpx;
 }
 .player-list {
-  display: grid;
-  gap: 14rpx;
-  overflow: visible;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  display: flex;
+  flex-direction: column;
+  gap: 18rpx;
 }
-.player-list :deep(.player-list-card) {
-  border: 0 !important;
-  border-radius: 24rpx !important;
-  border-bottom: 0 !important;
-  box-shadow: none !important;
-}
-.player-list :deep(.player-list-card:last-child) { border-bottom: 0 !important; }
-.player-list.compact { gap: 10rpx; }
+.player-list.compact { gap: 12rpx; }
 .hint {
   display: block;
-  padding: 38rpx 0;
+  padding: 36rpx 0;
   color: var(--store-muted);
-  font-size: 23rpx;
+  font-size: 24rpx;
   text-align: center;
 }
-.bottom-space { height: calc(132rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
+.bottom-space { height: calc(168rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
 </style>

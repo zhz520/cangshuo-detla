@@ -1,14 +1,28 @@
-/* Shared finish for all three mobile roles. Page geometry stays in each page. */
+/* V3 iOS Monochrome foundation shared across all mobile roles. */
 page {
-  --ui-ink: #17191c;
-  --ui-muted: #73777e;
-  --ui-surface: #ffffff;
-  --ui-canvas: #f7f8f9;
-  --ui-line: #e6e7e9;
-  --ui-danger: #c94f59;
-  background: var(--ui-canvas);
-  color: var(--ui-ink);
-  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --bg: #F5F5F6;
+  --surface: #FFFFFF;
+  --text: #171719;
+  --muted: #6D6E73;
+  --sub: #929398;
+  --line: #E9E9EB;
+  --soft: #F0F0F2;
+  --primary: #171719;
+  --onprimary: #FFFFFF;
+  --accent: #171719;
+  --state: #171719;
+  --danger: #AE3838;
+
+  --ui-ink: var(--text);
+  --ui-muted: var(--muted);
+  --ui-surface: var(--surface);
+  --ui-canvas: var(--bg);
+  --ui-line: var(--line);
+  --ui-danger: var(--danger);
+
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -17,15 +31,11 @@ button, input, textarea {
 }
 
 button[disabled] {
-  opacity: 0.45;
-}
-
-.custom-tabbar {
-  box-shadow: 0 -1rpx 0 rgba(23, 25, 28, 0.03);
+  opacity: 0.42;
 }
 
 .quick-icon, .menu-icon {
-  filter: grayscale(1) brightness(0.25);
+  filter: none;
 }
 
 .empty-image {
@@ -34,19 +44,43 @@ button[disabled] {
 
 /* Keep supplied product photos, avatars and operating content in full colour. */
 .gold-dust-wrap, .gold-dust-canvas {
-  opacity: 0.035;
-  filter: grayscale(1);
+  display: none;
 }
 
 /* #ifdef H5 */
 uni-page-head .uni-page-head {
-  background: #ffffff !important;
-  color: #17191c;
-  border-bottom: 1px solid #f0f1f2;
+  background: var(--store-bg, #F5F5F6) !important;
+  color: var(--store-text, #171719) !important;
+  border-bottom: 0 !important;
 }
 
 :focus-visible {
-  outline: 2px solid #73777e;
-  outline-offset: 3px;
+  outline: 2px solid var(--store-text, #171719);
+  outline-offset: 2px;
+}
+
+/* Monochrome iOS switch styling in H5 */
+uni-switch .uni-switch-input {
+  background-color: #E2E2E6 !important;
+  border-color: transparent !important;
+  transition: background-color 180ms cubic-bezier(.22,.75,.2,1);
+}
+uni-switch .uni-switch-input.uni-switch-input-checked {
+  background-color: var(--store-primary, #171719) !important;
+  border-color: var(--store-primary, #171719) !important;
+}
+uni-switch .uni-switch-input::after {
+  background-color: #FFFFFF !important;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.16) !important;
+}
+html[data-theme='dark'] uni-switch .uni-switch-input {
+  background-color: #3A3A3E !important;
+}
+html[data-theme='dark'] uni-switch .uni-switch-input.uni-switch-input-checked {
+  background-color: #F7F7F8 !important;
+  border-color: #F7F7F8 !important;
+}
+html[data-theme='dark'] uni-switch .uni-switch-input.uni-switch-input-checked::after {
+  background-color: #18181A !important;
 }
 /* #endif */

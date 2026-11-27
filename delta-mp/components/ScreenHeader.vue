@@ -39,11 +39,15 @@ function goBack() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18rpx;
-  min-height: calc(92rpx + env(safe-area-inset-top));
-  padding: calc(10rpx + env(safe-area-inset-top)) 28rpx 8rpx;
+  gap: 16rpx;
+  min-height: calc(96rpx + env(safe-area-inset-top));
+  padding: calc(14rpx + env(safe-area-inset-top)) var(--store-gutter, 36rpx) 12rpx;
   box-sizing: border-box;
   background: transparent;
+}
+.screen-header.centered {
+  min-height: calc(92rpx + env(safe-area-inset-top));
+  padding: calc(10rpx + env(safe-area-inset-top)) 20rpx 10rpx;
 }
 .screen-header.with-border {
   border-bottom: 1rpx solid var(--store-line);
@@ -53,7 +57,7 @@ function goBack() {
   display: flex;
   align-items: center;
   min-width: 0;
-  gap: 12rpx;
+  gap: 8rpx;
 }
 .screen-heading {
   display: flex;
@@ -63,29 +67,34 @@ function goBack() {
 .screen-title {
   display: block;
   color: var(--store-text);
-  font-size: 40rpx;
-  font-weight: 850;
-  line-height: 1.15;
-  letter-spacing: -0.03em;
+  font-size: 46rpx;
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
 }
 .screen-header.centered .screen-heading {
   position: absolute;
   left: 50%;
-  top: 50%;
+  top: calc(50% + env(safe-area-inset-top) / 2);
   transform: translate(-50%, -50%);
   align-items: center;
   text-align: center;
-  max-width: 60%;
+  max-width: 62%;
+}
+.screen-header.centered .screen-title {
+  font-size: 32rpx;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 .screen-header.centered .screen-header__left {
-  min-width: 44rpx;
+  min-width: max(44px, 76rpx);
 }
 .screen-header.centered .screen-actions {
   margin-left: auto;
 }
 .screen-subtitle {
   display: block;
-  margin-top: 5rpx;
+  margin-top: 4rpx;
   color: var(--store-muted);
   font-size: 22rpx;
   line-height: 1.3;
@@ -94,24 +103,27 @@ function goBack() {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 6rpx;
+  gap: 4rpx;
   flex-shrink: 0;
 }
 .screen-back {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: max(44px, 64rpx);
-  height: max(44px, 64rpx);
+  width: max(44px, 76rpx);
+  height: max(44px, 76rpx);
+  border-radius: 50%;
   color: var(--store-text);
   background: transparent;
+  transition: transform 90ms cubic-bezier(.22,.75,.2,1), background-color 120ms ease;
+  &:active {
+    background: var(--store-soft);
+    transform: scale(0.95);
+  }
 }
 .screen-back .back-icon {
   display: block;
-  width: 32rpx;
-  height: 32rpx;
-}
-.screen-header.centered .screen-title {
-  font-size: 40rpx;
+  width: 40rpx;
+  height: 40rpx;
 }
 </style>

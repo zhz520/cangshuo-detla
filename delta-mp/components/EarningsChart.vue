@@ -30,7 +30,7 @@ const props = defineProps({
    */
   data: { type: Array, default: () => [] },
   /** 柱状图颜色 */
-  barColor: { type: String, default: '#111111' },
+  barColor: { type: String, default: 'var(--store-primary)' },
   /** 最大柱高(rpx) */
   maxBarHeight: { type: Number, default: 200 }
 })
@@ -56,10 +56,10 @@ function formatAmount(val) {
 
 <style lang="scss" scoped>
 .earnings-chart {
-  background: var(--store-soft);
-  border: 1rpx solid var(--store-line);
-  border-radius: 12rpx;
-  padding: 24rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 28rpx 24rpx;
+  box-shadow: var(--store-shadow);
 }
 
 .chart-header {

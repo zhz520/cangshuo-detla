@@ -104,77 +104,55 @@ function goDetail(c) {
 
 <style lang="scss" scoped>
 .complaint-list-page {
-  background: var(--store-soft);
+  background: var(--store-bg, #F5F5F6);
   min-height: var(--app-page-height, 100vh);
 }
 .scroll {
   height: var(--app-page-height, 100vh);
-  padding: 20rpx 24rpx 40rpx;
+  padding: 20rpx var(--store-gutter, 36rpx) 48rpx;
   box-sizing: border-box;
 }
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 16rpx;
-  margin-bottom: 20rpx;
+  gap: 14rpx;
+  margin-bottom: 24rpx;
 }
 .status-chip {
-  padding: 8rpx 20rpx;
+  padding: 12rpx 24rpx;
   border-radius: 999rpx;
-  font-size: 24rpx;
+  font-size: 25rpx;
   color: var(--store-regular);
-  border: 1rpx solid var(--store-line);
+  background: var(--store-surface);
 }
 .status-chip.active {
   background: var(--store-primary);
-  color: #ffffff;
-  border-color: transparent;
+  color: var(--store-onprimary);
+  font-weight: 600;
 }
 .card {
-  padding: 20rpx 24rpx;
+  padding: 28rpx 32rpx;
   margin-bottom: 20rpx;
   background: var(--store-surface);
-  border-radius: 16rpx;
-  border: 1rpx solid var(--store-line);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
 }
 .card-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8rpx;
+  margin-bottom: 12rpx;
 }
-.type {
-  font-size: 26rpx;
-  color: var(--store-text);
-}
-.card-body .content {
-  font-size: 26rpx;
-  color: var(--store-regular);
-}
+.type { font-size: 29rpx; font-weight: 600; color: var(--store-text); }
+.card-body .content { font-size: 26rpx; color: var(--store-regular); line-height: 1.55; }
 .card-bottom {
-  margin-top: 12rpx;
+  margin-top: 16rpx;
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
-.time {
-  font-size: 22rpx;
-  color: var(--store-regular);
-}
-.arrow {
-  font-size: 22rpx;
-  color: var(--store-regular);
-}
-.empty {
-  margin-top: 80rpx;
-  text-align: center;
-  color: var(--store-regular);
-  font-size: 26rpx;
-}
-.load-tip {
-  text-align: center;
-  padding: 20rpx 0;
-  font-size: 24rpx;
-  color: var(--store-regular);
-}
+.time { font-size: 22rpx; color: var(--store-muted); }
+.arrow { font-size: 23rpx; color: var(--store-muted); }
+.empty { margin-top: 120rpx; text-align: center; color: var(--store-muted); font-size: 26rpx; }
+.load-tip { text-align: center; padding: 24rpx 0; font-size: 23rpx; color: var(--store-muted); }
 </style>

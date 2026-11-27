@@ -23,6 +23,9 @@ function applyTheme(themeId) {
   const root = document.documentElement
   if (['neumorphism', 'dark'].includes(themeId)) root.setAttribute('data-theme', themeId)
   else root.removeAttribute('data-theme')
+  root.style.colorScheme = themeId === 'dark' ? 'dark' : 'light'
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', themeId === 'dark' ? '#111113' : themeId === 'neumorphism' ? '#e9eef5' : '#F5F5F6')
   // #endif
 }
 

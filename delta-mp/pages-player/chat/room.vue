@@ -14,10 +14,10 @@
     <view v-if="showBottomBtn" class="scroll-bottom-btn" @click="scrollToBottom">↓</view>
     </view>
     <view v-if="showToolbar" class="toolbar">
-      <view class="toolbar-item" @click="sendImage"><text class="toolbar-icon">🖼️</text><text class="toolbar-label">图片</text></view>
-      <view class="toolbar-item" @click="openProductPicker"><text class="toolbar-icon">📦</text><text class="toolbar-label">商品</text></view>
-      <view class="toolbar-item" @click="openOrderPicker"><text class="toolbar-icon">📋</text><text class="toolbar-label">订单</text></view>
-      <view v-if="canSendSmsReminder" class="toolbar-item" @click="sendSmsReminder"><text class="toolbar-icon">🔔</text><text class="toolbar-label">短信提醒</text></view>
+      <view class="toolbar-item" @click="sendImage"><image class="toolbar-icon-img v3-icon" src="/static/icons/svc-image.svg" mode="aspectFit" /><text class="toolbar-label">图片</text></view>
+      <view class="toolbar-item" @click="openProductPicker"><image class="toolbar-icon-img v3-icon" src="/static/icons/svc-bag.svg" mode="aspectFit" /><text class="toolbar-label">商品</text></view>
+      <view class="toolbar-item" @click="openOrderPicker"><image class="toolbar-icon-img v3-icon" src="/static/icons/svc-doc.svg" mode="aspectFit" /><text class="toolbar-label">订单</text></view>
+      <view v-if="canSendSmsReminder" class="toolbar-item" @click="sendSmsReminder"><image class="toolbar-icon-img v3-icon" src="/static/icons/svc-chat.svg" mode="aspectFit" /><text class="toolbar-label">短信提醒</text></view>
     </view>
     <view class="input-bar">
       <view class="plus-btn" @mousedown.prevent @click="toggleToolbar">＋</view>
@@ -381,34 +381,34 @@ function resolveEncodedType(encodedId) {
 }
 </script>
 <style lang="scss" scoped>
-.chat-room { background: var(--store-soft); position: relative; overflow: hidden; }
-.msg-list { background: var(--store-soft); box-sizing: border-box; }
+.chat-room { background: var(--store-bg, #F5F5F6); position: relative; overflow: hidden; }
+.msg-list { background: var(--store-bg, #F5F5F6); box-sizing: border-box; }
 
-.scroll-bottom-btn { position: absolute; right: 32rpx; bottom: 180rpx; width: 72rpx; height: 72rpx; line-height: 72rpx; text-align: center; font-size: 36rpx; color: var(--store-text); background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 50%; z-index: 10; box-shadow: 0 4rpx 12rpx rgba(0,0,0,0.4); }
-.time-separator { text-align: center; padding: 16rpx 0; text { font-size: 22rpx; color: var(--store-regular); background: var(--store-soft); padding: 4rpx 16rpx; border-radius: 8rpx; } }
-.toolbar { position: fixed; left: 0; right: 0; bottom: calc(104rpx + env(safe-area-inset-bottom)); z-index: 19; display: flex; justify-content: space-around; gap: 24rpx; padding: 24rpx 48rpx; background: var(--store-surface); border-top: 1rpx solid var(--store-line); box-sizing: border-box; }
+.scroll-bottom-btn { position: absolute; right: 32rpx; bottom: 180rpx; width: 72rpx; height: 72rpx; line-height: 72rpx; text-align: center; font-size: 34rpx; color: var(--store-text); background: var(--store-surface); border-radius: 50%; z-index: 10; box-shadow: var(--store-shadow); }
+.time-separator { text-align: center; padding: 18rpx 0; text { font-size: 22rpx; color: var(--store-muted); padding: 4rpx 16rpx; } }
+.toolbar { position: fixed; left: 0; right: 0; bottom: calc(104rpx + env(safe-area-inset-bottom)); z-index: 19; display: flex; justify-content: space-around; gap: 20rpx; padding: 20rpx 36rpx; background: var(--store-surface); box-sizing: border-box; }
 .toolbar-item { display: flex; flex-direction: column; align-items: center; gap: 8rpx; min-width: 96rpx; }
-.toolbar-icon { font-size: 48rpx; }
-.toolbar-label { font-size: 22rpx; color: var(--store-regular); }
-.input-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: var(--store-surface); border-top: 1rpx solid var(--store-line); box-sizing: border-box; }
-.plus-btn { width: 64rpx; height: 64rpx; line-height: 60rpx; text-align: center; font-size: 40rpx; color: var(--store-text); border: 1rpx solid var(--store-line); border-radius: 50%; margin-right: 16rpx; flex-shrink: 0; }
-input { flex: 1; height: 72rpx; background: var(--store-soft); border: 1rpx solid var(--store-line); border-radius: 999rpx; padding: 0 24rpx; font-size: 28rpx; color: var(--store-text); }
-.send-btn { margin-left: 16rpx; padding: 0 32rpx; height: 72rpx; line-height: 72rpx; background: var(--store-primary); color: #fff; font-weight: bold; font-size: 28rpx; border-radius: 999rpx; }
-.picker-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); display: flex; align-items: flex-end; z-index: 999; }
-.picker-popup { width: 100%; max-height: 70vh; background: var(--store-surface); border-top-left-radius: 24rpx; border-top-right-radius: 24rpx; display: flex; flex-direction: column; }
-.picker-header { display: flex; align-items: center; justify-content: space-between; padding: 28rpx 32rpx; border-bottom: 1rpx solid var(--store-line); }
-.picker-title { font-size: 30rpx; font-weight: bold; color: var(--store-text); }
-.picker-close { font-size: 36rpx; color: var(--store-regular); padding: 0 8rpx; }
-.picker-list { flex: 1; max-height: 60vh; }
-.picker-item { display: flex; align-items: center; padding: 20rpx 32rpx; border-bottom: 1rpx solid #f7f7f7; }
-.picker-cover { width: 100rpx; height: 100rpx; border-radius: 8rpx; flex-shrink: 0; margin-right: 20rpx; }
+.toolbar-icon-img { width: 42rpx; height: 42rpx; }
+.toolbar-label { font-size: 21rpx; color: var(--store-regular); }
+.input-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; align-items: center; padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom)); background: var(--store-surface); box-sizing: border-box; }
+.plus-btn { width: 68rpx; height: 68rpx; line-height: 64rpx; text-align: center; font-size: 38rpx; color: var(--store-text); background: var(--store-soft); border-radius: 50%; margin-right: 16rpx; flex-shrink: 0; }
+input { flex: 1; height: 76rpx; background: var(--store-soft); border-radius: 999rpx; padding: 0 26rpx; font-size: 28rpx; color: var(--store-text); }
+.send-btn { margin-left: 16rpx; padding: 0 32rpx; height: 76rpx; line-height: 76rpx; background: var(--store-primary); color: var(--store-onprimary); font-weight: 600; font-size: 27rpx; border-radius: 999rpx; }
+.picker-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; z-index: 999; }
+.picker-popup { width: 100%; max-height: 60vh; background: var(--store-surface); border-top-left-radius: 52rpx; border-top-right-radius: 52rpx; display: flex; flex-direction: column; }
+.picker-header { display: flex; align-items: center; justify-content: space-between; padding: 32rpx 36rpx 20rpx; }
+.picker-title { font-size: 32rpx; font-weight: 700; color: var(--store-text); }
+.picker-close { font-size: 34rpx; color: var(--store-muted); padding: 8rpx; }
+.picker-list { flex: 1; max-height: 48vh; }
+.picker-item { display: flex; align-items: center; padding: 20rpx 36rpx; }
+.picker-cover { width: 144rpx; height: 81rpx; aspect-ratio: 16 / 9; border-radius: 16rpx; flex-shrink: 0; margin-right: 22rpx; background: var(--store-soft); }
 .picker-info { flex: 1; overflow: hidden; }
-.picker-name { font-size: 28rpx; color: var(--store-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
-.picker-price { font-size: 28rpx; color: var(--store-text); font-weight: bold; }
+.picker-name { font-size: 28rpx; font-weight: 600; color: var(--store-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.picker-price { font-size: 27rpx; color: var(--store-text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .picker-meta { display: flex; align-items: center; gap: 12rpx; margin-top: 8rpx; }
-.picker-status { font-size: 22rpx; color: var(--store-regular); }
-.picker-sub { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; }
-.picker-empty { text-align: center; padding: 80rpx 0; color: var(--store-regular); font-size: 28rpx; }
+.picker-status { font-size: 22rpx; color: var(--store-muted); }
+.picker-sub { font-size: 22rpx; color: var(--store-muted); display: block; margin-top: 4rpx; }
+.picker-empty { text-align: center; padding: 80rpx 0; color: var(--store-muted); font-size: 26rpx; }
 
 /* 消息区占满剩余空间，工具栏和输入栏按实际高度参与布局。 */
 .chat-room {

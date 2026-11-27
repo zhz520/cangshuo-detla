@@ -123,13 +123,13 @@ function previewImage(index) {
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    border: 2rpx dashed var(--store-line);
-    border-radius: 8rpx;
+    background: var(--store-soft);
+    border-radius: 20rpx;
 
     &.uploading { opacity: 0.6; cursor: wait; }
 
-    .add-icon { font-size: 48rpx; color: rgba(23, 25, 28, 0.5); }
-    .add-text { font-size: 22rpx; color: var(--store-regular); margin-top: 4rpx; }
+    .add-icon { font-size: 46rpx; color: var(--store-text); }
+    .add-text { font-size: 22rpx; color: var(--store-muted); margin-top: 4rpx; }
   }
 }
 </style>

@@ -45,20 +45,20 @@ export const ORDER_STATUS_TEXT = {
 }
 
 export const ORDER_STATUS_COLOR = {
-  PENDING_PAYMENT: '#ff9900',
-  PAID: '#6366f1',
-  ASSIGNED: '#9c27b0',
-  ACCEPTED: '#6366f1',
-  WAITING_TEAMMATE: '#818cf8',
-  IN_PROGRESS: '#818cf8',
-  COMPLETED: '#07c160',
-  CONFIRMED: '#07c160',
-  REVIEWED: '#07c160',
-  CANCELLED: '#999999',
-  REFUNDING: '#ee0a24',
-  REFUNDED: '#ee0a24',
-  DISPUTED: '#ee0a24',
-  ARBITRATED: '#9c27b0'
+  PENDING_PAYMENT: '#6D6E73',
+  PAID: '#171719',
+  ASSIGNED: '#171719',
+  ACCEPTED: '#171719',
+  WAITING_TEAMMATE: '#6D6E73',
+  IN_PROGRESS: '#171719',
+  COMPLETED: '#171719',
+  CONFIRMED: '#6D6E73',
+  REVIEWED: '#6D6E73',
+  CANCELLED: '#929398',
+  REFUNDING: '#AE3838',
+  REFUNDED: '#AE3838',
+  DISPUTED: '#AE3838',
+  ARBITRATED: '#6D6E73'
 }
 
 // ========== 用户端订单Tab ==========
@@ -99,10 +99,10 @@ export const PLAYER_STATUS_TEXT = {
 }
 
 export const PLAYER_STATUS_COLOR = {
-  PENDING: '#ff9900',
-  ACTIVE: '#07c160',
-  REJECTED: '#ee0a24',
-  FROZEN: '#999999'
+  PENDING: '#6D6E73',
+  ACTIVE: '#171719',
+  REJECTED: '#AE3838',
+  FROZEN: '#929398'
 }
 
 // ========== 提现状态 ==========

@@ -43,8 +43,34 @@ async function submit() {
 }
 </script>
 <style lang="scss" scoped>
-.progress-page { padding:24rpx; background: var(--store-surface); min-height: var(--app-page-height, 100vh); }
-textarea { width:100%; height:240rpx; background: var(--store-soft); border-radius:12rpx; padding:24rpx; font-size:28rpx; margin-bottom:24rpx; }
-.btn { height:88rpx; line-height:88rpx; text-align:center; background: var(--store-primary); color:#ffffff; font-weight:bold; font-size:32rpx; border-radius:999rpx; margin-top:40rpx; }
-.submit-disabled { opacity: .6; pointer-events: none; }
+.progress-page {
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+}
+textarea {
+  width: 100%;
+  height: 240rpx;
+  background: var(--store-surface);
+  color: var(--store-text);
+  border-radius: 32rpx;
+  padding: 26rpx 28rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  margin-bottom: 24rpx;
+  box-shadow: var(--store-shadow);
+}
+.btn {
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+  margin-top: 40rpx;
+}
+.submit-disabled { opacity: 0.6; pointer-events: none; }
 </style>

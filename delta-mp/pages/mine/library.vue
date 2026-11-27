@@ -23,7 +23,7 @@
           <view v-for="item in rows" :key="item.id" class="library-card" @click="openPlayer(item)">
             <AppImage class="library-cover round" :width="160" :src="item.avatar || '/static/images/delta-default-avatar.png'" mode="aspectFill" />
             <view class="library-info">
-              <view class="library-title-row"><text class="library-name">{{ item.nickname || '打手' }}</text><text class="online-dot" :class="{ online: item.isOnline === 1 }">{{ item.isOnline === 1 ? '在线' : '离线' }}</text></view>
+              <view class="library-title-row"><text class="library-name">{{ item.nickname || '打手' }}</text><text class="online-dot" :class="{ online: item.isOnline === 1 }">{{ item.isOnline === 1 ? '• 在线' : '○ 离线' }}</text></view>
               <text class="library-sub">{{ item.levelName || ('Lv.' + (item.level || 1)) }} · 完成 {{ item.orderCount || 0 }} 单</text>
               <text v-if="item.introduction" class="library-sub intro">{{ item.introduction }}</text>
             </view>
@@ -122,26 +122,35 @@ onShow(() => { if (!activeRequest) load() })
 </script>
 
 <style lang="scss" scoped>
-.library-page { min-height: var(--app-page-height, 100vh); background: var(--store-soft); }
-.library-head { padding: 20rpx 24rpx 12rpx; background: var(--store-surface); }
-.library-tabs { display: flex; gap: 12rpx; padding: 6rpx; background: var(--store-soft); border-radius: 14rpx; }
-.library-tab { flex: 1; padding: 18rpx 0; border-radius: 10rpx; text-align: center; font-size: 27rpx; color: var(--store-regular); }
-.library-tab.active { background: var(--store-primary); color: #fff; font-weight: 700; }
-.library-list { height: calc(var(--app-page-height, 100vh) - 104rpx); box-sizing: border-box; padding: 20rpx 24rpx; }
-.library-card { display: flex; align-items: center; gap: 20rpx; padding: 22rpx; margin-bottom: 18rpx; border: 1rpx solid var(--store-line); border-radius: 18rpx; background: var(--store-surface); }
-.library-cover { width: 128rpx; height: 128rpx; border-radius: 14rpx; flex: 0 0 auto; background: var(--store-soft); }
-.library-cover.round { width: 108rpx; height: 108rpx; border-radius: 50%; }
+.library-page { min-height: var(--app-page-height, 100vh); background: var(--store-bg, #F5F5F6); }
+.library-head { padding: 20rpx var(--store-gutter, 36rpx) 12rpx; }
+.library-tabs { display: flex; gap: 8rpx; padding: 8rpx; background: var(--store-surface-2, #EBECEF); border-radius: 24rpx; }
+.library-tab { flex: 1; padding: 16rpx 0; border-radius: 18rpx; text-align: center; font-size: 27rpx; color: var(--store-regular); font-weight: 500; }
+.library-tab.active { background: var(--store-surface); color: var(--store-text); font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(18, 18, 22, 0.06); }
+.library-list { height: calc(var(--app-page-height, 100vh) - 120rpx); box-sizing: border-box; padding: 16rpx var(--store-gutter, 36rpx); }
+.library-card {
+  display: flex;
+  align-items: center;
+  gap: 22rpx;
+  padding: 24rpx;
+  margin-bottom: 20rpx;
+  border-radius: 32rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+}
+.library-cover { width: 192rpx; height: 108rpx; aspect-ratio: 16 / 9; border-radius: 20rpx; flex: 0 0 auto; background: var(--store-soft); overflow: hidden; }
+.library-cover.round { width: 96rpx; height: 96rpx; aspect-ratio: 1 / 1; border-radius: 50%; }
 .library-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8rpx; }
 .library-title-row { display: flex; align-items: center; gap: 12rpx; }
-.library-name { font-size: 29rpx; font-weight: 700; color: var(--store-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-name { font-size: 29rpx; font-weight: 600; color: var(--store-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-sub { font-size: 23rpx; color: var(--store-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-sub.intro { max-width: 100%; }
 .library-meta { display: flex; align-items: center; gap: 16rpx; }
-.library-price { font-size: 28rpx; color: var(--store-text); font-weight: 700; }
-.library-status { font-size: 21rpx; color: var(--store-muted); }
-.online-dot { font-size: 20rpx; color: var(--store-muted); }
-.online-dot.online { color: #347a5b; }
-.remove-link { flex: 0 0 auto; padding: 12rpx 8rpx; color: #a04b55; font-size: 23rpx; }
+.library-price { font-size: 28rpx; color: var(--store-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+.library-status { font-size: 22rpx; color: var(--store-muted); }
+.online-dot { font-size: 21rpx; color: var(--store-muted); flex-shrink: 0; }
+.online-dot.online { color: var(--store-text); font-weight: 600; }
+.remove-link { flex: 0 0 auto; padding: 12rpx 8rpx; color: var(--store-danger, #AE3838); font-size: 24rpx; font-weight: 500; }
 .load-tip { padding: 24rpx; text-align: center; color: var(--store-muted); font-size: 23rpx; }
 .list-bottom-space { height: calc(80rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
 </style>

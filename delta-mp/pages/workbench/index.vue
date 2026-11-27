@@ -125,17 +125,37 @@ onHide(() => { visible = false; generation++ })
 </script>
 
 <style scoped>
-.workbench-page { min-height:100vh; padding:24rpx; background:var(--store-soft); }
-.toolbar,.tabs,.task { display:flex; align-items:center; gap:10rpx; }
-.toolbar { justify-content:space-between; }
-.toolbar button,.tabs button,.task button { margin:0; }
-.tabs { flex-wrap:wrap; margin:16rpx 0; }
-.title,.task-title { font-weight:700; }
-.hint { display:block; color:#626974; font-size:24rpx; margin:10rpx 0; }
-.task { border:1rpx solid var(--store-line); border-radius:12rpx; background:var(--store-surface); margin:12rpx 0; padding:18rpx 12rpx 18rpx 18rpx; }
-.task-copy { flex:1; min-width:0; overflow-wrap:anywhere; }
-.task-title { font-size:28rpx; }
-.urgent { font-size:22rpx; margin-left:8rpx; color:#a83842; }
-.dot { display:inline-block; width:12rpx; height:12rpx; margin-right:8rpx; background:#c83e4b; border-radius:50%; }
-button.active { color:#fff; background:var(--store-primary); }
+.workbench-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.toolbar, .tabs, .task { display: flex; align-items: center; gap: 14rpx; }
+.toolbar { justify-content: space-between; margin-bottom: 12rpx; }
+.toolbar button, .tabs button, .task button {
+  margin: 0;
+  border-radius: 999rpx;
+  background: var(--store-surface);
+  color: var(--store-text);
+  border: 0;
+  font-size: 24rpx;
+  font-weight: 500;
+}
+.toolbar button::after, .tabs button::after, .task button::after { border: 0; }
+.tabs { flex-wrap: wrap; margin: 18rpx 0; }
+.title { font-size: 36rpx; font-weight: 700; color: var(--store-text); }
+.task-title { font-weight: 600; color: var(--store-text); font-size: 29rpx; }
+.hint { display: block; color: var(--store-muted); font-size: 24rpx; margin: 10rpx 0; }
+.task {
+  border-radius: 32rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+  margin: 18rpx 0;
+  padding: 26rpx 24rpx;
+}
+.task-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.urgent { font-size: 22rpx; margin-left: 8rpx; color: var(--store-danger, #AE3838); font-weight: 600; }
+.dot { display: inline-block; width: 12rpx; height: 12rpx; margin-right: 10rpx; background: var(--store-danger, #AE3838); border-radius: 50%; }
+button.active { color: var(--store-onprimary); background: var(--store-primary); font-weight: 600; }
 </style>

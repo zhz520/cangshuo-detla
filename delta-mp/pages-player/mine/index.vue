@@ -1,49 +1,72 @@
 <template>
   <view class="player-mine tab-page">
     <scroll-view data-delta-content="tab" scroll-y class="mine-scroll tab-page-scroll" :show-scrollbar="false">
-      <PageState :loading="loading && !loaded" :error="loadError" @retry="loadDashboard" />
-      <template v-if="loaded">
-      <PlayerOverview :profile="playerStore.playerInfo" :data="homeData" @navigate="go" />
+      <ScreenHeader title="工作台" />
+      <view v-if="loadError" class="section-error-card">
+        <text class="section-error-text">{{ loadError }}</text>
+        <view class="section-retry-btn" @click="loadDashboard">重新加载</view>
+      </view>
+      <PageState v-else-if="loading && !loaded" :loading="true" />
+      <PlayerOverview v-else :profile="playerStore.playerInfo" :data="homeData" @navigate="go" />
       <WorkbenchEntry />
       <!-- 在线状态 -->
       <view class="online-bar">
         <text class="online-label">接单状态</text>
         <view class="online-right">
-          <text :class="['online-status-text', isOnline ? 'on' : 'off']">{{ toggling ? '正在切换…' : isOnline ? '在线接单中' : '休息中' }}</text>
-          <switch :checked="isOnline" :disabled="toggling" color="#347a5b" @change="onToggleOnline" />
+          <text :class="['online-status-text', isOnline ? 'on' : 'off']">{{ toggling ? '正在切换…' : isOnline ? '• 在线接单中' : '○ 休息中' }}</text>
+          <switch :checked="isOnline" :disabled="toggling" color="#171719" @change="onToggleOnline" />
         </view>
       </view>
       <!-- 菜单 -->
       <text class="group-heading">工作与管理</text>
       <view class="menu-list">
-        <view v-if="officialWechat.isEnabled('player')" class="menu-item" @click="go('/pages/wechat/binding?role=player')"><image class="menu-icon" :src="'/static/icons/短信.svg'" mode="aspectFit" /><text>公众号消息通知</text><text class="arrow">›</text></view>
-      <view class="menu-item" @click="go('/pages-player/profile/introduction')"><image class="menu-icon" :src="'/static/icons/订单.svg'" mode="aspectFit" /><text>我的主页管理</text><text class="arrow">›</text></view>
-        <view class="menu-item" @click="go('/pages-player/withdraw/list')"><image class="menu-icon" :src="'/static/icons/暂无纪录.svg'" mode="aspectFit" /><text>提现记录</text><text class="arrow">›</text></view>
-        <view class="menu-item" @click="go('/pages-player/account/list')"><image class="menu-icon" :src="'/static/icons/理财.svg'" mode="aspectFit" /><text>提现账户</text><text class="arrow">›</text></view>
-        <view class="menu-item" @click="go('/pages-player/deposit/refund')"><image class="menu-icon" :src="'/static/icons/理财.svg'" mode="aspectFit" /><text>押金退款</text><text class="arrow">›</text></view>
+        <view v-if="officialWechat.isEnabled('player')" class="menu-item" @click="go('/pages/wechat/binding?role=player')">
+          <image class="menu-icon v3-icon" src="/static/icons/svc-wechat.svg" mode="aspectFit" />
+          <text class="menu-label">公众号消息通知</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+        </view>
+        <view class="menu-item" @click="go('/pages-player/profile/introduction')">
+          <image class="menu-icon v3-icon" src="/static/icons/svc-user.svg" mode="aspectFit" />
+          <text class="menu-label">我的主页管理</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+        </view>
+        <view class="menu-item" @click="go('/pages-player/withdraw/list')">
+          <image class="menu-icon v3-icon" src="/static/icons/svc-doc.svg" mode="aspectFit" />
+          <text class="menu-label">提现记录</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+        </view>
+        <view class="menu-item" @click="go('/pages-player/account/list')">
+          <image class="menu-icon v3-icon" src="/static/icons/svc-bank.svg" mode="aspectFit" />
+          <text class="menu-label">提现账户</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+        </view>
+        <view class="menu-item" @click="go('/pages-player/deposit/refund')">
+          <image class="menu-icon v3-icon" src="/static/icons/svc-refund.svg" mode="aspectFit" />
+          <text class="menu-label">押金退款</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
+        </view>
         <view class="menu-item" @click="go('/pages-player/invite/list')">
-          <image class="menu-icon" :src="'/pages-player/static/icons/分享.svg'" mode="aspectFit" />
-          <text>邀请列表</text>
+          <image class="menu-icon v3-icon" src="/static/icons/svc-users.svg" mode="aspectFit" />
+          <text class="menu-label">邀请列表</text>
           <view v-if="remindStore.inviteCount > 0" class="badge">{{ remindStore.inviteCount > 99 ? '99+' : remindStore.inviteCount }}</view>
-          <text class="arrow">›</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
         </view>
         <view class="menu-item" @click="go('/pages/message/index')">
-          <image class="menu-icon" :src="'/static/icons/提示.svg'" mode="aspectFit" />
-          <text>系统通知</text>
+          <image class="menu-icon v3-icon" src="/static/icons/header-bell.svg" mode="aspectFit" />
+          <text class="menu-label">系统通知</text>
           <view v-if="remindStore.systemUnread > 0" class="badge">{{ remindStore.systemUnread > 99 ? '99+' : remindStore.systemUnread }}</view>
-          <text class="arrow">›</text>
+          <image class="arrow-icon v3-icon" src="/static/icons/arrow-right.svg" mode="aspectFit" />
         </view>
       </view>
       <!-- 待处理订单预览 -->
       <view class="section" v-if="recentOrders.length">
         <view class="section-header">
           <text class="section-title">待处理订单</text>
-          <text class="more" @click="go('/pages-player/order/list')">查看全部 ›</text>
+          <text class="more" @click="go('/pages-player/order/list')">查看全部</text>
         </view>
         <OrderCard v-for="o in recentOrders" :key="o.id" :order="o" detail-path="/pages-player/order/detail" />
       </view>
       <view class="switch-btn" @click="backToUser">返回用户端</view>
-      </template>
       <TechSupportFooter />
       <view class="tab-page-bottom-spacer" />
     </scroll-view>
@@ -51,6 +74,7 @@
   </view>
 </template>
 <script setup>
+import ScreenHeader from '@/components/ScreenHeader.vue'
 import WorkbenchEntry from '@/components/WorkbenchEntry.vue'
 import PlayerOverview from '@/components/PlayerOverview.vue'
 import PageState from '@/components/PageState.vue'
@@ -122,21 +146,91 @@ function backToUser() {
 }
 </script>
 <style lang="scss" scoped>
-.player-mine { background: var(--store-soft); position: relative; }
-.online-bar { display:flex; align-items:center; justify-content:space-between; padding:22rpx 26rpx; margin:24rpx 28rpx 0; background:var(--store-surface); border:1rpx solid var(--store-line); border-radius:24rpx; }
-.online-label { font-size:27rpx; color:var(--store-text); font-weight:600; }
-.online-right { display:flex; align-items:center; gap:12rpx; }
-.online-status-text { font-size:24rpx; color:var(--store-regular); } .online-status-text.on { color:var(--store-success); }
-.group-heading { display:block; margin:34rpx 34rpx 16rpx; color:var(--store-regular); font-size:23rpx; letter-spacing:2rpx; }
-.menu-list { margin:0 28rpx; background:var(--store-surface); border:1rpx solid var(--store-line); border-radius:24rpx; overflow:hidden; }
-.menu-item { display:flex; align-items:center; padding:28rpx 26rpx; border-bottom:1rpx solid var(--store-line); font-size:27rpx; gap:18rpx; }
-.menu-item:last-child { border-bottom:0; }
-.menu-icon { width:38rpx; height:38rpx; flex-shrink:0; }
-.menu-item text:not(.arrow) { flex:1; }
-.arrow { color:#b1b8c3; margin-left:auto; }
-.badge { min-width:32rpx; height:32rpx; line-height:32rpx; padding:0 8rpx; font-size:20rpx; color:#fff; background:#d44955; border-radius:32rpx; text-align:center; }
-.section { padding:28rpx; }
-.section-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18rpx; }
-.section-title { font-size:29rpx; font-weight:600; } .more { font-size:24rpx; color:var(--store-regular); }
-.switch-btn { margin:28rpx; padding:24rpx; text-align:center; background:var(--store-surface); color:var(--store-regular); font-size:27rpx; border-radius:24rpx; border:1rpx solid var(--store-line); }
+.player-mine { background: var(--store-bg, #F5F5F6); position: relative; }
+.section-error-card {
+  margin: 16rpx var(--store-gutter, 36rpx) 0;
+  padding: 28rpx 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+.section-error-text { flex: 1; font-size: 25rpx; color: var(--store-regular); line-height: 1.5; }
+.section-retry-btn {
+  flex-shrink: 0;
+  padding: 12rpx 26rpx;
+  border-radius: 999rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.online-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 24rpx 32rpx;
+  margin: 24rpx var(--store-gutter, 36rpx) 0;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+}
+.online-label { font-size: 29rpx; color: var(--store-text); font-weight: 600; }
+.online-right { display: flex; align-items: center; gap: 16rpx; }
+.online-status-text { font-size: 24rpx; color: var(--store-muted); }
+.online-status-text.on { color: var(--store-text); font-weight: 600; }
+.group-heading {
+  display: block;
+  margin: 36rpx calc(var(--store-gutter, 36rpx) + 8rpx) 16rpx;
+  color: var(--store-muted);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+.menu-list {
+  margin: 0 var(--store-gutter, 36rpx);
+  padding: 10rpx 32rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 98rpx;
+  gap: 22rpx;
+}
+.menu-icon { width: 38rpx; height: 38rpx; flex-shrink: 0; }
+.menu-label { flex: 1; font-size: 29rpx; font-weight: 500; color: var(--store-text); }
+.arrow-icon { width: 28rpx; height: 28rpx; opacity: 0.45; flex-shrink: 0; }
+.badge {
+  min-width: 34rpx;
+  height: 34rpx;
+  line-height: 34rpx;
+  padding: 0 10rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+  color: #FFFFFF;
+  background: var(--store-danger, #AE3838);
+  border-radius: 999rpx;
+  text-align: center;
+}
+.section { padding: 32rpx var(--store-gutter, 36rpx) 0; }
+.section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18rpx; padding: 0 4rpx; }
+.section-title { font-size: 31rpx; font-weight: 600; color: var(--store-text); }
+.more { font-size: 24rpx; color: var(--store-muted); }
+.switch-btn {
+  margin: 32rpx var(--store-gutter, 36rpx) 0;
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  background: var(--store-surface);
+  color: var(--store-text);
+  font-size: 29rpx;
+  font-weight: 600;
+  border-radius: 30rpx;
+  box-shadow: var(--store-shadow);
+}
 </style>

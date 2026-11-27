@@ -26,7 +26,7 @@ import { getWithdrawList } from '@/api/player'
 import { usePagedList } from '@/composables/usePagedList'
 
 const WITHDRAW_STATUS_TEXT = { PENDING: '审核中', APPROVED: '已通过', REJECTED: '已拒绝', COMPLETED: '已到账', CANCELLED: '已取消' }
-const WITHDRAW_STATUS_COLOR = { PENDING: '#996b30', APPROVED: '#347a5b', REJECTED: '#b84b55', COMPLETED: '#347a5b', CANCELLED: '#777777' }
+const WITHDRAW_STATUS_COLOR = { PENDING: '#6D6E73', APPROVED: '#171719', REJECTED: '#AE3838', COMPLETED: '#171719', CANCELLED: '#929398' }
 const { items: records, loading, phase, error, finished, refresh, loadMore, retry, cancel, dispose } = usePagedList({
   pageSize: 20,
   async fetchPage({ pageNum, pageSize }) {
@@ -42,12 +42,28 @@ function accountTypeText(type) { return { ALIPAY: '支付宝', WECHAT: '微信',
 function goDetail(id) { if (id != null) uni.navigateTo({ url: '/pages-player/withdraw/detail?id=' + encodeURIComponent(id) }) }
 </script>
 <style lang="scss" scoped>
-.list-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.list { height: var(--app-page-height, 100vh); box-sizing: border-box; padding-bottom: var(--app-safe-bottom, env(safe-area-inset-bottom)); }
-.record-item { margin: 20rpx 24rpx 0; padding: 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx;
-  .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
-  .amount { font-size: 34rpx; font-weight: bold; color: var(--store-text); }
-  .info-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12rpx; .account { font-size: 24rpx; color: var(--store-regular); word-break: break-all; } .time { font-size: 22rpx; color: var(--store-regular); } }
+.list-page { background: var(--store-bg, #F5F5F6); min-height: var(--app-page-height, 100vh); }
+.list {
+  height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+  padding: 20rpx var(--store-gutter, 36rpx) calc(40rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
 }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-muted); }
+.record-item {
+  margin-bottom: 20rpx;
+  padding: 28rpx 30rpx;
+  background: var(--store-surface);
+  border-radius: 32rpx;
+  box-shadow: var(--store-shadow);
+  .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12rpx; }
+  .amount { font-size: 34rpx; font-weight: 700; color: var(--store-text); font-variant-numeric: tabular-nums; }
+  .info-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12rpx;
+    .account { font-size: 24rpx; color: var(--store-regular); word-break: break-all; }
+    .time { font-size: 22rpx; color: var(--store-muted); }
+  }
+}
+.loading-tip { text-align: center; padding: 32rpx; font-size: 23rpx; color: var(--store-muted); }
 </style>

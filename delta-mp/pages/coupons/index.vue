@@ -73,16 +73,48 @@ onMounted(load)
 </script>
 
 <style lang="scss" scoped>
-.coupon-page { min-height: var(--app-page-height, 100vh); padding: 28rpx; background: var(--store-soft); box-sizing: border-box; }
-.tabs { display: flex; padding: 8rpx; border-radius: 16rpx; background: var(--store-soft); margin-bottom: 24rpx; }
-.tab { flex: 1; padding: 20rpx; text-align: center; border-radius: 12rpx; color: var(--store-regular); font-size: 26rpx; }
-.tab.active { background: var(--store-surface); color: var(--store-text); font-weight: 700; }
-.list { display: grid; gap: 16rpx; }
-.coupon-card { display: flex; align-items: center; gap: 20rpx; padding: 26rpx; border-radius: 18rpx; background: var(--store-surface); }
-.value { width: 150rpx; text-align: center; font-size: 36rpx; font-weight: 700; color: var(--store-text); }
+.coupon-page {
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  box-sizing: border-box;
+}
+.tabs {
+  display: flex;
+  padding: 8rpx;
+  border-radius: 24rpx;
+  background: var(--store-surface-2, #EBECEF);
+  margin-bottom: 24rpx;
+}
+.tab { flex: 1; padding: 18rpx; text-align: center; border-radius: 18rpx; color: var(--store-regular); font-size: 27rpx; font-weight: 500; }
+.tab.active { background: var(--store-surface); color: var(--store-text); font-weight: 600; box-shadow: 0 2rpx 8rpx rgba(18, 18, 22, 0.06); }
+.list { display: grid; gap: 20rpx; }
+.coupon-card {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 28rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+}
+.value { width: 148rpx; text-align: center; font-size: 36rpx; font-weight: 700; color: var(--store-text); font-variant-numeric: tabular-nums; }
 .info { flex: 1; min-width: 0; display: grid; gap: 6rpx; }
-.name { font-size: 27rpx; color: var(--store-text); font-weight: 600; }
-.meta, .status { font-size: 23rpx; color: var(--store-regular); }
-.claim { width: 120rpx; margin: 0; padding: 0; height: 64rpx; line-height: 64rpx; border-radius: 32rpx; background: var(--store-primary); color: #fff; font-size: 24rpx; }
-.empty { padding: 150rpx 0; text-align: center; color: var(--store-regular); font-size: 25rpx; }
+.name { font-size: 28rpx; color: var(--store-text); font-weight: 600; }
+.meta, .status { font-size: 23rpx; color: var(--store-muted); }
+.claim {
+  width: 124rpx;
+  margin: 0;
+  padding: 0;
+  height: 64rpx;
+  line-height: 64rpx;
+  border-radius: 999rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 24rpx;
+  font-weight: 600;
+  border: 0;
+  &::after { border: 0; }
+}
+.empty { padding: 150rpx 0; text-align: center; color: var(--store-muted); font-size: 26rpx; }
 </style>

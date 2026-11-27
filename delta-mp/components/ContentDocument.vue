@@ -38,7 +38,16 @@ async function load() {
 load()
 </script>
 <style lang="scss" scoped>
-.content-document { min-height: var(--app-page-height, 100vh); padding: 32rpx 30rpx calc(48rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); background: var(--store-soft); color: #333333; font-size: 27rpx; line-height: 1.85; overflow-wrap: anywhere; }
-.content-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; min-height: 420rpx; color: var(--store-muted); font-size: 25rpx; text-align: center; }
-.content-retry { padding: 12rpx 28rpx; border-radius: 999rpx; background: var(--store-primary); color: #ffffff; font-size: 24rpx; }
+.content-document {
+  min-height: var(--app-page-height, 100vh);
+  padding: 32rpx var(--store-gutter, 36rpx) calc(48rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  background: var(--store-bg, #F5F5F6);
+  color: var(--store-text);
+  font-size: 27rpx;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+.content-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20rpx; min-height: 420rpx; color: var(--store-muted); font-size: 26rpx; text-align: center; }
+.content-retry { padding: 14rpx 32rpx; border-radius: 999rpx; background: var(--store-primary); color: var(--store-onprimary); font-size: 25rpx; font-weight: 600; }
 </style>

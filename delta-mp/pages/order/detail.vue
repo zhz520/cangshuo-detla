@@ -453,15 +453,15 @@ function isFull(p) {
 .picker-name-row { display: flex; align-items: center; gap: 8rpx; }
 .picker-name { font-size: 28rpx; color: var(--store-text); font-weight: 500; }
 .online-badge {
-  font-size: 20rpx; color: #347a5b; background: rgba(34,197,94,0.15);
-  padding: 2rpx 10rpx; border-radius: 4rpx;
+  font-size: 20rpx; color: var(--store-onprimary); background: var(--store-primary);
+  padding: 4rpx 12rpx; border-radius: 999rpx; font-weight: 600;
 }
 .offline-badge {
-  font-size: 20rpx; color: var(--store-regular); background: rgba(148,163,184,0.15);
-  padding: 2rpx 10rpx; border-radius: 4rpx;
+  font-size: 20rpx; color: var(--store-muted); background: var(--store-surface);
+  padding: 4rpx 12rpx; border-radius: 999rpx;
 }
 .picker-stats { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; }
-.picker-check { font-size: 28rpx; color: var(--store-text); font-weight: bold; }
+.picker-check { font-size: 28rpx; color: var(--store-text); font-weight: 700; }
 .picker-empty { text-align: center; padding: 40rpx; font-size: 26rpx; color: var(--store-regular); }
 .picker-footer {
   display: flex;
@@ -470,20 +470,21 @@ function isFull(p) {
 }
 .picker-btn {
   flex: 1;
-  height: 72rpx;
-  line-height: 72rpx;
+  height: 88rpx;
+  line-height: 88rpx;
   text-align: center;
-  border-radius: 999rpx;
+  border-radius: 30rpx;
   font-size: 28rpx;
 }
 .picker-btn.cancel {
-  border: 1rpx solid #aaaaaa;
-  color: var(--store-regular);
-  background: var(--store-surface);
+  border: 0;
+  color: var(--store-text);
+  background: var(--store-soft);
+  font-weight: 600;
 }
 .picker-btn.confirm {
   background: var(--store-primary);
-  color: #ffffff;
-  font-weight: bold;
+  color: var(--store-onprimary);
+  font-weight: 650;
 }
 </style>

@@ -134,9 +134,8 @@ onLoad(async options => {
 
 <style scoped>
 .security-shell { align-items:start; padding-top:0 }
-.security-card { padding:0 16px; background:var(--auth-field); border-radius:12px }
-.security-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:64px; font-size:15px; padding:8px 0; border-bottom:1px solid var(--auth-border); box-sizing:border-box }
-.security-row:last-child { border-bottom:0 }
+.security-card { padding:6px 18px; background:var(--store-surface, var(--auth-field)); border-radius:18px; box-shadow:var(--store-shadow, none) }
+.security-row { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:60px; font-size:15px; padding:10px 0; box-sizing:border-box }
 .security-summary { display:block; color:var(--auth-muted); font-size:12px; margin-top:4px }
 </style>
 

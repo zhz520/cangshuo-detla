@@ -21,7 +21,7 @@
       <AppImage v-else-if="msg.type === 'IMAGE'" class="msg-image" :src="msg.content" mode="widthFix" @click="previewImage" />
       <!-- 商品卡片 -->
       <view v-else-if="msg.type === 'PRODUCT'" class="card-msg product-card" @click="goProduct(cardData)">
-        <AppImage class="card-cover" :src="cardData.coverImage || cardData.image" mode="aspectFit" fallback="/static/icons/图片.svg" />
+        <AppImage class="card-cover" :src="cardData.coverImage || cardData.image" mode="aspectFill" fallback="/static/icons/svc-image.svg" />
         <view class="card-info">
           <text class="card-name text-ellipsis">{{ cardData.name }}</text>
           <text class="card-price">¥{{ Number(cardData.price || 0).toFixed(2) }}</text>
@@ -114,33 +114,33 @@ function goOrder(d) {
   }
 
   .bubble-content {
-    max-width: 70%;
+    max-width: 72%;
     margin: 0 16rpx;
-    padding: 20rpx 24rpx;
-    background: var(--store-soft);
-    border: 1rpx solid #f7f7f7;
-    border-radius: 12rpx;
+    padding: 20rpx 26rpx;
+    background: var(--store-surface);
+    border-radius: 28rpx 28rpx 28rpx 8rpx;
+    box-shadow: var(--store-shadow);
     font-size: 28rpx;
     color: var(--store-text);
     word-break: break-all;
 
     &.self {
       background: var(--store-primary);
-      border-color: transparent;
-      color: #ffffff;
+      border-radius: 28rpx 28rpx 8rpx 28rpx;
+      color: var(--store-onprimary);
 
       /* Some older WebViews do not inherit text colour inside uni-text. */
       .text-msg {
-        color: #ffffff !important;
-        -webkit-text-fill-color: #ffffff !important;
+        color: var(--store-onprimary) !important;
+        -webkit-text-fill-color: var(--store-onprimary) !important;
       }
-      .system-msg { color: #ffffff; opacity: 0.82; }
+      .system-msg { color: var(--store-onprimary); opacity: 0.82; }
 
       .card-msg { background: var(--store-surface) !important; border-color: transparent !important; }
       .card-name { color: var(--store-text); }
       .card-price { color: var(--store-text); }
-      .card-status { color: var(--store-regular); }
-      .card-order-no { color: var(--store-regular); }
+      .card-status { color: var(--store-muted); }
+      .card-order-no { color: var(--store-muted); }
       .card-tag { background: var(--store-soft); color: var(--store-regular); }
     }
     &.has-card,

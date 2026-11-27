@@ -4,13 +4,15 @@ import { readFile } from 'node:fs/promises'
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8')
 
-test('headers share one compact title size and a vector back icon', async () => {
+test('headers share V3 restrained title hierarchy and a vector back icon', async () => {
   const header = await read('components/ScreenHeader.vue')
   const theme = await read('styles/default-2026.scss')
   assert.match(header, /header-back\.svg/)
-  assert.match(header, /font-size: 40rpx/)
-  assert.match(theme, /--store-title-size: 40rpx/)
-  assert.match(theme, /--store-icon-size: 42rpx/)
+  assert.match(header, /font-size:\s*46rpx/)
+  assert.match(header, /font-size:\s*32rpx/)
+  assert.match(theme, /--store-title-size:\s*46rpx/)
+  assert.match(theme, /--store-nav-title-size:\s*32rpx/)
+  assert.match(theme, /--store-icon-size:\s*42rpx/)
 })
 
 test('homepage banner copy only comes from admin-configured fields', async () => {
@@ -21,21 +23,21 @@ test('homepage banner copy only comes from admin-configured fields', async () =>
   assert.doesNotMatch(home, /storefront \? heroSubtitle/)
 })
 
-test('product image slots use a consistent 3:2-safe display without forced cropping', async () => {
+test('product image slots lock a unified 16:9 ratio without aspect jump', async () => {
   const card = await read('components/ProductCard.vue')
   const list = await read('pages/product/list.vue')
   const detail = await read('pages/product/detail.vue')
   const category = await read('pages/category/index.vue')
   const bubble = await read('components/ChatBubble.vue')
-  assert.match(card, /coverHeight: \{ type: Number, default: 220 \}/)
-  assert.match(card, /coverMode: \{ type: String, default: 'aspectFill' \}/)
-  assert.match(list, /cover-height="460" cover-mode="aspectFit"/)
-  assert.match(detail, /height: 460rpx/)
-  assert.match(detail, /mode="aspectFit"/)
-  assert.match(category, /width: 210rpx/)
-  assert.match(category, /height: 140rpx/)
-  assert.match(bubble, /width: 180rpx/)
-  assert.match(bubble, /height: 120rpx/)
+  assert.match(card, /aspect-ratio:\s*16\s*\/\s*9/)
+  assert.match(card, /coverMode:\s*\{\s*type:\s*String,\s*default:\s*'aspectFill'\s*\}/)
+  assert.match(list, /aspect-ratio:\s*16\s*\/\s*9/)
+  assert.match(detail, /aspect-ratio:\s*16\s*\/\s*9/)
+  assert.match(detail, /mode="aspectFill"/)
+  assert.match(detail, /media-viewer/)
+  assert.match(category, /aspect-ratio:\s*16\s*\/\s*9/)
+  assert.match(bubble, /width:\s*180rpx/)
+  assert.match(bubble, /height:\s*120rpx/)
 })
 
 test('closed customer-service sessions expose a single rating flow', async () => {

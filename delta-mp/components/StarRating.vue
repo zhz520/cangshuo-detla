@@ -34,10 +34,10 @@ const currentValue = computed(() => props.modelValue || 0)
 
   .star {
     font-size: 36rpx;
-    color: #ddd;
+    color: var(--store-soft);
     transition: color 0.15s;
 
-    &.active { color: #996b30; }
+    &.active { color: var(--store-text); }
   }
 
   &:not(.readonly) .star { cursor: pointer; }
@@ -45,8 +45,8 @@ const currentValue = computed(() => props.modelValue || 0)
   .rating-text {
     margin-left: 8rpx;
     font-size: 26rpx;
-    color: #996b30;
-    font-weight: 500;
+    color: var(--store-text);
+    font-weight: 600;
   }
 }
 </style>

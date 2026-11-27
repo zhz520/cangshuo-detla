@@ -2,7 +2,7 @@
   <view class="complaint-page">
     <!-- 关联订单信息 -->
     <view class="order-card" v-if="orderInfo">
-      <text class="card-title">📦 关联订单</text>
+      <text class="card-title">关联订单</text>
       <view class="info-row"><text class="label">订单号</text><text class="value">{{ orderInfo.orderNo }}</text></view>
       <view class="info-row"><text class="label">商品</text><text class="value">{{ orderInfo.productName }}</text></view>
       <view class="info-row"><text class="label">金额</text><text class="value price">¥{{ orderInfo.amount }}</text></view>
@@ -74,11 +74,59 @@ async function submit() {
 }
 </script>
 <style lang="scss" scoped>
-.complaint-page { padding: 24rpx; background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.order-card { background: var(--store-surface); border: 1rpx solid var(--store-line); padding: 24rpx; border-radius: 12rpx; margin-bottom: 24rpx; }
-.card-title { font-size: 28rpx; font-weight: bold; color: var(--store-text); display: block; margin-bottom: 16rpx; }
-.info-row { display: flex; align-items: center; padding: 6rpx 0; .label { font-size: 26rpx; color: var(--store-regular); width: 100rpx; } .value { font-size: 26rpx; color: var(--store-text); flex: 1; } .price { color: var(--store-text); font-weight: bold; } }
-.form-item { background: var(--store-surface); border: 1rpx solid var(--store-line); padding: 24rpx; border-radius: 16rpx; margin-bottom: 20rpx; .label { font-size: 26rpx; color: var(--store-regular); margin-bottom: 12rpx; display: block; } .picker { height: 60rpx; line-height: 60rpx; background: var(--store-soft); padding: 0 24rpx; border-radius: 8rpx; color: var(--store-text); } }
-.content-input { width: 100%; height: 200rpx; background: var(--store-soft); border: none; border-radius: 8rpx; padding: 20rpx; font-size: 28rpx; color: var(--store-text); }
-.btn { height: 88rpx; line-height: 88rpx; text-align: center; background: var(--store-primary); color: #ffffff; font-weight: bold; font-size: 32rpx; border-radius: 999rpx; margin-top: 40rpx; &.disabled { opacity: 0.6; } }
+.complaint-page {
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+}
+.order-card {
+  background: var(--store-surface);
+  padding: 30rpx 32rpx;
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+  margin-bottom: 24rpx;
+}
+.card-title { font-size: 30rpx; font-weight: 600; color: var(--store-text); display: block; margin-bottom: 16rpx; }
+.info-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8rpx 0;
+  .label { font-size: 26rpx; color: var(--store-muted); width: 120rpx; }
+  .value { font-size: 26rpx; color: var(--store-text); flex: 1; text-align: right; }
+  .price { color: var(--store-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+}
+.form-item {
+  background: var(--store-surface);
+  padding: 28rpx 32rpx;
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+  margin-bottom: 22rpx;
+  .label { font-size: 27rpx; font-weight: 600; color: var(--store-text); margin-bottom: 14rpx; display: block; }
+  .picker { height: 76rpx; line-height: 76rpx; background: var(--store-soft); padding: 0 24rpx; border-radius: 22rpx; color: var(--store-text); font-size: 27rpx; }
+}
+.content-input {
+  width: 100%;
+  height: 200rpx;
+  background: var(--store-soft);
+  border: none;
+  border-radius: 24rpx;
+  padding: 22rpx;
+  box-sizing: border-box;
+  font-size: 28rpx;
+  color: var(--store-text);
+}
+.btn {
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+  margin-top: 36rpx;
+  &.disabled { opacity: 0.6; }
+}
 </style>

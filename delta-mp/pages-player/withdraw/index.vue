@@ -45,7 +45,7 @@
         <view v-for="a in accounts" :key="a.id" class="account-option" :class="{active: selectedAccount?.id===a.id}" @click="selectAccount(a)">
           <text>{{ accountDisplay(a) }}</text>
         </view>
-<EmptyState v-if="accounts.length===0" text="暂无账户，请先添加" image="/pages-player/static/icons/暂无地址.svg" button-text="添加账户" @action="goAccounts" />
+<EmptyState v-if="accounts.length===0" text="暂无账户，请先添加" image="/static/icons/svc-empty.svg" button-text="添加账户" @action="goAccounts" />
       </view>
     </view>
     <PaymentQrDialog v-model:visible="qrVisible" :url="paymentQrUrl" title="押金支付二维码" @closed="onDepositQrClosed" />
@@ -182,23 +182,96 @@ function goAccounts() { uni.navigateTo({ url: '/pages-player/account/list' }) }
 function goDepositRefund() { uni.navigateTo({ url: '/pages-player/deposit/refund' }) }
 </script>
 <style lang="scss" scoped>
-.withdraw-page { background: var(--store-surface); min-height: var(--app-page-height, 100vh); }
-.balance-card { background: var(--store-primary); color: #ffffff; font-weight:bold; margin: 24rpx; border-radius: 16rpx; padding: 40rpx 32rpx;
-  .label { font-size: 26rpx; opacity: 0.85; display: block; } .amount { font-size: 56rpx; font-weight: bold; display: block; margin-top: 12rpx; }
+.withdraw-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  box-sizing: border-box;
 }
-.deposit-card{margin:24rpx;padding:24rpx;border:1rpx solid #ead8bd;border-radius:12rpx;background:var(--store-surface)8ed;display:flex;flex-direction:column;gap:20rpx}.deposit-title{display:block;font-size:28rpx;font-weight:700;color:var(--store-text)}.deposit-tip{display:block;margin-top:8rpx;color:var(--store-regular);font-size:24rpx;line-height:1.7}.deposit-button{align-self:flex-start;margin:0;padding:14rpx 28rpx;border-radius:999rpx;background:var(--store-primary);color:#fff;font-size:26rpx}
-.form-card { margin: 24rpx; background: var(--store-soft); border-radius: 12rpx; padding: 0 24rpx; }
-.form-item { display: flex; align-items: center; padding: 28rpx 0; border-bottom: 1rpx solid #f7f7f7;
-  .item-label { font-size: 28rpx; color: var(--store-text); width: 160rpx; } .input { flex: 1; font-size: 28rpx; }
-  .pick-text { flex: 1; font-size: 28rpx; color: var(--store-text); &.placeholder { color: var(--store-muted); } } .arrow { color: var(--store-muted); } .all-btn { font-size: 26rpx; color: var(--store-text); }
+.balance-card {
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  border-radius: 36rpx;
+  padding: 36rpx;
+  box-shadow: var(--store-shadow);
+  .label { font-size: 24rpx; color: rgba(255, 255, 255, 0.68); display: block; }
+  .amount { font-size: 54rpx; font-weight: 700; display: block; margin-top: 12rpx; color: #FFFFFF; font-variant-numeric: tabular-nums; }
+  .pending { display: block; margin-top: 12rpx; font-size: 22rpx; font-weight: 400; color: rgba(255, 255, 255, 0.72); line-height: 1.5; }
 }
-.btn-area { padding: 40rpx 24rpx 16rpx; }
-.submit-btn { background: var(--store-primary); color: #ffffff; font-weight:bold; text-align: center; padding: 24rpx; border-radius: 999rpx; font-size: 30rpx; }
-.links { display: flex; justify-content: center; gap: 48rpx; padding: 24rpx; .link { font-size: 26rpx; color: var(--store-text); } }
-.mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; z-index: 999; }
-.picker-popup { width: 100%; background: var(--store-surface); border-radius: 24rpx 24rpx 0 0; border-top: 1rpx solid var(--store-line); padding: 32rpx 24rpx; max-height: 60vh; overflow-y: auto;
-  .picker-title { font-size: 30rpx; font-weight: bold; display: block; margin-bottom: 24rpx; text-align: center; }
+.deposit-card {
+  margin-top: 24rpx;
+  padding: 30rpx 32rpx;
+  border-radius: 36rpx;
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 20rpx;
 }
-.account-option { padding: 24rpx; border-bottom: 1rpx solid #f7f7f7; font-size: 28rpx; &.active { color: var(--store-text); background: var(--store-soft); border-radius: 8rpx; } }
-.balance-card .pending { display:block; margin-top:10rpx; font-size:22rpx; font-weight:400; color:rgba(255,255,255,.72); }
+.deposit-title { display: block; font-size: 29rpx; font-weight: 600; color: var(--store-text); }
+.deposit-tip { display: block; margin-top: 8rpx; color: var(--store-muted); font-size: 24rpx; line-height: 1.65; }
+.deposit-button {
+  align-self: flex-start;
+  margin: 0;
+  padding: 0 32rpx;
+  height: 74rpx;
+  line-height: 74rpx;
+  border-radius: 999rpx;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-size: 26rpx;
+  font-weight: 600;
+  border: 0;
+  &::after { border: 0; }
+}
+.form-card {
+  margin-top: 24rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 12rpx 32rpx;
+  box-shadow: var(--store-shadow);
+}
+.form-item {
+  display: flex;
+  align-items: center;
+  min-height: 98rpx;
+  padding: 14rpx 0;
+  .item-label { font-size: 28rpx; color: var(--store-regular); width: 160rpx; flex-shrink: 0; }
+  .input { flex: 1; font-size: 28rpx; color: var(--store-text); }
+  .pick-text { flex: 1; font-size: 28rpx; color: var(--store-text); &.placeholder { color: var(--store-muted); } }
+  .arrow { color: var(--store-muted); }
+  .all-btn { font-size: 25rpx; font-weight: 600; color: var(--store-text); padding-left: 16rpx; }
+}
+.btn-area { padding: 40rpx 0 16rpx; }
+.submit-btn {
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  text-align: center;
+  height: 92rpx;
+  line-height: 92rpx;
+  border-radius: 30rpx;
+  font-size: 30rpx;
+  border: 0;
+  &::after { border: 0; }
+}
+.links { display: flex; justify-content: center; gap: 48rpx; padding: 24rpx; .link { font-size: 26rpx; color: var(--store-regular); font-weight: 500; } }
+.mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; z-index: 999; }
+.picker-popup {
+  width: 100%;
+  background: var(--store-surface);
+  border-radius: 52rpx 52rpx 0 0;
+  padding: 36rpx 32rpx calc(36rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+  max-height: 60vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  .picker-title { font-size: 32rpx; font-weight: 700; display: block; margin-bottom: 24rpx; text-align: center; color: var(--store-text); }
+}
+.account-option {
+  padding: 26rpx 24rpx;
+  font-size: 28rpx;
+  color: var(--store-text);
+  border-radius: 22rpx;
+  &.active { background: var(--store-soft); font-weight: 600; }
+}
 </style>

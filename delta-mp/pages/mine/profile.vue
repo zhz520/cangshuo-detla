@@ -100,15 +100,17 @@ async function save() {
 
 <style lang="scss" scoped>
 .profile-page {
-  padding: 24rpx;
-  background: var(--store-soft);
+  padding: 28rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
   min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
 }
 
 .avatar-section {
   display: flex;
-  justify-content: center;
-  padding: 48rpx 0 32rpx;
+  flex-direction: column;
+  align-items: center;
+  padding: 40rpx 24rpx 36rpx;
 }
 
 .avatar-btn {
@@ -125,25 +127,36 @@ async function save() {
 }
 
 .avatar-img {
-  width: 160rpx;
-  height: 160rpx;
+  width: 156rpx;
+  height: 156rpx;
   border-radius: 50%;
-  border: 4rpx solid var(--store-line);
+  background: var(--store-surface);
+  box-shadow: var(--store-shadow);
 }
 
 .avatar-edit-hint {
-  margin-top: 16rpx;
+  margin-top: 18rpx;
   .hint-text {
-    font-size: 24rpx;
+    font-size: 25rpx;
+    font-weight: 500;
     color: var(--store-text);
   }
 }
-.avatar-ratio-tip { display: block; max-width: 560rpx; margin: 14rpx auto 0; color: var(--store-muted); font-size: 21rpx; line-height: 1.5; text-align: center; }
+.avatar-ratio-tip {
+  display: block;
+  max-width: 560rpx;
+  margin: 12rpx auto 0;
+  color: var(--store-muted);
+  font-size: 22rpx;
+  line-height: 1.5;
+  text-align: center;
+}
 
 .form-card {
   background: var(--store-surface);
-  border-radius: 16rpx;
-  box-shadow: 0 4rpx 20rpx rgba(23, 25, 28, 0.04);
+  border-radius: 36rpx;
+  padding: 12rpx 32rpx;
+  box-shadow: var(--store-shadow);
   overflow: hidden;
 }
 
@@ -151,13 +164,12 @@ async function save() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 32rpx 28rpx;
-  border-bottom: 1rpx solid var(--store-line);
-
-  &:last-child { border-bottom: none; }
+  min-height: 98rpx;
+  padding: 16rpx 0;
+  box-sizing: border-box;
 
   .label {
-    font-size: 28rpx;
+    font-size: 29rpx;
     color: var(--store-regular);
     flex-shrink: 0;
     margin-right: 20rpx;
@@ -170,7 +182,7 @@ async function save() {
     border: 0;
     background: transparent;
     text-align: right;
-    font-size: 28rpx;
+    font-size: 29rpx;
     color: var(--store-text);
   }
 
@@ -180,20 +192,22 @@ async function save() {
   }
 
   .uid {
-    font-size: 24rpx;
-    color: var(--store-regular);
+    font-size: 25rpx;
+    color: var(--store-muted);
   }
 }
 
 .btn-save {
-  height: 88rpx;
-  line-height: 88rpx;
+  height: 92rpx;
+  line-height: 92rpx;
   text-align: center;
   background: var(--store-primary);
-  color: #ffffff;
-  font-weight: bold;
-  font-size: 32rpx;
-  border-radius: 999rpx;
-  margin-top: 60rpx;
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+  margin-top: 48rpx;
+  border: 0;
+  &::after { border: 0; }
 }
 </style>

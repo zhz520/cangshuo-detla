@@ -8,12 +8,12 @@
     </view>
     <view class="pay-methods">
       <view v-if="canUseWechatPay" class="method" :class="{ active: payType === 'WECHAT' }" @click="payType='WECHAT'">
-        <image class="method-icon" src="/static/icons/钞票.svg" mode="aspectFit" />
+        <image class="method-icon v3-icon" src="/static/icons/svc-wechat.svg" mode="aspectFit" />
         <text class="method-name">{{ wechatPayLabel }}</text>
         <view class="radio" :class="{ checked: payType === 'WECHAT' }" />
       </view>
       <view v-if="!userStore.isGuest" class="method" :class="{ active: payType === 'BALANCE' }" @click="payType='BALANCE'">
-        <image class="method-icon" src="/static/icons/理财.svg" mode="aspectFit" />
+        <image class="method-icon v3-icon" src="/static/icons/svc-bank.svg" mode="aspectFit" />
         <view class="method-info">
           <text class="method-name">余额支付</text>
           <text class="balance-text">余额：¥{{ walletBalance }}</text>
@@ -262,18 +262,74 @@ async function handlePay() {
 }
 </script>
 <style lang="scss" scoped>
-.pay-page { padding: 40rpx 24rpx; background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.amount-area { text-align: center; padding: 60rpx 0;
-  .label { font-size: 28rpx; color: var(--store-regular); display: block; margin-bottom: 20rpx; }
-  .countdown { font-size: 26rpx; color: #996b30; display: block; margin-top: 16rpx; &.expired { color: #d44955; } }
+.pay-page {
+  padding: 36rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
 }
-.pay-methods { background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 12rpx; overflow: hidden; margin-bottom: 60rpx; }
-.method { display: flex; align-items: center; padding: 32rpx 24rpx; border-bottom: 1rpx solid var(--store-line); gap: 16rpx;
+.amount-area {
+  text-align: center;
+  padding: 52rpx 0 44rpx;
+  .label { font-size: 26rpx; color: var(--store-muted); display: block; margin-bottom: 16rpx; }
+  .countdown {
+    font-size: 25rpx;
+    color: var(--store-regular);
+    display: block;
+    margin-top: 16rpx;
+    font-variant-numeric: tabular-nums;
+    &.expired { color: var(--store-danger, #AE3838); }
+  }
+}
+.pay-methods {
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 12rpx 32rpx;
+  box-shadow: var(--store-shadow);
+  margin-bottom: 48rpx;
+}
+.method {
+  display: flex;
+  align-items: center;
+  padding: 26rpx 0;
+  gap: 20rpx;
   .method-icon { width: 40rpx; height: 40rpx; flex-shrink: 0; }
-  .method-name { font-size: 28rpx; color: var(--store-text); flex: 1; }
-  .method-info { flex: 1; .balance-text { font-size: 22rpx; color: var(--store-regular); display: block; margin-top: 4rpx; } }
-  .radio { width: 36rpx; height: 36rpx; border: 2rpx solid #aaaaaa; border-radius: 50%; &.checked { border-color: var(--store-text); background: var(--store-primary); } }
+  .method-name { font-size: 29rpx; font-weight: 500; color: var(--store-text); flex: 1; }
+  .method-info {
+    flex: 1;
+    .balance-text { font-size: 23rpx; color: var(--store-muted); display: block; margin-top: 4rpx; }
+  }
+  .radio {
+    width: 36rpx;
+    height: 36rpx;
+    border: 3rpx solid var(--store-muted);
+    border-radius: 50%;
+    box-sizing: border-box;
+    &.checked {
+      border-color: var(--store-primary);
+      background: var(--store-primary);
+      box-shadow: inset 0 0 0 6rpx var(--store-surface);
+    }
+  }
 }
-.guest-pay-tip { margin: -30rpx 0 30rpx; padding: 18rpx 22rpx; border-radius: 12rpx; background: var(--store-surface)8e8; color: #725c2d; font-size: 24rpx; line-height: 1.6; }
-.btn-pay { height: 88rpx; line-height: 88rpx; text-align: center; background: var(--store-primary); color: #ffffff; font-weight: bold; font-size: 32rpx; border-radius: 999rpx; &.disabled { background: var(--store-soft); color: var(--store-regular); } }
+.guest-pay-tip {
+  margin: -24rpx 0 32rpx;
+  padding: 24rpx 28rpx;
+  border-radius: 28rpx;
+  background: var(--store-surface);
+  color: var(--store-regular);
+  font-size: 24rpx;
+  line-height: 1.6;
+}
+.btn-pay {
+  height: 92rpx;
+  line-height: 92rpx;
+  text-align: center;
+  background: var(--store-primary);
+  color: var(--store-onprimary);
+  font-weight: 600;
+  font-size: 30rpx;
+  border-radius: 30rpx;
+  &.disabled { background: var(--store-soft); color: var(--store-muted); }
+}
 </style>

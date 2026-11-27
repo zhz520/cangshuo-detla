@@ -10,7 +10,7 @@
         <view class="info">
           <text class="name">{{ p.nickname }}</text>
           <view class="tags">
-            <text v-if="p.avgRating" class="tag">⭐{{ Number(p.avgRating).toFixed(1) }}</text>
+            <text v-if="p.avgRating" class="tag">★ {{ Number(p.avgRating).toFixed(1) }}</text>
             <text class="tag">已完成{{ p.completedOrders || 0 }}单</text>
             <text class="tag" :class="{'tag-warn': p.activeOrders >= maxConcurrent}">进行中{{ p.activeOrders || 0 }}/{{ maxConcurrent }}</text>
           </view>
@@ -142,36 +142,88 @@ async function confirmInvite() {
 }
 </script>
 <style lang="scss" scoped>
-.invite-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.search-bar { display: flex; gap: 16rpx; padding: 16rpx 24rpx; background: var(--store-surface);
-  .search-input { flex: 1; background: var(--store-soft); padding: 16rpx 24rpx; border-radius: 999rpx; font-size: 26rpx; }
-  .search-btn { padding: 16rpx 32rpx; background: var(--store-primary); color: #ffffff; font-weight:bold; border-radius: 999rpx; font-size: 26rpx; }
+.invite-page { background: var(--store-bg, #F5F5F6); min-height: var(--app-page-height, 100vh); }
+.search-bar {
+  display: flex;
+  gap: 14rpx;
+  padding: 20rpx var(--store-gutter, 36rpx) 12rpx;
+  .search-input { flex: 1; height: 78rpx; background: var(--store-surface); color: var(--store-text); padding: 0 28rpx; border-radius: 999rpx; font-size: 27rpx; box-shadow: var(--store-shadow); }
+  .search-btn { padding: 0 32rpx; height: 78rpx; line-height: 78rpx; background: var(--store-primary); color: var(--store-onprimary); font-weight: 600; border-radius: 999rpx; font-size: 26rpx; }
 }
-.list { height: calc(var(--app-page-height, 100vh) - 120rpx); box-sizing: border-box; padding: 20rpx 24rpx calc(24rpx + var(--app-safe-bottom, env(safe-area-inset-bottom))); }
-.player-card { display: flex; align-items: center; gap: 16rpx; padding: 24rpx; background: var(--store-surface); border: 1rpx solid var(--store-line); border-radius: 20rpx; margin-bottom: 16rpx;
-  .avatar { width: 80rpx; height: 80rpx; border-radius: 50%; }
-  .info { flex: 1; .name { font-size: 28rpx; font-weight: bold; display: block; } .tags { display: flex; gap: 8rpx; margin-top: 8rpx; flex-wrap: wrap; } .tag { font-size: 22rpx; color: var(--store-regular); background: var(--store-soft); padding: 4rpx 12rpx; border-radius: 4rpx; &.tag-warn { color: #d44955; background: rgba(201, 79, 89, 0.1); } } }
-  .invite-btn { margin: 0; line-height: 1.6; padding: 12rpx 24rpx; background: var(--store-primary); color: #fff; font-weight:bold; font-size: 26rpx; border-radius: 999rpx; flex-shrink: 0; &::after { border: 0; } &[disabled] { opacity: .5; } }
+.list {
+  height: calc(var(--app-page-height, 100vh) - 120rpx);
+  box-sizing: border-box;
+  padding: 16rpx var(--store-gutter, 36rpx) calc(32rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
 }
-.loading-tip { text-align: center; padding: 32rpx; font-size: 24rpx; color: var(--store-regular); }
-/* 分成弹窗 */
-.modal-mask { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 999; }
-.modal-box { width: 85%; max-height: 85vh; overflow-y: auto; box-sizing: border-box; background: var(--store-surface); border-radius: 24rpx; padding: 40rpx 32rpx; border: 1rpx solid var(--store-line); }
-.modal-title { font-size: 32rpx; font-weight: bold; display: block; text-align: center; color: var(--store-text); }
-.modal-sub { font-size: 24rpx; color: var(--store-regular); display: block; text-align: center; margin-top: 8rpx; }
+.player-card {
+  display: flex;
+  align-items: center;
+  gap: 18rpx;
+  padding: 26rpx 28rpx;
+  background: var(--store-surface);
+  border-radius: 32rpx;
+  box-shadow: var(--store-shadow);
+  margin-bottom: 20rpx;
+  .avatar { width: 80rpx; height: 80rpx; border-radius: 50%; flex-shrink: 0; }
+  .info {
+    flex: 1;
+    min-width: 0;
+    .name { font-size: 29rpx; font-weight: 600; color: var(--store-text); display: block; }
+    .tags { display: flex; gap: 10rpx; margin-top: 8rpx; flex-wrap: wrap; }
+    .tag { font-size: 22rpx; color: var(--store-regular); background: var(--store-soft); padding: 4rpx 14rpx; border-radius: 999rpx; &.tag-warn { color: var(--store-danger, #AE3838); } }
+  }
+  .invite-btn {
+    margin: 0;
+    line-height: 1.6;
+    padding: 10rpx 28rpx;
+    background: var(--store-primary);
+    color: var(--store-onprimary);
+    font-weight: 600;
+    font-size: 25rpx;
+    border-radius: 999rpx;
+    border: 0;
+    flex-shrink: 0;
+    &::after { border: 0; }
+    &[disabled] { opacity: 0.5; }
+  }
+}
+.loading-tip { text-align: center; padding: 32rpx; font-size: 23rpx; color: var(--store-muted); }
+.modal-mask { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: flex; align-items: flex-end; justify-content: center; z-index: 999; }
+.modal-box {
+  width: 100%;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  background: var(--store-surface);
+  border-radius: 52rpx 52rpx 0 0;
+  padding: 36rpx 36rpx calc(36rpx + var(--app-safe-bottom, env(safe-area-inset-bottom)));
+}
+.modal-title { font-size: 34rpx; font-weight: 700; display: block; text-align: center; color: var(--store-text); }
+.modal-sub { font-size: 24rpx; color: var(--store-muted); display: block; text-align: center; margin-top: 8rpx; }
 .split-options { margin-top: 24rpx; }
-.split-opt { display: flex; justify-content: space-between; align-items: center; padding: 20rpx 24rpx; margin-bottom: 12rpx; background: var(--store-soft); border-radius: 12rpx; border: 2rpx solid transparent;
-  &.active { border-color: var(--store-text); background: rgba(23, 25, 28, 0.1); }
-  .opt-label { font-size: 28rpx; font-weight: bold; }
-  .opt-desc { font-size: 22rpx; color: var(--store-regular); }
+.split-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22rpx 26rpx;
+  margin-bottom: 14rpx;
+  background: var(--store-soft);
+  border-radius: 24rpx;
+  &.active { box-shadow: inset 0 0 0 3rpx var(--store-primary); }
+  .opt-label { font-size: 28rpx; font-weight: 600; color: var(--store-text); }
+  .opt-desc { font-size: 22rpx; color: var(--store-muted); }
 }
-.custom-input-row { display: flex; align-items: center; gap: 16rpx; margin-top: 16rpx;
+.custom-input-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  margin-top: 16rpx;
   .custom-label { font-size: 26rpx; color: var(--store-regular); white-space: nowrap; }
-  .custom-input { flex: 1; background: var(--store-soft); padding: 16rpx 24rpx; border-radius: 12rpx; font-size: 28rpx; }
+  .custom-input { flex: 1; background: var(--store-soft); color: var(--store-text); padding: 18rpx 24rpx; border-radius: 22rpx; font-size: 28rpx; }
 }
-.modal-actions { display: flex; gap: 20rpx; margin-top: 32rpx; }
-.modal-actions button { margin: 0; line-height: 1.6; &::after { border: 0; } &[disabled] { opacity: .5; } }
-.submit-error { display: block; color: #b84b55; font-size: 24rpx; line-height: 1.6; margin-top: 20rpx; }
-.modal-cancel { flex: 1; text-align: center; padding: 20rpx 0; border: 1rpx solid #aaaaaa; border-radius: 999rpx; font-size: 28rpx; color: var(--store-regular); }
-.modal-confirm { flex: 1; text-align: center; padding: 20rpx 0; background: var(--store-primary); border-radius: 999rpx; font-size: 28rpx; color: #ffffff; font-weight: bold; }
+.modal-actions { display: flex; gap: 18rpx; margin-top: 28rpx; }
+.modal-actions button { margin: 0; border: 0; &::after { border: 0; } &[disabled] { opacity: 0.5; } }
+.submit-error { display: block; color: var(--store-danger, #AE3838); font-size: 24rpx; line-height: 1.6; margin-top: 18rpx; }
+.modal-cancel { flex: 1; text-align: center; height: 84rpx; line-height: 84rpx; background: var(--store-soft); border-radius: 28rpx; font-size: 28rpx; font-weight: 600; color: var(--store-text); }
+.modal-confirm { flex: 1; text-align: center; height: 84rpx; line-height: 84rpx; background: var(--store-primary); border-radius: 28rpx; font-size: 28rpx; color: var(--store-onprimary); font-weight: 600; }
 </style>

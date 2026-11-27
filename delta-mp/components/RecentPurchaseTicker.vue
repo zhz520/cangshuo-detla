@@ -42,20 +42,20 @@ const reducedMotion = useReducedMotion()
 <style scoped>
 .purchase-ticker {
   position: fixed;
-  left: calc(var(--app-content-left, 0px) + 24rpx);
-  right: calc(var(--app-content-left, 0px) + 136rpx);
-  bottom: calc(126rpx + var(--app-safe-bottom, 0px));
+  left: calc(var(--app-content-left, 0px) + 28rpx);
+  right: calc(var(--app-content-left, 0px) + 144rpx);
+  bottom: calc(148rpx + var(--app-safe-bottom, 0px));
   z-index: 98;
-  height: 72rpx;
+  height: 70rpx;
   display: flex;
   align-items: center;
   gap: 12rpx;
-  padding: 0 16rpx 0 14rpx;
+  padding: 0 18rpx 0 14rpx;
   box-sizing: border-box;
   border-radius: 999rpx;
-  color: #fff;
-  background: rgba(23, 25, 28, 0.94);
-  box-shadow: 0 4rpx 18rpx rgba(23, 25, 28, 0.12);
+  color: #FFFFFF;
+  background: rgba(24, 24, 26, 0.94);
+  box-shadow: 0 8rpx 24rpx rgba(18, 18, 22, 0.14);
   backdrop-filter: none;
 }
 

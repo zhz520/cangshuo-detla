@@ -1,17 +1,27 @@
 <template>
   <view class="wallet-page">
     <view class="balance-card">
-      <text class="label">账户余额（元）</text>
-      <text class="amount">{{balance}}</text>
-      <view class="recharge-btn" @click="goRecharge">立即充值</view>
+      <view class="balance-main">
+        <text class="label">账户余额（元）</text>
+        <text class="amount">{{balance}}</text>
+      </view>
+      <view class="recharge-btn" @click="goRecharge">充值</view>
     </view>
     <view class="section-title">交易记录</view>
     <scroll-view scroll-y class="list" @scrolltolower="loadMore">
-      <view v-for="t in transactions" :key="t.id" class="tx-item">
-        <view><text class="tx-type">{{typeText(t.type)}}</text><text class="tx-remark">{{remarkText(t.remark)}}</text></view>
-        <view><text class="tx-amount" :class="{income:t.amount>0}">{{t.amount>0?'+':''}}{{t.amount}}</text><text class="tx-time">{{formatTime(t.createdAt)}}</text></view>
+      <view v-if="transactions.length" class="tx-group">
+        <view v-for="t in transactions" :key="t.id" class="tx-item">
+          <view class="tx-left">
+            <text class="tx-type">{{typeText(t.type)}}</text>
+            <text v-if="remarkText(t.remark)" class="tx-remark">{{remarkText(t.remark)}}</text>
+          </view>
+          <view class="tx-right">
+            <text class="tx-amount" :class="{income:t.amount>0}">{{t.amount>0?'+':''}}{{t.amount}}</text>
+            <text class="tx-time">{{formatTime(t.createdAt)}}</text>
+          </view>
+        </view>
       </view>
-<EmptyState v-if="transactions.length===0" text="暂无记录" image="/static/icons/暂无纪录.svg" />
+      <EmptyState v-else text="暂无交易记录" image="/static/icons/svc-empty.svg" />
     </scroll-view>
   </view>
 </template>
@@ -60,9 +70,60 @@ async function loadData() {
 function loadMore() { if (!loading.value && !finished.value) { pageNum.value++; loadData() } }
 </script>
 <style lang="scss" scoped>
-.wallet-page { background: var(--store-soft); min-height: var(--app-page-height, 100vh); }
-.balance-card { position:relative; background:var(--store-primary); color:#ffffff; padding:48rpx 32rpx; border-radius:20rpx; margin:24rpx; box-shadow:0 12rpx 28rpx rgba(23, 25, 28, .18); .label { font-size:26rpx; display:block; margin-bottom:16rpx; opacity:0.9; } .amount { font-size:56rpx; font-weight:bold; } .recharge-btn { position:absolute; right:28rpx; bottom:28rpx; padding:12rpx 22rpx; border:1rpx solid rgba(255,255,255,.65); border-radius:999rpx; font-size:24rpx; } }
-.section-title { padding:24rpx; font-size:30rpx; font-weight:bold; color:var(--store-text); }
-.tx-item { display:flex; justify-content:space-between; padding:24rpx; background:var(--store-surface); border-bottom:1rpx solid var(--store-line); .tx-type { font-size:28rpx; color:var(--store-text); } .tx-remark { font-size:22rpx; color:var(--store-regular); margin-left:12rpx; } .tx-amount { font-size:28rpx; color:var(--store-text); &.income { color:#347a5b; } } .tx-time { font-size:22rpx; color:var(--store-regular); display:block; text-align:right; } }
-.list { height:calc(var(--app-page-height, 100vh) - 400rpx); }
+.wallet-page {
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  padding: 24rpx var(--store-gutter, 36rpx) 40rpx;
+  box-sizing: border-box;
+}
+.balance-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24rpx;
+  background: var(--store-hero-bg, #18181A);
+  color: #FFFFFF;
+  padding: 36rpx;
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow, 0 8rpx 28rpx rgba(18, 18, 22, 0.08));
+}
+.balance-main { display: flex; flex-direction: column; gap: 10rpx; min-width: 0; }
+.label { font-size: 24rpx; color: rgba(255, 255, 255, 0.68); }
+.amount { font-size: 54rpx; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #FFFFFF; }
+.recharge-btn {
+  flex-shrink: 0;
+  padding: 16rpx 30rpx;
+  background: #FFFFFF;
+  color: #171719;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.section-title { padding: 36rpx 8rpx 18rpx; font-size: 31rpx; font-weight: 600; color: var(--store-text); }
+.list { height: calc(var(--app-page-height, 100vh) - 340rpx); }
+.tx-group {
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  padding: 12rpx 32rpx;
+  box-shadow: var(--store-shadow);
+}
+.tx-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 24rpx 0;
+}
+.tx-left { display: flex; flex-direction: column; gap: 6rpx; min-width: 0; }
+.tx-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6rpx; flex-shrink: 0; }
+.tx-type { font-size: 29rpx; font-weight: 500; color: var(--store-text); }
+.tx-remark { font-size: 23rpx; color: var(--store-muted); }
+.tx-amount {
+  font-size: 29rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--store-regular);
+  &.income { color: var(--store-text); }
+}
+.tx-time { font-size: 22rpx; color: var(--store-muted); }
 </style>

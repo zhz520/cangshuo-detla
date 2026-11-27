@@ -26,7 +26,7 @@ html, body {
   min-width: 0;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  background: #eceef1;
+  background: var(--store-bg, #F5F5F6);
 }
 
 #app, uni-app {
@@ -103,7 +103,7 @@ input, textarea, .uni-input-input, .uni-textarea-textarea {
 }
 
 /* Fixed UI must use the same column as the page, including on desktop. */
-#app uni-page-body .custom-tabbar,
+#app uni-page-body .custom-tabbar-shell,
 #app uni-page-body .bottom-bar,
 #app uni-page-body .bottom-area,
 #app uni-page-body .profile-actions,
@@ -114,8 +114,8 @@ input, textarea, .uni-input-input, .uni-textarea-textarea {
   width: auto;
 }
 
-#app uni-page-body .custom-tabbar {
-  padding-bottom: var(--app-safe-bottom) !important;
+#app uni-page-body .custom-tabbar-shell {
+  padding-bottom: calc(18rpx + var(--app-safe-bottom)) !important;
 }
 
 #app uni-page-body .bottom-bar,

@@ -1,47 +1,42 @@
 <template>
   <view class="order-card" :class="{ 'order-card--embed': embed }" @click="goDetail">
-    <!-- 顶部：商品名 + 状态 -->
     <view class="card-top">
       <text class="product-name">{{ order.productName }}</text>
       <StatusTag :status="order.status" />
     </view>
-    <!-- 中间：规格 + 订单号 -->
     <view class="card-mid">
       <text v-if="order.specInfo" class="spec">{{ order.specInfo }}</text>
       <text class="order-no">{{ order.orderNo }}</text>
     </view>
-    <!-- 接单员信息（用户端看到） -->
     <view v-if="order.playerId && !isPlayerView" class="person-row">
       <AppImage :width="160" class="person-avatar" :src="order.playerAvatar || '/static/images/delta-default-avatar.png'" mode="aspectFill" />
       <text class="person-name">{{ order.playerName || '接单员' + order.playerId }}</text>
       <text class="person-label">服务人员</text>
     </view>
-    <!-- 用户信息（接单员端看到） -->
     <view v-if="order.userNickname && isPlayerView" class="person-row">
       <AppImage :width="160" class="person-avatar" :src="order.userAvatar || '/static/images/delta-default-avatar.png'" mode="aspectFill" />
       <text class="person-name">{{ order.userNickname }}</text>
       <text class="person-label">下单用户</text>
     </view>
-    <!-- 分割线 -->
-    <view class="divider" />
-    <!-- 底部：价格 + 操作按钮 -->
     <view class="card-bottom">
       <view class="left">
         <text class="amount-label">¥</text>
-        <text class="amount">{{ Number(order.amount).toFixed(2) }}</text>
+        <text class="amount">{{ Number(order.amount || 0).toFixed(2) }}</text>
         <text class="time">{{ formatTime(order.createdAt) }}</text>
       </view>
       <view class="right">
         <view v-if="canReorder" class="btn-repeat" @click.stop="repeatOrder">再次下单</view>
-        <view v-if="showChat" class="btn-chat" @click.stop="goChat">💬 聊天</view>
+        <view v-if="showChat" class="btn-chat" @click.stop="goChat">
+          <image class="btn-chat-icon v3-icon" src="/static/icons/svc-chat.svg" mode="aspectFit" />
+          <text>聊天</text>
+        </view>
         <view v-if="actionText" class="action-hint" @click.stop="goDetail">{{ actionText }}</view>
       </view>
     </view>
-    <!-- 接单员端：到手金额 + 抽佣比例 -->
     <view v-if="isPlayerView" class="income-row">
-      <text class="income-label">到手金额：</text>
+      <text class="income-label">预计到手</text>
       <text class="income-value">¥{{ playerIncomeAmount.toFixed(2) }}</text>
-      <text class="income-hint">（抽佣比例 {{ playerCommissionPercent }}%）</text>
+      <text class="income-hint">抽佣 {{ playerCommissionPercent }}%</text>
     </view>
   </view>
 </template>
@@ -54,15 +49,11 @@ import StatusTag from './StatusTag.vue'
 const props = defineProps({
   order: { type: Object, required: true },
   detailPath: { type: String, default: '/pages/order/detail' },
-  /** False for a linked guest-history row that cannot use member-only actions. */
   ownerActions: { type: Boolean, default: true },
-  /** 嵌入模式：无背景/边框/外边距，由外层作为卡片容器 */
   embed: { type: Boolean, default: false }
 })
 
 const isPlayerView = computed(() => props.detailPath.includes('pages-player'))
-
-/** 订单抽佣比例（0~1），仅用订单字段，无则按 0 */
 const playerCommissionRateValue = computed(() => {
   const o = props.order
   if (o && (o.commissionRate === 0 || (o.commissionRate != null && o.commissionRate !== ''))) {
@@ -71,16 +62,11 @@ const playerCommissionRateValue = computed(() => {
   return 0
 })
 const playerCommissionPercent = computed(() => Math.round(playerCommissionRateValue.value * 100))
-const playerIncomeAmount = computed(() => {
-  const n = Number(props.order?.amount) || 0
-  return n * (1 - playerCommissionRateValue.value)
-})
+const playerIncomeAmount = computed(() => (Number(props.order?.amount) || 0) * (1 - playerCommissionRateValue.value))
 
-// 有接单员且处于服务进行中的状态才显示聊天按钮
 const showChat = computed(() => {
   if (!props.ownerActions || !props.order.playerId) return false
-  const chatStatuses = ['ACCEPTED', 'WAITING_TEAMMATE', 'IN_PROGRESS', 'COMPLETED', 'CONFIRMED']
-  return chatStatuses.includes(props.order.status)
+  return ['ACCEPTED', 'WAITING_TEAMMATE', 'IN_PROGRESS', 'COMPLETED', 'CONFIRMED'].includes(props.order.status)
 })
 
 const canReorder = computed(() => !isPlayerView.value && props.ownerActions &&
@@ -88,150 +74,92 @@ const canReorder = computed(() => !isPlayerView.value && props.ownerActions &&
 
 const actionText = computed(() => {
   if (isPlayerView.value) {
-    const playerMap = {
-      ASSIGNED: '接单',
-      ACCEPTED: '开始服务',
-      IN_PROGRESS: '提交进度'
-    }
-    return playerMap[props.order.status] || ''
+    return { ASSIGNED: '接单', ACCEPTED: '开始服务', IN_PROGRESS: '提交进度' }[props.order.status] || ''
   }
   if (!props.ownerActions) return ''
-  const map = {
-    PENDING_PAYMENT: '去支付',
-    COMPLETED: '确认完成',
-    CONFIRMED: '去评价'
-  }
-  return map[props.order.status] || ''
+  return { PENDING_PAYMENT: '去支付', COMPLETED: '确认完成', CONFIRMED: '去评价' }[props.order.status] || ''
 })
 
-function formatTime(t) {
-  if (!t) return ''
-  return String(t).replace('T', ' ').slice(0, 16)
-}
-
-function goDetail() {
-  uni.navigateTo({ url: `${props.detailPath}?id=${props.order.id}` })
-}
-
+function formatTime(t) { return t ? String(t).replace('T', ' ').slice(0, 16) : '' }
+function goDetail() { uni.navigateTo({ url: `${props.detailPath}?id=${props.order.id}` }) }
 function goChat() {
   const chatPath = isPlayerView.value ? '/pages-player/chat/room' : '/pages/chat/room'
   uni.navigateTo({ url: `${chatPath}?orderId=${props.order.id}` })
 }
-function repeatOrder() {
-  uni.navigateTo({ url: `/pages/order/create?repeatOrderId=${props.order.id}` })
-}
+function repeatOrder() { uni.navigateTo({ url: `/pages/order/create?repeatOrderId=${props.order.id}` }) }
 </script>
 
 <style lang="scss" scoped>
 .order-card {
   background: var(--store-surface);
-  border: 1rpx solid var(--store-line);
-  border-radius: 20rpx;
-  padding: 28rpx 28rpx 24rpx;
+  border: 0;
+  border-radius: 36rpx;
+  padding: 30rpx 28rpx 26rpx;
   margin-bottom: 20rpx;
-  box-shadow: 0 8rpx 24rpx rgba(23, 25, 28, 0.04);
   &.order-card--embed {
     background: transparent;
-    border: none;
     border-radius: 0;
     margin-bottom: 0;
-    padding-bottom: 16rpx;
+    padding: 24rpx 28rpx 16rpx;
   }
 }
-
 .card-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
+  gap: 16rpx;
   .product-name {
     flex: 1;
     font-size: 30rpx;
-    font-weight: bold;
+    font-weight: 650;
     color: var(--store-text);
-    margin-right: 16rpx;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 }
-
 .card-mid {
-  margin-top: 12rpx;
+  margin-top: 10rpx;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10rpx;
   .spec {
-    display: inline-block;
-    font-size: 24rpx;
+    font-size: 22rpx;
     color: var(--store-regular);
     background: var(--store-soft);
     padding: 4rpx 14rpx;
-    border-radius: 6rpx;
-    margin-right: 12rpx;
+    border-radius: 999rpx;
   }
-  .order-no {
-    font-size: 22rpx;
-    color: var(--store-regular);
-  }
+  .order-no { font-size: 22rpx; color: var(--store-muted); font-variant-numeric: tabular-nums; }
 }
-
 .person-row {
   display: flex;
   align-items: center;
-  margin-top: 16rpx;
-  padding: 14rpx 16rpx;
+  margin-top: 18rpx;
+  padding: 14rpx 18rpx;
   background: var(--store-soft);
-  border-radius: 12rpx;
-  .person-avatar {
-    width: 48rpx;
-    height: 48rpx;
-    border-radius: 50%;
-    margin-right: 12rpx;
-    flex-shrink: 0;
-  }
-  .person-name {
-    font-size: 26rpx;
-    color: var(--store-text);
-    font-weight: 500;
-    flex: 1;
-  }
-  .person-label {
-    font-size: 20rpx;
-    color: var(--store-regular);
-    flex-shrink: 0;
-  }
+  border-radius: 22rpx;
+  .person-avatar { width: 48rpx; height: 48rpx; border-radius: 50%; margin-right: 14rpx; flex-shrink: 0; }
+  .person-name { font-size: 26rpx; color: var(--store-text); font-weight: 600; flex: 1; }
+  .person-label { font-size: 21rpx; color: var(--store-muted); flex-shrink: 0; }
 }
-
-.divider {
-  height: 1rpx;
-  background: var(--store-soft);
-  margin: 20rpx 0 16rpx;
-}
-
 .card-bottom {
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12rpx;
+  gap: 14rpx;
+  margin-top: 22rpx;
   .left {
     display: flex;
     align-items: baseline;
     flex-wrap: wrap;
     min-width: 0;
-    gap: 8rpx;
-    .amount-label {
-      font-size: 24rpx;
-      color: var(--store-text);
-      font-weight: bold;
-    }
-    .amount {
-      font-size: 34rpx;
-      color: var(--store-text);
-      font-weight: bold;
-    }
-    .time {
-      font-size: 22rpx;
-      color: var(--store-regular);
-      margin-left: 8rpx;
-    }
+    gap: 4rpx;
+    .amount-label { font-size: 24rpx; color: var(--store-text); font-weight: 700; }
+    .amount { font-size: 34rpx; color: var(--store-text); font-weight: 750; font-variant-numeric: tabular-nums; }
+    .time { font-size: 21rpx; color: var(--store-muted); margin-left: 12rpx; }
   }
   .right {
     display: flex;
@@ -240,42 +168,51 @@ function repeatOrder() {
     flex-wrap: wrap;
     gap: 12rpx;
     .btn-chat {
+      display: inline-flex;
+      align-items: center;
+      gap: 8rpx;
       white-space: nowrap;
       flex-shrink: 0;
       font-size: 24rpx;
-      color: #347a5b;
-      padding: 6rpx 20rpx;
-      border: 1rpx solid rgba(7, 193, 96, 0.5);
+      color: var(--store-text);
+      padding: 10rpx 22rpx;
+      background: var(--store-soft);
       border-radius: 999rpx;
+      font-weight: 550;
     }
+    .btn-chat-icon { width: 28rpx; height: 28rpx; }
     .btn-repeat {
       white-space: nowrap;
       flex-shrink: 0;
       font-size: 24rpx;
       color: var(--store-text);
-      padding: 6rpx 18rpx;
-      border: 1rpx solid var(--store-line);
+      padding: 10rpx 22rpx;
+      background: var(--store-soft);
       border-radius: 999rpx;
+      font-weight: 550;
     }
     .action-hint {
       white-space: nowrap;
       flex-shrink: 0;
       font-size: 24rpx;
-      color: #fff;
-      font-weight: 500;
-      padding: 6rpx 20rpx;
+      color: var(--store-onprimary);
+      font-weight: 650;
+      padding: 10rpx 26rpx;
       background: var(--store-primary);
-      border: none;
       border-radius: 999rpx;
     }
   }
 }
 .income-row {
-  margin-top: 12rpx;
-  padding-top: 12rpx;
-  border-top: 1rpx solid var(--store-line);
-  .income-label { font-size: 24rpx; color: var(--store-regular); }
-  .income-value { font-size: 26rpx; color: #d44955; font-weight: bold; }
-  .income-hint { font-size: 22rpx; color: var(--store-regular); margin-left: 8rpx; }
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 18rpx;
+  padding: 14rpx 18rpx;
+  border-radius: 20rpx;
+  background: var(--store-soft);
+  .income-label { font-size: 22rpx; color: var(--store-regular); }
+  .income-value { font-size: 26rpx; color: var(--store-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .income-hint { font-size: 21rpx; color: var(--store-muted); margin-left: auto; }
 }
 </style>

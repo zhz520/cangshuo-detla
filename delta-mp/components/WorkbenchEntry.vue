@@ -24,12 +24,12 @@ const caption = computed(() => {
 function open() { uni.navigateTo({ url: '/pages/workbench/index' }) }
 </script>
 <style scoped>
-.workbench-entry { margin:20rpx 24rpx; padding:22rpx 24rpx; border:1rpx solid #e5e7ea; border-left:6rpx solid #202326; border-radius:14rpx; background:var(--store-surface); display:flex; align-items:center; gap:12rpx; }
-.workbench-copy { flex:1; min-width:0; }
-.workbench-title,.workbench-caption { display:block; }
-.workbench-title { font-size:30rpx; font-weight:700; }
-.workbench-caption { font-size:24rpx; color:var(--store-regular); margin-top:5rpx; }
-.workbench-count { padding:3rpx 12rpx; border-radius:30rpx; background:var(--store-soft); font-weight:700; }
-.workbench-dot { width:13rpx; height:13rpx; background:#c83e4b; border-radius:50%; }
-.workbench-arrow { font-size:34rpx; color:var(--store-regular); }
+.workbench-entry { margin: 20rpx var(--store-gutter, 36rpx); padding: 26rpx 30rpx; border-radius: 36rpx; background: var(--store-surface); box-shadow: var(--store-shadow); display: flex; align-items: center; gap: 14rpx; }
+.workbench-copy { flex: 1; min-width: 0; }
+.workbench-title, .workbench-caption { display: block; }
+.workbench-title { font-size: 29rpx; font-weight: 600; color: var(--store-text); }
+.workbench-caption { font-size: 23rpx; color: var(--store-muted); margin-top: 6rpx; }
+.workbench-count { padding: 4rpx 14rpx; border-radius: 999rpx; background: var(--store-soft); color: var(--store-text); font-size: 23rpx; font-weight: 600; }
+.workbench-dot { width: 14rpx; height: 14rpx; background: var(--store-danger, #AE3838); border-radius: 50%; }
+.workbench-arrow { font-size: 32rpx; color: var(--store-muted); }
 </style>

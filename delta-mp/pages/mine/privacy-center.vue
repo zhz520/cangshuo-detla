@@ -63,11 +63,42 @@ onShow(load)
 </script>
 
 <style scoped>
-.privacy-center{padding:24rpx;background:var(--store-bg,var(--store-soft));min-height:100vh}
-.card{padding:28rpx;margin-bottom:24rpx;background:var(--store-surface,var(--store-surface));border-radius:16rpx}
-.heading{font-size:32rpx;font-weight:700;display:block}
-.tip{display:block;color:var(--store-regular,#777);font-size:25rpx;line-height:1.8;margin:16rpx 0}
-.record{border-bottom:1rpx solid var(--store-line,var(--store-line));padding:20rpx 0}
-textarea{width:100%;background:var(--store-soft,var(--store-soft));padding:20rpx;box-sizing:border-box;font-size:26rpx}
-button{margin-top:24rpx;font-size:28rpx}.danger{color:#cb4141}
+.privacy-center {
+  padding: 24rpx var(--store-gutter, 36rpx) 60rpx;
+  background: var(--store-bg, #F5F5F6);
+  min-height: var(--app-page-height, 100vh);
+  box-sizing: border-box;
+}
+.card {
+  padding: 32rpx;
+  margin-bottom: 28rpx;
+  background: var(--store-surface);
+  border-radius: 36rpx;
+  box-shadow: var(--store-shadow);
+}
+.heading { font-size: 31rpx; font-weight: 600; color: var(--store-text); display: block; }
+.tip { display: block; color: var(--store-regular); font-size: 25rpx; line-height: 1.75; margin: 16rpx 0; }
+.record { padding: 18rpx 0; color: var(--store-text); font-size: 27rpx; }
+textarea {
+  width: 100%;
+  background: var(--store-soft);
+  color: var(--store-text);
+  border-radius: 24rpx;
+  padding: 22rpx;
+  box-sizing: border-box;
+  font-size: 27rpx;
+}
+button {
+  margin-top: 22rpx;
+  height: 88rpx;
+  line-height: 88rpx;
+  border-radius: 28rpx;
+  background: var(--store-soft);
+  color: var(--store-text);
+  font-size: 28rpx;
+  font-weight: 600;
+  border: 0;
+}
+button::after { border: 0; }
+.danger { color: var(--store-danger, #AE3838); }
 </style>

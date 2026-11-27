@@ -1,21 +1,27 @@
 <template>
   <view class="empty-state">
-    <AppImage v-if="image" class="empty-image" :src="image" mode="aspectFit" />
+    <image v-if="image" class="empty-image v3-icon" :src="resolvedIcon" mode="aspectFit" />
     <text class="empty-text">{{ text }}</text>
-    <view v-if="buttonText" class="empty-btn" @click="$emit('action')">
+    <text v-if="desc" class="empty-desc">{{ desc }}</text>
+    <view v-if="buttonText" class="empty-btn" role="button" @click="$emit('action')">
       {{ buttonText }}
     </view>
   </view>
 </template>
 
 <script setup>
-import AppImage from '@/components/AppImage.vue'
-defineProps({
+import { computed } from 'vue'
+const props = defineProps({
   text: { type: String, default: '暂无数据' },
-  image: { type: String, default: '/static/icons/空空如也.svg' },
+  desc: { type: String, default: '' },
+  image: { type: String, default: '/static/icons/svc-empty.svg' },
   buttonText: { type: String, default: '' }
 })
 defineEmits(['action'])
+const resolvedIcon = computed(() => {
+  if (!props.image || /空空如也|暂无/.test(props.image)) return '/static/icons/svc-empty.svg'
+  return props.image
+})
 </script>
 
 <style lang="scss" scoped>
@@ -23,28 +29,38 @@ defineEmits(['action'])
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 120rpx 0;
+  justify-content: center;
+  padding: 96rpx 36rpx;
+  text-align: center;
 
   .empty-image {
-    width: 240rpx;
-    height: 240rpx;
+    width: 72rpx;
+    height: 72rpx;
     margin-bottom: 24rpx;
-    opacity: 0.6;
+    opacity: 0.9;
   }
 
   .empty-text {
     font-size: 28rpx;
-    color: var(--store-regular);
+    font-weight: 600;
+    color: var(--store-text);
+  }
+
+  .empty-desc {
+    margin-top: 10rpx;
+    font-size: 24rpx;
+    color: var(--store-muted);
+    line-height: 1.5;
   }
 
   .empty-btn {
     margin-top: 32rpx;
-    padding: 16rpx 48rpx;
-    font-size: 28rpx;
-    color: #fff;
+    padding: 18rpx 44rpx;
+    font-size: 26rpx;
+    font-weight: 650;
+    color: var(--store-onprimary);
     background: var(--store-primary);
-    border: none;
-    border-radius: 999rpx;
+    border-radius: 30rpx;
   }
 }
 </style>
