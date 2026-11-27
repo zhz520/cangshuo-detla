@@ -1,8 +1,8 @@
 <template>
-  <view class="custom-tabbar" :style="{ paddingBottom: safeBottom + 'px' }">
+  <view class="custom-tabbar" :class="{ 'tabbar-switching': switching }" :style="{ paddingBottom: safeBottom + 'px' }">
     <view class="tabbar-content">
       <view v-if="currentIndex >= 0" class="tabbar-pill"
-        :class="{ 'is-flowing': pillFlowing }" :style="pillInitialStyle" aria-hidden="true" />
+        :class="{ 'is-flowing': pillOffset !== 0 }" :style="pillStyle" aria-hidden="true" />
       <view
         v-for="(tab, index) in currentTabs"
         :key="tab.pagePath"
@@ -25,7 +25,7 @@
 
 <script setup>
 import AppImage from '@/components/AppImage.vue'
-import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { onShow, onHide } from '@dcloudio/uni-app'
 import { useAppStore } from '@/store/app'
 import { useRemindStore } from '@/store/remind'
@@ -45,9 +45,9 @@ const appStore = useAppStore()
 const remindStore = useRemindStore()
 const siteStore = useSiteStore()
 const safeBottom = ref(0)
-const initialMotion = takeTabMotion()
 let navigating = false
 let flowTimer
+let flowFrame
 let scrollLocked = false
 
 const baseTabs = computed(() => ROLE_TABS[appStore.role] || ROLE_TABS.user)
@@ -64,14 +64,15 @@ const currentIndex = computed(() => {
   const requestedPath = baseTabs.value[props.current]?.pagePath
   return currentTabs.value.findIndex(tab => tab.pagePath === requestedPath)
 })
-const displayIndex = ref(initialMotion?.from ?? Math.max(0, currentIndex.value))
-const pillFlowing = ref(false)
-const pillInitialStyle = computed(() => {
+const pillOffset = ref(0)
+const switching = ref(false)
+const pillStyle = computed(() => {
   const count = Math.max(1, currentTabs.value.length)
-  const index = Math.min(count - 1, Math.max(0, displayIndex.value))
+  const index = Math.max(0, currentIndex.value)
   return {
     left: ((index * 100 + 10) / count) + '%',
-    width: (80 / count) + '%'
+    width: (80 / count) + '%',
+    '--tab-pill-offset': pillOffset.value + '%'
   }
 })
 
@@ -104,35 +105,59 @@ onMounted(() => {
   const windowInfo = uni.getWindowInfo()
   safeBottom.value = windowInfo.safeAreaInsets?.bottom || 0
   acquireScrollLock()
-  requestAnimationFrame(() => requestAnimationFrame(() => {
-    if (currentIndex.value >= 0 && displayIndex.value !== currentIndex.value) {
-      startPillFlow()
-      displayIndex.value = currentIndex.value
-    }
-  }))
-})
-
-watch(() => [currentIndex.value, currentTabs.value.length], () => {
-  if (currentIndex.value < 0) return
-  nextTick(() => {
-    if (displayIndex.value !== currentIndex.value) {
-      startPillFlow()
-      displayIndex.value = currentIndex.value
-    }
-  })
+  playTabMotion()
 })
 
 onShow(() => {
   acquireScrollLock()
+  playTabMotion()
 })
 
 onHide(() => {
   releaseScrollLock()
+  stopTabMotion()
 })
 
 onUnmounted(() => {
   releaseScrollLock()
+  stopTabMotion()
 })
+
+function playTabMotion() {
+  // #ifdef H5
+  const target = currentIndex.value
+  const destination = currentTabs.value[target]?.pagePath
+  if (!destination) return
+  const motion = takeTabMotion(destination)
+  if (!motion || motion.from === target || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+  stopTabMotion()
+  const play = () => {
+    flowFrame = null
+    switching.value = true
+    flowTimer = setTimeout(stopTabMotion, 430)
+  }
+  if (document.documentElement.dataset.deltaView === 'tab') {
+    // Snapshots move the pill. Only start the selected icon/label feedback live.
+    flowFrame = requestAnimationFrame(play)
+  } else {
+    const from = Math.min(currentTabs.value.length - 1, motion.from)
+    // The pill covers 80% of a cell. Animate transform from the previous
+    // cell without changing its layout or waiting another frame to paint it.
+    pillOffset.value = (from - target) * 125
+    play()
+  }
+  // #endif
+}
+
+function stopTabMotion() {
+  // #ifdef H5
+  if (flowFrame != null) cancelAnimationFrame(flowFrame)
+  flowFrame = null
+  clearTimeout(flowTimer)
+  // #endif
+  switching.value = false
+  pillOffset.value = 0
+}
 
 function acquireScrollLock() {
   if (scrollLocked) return
@@ -164,7 +189,7 @@ function switchTab(tab, index) {
   const complete = () => { navigating = false }
   const direction = index > currentIndex.value ? 'forward' : 'back'
   // #ifdef H5
-  rememberTabMotion(currentIndex.value, direction)
+  rememberTabMotion(currentIndex.value, tab.pagePath)
   // #endif
   if (TAB_BAR_PAGES.includes(tab.pagePath)) {
     // #ifdef H5
@@ -187,14 +212,6 @@ function switchTab(tab, index) {
   }
 }
 
-function startPillFlow() {
-  if (flowTimer) clearTimeout(flowTimer)
-  pillFlowing.value = false
-  nextTick(() => {
-    pillFlowing.value = true
-    flowTimer = setTimeout(() => { pillFlowing.value = false }, 440)
-  })
-}
 </script>
 
 <style lang="scss" scoped>
@@ -227,9 +244,7 @@ function startPillFlow() {
   pointer-events: none;
   transform-origin: center;
   z-index: 0;
-  transition: left 360ms cubic-bezier(.18,.82,.24,1.04), width 420ms cubic-bezier(.22,.75,.2,1.03);
-
-  &.is-flowing { animation: tab-pill-flow 420ms cubic-bezier(.2,.8,.2,1) both; }
+  &.is-flowing { animation: tab-pill-flow 420ms var(--delta-motion-ease) both; }
 }
 @supports (background: color-mix(in srgb, white 10%, transparent)) {
   .tabbar-pill { background: color-mix(in srgb, var(--store-text) 10%, transparent); }
@@ -291,30 +306,26 @@ html[data-theme='neumorphism'] .tabbar-pill { background: var(--store-soft); box
   &.active {
     .tabbar-icon {
       color: var(--store-text);
-      animation: tab-icon-spring 420ms cubic-bezier(.2,.8,.2,1) both;
     }
     .tabbar-text {
       color: var(--store-text);
       font-weight: bold;
-      animation: tab-text-activate 360ms cubic-bezier(.2,.7,.2,1) both;
     }
   }
+}
+
+.tabbar-switching .tabbar-item.active {
+  .tabbar-icon { animation: tab-icon-settle 280ms var(--delta-motion-ease); }
+  .tabbar-text { animation: tab-text-activate 320ms cubic-bezier(.2,.7,.2,1); }
 }
 
 @keyframes tab-text-activate {
   from { color: var(--store-muted); }
   to { color: var(--store-text); }
 }
-@keyframes tab-icon-spring {
-  0% { transform: scale(.72); }
-  55% { transform: scale(1.18); }
-  82% { transform: scale(.95); }
-  100% { transform: scale(1); }
-}
+@keyframes tab-icon-settle { from { transform: scale(.92); } to { transform: scale(1); } }
 @keyframes tab-pill-flow {
-  0% { transform: scaleX(1) scaleY(1); border-radius: 28rpx; }
-  34% { transform: scaleX(1.16) scaleY(.86); border-radius: 36rpx; }
-  72% { transform: scaleX(.96) scaleY(1.06); border-radius: 26rpx; }
-  100% { transform: scaleX(1) scaleY(1); border-radius: 28rpx; }
+  from { transform: translateX(var(--tab-pill-offset)); }
+  to { transform: translateX(0); }
 }
 </style>

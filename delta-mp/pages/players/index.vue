@@ -34,9 +34,9 @@
     </view>
     <scroll-view data-delta-content="tab" scroll-y class="directory-scroll" @scrolltolower="loadMore">
       <view class="directory-content">
-      <LoadFeedback v-if="loading && !players.length" />
-      <view v-else-if="loadError" class="hint" @click="refresh">加载失败，点击重试</view>
-      <template v-if="!loadError">
+      <LoadFeedback v-if="(initializing || loading) && !players.length" />
+      <view v-else-if="loadError && !players.length" class="hint" @click="retry">加载失败，点击重试</view>
+      <template v-else>
         <view class="result-heading">
           <text>{{ selectedName }}</text>
           <text>{{ total }} 位打手</text>
@@ -48,7 +48,8 @@
           <PlayerListCard v-for="player in visiblePlayers" :key="player.id" :player="player" :compact="layout==='compact'" />
         </view>
         <EmptyState v-if="!loading && !loadError && !visiblePlayers.length" text="暂无符合条件的打手" />
-        <LoadFeedback v-if="loading && players.length" phase="more" />
+        <view v-if="loadError && players.length" class="hint" @click="retry">加载失败，点击重试</view>
+        <LoadFeedback v-else-if="loading && players.length && pageNum > 1" phase="more" />
         <view v-else-if="finished && players.length" class="hint">没有更多了</view>
       </template>
       <view class="bottom-space" />
@@ -61,7 +62,7 @@
 <script setup>
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { ref, computed } from 'vue'
-import { onShow } from '@dcloudio/uni-app'
+import { onShow, onHide, onUnload } from '@dcloudio/uni-app'
 import CustomTabBar from '@/components/CustomTabBar.vue'
 import ScreenHeader from '@/components/ScreenHeader.vue'
 import PlayerShowcaseCard from '@/components/PlayerShowcaseCard.vue'
@@ -74,7 +75,9 @@ const siteStore = useSiteStore()
 const levels = ref([])
 const players = ref([])
 const keyword = ref('')
+const submittedKeyword = ref('')
 const selectedLevel = ref(null)
+const initializing = ref(true)
 const loading = ref(false)
 const loadError = ref(false)
 const finished = ref(false)
@@ -102,45 +105,64 @@ const visiblePlayers = computed(() => {
   return list
 })
 let generation = 0
-let pageNum = 1
-let closedRedirect = false
-let metaLoaded = false
+const pageNum = ref(1)
+let visible = false
+let redirectTimer
+let pageShowGeneration = 0
+let metaRequest
+let levelsLoaded = false
+let layoutLoaded = false
 let lastLoadedAt = 0
 const PLAYERS_TTL = 30000
 
 const selectedName = computed(() => {
-  if (keyword.value.trim()) return '搜索结果'
+  if (submittedKeyword.value) return '搜索结果'
   return levels.value.find(level => level.id === selectedLevel.value)?.name || '全部打手'
 })
 
 onShow(async () => {
+  const show = ++pageShowGeneration
+  visible = true
   await siteStore.fetchSiteConfig()
+  if (show !== pageShowGeneration) return
   if (!siteStore.playerDirectoryEnabled) {
-    if (!closedRedirect) {
-      closedRedirect = true
-      uni.showToast({ title: '打手页面暂未开放', icon: 'none' })
-      setTimeout(() => uni.switchTab({ url: '/pages/index/index' }), 500)
-    }
+    uni.showToast({ title: '打手页面暂未开放', icon: 'none' })
+    clearTimeout(redirectTimer)
+    redirectTimer = setTimeout(() => {
+      if (visible) uni.switchTab({ url: '/pages/index/index' })
+    }, 500)
     return
   }
-  closedRedirect = false
-  if (!metaLoaded) {
-    try {
-      const [levelResult, layoutResult] = await Promise.allSettled([getPlayerCategories(), getPublicPlayerLayout()])
-      if (levelResult.status === 'fulfilled') levels.value = levelResult.value.data || []
-      if (layoutResult.status === 'fulfilled' && ['grid', 'list', 'compact'].includes(layoutResult.value.data?.layout)) {
-        layout.value = layoutResult.value.data.layout
-      }
-      if (selectedLevel.value !== null && !levels.value.some(level => level.id === selectedLevel.value)) {
-        selectedLevel.value = null
-      }
-      metaLoaded = true
-    } catch (_) {
-      loadError.value = true
-    }
+  initializing.value = false
+  loadMetadata()
+  if (!loading.value && !loadError.value &&
+      (!lastLoadedAt || Date.now() - lastLoadedAt > PLAYERS_TTL)) {
+    // Keep a paginated view intact on tab return instead of snapping back to page one.
+    if (pageNum.value <= 2) startRefresh(true)
   }
-  if (!lastLoadedAt || Date.now() - lastLoadedAt > PLAYERS_TTL) refresh({ preserve: players.value.length > 0 })
 })
+
+onHide(() => {
+  visible = false
+  pageShowGeneration++
+  clearTimeout(redirectTimer)
+})
+onUnload(() => { generation++ })
+
+function loadMetadata() {
+  if (metaRequest || (levelsLoaded && layoutLoaded)) return
+  metaRequest = Promise.allSettled([
+    levelsLoaded ? undefined : getPlayerCategories().then(({ data }) => {
+      if (Array.isArray(data)) { levels.value = data; levelsLoaded = true }
+    }),
+    layoutLoaded ? undefined : getPublicPlayerLayout().then(({ data }) => {
+      if (['grid', 'list', 'compact'].includes(data?.layout)) {
+        layout.value = data.layout
+        layoutLoaded = true
+      }
+    })
+  ]).finally(() => { metaRequest = null })
+}
 
 function selectLevel(id) {
   selectedLevel.value = id
@@ -165,32 +187,43 @@ function onOnlineChange(event) {
   onlineOnly.value = Number(event.detail.value) === 1
 }
 
-function refresh(options = {}) {
-  const preserve = options?.preserve === true
+function refresh() {
+  submittedKeyword.value = keyword.value.trim()
+  return startRefresh(false)
+}
+
+function startRefresh(preserve) {
   generation++
-  pageNum = 1
+  pageNum.value = 1
   finished.value = false
   loading.value = false
-  if (!preserve) players.value = []
-  loadPlayers()
+  if (!preserve) {
+    players.value = []
+    total.value = 0
+    lastLoadedAt = 0
+  }
+  return loadPlayers()
 }
 
 async function loadPlayers() {
-  if (loading.value || finished.value) return
+  if (!visible || initializing.value || !siteStore.playerDirectoryEnabled || loading.value || finished.value) return
   const current = generation
+  const page = pageNum.value
   loading.value = true
   loadError.value = false
   try {
-    const params = { keyword: keyword.value.trim(), pageNum, pageSize: 12 }
+    const params = { keyword: submittedKeyword.value, pageNum: page, pageSize: 12 }
     if (selectedLevel.value !== null) params.level = selectedLevel.value
     const { data } = await getPublicPlayers(params)
     if (current !== generation) return
-    const records = data?.records || []
+    if (!Array.isArray(data?.records)) throw new Error('打手列表响应格式错误')
+    const { records } = data
     if (page === 1) players.value = records
     else players.value.push(...records)
-    total.value = Number(data?.total || 0)
-    finished.value = records.length < 12 || players.value.length >= total.value
-    pageNum++
+    const reportedTotal = data.total == null || data.total === '' ? NaN : Number(data.total)
+    total.value = Number.isFinite(reportedTotal) ? reportedTotal : players.value.length
+    finished.value = records.length < 12 || (Number.isFinite(reportedTotal) && page * 12 >= reportedTotal)
+    pageNum.value = page + 1
     lastLoadedAt = Date.now()
   } catch (_) {
     if (current === generation) loadError.value = true
@@ -200,8 +233,10 @@ async function loadPlayers() {
 }
 
 function loadMore() {
-  loadPlayers()
+  if (pageNum.value > 1 && !loadError.value) loadPlayers()
 }
+
+function retry() { return loadPlayers() }
 </script>
 
 <style lang="scss" scoped>

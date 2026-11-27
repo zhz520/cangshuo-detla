@@ -47,12 +47,27 @@ try {
     Object.defineProperty(document,'startViewTransition',{value:undefined,configurable:true})
   })
   const errors=[], external=[]
+  const playerRequests=[]
+  let secondPageFailures=1
   await ctx.routeWebSocket('**/*',w=>w.close())
   await ctx.route('**/*',async r=>{
     const url=new URL(r.request().url())
     if(/cloudauth|jsvm_all|\/img\/shadow-\w+\.png/i.test(url.href)) external.push(url.origin)
     if(['xhr','fetch'].includes(r.request().resourceType())) {
       const product={id:71,name:'Synthetic fixture',price:1}
+      if(url.pathname.endsWith('/app/players')) {
+        const pageNum=Number(url.searchParams.get('pageNum'))
+        const keyword=url.searchParams.get('keyword') || ''
+        playerRequests.push({pageNum,keyword})
+        if(pageNum===2 && secondPageFailures-- > 0) {
+          return r.fulfill({json:{code:500,msg:'Fixture transient failure'},headers:{'access-control-allow-origin':'*'}})
+        }
+        const records=pageNum===1
+          ? Array.from({length:12},(_,i)=>({id:i+1,nickname:`${keyword || 'Fixture player'} ${i+1}`}))
+          : [{id:13,nickname:'Fixture player 13'}]
+        await new Promise(resolve=>setTimeout(resolve,300))
+        return r.fulfill({json:{code:200,data:{records,total:13}},headers:{'access-control-allow-origin':'*'}})
+      }
       const data=url.pathname.endsWith('/product/list') ? {records:Array.from({length:10},(_,i)=>({...product,id:71+i}))} :
         /\/product\/\d+/.test(url.pathname) ? product : []
       return r.fulfill({json:{code:200,data},headers:{'access-control-allow-origin':'*'}})
@@ -73,11 +88,11 @@ try {
   await page.locator('#boot-tabbar').waitFor({state:'detached'})
   const sampleImage=home.locator('.app-image:not(.icon-image)').first()
   await sampleImage.waitFor()
-  const imageDuration=await sampleImage.evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration))
-  if (reducedMotion==='no-preference') assert.equal(imageDuration,0.22)
-  else assert.ok(imageDuration<0.001)
   await page.waitForTimeout(600)
   assert.equal(await sampleImage.evaluate(el=>el.classList.contains('image-ready')),true)
+  const imageMotion=await sampleImage.evaluate(el=>getComputedStyle(el).animationName)
+  if (reducedMotion==='no-preference') assert.match(imageMotion,/image-reveal/)
+  else assert.equal(imageMotion,'none')
   if(reducedMotion==='no-preference') {
     const shadows=await page.evaluate(()=>{
       const root=document.documentElement, original=root.getAttribute('data-theme'), sample=document.createElement('div')
@@ -137,8 +152,31 @@ try {
   const tabSentinel = await page.evaluate(()=>{window.__tabSentinel=String(Date.now())+Math.random();return window.__tabSentinel})
   await page.evaluate(()=>{
     window.__tabMotion=[]
+    window.__tabTracks=[]
     new MutationObserver(()=>window.__tabMotion.push(document.documentElement.getAttribute('data-delta-view')))
       .observe(document.documentElement,{attributes:true,attributeFilter:['data-delta-view']})
+    const start=document.startViewTransition?.bind(document)
+    if(start) document.startViewTransition=(...args)=>{
+      const transition=start(...args)
+      if(document.documentElement.dataset.deltaView==='tab') transition.ready.then(()=>{
+        const root=document.documentElement
+        const incoming=getComputedStyle(root,'::view-transition-new(delta-page)')
+        const outgoing=getComputedStyle(root,'::view-transition-old(delta-page)')
+        const track=document.getAnimations().find(animation=>animation.animationName==='delta-vt-tab-in')
+        window.__tabTracks.push({
+          direction:root.dataset.deltaDirection,
+          incoming:incoming.animationDuration,
+          outgoing:outgoing.animationDuration,
+          delay:incoming.animationDelay,
+          keyframes:track?.effect?.getKeyframes().map(keyframe=>{
+            const transform=new DOMMatrixReadOnly(keyframe.transform==='none' ? undefined : keyframe.transform)
+            return [transform.m41,transform.m42,transform.m11,transform.m22]
+          }),
+          livePills:document.querySelectorAll('.tabbar-pill.is-flowing').length
+        })
+      },()=>window.__tabTracks.push({skipped:true}))
+      return transition
+    }
   })
   await page.locator('.custom-tabbar .tabbar-item').nth(1).click()
   await body('pages/category/index').waitFor()
@@ -154,11 +192,42 @@ try {
       const category=body('pages/category/index')
       await category.locator('[data-delta-enter="tab"]').waitFor()
       const fallbackAnimation=await category.locator('[data-delta-enter="tab"]').first().evaluate(el=>getComputedStyle(el).animationName)
-      assert.ok(['delta-tab-forward','delta-tab-back','delta-tab-in'].includes(fallbackAnimation), fallbackAnimation)
+      assert.ok(['delta-tab-directional','delta-tab-in'].includes(fallbackAnimation), fallbackAnimation)
     }
   }
+  const players=body('pages/players/index')
+  await page.locator('.custom-tabbar .tabbar-item').filter({hasText:'打手'}).click()
+  await players.locator('.directory-scroll').waitFor()
+  await players.getByText('Fixture player 1',{exact:true}).waitFor()
+  assert.equal(playerRequests.filter(request=>request.pageNum===1).length,1,'first opening requested the directory more than once')
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-delta-view'))
+  const scroller=players.locator('.directory-scroll .uni-scroll-view').last()
+  await scroller.evaluate(el=>{el.scrollTop=el.scrollHeight})
+  const retry=players.getByText('加载失败，点击重试',{exact:true})
+  await retry.waitFor()
+  assert.equal(await players.locator('.showcase-card').count(),12,'pagination failure must not discard already loaded cards')
+  await retry.click()
+  await players.getByText('Fixture player 13',{exact:true}).waitFor()
+  assert.equal(await players.locator('.showcase-card').count(),13)
+  await page.locator('.custom-tabbar .tabbar-item').filter({hasText:'分类'}).click()
+  await body('pages/category/index').locator('.category-page').waitFor()
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-delta-view'))
+  await page.locator('.custom-tabbar .tabbar-item').filter({hasText:'打手'}).click()
+  await players.getByText('Fixture player 13',{exact:true}).waitFor()
+  assert.deepEqual(playerRequests.map(request=>request.pageNum),[1,2,2],'retry uses the failed page; tab return should not refetch')
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-delta-view'))
+  const tracks=await page.evaluate(()=>window.__tabTracks)
+  if(viewTransition && reducedMotion==='no-preference') {
+    assert.deepEqual(tracks.map(track=>track.direction),['forward','forward','back','forward'],JSON.stringify(tracks))
+    for(const track of tracks) {
+      assert.equal(track.incoming,track.outgoing,'page snapshots should crossfade for the same duration')
+      assert.equal(track.delay,'0s','the outgoing frame cannot disappear before the incoming frame starts')
+      assert.equal(track.livePills,0,'one transition must not animate the pill twice')
+      assert.deepEqual(track.keyframes,[[track.direction==='back'?-18:18,0,1,1],[0,0,1,1]])
+    }
+  } else assert.deepEqual(tracks,[])
   assert.deepEqual(errors,[]); assert.deepEqual(external,[])
-  console.log('Offline '+engine+': home → search → history back, cached scroll container, tab '+(viewTransition?'view transition':'fallback')+', viewport, '+reducedMotion+' OK')
+  console.log('Offline '+engine+': search/back, tab '+(viewTransition?'view transition':'fallback')+', two player pages, cached return, viewport, '+reducedMotion+' OK')
   await ctx.close()
   if(preview) console.log('H5 fixture recording:', await page.video().path())
  }

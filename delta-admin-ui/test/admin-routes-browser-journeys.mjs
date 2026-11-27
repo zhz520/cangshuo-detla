@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { origin, session, ok } from './admin-routes-browser-fixture.mjs'
+
+const motionTokens = JSON.parse(readFileSync(new URL('../../contracts/ui-motion.json', import.meta.url), 'utf8')).tokens
+const toSeconds = value => Number.parseFloat(value) / (String(value).endsWith('ms') ? 1000 : 1)
+const enterSeconds = toSeconds(motionTokens.enter)
+const backSeconds = toSeconds(motionTokens.back)
+const tabSeconds = toSeconds(motionTokens.tab)
+const expectedEase = `cubic-bezier(${motionTokens.ease.match(/cubic-bezier\(([^)]+)\)/)[1].split(',').map(v => Number(v.trim())).join(', ')})`
 
 // These cases exercise real controls and history on the built SPA. Only the
 // network is synthetic. In particular, no access to Vue internals/router.push.
@@ -82,7 +90,7 @@ export async function runJourneys(browser) {
       await orders.click(); await page.waitForURL(at('/order/list'))
       await page.waitForFunction(()=>Boolean(window.__menuMotion))
       const menuMotion=await page.evaluate(()=>window.__menuMotion)
-      assert.ok(Math.abs(menuMotion.duration-.2)<.001)
+      assert.ok(Math.abs(menuMotion.duration - tabSeconds) < .001)
       console.log('CSS-MENU',h5?'H5':'PC',JSON.stringify(menuMotion))
       const orderInput = page.getByRole('textbox', { name: '订单号' })
       await orderInput.fill('未提交搜索')
@@ -157,7 +165,7 @@ export async function runJourneys(browser) {
         assert.ok(samples.every(s => s.kind === 'forward' && !s.both && s.opacity > 0), 'one visible forward owner')
         if (reduced) assert.ok(samples.every(s => (s.property === 'none' || s.duration === 0) && s.opacity === 1 && s.transform === 'none'),
           'reduced motion does not fade or translate the incoming view')
-        else assert.ok(samples.some(s => Math.abs(s.duration - 0.3) < .001 && s.property.includes('opacity')), 'forward uses the shared 300ms token')
+        else assert.ok(samples.some(s => Math.abs(s.duration - enterSeconds) < .001 && s.property.includes('opacity')), `forward uses the shared ${motionTokens.enter} token`)
         const draft = page.getByPlaceholder('请输入商品名称')
         await draft.fill('导航保留的草稿')
         if (!h5) {
@@ -176,9 +184,9 @@ export async function runJourneys(browser) {
         await page.waitForFunction(() => window.__routeMotionSamples.some(s => s.kind === 'back'))
         const back = await page.evaluate(() => window.__routeMotionSamples.filter(s => s.kind === 'back'))
         assert.ok(back.every(s=>!s.both && s.frames===1 && s.opacity>0))
-        if (!reduced) assert.ok(back.some(s=>Math.abs(s.duration-.24)<.001),'back uses the shorter token')
+        if (!reduced) assert.ok(back.some(s=>Math.abs(s.duration - backSeconds)<.001),'back uses the shorter token')
         const moving=samples.find(s=>s.duration>0) || samples[0]
-        if (!reduced) assert.match(moving.ease,/cubic-bezier\(0\.16, 1, 0\.3, 1\)/)
+        if (!reduced) assert.ok(moving.ease.includes(expectedEase), moving.ease)
         console.log('CSS-HISTORY',h5?'H5':'PC',JSON.stringify({reduced,enterSeconds:moving.duration,
           backSeconds:Math.max(...back.map(s=>s.duration)),ease:moving.ease,
           minSampledOpacity:Math.min(...samples.map(s=>s.opacity)),maxFrames:Math.max(...samples.map(s=>s.frames))}))

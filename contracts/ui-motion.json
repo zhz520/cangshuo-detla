@@ -3,7 +3,7 @@
   "tokens": {
     "enter": "320ms",
     "back": "280ms",
-    "tab": "320ms",
+    "tab": "240ms",
     "feedback": "160ms",
     "distance": "20px",
     "ease": "cubic-bezier(.2,.8,.2,1)",
