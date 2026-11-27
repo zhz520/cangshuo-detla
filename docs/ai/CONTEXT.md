@@ -78,7 +78,7 @@
 ## 5. 前端入口
 
 - 管理后台 PC 固定 `/`，工作人员 H5 固定 `/h5`；不按窗口宽度自动跳转。
-- 客户 H5 / 打手 H5 在 `delta-mp`；页面必须注册到 `pages.json`，看到 Vue 文件不代表可访问。
+- **uni-app (`delta-mp`) 已明确弃用/计划退役**：不再作为后续移动端主线，520 现役与后续移动端主线均为独立纯 Vue 3 + Vite 8 + TypeScript 应用 `delta-h5`（工作树 `D:\CodexData\worktrees\delta-vue-h5`）。新会话做移动端 UI 重构、功能开发或 520 发布时，优先确认并使用 `delta-h5`，不要再默认改 `delta-mp`。仅维护未切换旧租户的兼容打包时才涉及 `delta-mp`（页面须注册到 `pages.json`）。
 - H5 页签过渡的内容只横向移动一次，进出同时交叉淡化，不越过终点、不反弹、不引入纵向偏移。指示块只平移、图标在各自槽位内变换。View Transition 与实时 DOM 不得同时驱动色块位置；View Transition 更新回调不能用 `requestAnimationFrame` 等待，否则会死锁。
 - 打手名录的浏览器回归覆盖首屏成功、第二页失败保留旧卡片、重试同一页、返回不重拉。分页分支使用本次发起请求时捕获的页码，不能读取之后会变动的页码。
 - 页签滚动锁必须按“当前可见页签组件”恰好持有一份：`onMounted`/`onShow` 用同一个布尔守卫 acquire，`onHide`/卸载 release。重复 acquire 会让 `tabbar-page-locked` 永远无法释放，导致所有详情页 `overflow:hidden`、无法下滑。

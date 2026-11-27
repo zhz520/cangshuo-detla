@@ -29,7 +29,8 @@ python scripts/ai_context.py brief --strict --task "<当前任务>"
 
 ## 其他工作区
 
-涉及 `cangshuo-detla-authorize`、`742`、`747`、`detla738` 时，先核对仓库、分支、HEAD 和未提交改动。客户副本不是最新源码，不得反向覆盖生产。共享组发布只走授权中心 `delta-shared-prod` 签名计划和 `cangshuo-shared-worker.service`。
+- **移动端主线声明**：本仓库 `delta-mp`（uni-app）已标记为**弃用/待退役**，不再作为新移动端需求主线；纯 Vue 3 独立应用 `delta-h5`（当前独立开发/发布工作树 `D:\CodexData\worktrees\delta-vue-h5`）是 520 现役与未来移动端主线。新会话如涉及移动端改造或 520 H5 上线，应直接核对并使用 `delta-h5`。
+- 涉及 `cangshuo-detla-authorize`、`742`、`747`、`detla738` 时，先核对仓库、分支、HEAD 和未提交改动。客户副本不是最新源码，不得反向覆盖生产。共享组发布只走授权中心 `delta-shared-prod` 签名计划和 `cangshuo-shared-worker.service`。
 
 ## 硬边界
 
