@@ -105,7 +105,7 @@ Controller -> Service -> Mapper/JdbcTemplate -> MySQL
 ## 6. 数据与文件
 
 - 基础建表脚本为 `delta_game.sql`；启动兼容由 `DatabaseCompatibility` 补齐字段、索引和兼容表；复杂变更另放迁移目录。
-- 生产三库当前各 76 张表，基础 SQL 不是生产表数的完整来源。
+- 生产表数以 `CURRENT_STATE.md` 的最近验收记录为准；基础 SQL 不是生产表数的完整来源。
 - 基础表没有物理外键，应用层必须保证关联删除和状态一致。
 - 上传文件按租户隔离；旧路径需要按当前 Host 解析，跨租户路径必须拒绝。
 - 数据库、Redis、上传文件、支付证书和密钥不能跨客户复制。
