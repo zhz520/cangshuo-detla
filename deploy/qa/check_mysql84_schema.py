@@ -198,6 +198,25 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE applied_at='2002-01-02' AND source='CANONICAL'", db), str(len(schema.STEPS)))
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='old-record'", db), "1")
             print("PASS: replay preserves synthetic custom data, receipt timestamps and historical receipt", flush=True)
+            increment = schema.render(latest_only=True)
+            f.sql("DELETE FROM schema_migrations WHERE id='mysql/V008'; ALTER TABLE admin DROP COLUMN phone_unique; "
+                  "ALTER TABLE invite_relation DROP INDEX idx_invite_relation_inviter; "
+                  "ALTER TABLE invite_reward_debt DROP INDEX idx_invite_reward_debt_inviter; "
+                  "INSERT INTO admin(username,password,role,phone) VALUES "
+                  "('fixture_a','x','fixture','111'),('fixture_b','x','fixture','111')", db)
+            f.sql(increment, db, reject="delta_guard_admin_phone", stage="no repair on ambiguous phones")
+            assert_equal(f.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "
+                               "AND table_name='admin' AND column_name='phone_unique'", db), "0")
+            f.sql("UPDATE admin SET phone='' WHERE username='fixture_b'", db)
+            for _ in range(2):
+                f.sql(increment, db, stage="increment only and safe replay")
+                validate(db)
+            assert_equal(f.sql("SELECT COUNT(*) FROM admin WHERE phone_unique='111'", db), "1")
+            f.sql("ALTER TABLE guest_checkout_profile MODIFY created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP", db)
+            validate(db, exact=False)
+            validate(db, "C:guest_checkout_profile.created_at")
+            f.sql("ALTER TABLE guest_checkout_profile MODIFY created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP", db)
+            print("PASS: V008 only, duplicate guard, repeat, generated value and exact/nonexact boundary", flush=True)
             f.sql("ALTER TABLE product DROP COLUMN service_notice", db)
             validate(db, "C:product.service_notice", "V002__additions.sql", exact=False)
             assert_equal(f.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "

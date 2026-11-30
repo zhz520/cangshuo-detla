@@ -48,6 +48,18 @@ class CanonicalSchemaTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             schema.render(adopt=True, fresh_catalog="SELECT 1;")
 
+    def test_incremental_batch_cannot_apply_predecessors_or_seed_catalog(self):
+        sql = schema.render(latest_only=True)
+        self.assertIn("delta_guard_receipts", sql)
+        self.assertIn("delta_guard_complete_predecessors", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertIn("SELECT 'mysql/V008'", sql)
+        self.assertIn(schema.legacy_alignment(), sql)
+        self.assertNotIn("INSERT INTO player_level", sql)
+        self.assertNotIn("CREATE TABLE IF NOT EXISTS `admin`", sql)
+        with self.assertRaises(ValueError):
+            schema.render(latest_only=True, adopt=True)
+
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()
         adoption = schema.render(adopt=True)

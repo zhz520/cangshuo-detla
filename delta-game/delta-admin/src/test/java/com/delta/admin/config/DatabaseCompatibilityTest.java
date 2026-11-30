@@ -29,6 +29,31 @@ class DatabaseCompatibilityTest {
         return db;
     }
 
+    @Test void legacySignaturesAreDirectionalScopedAndNotAllowedForNewInstalls() {
+        for (String key : List.of("guest_checkout_profile.created_at", "guest_checkout_profile.privacy_accepted_at",
+                "guest_checkout_profile.updated_at", "guest_user_link.created_at", "player_deposit_refund.completed_at",
+                "player_deposit_refund.created_at", "player_deposit_refund.reviewed_at", "player_deposit_refund.updated_at",
+                "player_follow.created_at", "player_income_settlement.created_at", "player_income_settlement.updated_at",
+                "user_favorite.created_at", "coupon_template.created_at", "invite_code.created_at", "invite_relation.created_at",
+                "invite_reward.created_at", "invite_reward_debt.created_at", "analytics_daily_visitor.hits")) {
+            var pair = key.split("\\.");
+            boolean nullable = List.of("privacy_accepted_at", "completed_at", "reviewed_at").contains(pair[1]);
+            String suffix = nullable ? "|yes|-" : "|no|-";
+            boolean counted = pair[1].equals("hits"), invite = key.startsWith("invite_") || key.startsWith("coupon_");
+            String want = counted ? "bigint unsigned|no|-" : invite ? "timestamp|no|-" : "datetime" + suffix;
+            String got = counted ? "bigint|no|-" : invite ? "timestamp|yes|-" : "timestamp" + suffix;
+            assertThat(MysqlSchemaValidator.legacyColumn(false, pair[0], pair[1], want, got)).isTrue();
+            assertThat(MysqlSchemaValidator.legacyColumn(true, pair[0], pair[1], want, got)).isFalse();
+            for (String invalid : new String[]{null, "bigint|yes|-", got.replace("|-", "|stored")}) {
+                assertThat(MysqlSchemaValidator.legacyColumn(false, pair[0], pair[1], want, invalid)).isFalse();
+            }
+            assertThat(MysqlSchemaValidator.legacyColumn(false, pair[0], pair[1], got, want)).isFalse();
+            assertThat(MysqlSchemaValidator.legacyColumn(false, "other", pair[1], want, got)).isFalse();
+        }
+        assertThat(MysqlSchemaValidator.legacyColumn(false, "player_income_settlement", "release_at",
+                "datetime|no|-", "timestamp|no|-")).isFalse();
+    }
+
     @Test void missingTableAndColumnReportTheExactRemediationWithoutAnyWrite() throws Exception {
         var db = connectionReporting("MySQL");
         when(db.getCatalog()).thenReturn("synthetic");

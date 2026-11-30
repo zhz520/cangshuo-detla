@@ -320,6 +320,11 @@
       "id": "mysql/V007",
       "file": "deploy/migration/mysql/V007__ops_staff_session.sql",
       "sha256": "b216049171825129c95386745aa6677fd4c1eb1cb9ef5629961f53f8df4b60ef"
+    },
+    {
+      "id": "mysql/V008",
+      "file": "deploy/migration/mysql/V008__legacy_119_alignment.sql",
+      "sha256": "87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

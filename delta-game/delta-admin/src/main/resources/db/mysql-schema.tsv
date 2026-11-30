@@ -1238,6 +1238,7 @@ R	schema_migrations	mysql/V004	bc0d0a148c1a78f9e92c414fc66a9cce523160181c8a0cafe
 R	schema_migrations	mysql/V005	247721fa9290677b75a04ccc1e37fe13ea04c9435cd2f8c146932a676e2176a4	deploy/migration/mysql/V005__ops_team.sql
 R	schema_migrations	mysql/V006	5f05cabb54bd7e3607d5fa2367aff6506b1b54fc169caea45a4a92a0d8da2a6c	deploy/migration/mysql/V006__ops_chat.sql
 R	schema_migrations	mysql/V007	b216049171825129c95386745aa6677fd4c1eb1cb9ef5629961f53f8df4b60ef	deploy/migration/mysql/V007__ops_staff_session.sql
+R	schema_migrations	mysql/V008	87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e	deploy/migration/mysql/V008__legacy_119_alignment.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

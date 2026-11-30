@@ -81,6 +81,7 @@ public final class MysqlSchemaValidator {
                 ok = actual.entrySet().stream().anyMatch(e -> e.getKey().kind.equals("I") && e.getKey().table.equals(key.table)
                         && !e.getKey().member.equals("PRIMARY") && req.signature.equals(e.getValue()));
             }
+            if (!ok && key.kind.equals("C")) ok = legacyColumn(exact, key.table, key.member, req.signature, value);
             if (!ok) missing.add(key.kind + ":" + key.table + "." + key.member + " -> " + req.artifact);
         });
         if (exact && !expected.keySet().containsAll(actual.keySet())) missing.add("unexpected schema objects (exact empty-install check)");
@@ -89,6 +90,28 @@ public final class MysqlSchemaValidator {
                     + String.join("; ", missing.subList(0, Math.min(16, missing.size())))
                     + ". Back up and review deploy/migration/mysql/history.json before applying the canonical plan; startup made no changes.");
         }
+    }
+
+    // Directional exceptions for observed 1.19 columns only. Never relax a missing column,
+    // its generated flags, unrelated nullability, or the empty-install contract.
+    static boolean legacyColumn(boolean exact, String table, String column, String want, String got) {
+        if (exact || got == null) return false;
+        return switch (table + "." + column) {
+            case "guest_checkout_profile.created_at", "guest_checkout_profile.privacy_accepted_at",
+                 "guest_checkout_profile.updated_at", "guest_user_link.created_at",
+                 "player_deposit_refund.completed_at", "player_deposit_refund.created_at",
+                 "player_deposit_refund.reviewed_at", "player_deposit_refund.updated_at",
+                 "player_follow.created_at", "player_income_settlement.created_at",
+                 "player_income_settlement.updated_at", "user_favorite.created_at" ->
+                    ("datetime|no|-".equals(want) && "timestamp|no|-".equals(got))
+                    || ("datetime|yes|-".equals(want) && "timestamp|yes|-".equals(got));
+            case "coupon_template.created_at", "invite_code.created_at", "invite_relation.created_at",
+                 "invite_reward.created_at", "invite_reward_debt.created_at" ->
+                    "timestamp|no|-".equals(want) && "timestamp|yes|-".equals(got);
+            case "analytics_daily_visitor.hits" ->
+                    "bigint unsigned|no|-".equals(want) && "bigint|no|-".equals(got);
+            default -> false;
+        };
     }
 
     private static String lower(String value) { return value == null ? "" : value.toLowerCase(Locale.ROOT); }

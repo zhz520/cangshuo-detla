@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.26.4",
-  "inputDigest": "sha256:3059d28c00b51ad9ebe24723656471382225311c4d14efaa4cf409fc45588e46",
+  "catalogVersion": "1.26.5",
+  "inputDigest": "sha256:832e0b6de7a479ab05c1580de89f0a2224af55e8af7e849e78e14471c987cced",
   "counts": {
     "modules": 19,
     "controllers": 121,
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 33,
+      "mainJavaCount": 34,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",

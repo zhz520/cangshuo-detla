@@ -18,7 +18,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 DIR = "deploy/migration/mysql/"
 STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V004__obsolete_keys.sql",
-         "V005__ops_team.sql", "V006__ops_chat.sql", "V007__ops_staff_session.sql")
+         "V005__ops_team.sql", "V006__ops_chat.sql", "V007__ops_staff_session.sql",
+         "V008__legacy_119_alignment.sql")
 INVENTORY = "delta-game/delta-admin/src/main/resources/db/mysql-schema.tsv"
 HISTORY = DIR + "history.json"
 LEGACY_DB = "delta-game/delta-admin/src/main/resources/db/"
@@ -61,6 +62,33 @@ def check_history(root=ROOT):
     return rows
 
 
+def legacy_alignment(root=ROOT):
+    """Render the three reviewed V001 repairs verbatim; reject additional DDL and DML."""
+    baseline = (root / DIR / STEPS[0]).read_text("utf-8")
+    sql = ["-- Add only missing V001 objects. Never print or deduplicate admin phones.",
+           "SET NAMES utf8mb4;",
+           "CREATE TEMPORARY TABLE IF NOT EXISTS delta_guard_admin_phone (ok TINYINT PRIMARY KEY);",
+           "INSERT IGNORE INTO delta_guard_admin_phone VALUES(0);",
+           "INSERT INTO delta_guard_admin_phone SELECT 0 WHERE NOT EXISTS "
+           "(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() "
+           "AND table_name='admin' AND column_name='phone_unique') AND EXISTS "
+           "(SELECT 1 FROM admin WHERE phone COLLATE utf8mb4_general_ci <> '' "
+           "GROUP BY phone COLLATE utf8mb4_general_ci HAVING COUNT(*)>1);"]
+    for table, name, col in (("admin", "phone_unique", True),
+                             ("invite_relation", "idx_invite_relation_inviter", False),
+                             ("invite_reward_debt", "idx_invite_reward_debt_inviter", False)):
+        lines = baseline.split(f"CREATE TABLE IF NOT EXISTS `{table}` (\n")[1].split("\n) ENGINE=", 1)[0].splitlines()
+        prefix = ("" if col else "KEY ") + f"`{name}` "
+        definition, = [line.strip().removesuffix(",") for line in lines if line.strip().startswith(prefix)]
+        clause = ("COLUMN " if col else "") + definition.replace("'", "''")
+        source, key = ("columns", "column_name") if col else ("statistics", "index_name")
+        sql += [f"SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.{source} "
+                f"WHERE table_schema=DATABASE() AND table_name='{table}' AND {key}='{name}'), 'DO 0',",
+                f"  'ALTER TABLE `{table}` ADD {clause}');",
+                "PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;"]
+    return "\n".join(sql) + "\n"
+
+
 def contract(root=ROOT):
     """Read the deliberately small DDL grammar. Reject unknown definitions instead of losing objects."""
     objects = {}
@@ -100,6 +128,10 @@ def contract(root=ROOT):
     for step in plan(root):
         file = step["file"]
         sql = (root / file).read_text("utf-8")
+        if file.endswith("V008__legacy_119_alignment.sql"):
+            if sql != legacy_alignment(root):
+                raise ValueError("unreviewed legacy alignment: " + file)
+            continue  # All three objects are already declared by V001.
         body = re.sub(r"(?m)^--[^\n]*\n|^SET NAMES utf8mb4;\s*", "", sql).strip()
         if file.endswith((STEPS[2], "V005__ops_team.sql")):
             # Data defaults are separate from structure; only explicitly guarded inserts.
@@ -170,8 +202,10 @@ def check(root=ROOT):
         raise ValueError("stale schema contract: " + INVENTORY)
 
 
-def render(root=ROOT, *, adopt=False, fresh_catalog=""):
+def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False):
     check(root)
+    if latest_only and (adopt or fresh_catalog):
+        raise ValueError("incremental upgrade cannot adopt or seed")
     if fresh_catalog and adopt:
         raise ValueError("catalog seeds are fresh-install only")
     steps = plan(root)
@@ -216,6 +250,11 @@ def render(root=ROOT, *, adopt=False, fresh_catalog=""):
                                    + names + f"))={len(columns)}"))
     if fresh_catalog:
         sql.append(guard("empty_catalog", "NOT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE())"))
+    if latest_only:
+        sql.append(guard("complete_predecessors", "(SELECT COUNT(*) FROM schema_migrations "
+                         "WHERE source='CANONICAL' AND id IN (" + ",".join(repr(s["id"]) for s in steps[:-1])
+                         + f"))={len(steps)-1}"))
+        steps = steps[-1:]
     for step in steps:
         if fresh_catalog and step["file"].endswith(STEPS[2]):
             sql.append(fresh_catalog)
@@ -237,13 +276,16 @@ def main(argv=None):
     p.add_argument("action", choices=["check", "plan", "inventory", "render"])
     p.add_argument("--reviewed-legacy-adoption", action="store_true",
                    help="emit an existing-install batch only AFTER reviewing backups and every applicable history.json route")
+    p.add_argument("--latest-only", action="store_true", help="apply only the last step, requiring all predecessor receipts")
     a = p.parse_args(argv)
+    if a.latest_only and (a.action != "render" or a.reviewed_legacy_adoption):
+        p.error("--latest-only requires render without adoption")
     if a.reviewed_legacy_adoption and a.action != "render":
         p.error("adoption applies only to render")
     if a.action == "inventory":
         sys.stdout.write(contract())
     elif a.action == "render":
-        sys.stdout.write(render(adopt=a.reviewed_legacy_adoption))
+        sys.stdout.write(render(adopt=a.reviewed_legacy_adoption, latest_only=a.latest_only))
     else:
         check()
         print(json.dumps(plan(), indent=2) if a.action == "plan" else "canonical plan, inventory and archive OK")
