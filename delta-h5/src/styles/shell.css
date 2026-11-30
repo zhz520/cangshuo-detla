@@ -1,0 +1,94 @@
+/* App shell: the route outlet scrolls with the document. Never lock scrolling to animate. */
+.shell {
+  /* Native modal dialogs/backdrops occupy the browser top layer, above these document layers. */
+  --shell-chrome: 2; --shell-notice: 50;
+  max-width: 580px; margin: auto; min-height: 100vh; min-height: 100dvh; }
+.shell.has-tabs { padding-bottom: calc(var(--tab-height) + env(safe-area-inset-bottom)); }
+.skip-link { position: fixed; top: 0; left: 0; z-index: 10; transform: translateY(-150%); padding: var(--ui-space-3); background: var(--surface); }
+.skip-link:focus { transform: none; }
+.topbar { position: relative; min-height: calc(var(--ui-topbar-height) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) var(--ui-gutter) 0; display: grid;
+  grid-template-columns: minmax(var(--ui-touch),1fr) auto minmax(var(--ui-touch),1fr); align-items: center; background: var(--bg); }
+.topbar h1 { grid-column: 2; grid-row: 1; text-align: center; font-size: 1rem; font-weight: 650; letter-spacing: -.015em; }
+.back,.header-search,.header-action,.icon-button { display: inline-grid; place-items: center; min-width: var(--ui-touch); min-height: var(--ui-touch);
+  border: 0; padding: 0; border-radius: var(--ui-radius-pill); background: none; color: var(--text); }
+.back { grid-column: 1; grid-row: 1; justify-self: start; }
+.header-search,.header-actions { grid-column: 3; grid-row: 1; justify-self: end; }
+.header-search svg { width: 22px; height: 22px; }
+.header-actions,.shop-toolbar { display: flex; align-items: center; justify-content: flex-end; gap: 2px; }
+.header-actions:empty { display: none; }
+.shop-toolbar .button { border: 0; color: var(--text); background: transparent; padding: 0; min-width: var(--ui-touch); }
+.shop-toolbar p[role=alert] { position: absolute; z-index: 3; right: var(--ui-gutter); top: 100%; max-width: 90%; padding: var(--ui-space-2) var(--ui-space-3); border-radius: var(--ui-radius-sm); background: var(--surface); box-shadow: var(--ui-shadow); }
+.shell:is([data-view=home],[data-view=catalog],[data-view=players],[data-view=messages],[data-view=account]) .topbar h1 { grid-column: 1/3; justify-self: start; font-size: var(--ui-font-page); font-weight: 700; letter-spacing: -.025em; }
+.view-stack { position: relative; overflow: clip; }
+.screen { width: 100%; min-width: 0; padding: var(--ui-space-2) var(--ui-gutter) var(--ui-space-5); display: grid; gap: var(--ui-space-3); align-content: start; }
+.tabbar {
+  position: fixed; z-index: var(--shell-chrome); inset-inline: 12px; bottom: calc(10px + env(safe-area-inset-bottom));
+  margin-inline: auto; width: min(calc(100% - 24px), 556px); height: 60px; padding: 4px;
+  display: grid; grid-template-columns: repeat(var(--tab-count),minmax(0,1fr)); align-items: stretch;
+  border-radius: var(--ui-radius-pill);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 28px rgb(0 0 0 / .08);
+}
+:root[data-theme="dark"] .tabbar {
+  background: var(--surface);
+  border-color: var(--line);
+  box-shadow: 0 10px 30px rgb(0 0 0 / .42);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .tabbar {
+    background: var(--surface);
+    border-color: var(--line);
+    box-shadow: 0 10px 30px rgb(0 0 0 / .42);
+  }
+}
+.tabbar a {
+  position: relative; z-index: 1; display: grid; align-content: center; justify-items: center;
+  grid-template-rows: 20px 1.15em; line-height: 1.15; gap: 2px; min-width: 0;
+  border-radius: var(--ui-radius-pill); color: var(--text); font-size: .6875rem; font-weight: 500;
+  transition: color var(--ui-motion-normal) ease;
+}
+.tabbar a svg { width: 20px; height: 20px; }
+.tabbar a.router-link-exact-active { color: var(--on-accent); font-weight: 650; }
+
+.tab-marker {
+  position: absolute; z-index: 0; inset-block: 4px; inset-inline-start: 4px;
+  width: calc((100% - 8px) / var(--tab-count)); height: calc(100% - 8px);
+  display: grid; place-items: center; pointer-events: none;
+  transform: translateX(calc(var(--tab-index) * 100%));
+  transition: transform 340ms cubic-bezier(.22,.8,.24,1);
+}
+.tab-marker i { display: block; width: calc(100% - 2px); height: 100%; border-radius: var(--ui-radius-pill); background: var(--accent); }
+.tabbar.moving .tab-marker i { animation: tab-stretch 340ms cubic-bezier(.22,.8,.24,1); }
+.tabbar[data-motion="none"] .tab-marker { transition-duration: 0s; }
+@keyframes tab-stretch { 0% { transform: scaleX(1) } 32% { transform: scaleX(1.12) scaleY(.94) } 100% { transform: scaleX(1) } }
+@media (prefers-reduced-motion: reduce) {
+  .tab-marker { transition-duration: 0s }
+  .tabbar.moving .tab-marker i { animation: none }
+}
+.tabbar a:focus-visible { outline: 2px solid color-mix(in srgb, var(--focus) 32%, transparent); outline-offset: -3px; border-radius: var(--ui-radius-pill); }
+.shell.has-tabs .screen :focus-visible { scroll-margin-block-end: calc(var(--tab-height) + env(safe-area-inset-bottom) + var(--ui-space-2)); }
+.tab-badge,.tab-dot { position: absolute; top: 4px; left: calc(50% + 7px); border-radius: var(--ui-radius-pill); background: var(--ui-unread); color: #FFFFFF;
+  line-height: 14px; min-width: 14px; font-size: .625rem; font-weight: 700; text-align: center; padding: 0 3px; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
+.tabbar a.router-link-exact-active .tab-badge,
+.tabbar a.router-link-exact-active .tab-dot { box-shadow: 0 0 0 1.5px var(--accent); }
+.tab-dot { width: 7px; min-width: 0; height: 7px; padding: 0; top: 6px; }
+.shared-media-flight { position: fixed; z-index: 40; pointer-events: none; overflow: hidden; contain: layout paint; background: var(--tab-active); }
+.shared-media-flight img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: var(--tab-active); }
+
+/* The purchase footer supplies its own bottom safe area. */
+.shell[data-view="product"] .screen { padding-block-end: 0; }
+
+/* Chat room fills the viewport so the composer docks cleanly at the bottom. */
+.shell:is([data-view="conversation"],[data-view="conversation-by-order"],[data-view="player-conversation"],[data-view="player-conversation-by-order"]) .screen {
+  height: calc(100dvh - var(--ui-topbar-height) - env(safe-area-inset-top));
+  min-height: 460px;
+  padding-block-end: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The storefront has two emphasis levels. Reuse the same native faces for the
+   heading, action labels and cards; weight is not the only active-tab cue. */
+.shell[data-view=home] :is(.home-categories h2,.featured-head h2,.card-title,.featured-head>.button,.tabbar a.router-link-exact-active){font-weight:700}
+.shell[data-view=home] :is(.tabbar a:not(.router-link-exact-active),.home-categories .cards .button){font-weight:400}

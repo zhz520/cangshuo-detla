@@ -146,8 +146,15 @@ public interface CrossModuleMapper {
     @Select("SELECT COUNT(*) FROM `order` WHERE player_id = #{playerId} AND status IN ('COMPLETED','CONFIRMED','REVIEWED')")
     int selectPlayerCompletedOrders(@Param("playerId") Long playerId);
 
-    @Select("SELECT COUNT(*) FROM `order` WHERE player_id = #{playerId} AND status IN ('ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS')")
+    String ACTIVE_PLAYER_ORDER_STATES = "('ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS')";
+
+    @Select("SELECT COUNT(*) FROM `order` WHERE player_id = #{playerId} AND status IN " + ACTIVE_PLAYER_ORDER_STATES)
     int selectPlayerActiveOrders(@Param("playerId") Long playerId);
+
+    @Select("<script>SELECT player_id FROM `order` WHERE status IN " + ACTIVE_PLAYER_ORDER_STATES +
+            " AND player_id IN <foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>" +
+            " GROUP BY player_id HAVING COUNT(*) &gt;= #{capacity}</script>")
+    List<Long> selectFullDirectoryPlayers(@Param("ids") List<Long> ids, @Param("capacity") int capacity);
 
     /** 同 openid 下由用户 id 查打手 id（打手端与用户端同一 token，会话列表需按打手 id 匹配） */
     @Select("SELECT p.id FROM player p INNER JOIN user u ON u.openid = p.openid WHERE u.id = #{userId} LIMIT 1")

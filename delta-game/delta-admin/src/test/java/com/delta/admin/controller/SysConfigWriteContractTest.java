@@ -1,0 +1,115 @@
+package com.delta.admin.controller;
+
+import com.delta.common.exception.BusinessException;
+import com.delta.common.redis.service.RedisService;
+import com.delta.system.controller.SysConfigController;
+import com.delta.system.entity.SysConfig;
+import com.delta.system.service.RewardGrabRulesService;
+import com.delta.system.service.impl.SysConfigServiceImpl;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+
+import java.util.Collections;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class SysConfigWriteContractTest {
+    private final SysConfigServiceImpl store = spy(new SysConfigServiceImpl(mock(RedisService.class), new ObjectMapper()));
+    private final SysConfigController api = new SysConfigController(store);
+
+    private SysConfig row(long id, String key, String value) {
+        SysConfig row = new SysConfig();
+        row.setId(id);
+        row.setConfigKey(key);
+        row.setConfigValue(value);
+        return row;
+    }
+
+    private void stored(long id, String key, String value) {
+        doReturn(row(id, key, value)).when(store).getById(id);
+        doReturn(true).when(store).updateById(any(SysConfig.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "settlement.cs_rate,1.001,400", "settlement.hold_hours,721,400",
+            "withdraw.min_amount,0.001,400", "order.max_active_per_player,0,400",
+            "marketing.invite.reward_amount,0,400", "risk.freeze_threshold,101,400",
+            "auth.age_confirmation.enabled,yes,400", "auth.primary_method,SMS,400",
+            "site.staff_web_url,https://staff.invalid/path,400",
+            "site.customer_web_url,http://customer.invalid,400",
+            "wx.pay.official-return-origin,https://pay.invalid/?q=1,400",
+            "customer_service.external_url,http://contact.invalid,400",
+            "wx.pay.api-v3-key,short-fixture,400",
+            "email.notifications.enabled,true,409", "sms.notification.templates.user,{},409",
+            "identity.auto.enabled,false,409"
+    })
+    void validatesStoredKeyRatherThanSubmittedKey(String key, String value, int code) {
+        stored(7, key, "");
+        assertThatThrownBy(() -> api.update(row(7, "display.fixture.unrestricted", value)))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(code));
+        verify(store, never()).updateById(any(SysConfig.class));
+    }
+
+    @Test void writesOnlyNormalizedValueAndCanonicalId() {
+        stored(7, "site.staff_web_url", "");
+        var submitted = row(7, "other", "  https://staff.invalid/  ");
+        submitted.setConfigName("not writable");
+        assertThat(api.update(submitted).getCode()).isEqualTo(200);
+        var patch = ArgumentCaptor.forClass(SysConfig.class);
+        verify(store).updateById(patch.capture());
+        assertThat(patch.getValue().getId()).isEqualTo(7L);
+        assertThat(patch.getValue().getConfigValue()).isEqualTo("https://staff.invalid");
+        assertThat(patch.getValue().getConfigName()).isNull();
+        assertThat(patch.getValue().getConfigKey()).isNull();
+    }
+
+    @Test void missingRowsFailAndMaskedEmptyOrDedicatedUpdatesDoNotWrite() {
+        doReturn(null).when(store).getById(7L);
+        assertThatThrownBy(() -> api.update(row(7, "other", ""))).isInstanceOfSatisfying(
+                BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(404));
+        stored(7, "wechat.official.app_secret", "fixture-internal");
+        for (String v : new String[] {null, "", "   ", "********"}) {
+            assertThat(api.update(row(7, "other", v)).getCode()).isEqualTo(200);
+        }
+        stored(7, RewardGrabRulesService.KEY, "");
+        assertThat(api.update(row(7, "other", "opaque")).getCode()).isEqualTo(200);
+        verify(store, never()).updateById(any(SysConfig.class));
+    }
+
+    @Test void templateObjectGroupsAndFieldSourcesKeepTheirOriginalRules() {
+        stored(7, "wechat.official.templates.user", "");
+        String valid = "{\"new_order\":{\"templateId\":\"fixture\",\"fields\":{\"thing1\":\"message\"}}}";
+        assertThat(api.update(row(7, "ignored", valid)).getCode()).isEqualTo(200);
+        for (String invalid : List.of(valid.replace("message", "not-a-source"), valid.replace("new_order", "unknown"),
+                "{\"new_order\":[]}")) {
+            assertThatThrownBy(() -> api.update(row(7, "ignored", invalid))).isInstanceOfSatisfying(
+                    BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(400));
+        }
+        verify(store, times(1)).updateById(any(SysConfig.class));
+    }
+
+    @Test void batchLimitsAndCombinedLoginValidationPrecedeAnyUpdate() {
+        assertThat(api.batchUpdate(null).getCode()).isEqualTo(400);
+        assertThat(api.batchUpdate(Collections.nCopies(201, row(7, "x", "a"))).getCode()).isEqualTo(400);
+        stored(7, "auth.phone.enabled", "true");
+        doReturn(List.of(row(7, "auth.phone.enabled", "true"), row(8, "auth.password.enabled", "false"))).when(store).list();
+        assertThatThrownBy(() -> api.batchUpdate(List.of(row(7, "ignored", "false")))).isInstanceOfSatisfying(
+                BusinessException.class, e -> assertThat(e.getMessage()).contains("至少保留一种"));
+        verify(store, never()).updateById(any(SysConfig.class));
+    }
+
+    @Test void maskedCredentialReusesStoredValueForCombinedWechatReadiness() {
+        stored(9, "wechat.official.app_secret", "fixture-internal");
+        doReturn("fixture-internal").when(store).getConfigValue("wechat.official.app_secret", "");
+        doReturn(List.of(row(7, "auth.phone.enabled", "false"), row(8, "auth.password.enabled", "false"),
+                row(10, "auth.wechat.enabled", "true"), row(11, "wechat.official.app_id", "fixture-app"))).when(store).list();
+        assertThat(api.batchUpdate(List.of(row(9, "ignored", "********"))).getCode()).isEqualTo(200);
+        verify(store, never()).updateById(any(SysConfig.class));
+    }
+}

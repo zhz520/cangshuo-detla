@@ -1,5 +1,8 @@
 package com.delta.admin.controller;
 
+import com.delta.admin.service.AdminBalanceAdjustmentService;
+import com.delta.pay.service.TransactionService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.annotation.OpLog;
@@ -10,27 +13,28 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderService;
-import com.delta.pay.service.TransactionService;
 import com.delta.user.entity.User;
 import com.delta.user.entity.Wallet;
 import com.delta.user.service.UserService;
 import com.delta.user.service.WalletService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.*;
 
-import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 @RestController
+@Import(AdminBalanceAdjustmentService.class)
 @RequestMapping("/admin/user")
 @RequiredArgsConstructor
 @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
 public class AdminUserController {
+    // Keep the public five-argument constructor; Spring must supply the transactional command proxy.
+    @Autowired
+    private AdminBalanceAdjustmentService balances;
     private final UserService userService;
     private final WalletService walletService;
     private final OrderService orderService;
@@ -133,39 +137,8 @@ public class AdminUserController {
 
     @OpLog(module = "user", operation = "调整用户余额")
     @PutMapping("/{id}/balance")
-    @Transactional(rollbackFor = Exception.class)
     public R<Void> adjustBalance(@PathVariable Long id, @RequestBody Map<String, Object> body) {
-        if (body == null || body.get("amount") == null) throw new BusinessException(400,"请输入调整金额");
-        BigDecimal amount;
-        try { amount = new BigDecimal(body.get("amount").toString()); }
-        catch (NumberFormatException error) { throw new BusinessException(400,"调整金额格式不正确"); }
-        com.delta.common.utils.Money.positive(amount.abs());
-        String remark = Objects.toString(body.getOrDefault("remark", ""),"").trim();
-        if (remark.length() > 200) throw new BusinessException(400,"调整备注不能超过200字");
-        if (amount.compareTo(BigDecimal.ZERO) == 0) {
-            throw new BusinessException("调整金额不能为0");
-        }
-
-        Wallet wallet = walletService.getByUserId(id);
-        if (wallet == null) {
-            walletService.initWallet(id);
-            wallet = walletService.getByUserId(id);
-        }
-
-        BigDecimal balanceBefore = wallet.getBalance();
-        BigDecimal balanceAfter = balanceBefore.add(amount);
-        if (balanceAfter.compareTo(BigDecimal.ZERO) < 0) {
-            throw new BusinessException("调整后余额不能为负数");
-        }
-
-        wallet.setBalance(balanceAfter);
-        walletService.updateById(wallet);
-
-        String type = amount.compareTo(BigDecimal.ZERO) > 0 ? "ADMIN_RECHARGE" : "ADMIN_DEDUCT";
-        transactionService.record(type, "USER", id, amount.abs(),
-                balanceBefore, balanceAfter, null, null, null,
-                "管理员调整: " + (remark.isEmpty() ? (amount.compareTo(BigDecimal.ZERO) > 0 ? "充值" : "扣款") : remark));
-
+        balances.adjust(id, body, transactionService);
         return R.ok();
     }
 }

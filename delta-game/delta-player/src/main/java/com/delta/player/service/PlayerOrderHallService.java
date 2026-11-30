@@ -1,0 +1,83 @@
+package com.delta.player.service;
+
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.delta.common.domain.PageQuery;
+import com.delta.common.exception.BusinessException;
+import com.delta.common.security.utils.SecurityUtils;
+import com.delta.order.entity.Order;
+import com.delta.order.service.OrderService;
+import com.delta.player.entity.Player;
+import com.delta.common.mapper.CrossModuleMapper;
+import lombok.RequiredArgsConstructor;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+
+@Service
+@RequiredArgsConstructor
+public class PlayerOrderHallService {
+    private final OrderService orderService;
+    private final PlayerService playerService;
+    private final CrossModuleMapper crossModuleMapper;
+    private final com.delta.common.security.service.VerificationService verification;
+    private final com.delta.system.service.RewardGrabRulesService grabRules;
+
+    public java.util.Map<String, Object> challenge(Long orderId, String deviceId, String userAgent, String remoteAddress) {
+        Long id=SecurityUtils.getUserId();Player p=playerService.getById(id);
+        if(p==null || !"ACTIVE".equals(p.getStatus())) throw new BusinessException(403,"打手账号状态不允许接单");
+        if(!Integer.valueOf(1).equals(p.getIsOnline())) throw new BusinessException(400,"当前处于休息中，请先开启接单状态后再接单");
+        Order o=orderService.getById(orderId);
+        if(o==null || !("PAID".equals(o.getStatus())&&o.getPlayerId()==null || "ASSIGNED".equals(o.getStatus())&&id.equals(o.getPlayerId()))
+                || o.getDesignatedPlayerId()!=null&&!id.equals(o.getDesignatedPlayerId())) throw new BusinessException(409,"订单已被抢或当前不可接单");
+        boolean required=!Integer.valueOf(0).equals(crossModuleMapper.selectGrabCaptchaRequired(id));
+        if(o.getRequestedPlayerLevelId()!=null&&!o.getRequestedPlayerLevelId().equals(p.getLevel()))
+            throw new BusinessException(403,"该订单仅限所选等级的打手接单");
+        var rule=grabRules.get();var result=new java.util.HashMap<String,Object>();result.put("required",required);
+        result.put("refreshSeconds",rule.captchaRefreshSeconds());result.put("expiresIn",rule.captchaSeconds());
+        if(required) result.putAll(verification.grabCaptcha(id,orderId,deviceId,userAgent,remoteAddress,rule.captchaSeconds(),rule.captchaAttempts(),rule.captchaRefreshSeconds()));
+        return result;
+    }
+
+    public Page<Order> hall(PageQuery query, String categoryIds) {
+        Long playerId = SecurityUtils.getUserId();
+        LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
+                .eq(Order::getStatus, "PAID")
+                .isNull(Order::getPlayerId)
+                // 显示未指定打手的订单 + 指定给当前打手的订单
+                .and(aw -> aw.isNull(Order::getDesignatedPlayerId)
+                        .or().eq(Order::getDesignatedPlayerId, playerId))
+                .and(aw -> aw.isNull(Order::getRequestedPlayerLevelId)
+                        .or().eq(Order::getRequestedPlayerLevelId, crossModuleMapper.selectPlayerLevel(playerId)))
+                .orderByDesc(Order::getCreatedAt);
+        List<Long> ids = parseCategoryIds(categoryIds);
+        if (!ids.isEmpty()) {
+            String inList = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+            w.inSql(Order::getProductId, "SELECT id FROM product WHERE category_id IN (" + inList + ")");
+        }
+        Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        // 接单前隐藏游戏账号（安全要求）
+        page.getRecords().forEach(o -> {
+            o.setGameAccount(null);
+            o.setContact(null);o.setRemark(null);o.setExtraFields(null);o.setUserId(null);
+        });
+        return page;
+    }
+
+    private static List<Long> parseCategoryIds(String categoryIds) {
+        if (categoryIds == null || categoryIds.trim().isEmpty()) return Collections.emptyList();
+        if(categoryIds.length()>2000) throw new BusinessException(400,"分类筛选条件过长");
+        List<Long> list = new ArrayList<>();
+        for (String s : categoryIds.split(",")) {
+            s = s.trim();
+            if (s.isEmpty()) continue;
+            try {
+                list.add(Long.valueOf(s));
+            } catch (NumberFormatException ignored) { }
+            if(list.size()>=100) break;
+        }
+        return list;
+    }
+}

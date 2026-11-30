@@ -28,12 +28,16 @@ public class PublicPlayerController {
 
     @GetMapping("/levels")
     public R<List<Integer>> levels() {
+        directory.requireEnabled();
         List<Integer> levels = levelService.ordered(true).stream().map(PlayerLevel::getId).toList();
         return R.ok(levels);
     }
 
     @GetMapping("/categories")
-    public R<List<PlayerLevel>> categories() { return R.ok(levelService.ordered(true)); }
+    public R<List<PlayerLevel>> categories() {
+        directory.requireEnabled();
+        return R.ok(levelService.ordered(true));
+    }
 
     @GetMapping
     public R<Page<PublicPlayerVO>> list(
@@ -41,12 +45,13 @@ public class PublicPlayerController {
             @RequestParam(defaultValue = "12") @Min(1) @Max(50) int pageSize,
             @RequestParam(required = false) @Min(1) Integer level,
             @RequestParam(required = false) @Size(max = 50) String keyword) {
+        directory.requireEnabled();
         LambdaQueryWrapper<Player> query = directory.visibleQuery().eq(level != null, Player::getLevel, level)
                 .like(keyword != null && !keyword.isBlank(), Player::getNickname, keyword)
                 .orderByDesc(Player::getIsOnline).orderByDesc(Player::getAvgRating).orderByAsc(Player::getId);
         Page<Player> page = playerService.page(new Page<>(pageNum, pageSize), query);
         Page<PublicPlayerVO> result = new Page<>(pageNum, pageSize, page.getTotal());
-        result.setRecords(page.getRecords().stream().map(directory::view).toList());
+        result.setRecords(directory.visiblePage(page.getRecords()));
         return R.ok(result);
     }
 

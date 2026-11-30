@@ -16,22 +16,14 @@ process.env.VITE_API_BASE_URL = '/__qa_api__'
 process.env.UNI_OUTPUT_DIR = path.join(temp, 'uni-output')
 process.env.UNI_APP_X_CACHE_DIR = path.join(temp, 'uni-cache')
 await mkdir(path.join(temp, 'empty-env'), { recursive: true })
-const project = path.join(repoRoot, app === 'admin' ? 'delta-admin-ui' : 'delta-mp')
-process.env.UNI_INPUT_DIR = project
+const project = path.join(repoRoot, app === 'admin' ? 'delta-admin-ui' : 'delta-h5')
 process.chdir(project)
 const fromProject = relative => import(pathToFileURL(path.join(project, relative)).href)
 const { createServer } = await fromProject('node_modules/vite/dist/node/index.js')
-let config
-if (app === 'customer') {
-  const cli = await fromProject('node_modules/@dcloudio/vite-plugin-uni/dist/cli/utils.js')
-  cli.initEnv('dev', { platform: 'h5', mode: 'development' })
-  const uniModule = await fromProject('node_modules/@dcloudio/vite-plugin-uni/dist/index.js')
-  const uni = uniModule.default.default || uniModule.default
-  config = { plugins: [uni()], build: { target: 'es2018' } }
-} else {
-  const vue = (await fromProject('node_modules/@vitejs/plugin-vue/dist/index.mjs')).default
-  config = { plugins: [vue()], resolve: { alias: { '@': path.join(project, 'src') } } }
-}
+const vue = (await fromProject('node_modules/@vitejs/plugin-vue/dist/index.mjs')).default
+const config = app === 'customer'
+  ? { plugins: [vue()] }
+  : { plugins: [vue()], resolve: { alias: { '@': path.join(project, 'src') } } }
 const server = await createServer({ ...config, root: project, configFile: false, envDir: path.join(temp, 'empty-env'),
   cacheDir: path.join(temp, `${app}-vite-cache`), clearScreen: false,
   build: { ...config.build, outDir: path.join(temp, `${app}-build`) },

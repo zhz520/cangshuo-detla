@@ -8,8 +8,8 @@ export function getLoginCaptcha() {
   return request({ url: '/cs/auth/captcha', method: 'get', silent: true, loading: false })
 }
 
-export function logout() {
-  return request({ url: '/auth/logout', method: 'post', silent: true, loading: false, timeout: 2000 })
+export function logout(credential) {
+  return request({ url: '/auth/logout', _logoutCredential: credential, method: 'post', silent: true, loading: false, timeout: 2000 })
 }
 
 /** 客服/管理员资料（改名字换头像） */

@@ -1,5 +1,6 @@
 package com.delta.common.websocket;
 
+import com.delta.common.observability.LogContext;
 import com.delta.common.security.service.RateLimitService;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantDefinition;
@@ -19,6 +20,7 @@ import java.net.URI;
 @Component
 @RequiredArgsConstructor
 public class ChatHandshakeInterceptor implements HandshakeInterceptor {
+    public static final String LOG_CONTEXT = ChatHandshakeInterceptor.class.getName() + ".logContext";
     private final RateLimitService limits;
     private final TenantRegistry tenants;
     private final TenantProperties tenantProperties;
@@ -40,8 +42,11 @@ public class ChatHandshakeInterceptor implements HandshakeInterceptor {
             try{limits.check("ws-handshake:"+remote,30,60);}
             catch(Exception e){response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);return false;}
         }
+        // The HTTP handshake and later container callbacks share only a server-issued trace.
+        // Authentication for chat is independent of any HTTP principal.
+        attributes.put(LOG_CONTEXT, LogContext.capture().withPrincipal(null));
         attributes.put("remoteIp",remote);
-        if(tenant!=null)attributes.put("tenantId",tenant.id());
+        if(tenant!=null) attributes.put("tenantId",tenant.id()); else attributes.remove("tenantId");
         return true;
     }
     private boolean sameTenantOrigin(ServerHttpRequest request,String tenantId){

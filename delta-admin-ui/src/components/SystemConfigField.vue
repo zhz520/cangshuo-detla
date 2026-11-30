@@ -16,7 +16,7 @@
       :placeholder="configured ? '已设置，留空不修改' : '未配置'" autocomplete="new-password" spellcheck="false" :disabled="busy"
       @update:model-value="$emit('change', $event || savedValue)" />
     <el-input-number v-else-if="depositAmount || item.valueType === 'number'" :model-value="numberValue" :controls="false" :disabled="busy"
-      :min="depositAmount ? 0 : undefined" :max="depositAmount ? 1000000 : undefined" :precision="depositAmount ? 2 : undefined"
+      :min="orderLimit ? 1 : depositAmount ? 0 : undefined" :max="orderLimit ? 1000 : depositAmount ? 1000000 : undefined" :precision="orderLimit ? 0 : depositAmount ? 2 : undefined"
       @update:model-value="$emit('change', $event ?? '')" />
     <el-switch v-else-if="item.valueType === 'boolean'" :model-value="item.configValue" active-value="true" inactive-value="false"
       :aria-label="label" :disabled="busy" @update:model-value="$emit('change', $event)" />
@@ -40,6 +40,7 @@ const choiceMap = {
   'player.deposit_mode': [['REQUIRED','入驻时缴押金'], ['NONE','无需押金'], ['BEFORE_WITHDRAW','入驻免押金，提现前按等级补交']],
   'risk.media.review_mode': [['AUTO','自动检测，失败转人工'], ['MANUAL','直接人工审核']],
   'auth.primary_method': [['PHONE','手机号优先'], ['WECHAT','微信优先']],
+  'wechat.official.enabled': [['auto','自动（仅扫码授权号）'], ['true','启用'], ['false','停用']],
   'identity.prompt_mode': [['OFF','关闭'], ['REMIND','提醒'], ['REQUIRED','指定操作必须实名']],
   'wx.pay.h5-type': [['WAP','移动网页'], ['IOS','iOS'], ['ANDROID','Android']],
   'sms.aliyun.endpoint': [['dysmsapi.aliyuncs.com', 'dysmsapi.aliyuncs.com']],
@@ -73,6 +74,7 @@ const secret = computed(() => secretKeys.has(props.item.configKey))
 const configured = computed(() => props.savedValue === '********')
 const template = computed(() => /^(wechat\.official\.templates|sms\.notification\.templates)\.(user|player|admin|cs)$/.test(props.item.configKey))
 const wide = computed(() => template.value || ['textarea','image'].includes(props.item.valueType))
+const orderLimit = computed(() => props.item.configKey === 'order.max_active_per_player')
 const depositAmount = computed(() => props.item.configKey === 'player.deposit_amount')
 const numberValue = computed(() => props.item.configValue === '' || props.item.configValue == null ? undefined : Number(props.item.configValue))
 </script>

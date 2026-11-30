@@ -9,19 +9,15 @@ import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.mock;
 
 class RepeatedRefundNotificationTest {
-
-    private final PaymentServiceImpl service = mock(PaymentServiceImpl.class, CALLS_REAL_METHODS);
 
     @Test
     void completedRefundAcceptsMissingHistoricalTransactionId() {
         Payment payment = completedPayment();
         payment.setWxTransactionId(null);
 
-        assertThatCode(() -> service.validateRefundNotification(
+        assertThatCode(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-not-stored", amount(100L, 100L)))
                 .doesNotThrowAnyException();
     }
@@ -31,10 +27,10 @@ class RepeatedRefundNotificationTest {
         Payment payment = completedPayment();
         payment.setWxTransactionId("wx-transaction-1");
 
-        assertThatCode(() -> service.validateRefundNotification(
+        assertThatCode(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-1", amount(100L, 100L)))
                 .doesNotThrowAnyException();
-        assertThatCode(() -> service.validateRefundNotification(
+        assertThatCode(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", null, amount(100L, 100L)))
                 .doesNotThrowAnyException();
     }
@@ -46,7 +42,7 @@ class RepeatedRefundNotificationTest {
         Amount amount = amount(100L, 100L);
         amount.setCurrency(null);
 
-        assertThatCode(() -> service.validateRefundNotification(
+        assertThatCode(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-1", amount))
                 .doesNotThrowAnyException();
     }
@@ -58,7 +54,7 @@ class RepeatedRefundNotificationTest {
         Amount amount = amount(100L, 100L);
         amount.setCurrency("USD");
 
-        assertThatThrownBy(() -> service.validateRefundNotification(
+        assertThatThrownBy(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-1", amount))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不一致");
@@ -69,11 +65,11 @@ class RepeatedRefundNotificationTest {
         Payment payment = completedPayment();
         payment.setWxTransactionId("wx-transaction-1");
 
-        assertThatThrownBy(() -> service.validateRefundNotification(
+        assertThatThrownBy(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-2", amount(100L, 100L)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不一致");
-        assertThatThrownBy(() -> service.validateRefundNotification(
+        assertThatThrownBy(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-1", amount(100L, 99L)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不一致");
@@ -85,7 +81,7 @@ class RepeatedRefundNotificationTest {
         payment.setStatus("REFUNDING");
         payment.setWxTransactionId("wx-transaction-1");
 
-        assertThatThrownBy(() -> service.validateRefundNotification(
+        assertThatThrownBy(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", null, amount(100L, 100L)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("不一致");
@@ -97,7 +93,7 @@ class RepeatedRefundNotificationTest {
         payment.setStatus("REFUNDING");
         payment.setWxTransactionId("wx-transaction-1");
 
-        assertThatCode(() -> service.validateRefundNotification(
+        assertThatCode(() -> PaymentRefunds.validateRefundNotification(
                 payment, "refund-1", "wx-transaction-1", amount(100L, 100L)))
                 .doesNotThrowAnyException();
     }

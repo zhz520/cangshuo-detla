@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 
 // PLAYWRIGHT_MODULE can point to an existing Playwright installation.
 const { chromium, webkit, devices } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
-const root = path.resolve(fileURLToPath(new URL('../../delta-mp/dist/build/h5/', import.meta.url)))
+const root = path.resolve(fileURLToPath(new URL('../../delta-h5/dist/', import.meta.url)))
 const output = path.resolve(process.env.QA_OUTPUT || 'D:/CodexData/outputs/detla-1.4.1')
 if (process.platform === 'win32') assert.match(output, /^D:[\\/]/i)
 await mkdir(output, { recursive: true })

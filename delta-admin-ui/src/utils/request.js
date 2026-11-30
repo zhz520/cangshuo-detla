@@ -1,6 +1,8 @@
 import axios from 'axios'
 import { ElMessage } from 'element-plus'
-import { getToken, removeToken } from './auth'
+import { getToken, setToken, removeToken } from './auth'
+import { refreshStaff } from '@/api/staff-session'
+import { createStaffRenewal, foregroundActivity } from './staff-session'
 import router from '@/router'
 import { createRequestClient } from './request-client'
 import { loadingFeedback } from './loading-feedback'
@@ -31,10 +33,17 @@ function loginTarget() {
   }
 }
 
-// 请求拦截器 - 注入 token
+const ready = createStaffRenewal({
+  read: getToken, write: setToken, renew: token => refreshStaff(service, token),
+  active: foregroundActivity(document)
+})
+
+// Renew before dispatch; never replay a mutation after a timeout or an ambiguous response.
 service.interceptors.request.use(
-  (config) => {
-    const token = getToken()
+  async (config) => {
+    const original = getToken()
+    const token = config._renewCredential || config._logoutCredential || (!original || ['/auth/logout', '/cs/auth/login', '/cs/auth/captcha'].includes(config.url)
+      ? original : await ready(original))
     config._authToken = token
     if (token) {
       config.headers['Authorization'] = `Bearer ${token}`

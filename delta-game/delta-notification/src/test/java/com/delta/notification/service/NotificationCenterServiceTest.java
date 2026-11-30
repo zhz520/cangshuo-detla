@@ -139,4 +139,29 @@ class NotificationCenterServiceTest {
         verify(wechat,never()).enqueue(anyString(),eq("CS"),eq(2L),any(),anyString(),anyString());
         verify(sms,never()).enqueue(anyString(),anyString(),eq("CS"),eq(2L),any(),anyString(),anyString(),anyString());
     }
+
+    @Test
+    void customCopyPerRoleAndScenarioRendersTenantVariables(){
+        var configs=mock(com.delta.system.service.SysConfigService.class);
+        when(configs.getConfigValue("wechat.notice.custom_copy","{}"))
+                .thenReturn("{\"USER:new_order\":\"【{siteName}】您的订单 {orderNo}（{productName} ¥{amount}）已支付\"}");
+        when(configs.getConfigValue("site_name","")).thenReturn("KK电竞");
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"configs",configs);
+        Map<String,Object> order=new LinkedHashMap<>();
+        order.put("id",100L);order.put("order_no","A100");order.put("user_id",7L);
+        order.put("player_id",null);order.put("designated_player_id",null);
+        order.put("product_name","双排护航");order.put("amount","68.00");order.put("status","PAID");
+        order.put("customer_name","小张");
+        when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("FROM `order` o")),eq(100L)))
+                .thenReturn(List.of(order));
+        when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("FROM admin a")))).thenReturn(List.of());
+        when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("AND is_online=1")))).thenReturn(List.of());
+        when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("status='ACTIVE'")&&!sql.contains("is_online=1"))))
+                .thenReturn(List.of());
+
+        service.onBusinessEvent(new BusinessEvent(this,"ORDER_PAID","USER",7L,100L,"订单支付成功"));
+
+        verify(wechat).enqueue(eq("ORDER_PAID"),eq("USER"),eq(7L),eq(100L),
+                eq("【KK电竞】您的订单 A100（双排护航 ¥68.00）已支付"),anyString());
+    }
 }

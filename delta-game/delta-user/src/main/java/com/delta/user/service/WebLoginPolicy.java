@@ -1,5 +1,14 @@
 package com.delta.user.service;
 
+import com.delta.user.dto.LoginResponse;
+import com.delta.user.dto.PasswordLoginRequest;
+import com.delta.user.dto.PasswordResetRequest;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.util.function.Supplier;
+import com.delta.common.domain.R;
+import org.springframework.transaction.annotation.Transactional;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -30,6 +39,23 @@ public class WebLoginPolicy {
     public boolean phoneEnabled() {
         // Preserve the legacy switch, except where it would remove the only primary fallback.
         return "PHONE".equals(primary()) || !wechatEnabled() || enabled("auth.phone.enabled", true);
+    }
+
+    // Some login-policy consumers only advertise enabled sign-in methods. Resolve credential
+    // dependencies only when an enabled password command actually runs.
+    @Autowired
+    private ObjectProvider<PasswordCredentialService> credentials;
+
+    @Transactional(rollbackFor = Exception.class)
+    public R<Void> resetPassword(PasswordResetRequest request) {
+        if (!passwordEnabled()) return R.fail(403, "密码登录已关闭");
+        return credentials.getObject().resetPassword(request);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public R<LoginResponse> passwordLogin(PasswordLoginRequest request, Supplier<String> remoteAddress, PasswordEncoder encoder) {
+        if (!passwordEnabled()) return R.fail(403, "密码登录已关闭");
+        return credentials.getObject().passwordLogin(request, remoteAddress.get(), encoder);
     }
 
     public boolean passwordEnabled() {

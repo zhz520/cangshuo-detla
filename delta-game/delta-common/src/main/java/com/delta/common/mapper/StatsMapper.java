@@ -1,6 +1,7 @@
 package com.delta.common.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
+import com.delta.common.domain.OrderCapacity;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
@@ -213,8 +214,7 @@ public interface StatsMapper {
 
     @Select("SELECT p.id, p.nickname, p.avatar, p.level, COALESCE(pl.name, CONCAT('Lv.', p.level)) AS levelName, " +
             "CASE WHEN p.status='FROZEN' THEN 'FROZEN' WHEN p.is_online=1 THEN 'ONLINE' ELSE 'OFFLINE' END AS onlineStatus, " +
-            "(SELECT COUNT(DISTINCT o.id) FROM `order` o WHERE o.status IN ('PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS','COMPLETED','DISPUTED') " +
-            "AND (o.player_id=p.id OR EXISTS(SELECT 1 FROM order_player op WHERE op.order_id=o.id AND op.player_id=p.id AND op.status='ACCEPTED'))) AS activeOrderCount, " +
+            OrderCapacity.COUNT_FOR_PLAYER + " AS activeOrderCount, " +
             "p.last_online_at AS lastOnlineAt FROM player p LEFT JOIN player_level pl ON pl.id=p.level AND pl.deleted=0 " +
             "WHERE p.deleted=0 " +
             "AND ((#{scope}='ONLINE' AND p.status='ACTIVE' AND p.is_online=1) " +

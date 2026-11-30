@@ -1,3 +1,17 @@
 deploy/updater/shared-worker.service.template text eol=lf
 deploy/qa/cangshuo-shared-metrics.service text eol=lf
 deploy/qa/cangshuo-shared-metrics.timer text eol=lf
+
+# scripts/migration_registry.py records exact bytes; keep SQL identical on every builder.
+/delta_game*.sql text eol=lf
+/deploy/baota/migrations/*.sql text eol=lf
+# Already released and signed with CRLF; its historical byte receipt must not be reissued.
+/deploy/baota/migrations/20261125-product-sku.sql text eol=crlf
+/delta-game/delta-admin/src/main/resources/db/*.sql text eol=lf
+
+delta-h5/server/*.sh text eol=lf
+/deploy/configure-nginx-runtime.sh text eol=lf
+# BuildKit copies heredoc payload bytes verbatim (including Linux shebangs).
+/delta-game/Dockerfile text eol=lf
+/delta-admin-ui/Dockerfile text eol=lf
+/delta-h5/Dockerfile text eol=lf

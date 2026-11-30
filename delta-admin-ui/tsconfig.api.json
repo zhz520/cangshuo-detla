@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "allowJs": true, "checkJs": true, "noEmit": true, "strict": true,
+    // Legacy unannotated wrappers migrate incrementally. Annotated DTOs are checked
+    // at both entry points; negative consumer examples must produce a real error.
+    "noImplicitAny": false,
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"], "types": [],
+    "paths": {"@/utils/request": ["./src/utils/request.d.ts"]}
+  },
+  "include": ["src/api/business.js", "src/api/product.js", "test/business-api.types.ts"]
+}

@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/** Two-stage order refund workflow: customer/CS preparation, then ADMIN final approval. */
+/** Staff decisions share one locked workflow; preliminary review is optional. */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -36,6 +36,9 @@ public class OrderRefundWorkflowService {
             "COMPLETED", "CONFIRMED", "REVIEWED", "DISPUTED", "ARBITRATED");
     private static final Set<String> STAFF_TYPES = Set.of("ADMIN", "CS");
 
+    private static final Set<String> DECIDABLE = Set.of(
+            RefundStatus.REQUESTED, RefundStatus.CS_REVIEWING, RefundStatus.CS_REVIEWED);
+    private final RefundDecisionPolicy decisions;
     private final JdbcTemplate jdbc;
     private final PaymentService payments;
     private final ApplicationEventPublisher events;
@@ -71,7 +74,7 @@ public class OrderRefundWorkflowService {
         if (RefundStatus.REQUESTED.equals(request.getStatus())) {
             RefundReviewRequest review = new RefundReviewRequest();
             review.setRecommendation("APPROVE");
-            review.setNote("投诉仲裁建议退款，等待管理员终审");
+            review.setNote("投诉仲裁建议退款，等待退款审批");
             request = submitPreliminaryReview(request.getId(), csId, "CS", review);
         }
         return request;
@@ -166,7 +169,7 @@ public class OrderRefundWorkflowService {
         }
         request = getRequired(findActive(orderId).getId());
         audit(request, "SUBMIT", null, RefundStatus.REQUESTED, type, actorId, reason);
-        publish(request, RefundEvents.REQUESTED, "退款申请已提交，等待客服初审");
+        publish(request, RefundEvents.REQUESTED, "退款申请已提交，等待审核");
         return request;
     }
 
@@ -212,41 +215,44 @@ public class OrderRefundWorkflowService {
                 normalizeActorType(operatorType), operatorId,
                 note == null ? "初审建议：" + recommendation : "初审建议：" + recommendation + "；" + note);
         request = getRequired(id);
-        publish(request, RefundEvents.CS_REVIEWED, "客服初审已完成，等待管理员终审");
+        publish(request, RefundEvents.CS_REVIEWED, "客服初审已完成，等待退款审批");
         return request;
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public RefundRequest approve(Long id, Long adminId, String operatorType, RefundDecisionRequest decision) {
-        requireAdmin(operatorType);
+    public RefundRequest approve(Long id, Long operatorId, String operatorType, RefundDecisionRequest decision) {
+        String role = decisions.requireGrant(operatorId, normalizeActorType(operatorType));
         String note = normalizeOptionalNote(decision == null ? null : decision.getNote(), "终审说明");
-        RefundRequest request = lockForUpdate(id);
-        if (Set.of(RefundStatus.PROCESSING, RefundStatus.REFUNDED).contains(request.getStatus())
+        RefundRequest request = lockForUpdate(id, "CS".equals(role) ? operatorId : null);
+        if (Set.of(RefundStatus.PROCESSING, RefundStatus.REFUNDED, RefundStatus.FAILED).contains(request.getStatus())
                 && "APPROVED".equals(request.getAdminDecision())) return request;
-        if (RefundStatus.ADMIN_APPROVED.equals(request.getStatus())) {
-            return executeApproved(request, adminId, note);
-        }
-        requireStatus(request, Set.of(RefundStatus.CS_REVIEWED), "退款申请必须完成客服初审后才能终审");
+        if (RefundStatus.ADMIN_APPROVED.equals(request.getStatus()) && "APPROVED".equals(request.getAdminDecision())) return request;
+        requireStatus(request, DECIDABLE, "当前状态不能同意退款");
+        decisions.requireRefundablePayment(request);
+        // admin_* are the persisted decision fields; the audit stores the actual staff role and ID.
         String before = request.getStatus();
         jdbc.update("UPDATE refund_request SET status=?,admin_id=?,admin_decision='APPROVED',admin_note=?," +
                         "admin_decided_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",
-                RefundStatus.ADMIN_APPROVED, adminId, note, id, before);
-        audit(request, "ADMIN_APPROVE", before, RefundStatus.ADMIN_APPROVED, "ADMIN", adminId, note);
+                RefundStatus.ADMIN_APPROVED, operatorId, note, id, before);
+        audit(request, role + "_APPROVE", before, RefundStatus.ADMIN_APPROVED, role, operatorId, note);
         request = getRequired(id);
-        publish(request, RefundEvents.ADMIN_APPROVED, "管理员终审通过，准备原路退款");
-        return executeApproved(request, adminId, note);
+        publish(request, RefundEvents.ADMIN_APPROVED, "退款申请已通过，准备原路退款");
+        return executeApproved(request, operatorId, role, note);
     }
 
-    private RefundRequest executeApproved(RefundRequest request, Long adminId, String note) {
+    private RefundRequest executeApproved(RefundRequest request, Long operatorId, String role, String note) {
         String before = request.getStatus();
-        assertPaymentRefundable(request);
         jdbc.update("UPDATE refund_request SET status=?,processing_at=COALESCE(processing_at,CURRENT_TIMESTAMP)," +
                         "last_error=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('ADMIN_APPROVED','PROCESSING')",
                 RefundStatus.PROCESSING, request.getId());
-        audit(request, "PROCESSING", before, RefundStatus.PROCESSING, "ADMIN", adminId, note);
+        audit(request, "PROCESSING", before, RefundStatus.PROCESSING, role, operatorId, note);
         request = getRequired(request.getId());
         publish(request, RefundEvents.PROCESSING, "退款已进入支付渠道处理中");
 
+        return dispatchPayment(request);
+    }
+
+    private RefundRequest dispatchPayment(RefundRequest request) {
         payments.executeApprovedRefund(request.getId());
         List<Map<String, Object>> paymentRows = jdbc.queryForList(
                 "SELECT refund_no,status FROM payment WHERE id=?", request.getPaymentId());
@@ -261,58 +267,46 @@ public class OrderRefundWorkflowService {
         }
         Object paymentStatus = paymentRows.isEmpty() ? null : paymentRows.get(0).get("status");
         if ("REFUND_FAILED".equals(String.valueOf(paymentStatus))) {
-            markPaymentFailed(request.getOrderId(), request.getPaymentId(), "支付渠道退款失败，请管理员重试或核查");
+            markPaymentFailed(request.getOrderId(), request.getPaymentId(), "支付渠道退款失败，请核查后重试");
         }
         return getRequired(request.getId());
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public RefundRequest reject(Long id, Long adminId, String operatorType, RefundDecisionRequest decision) {
-        requireAdmin(operatorType);
-        String note = normalizeRequiredNote(decision == null ? null : decision.getNote(), "管理员驳回退款必须填写说明");
-        RefundRequest request = lockForUpdate(id);
+    public RefundRequest reject(Long id, Long operatorId, String operatorType, RefundDecisionRequest decision) {
+        String role = decisions.requireGrant(operatorId, normalizeActorType(operatorType));
+        String note = normalizeRequiredNote(decision == null ? null : decision.getNote(), "驳回退款必须填写说明");
+        RefundRequest request = lockForUpdate(id, "CS".equals(role) ? operatorId : null);
         if (RefundStatus.ADMIN_REJECTED.equals(request.getStatus())) return request;
-        if (Set.of(RefundStatus.PROCESSING, RefundStatus.REFUNDED).contains(request.getStatus()))
-            throw new BusinessException(409, "退款已进入渠道处理，不能直接驳回");
-        if (!RefundStatus.ACTIVE.contains(request.getStatus()))
-            throw new BusinessException(409, "当前退款申请已经结束");
+        requireStatus(request, DECIDABLE, "当前状态不能驳回退款");
+        decisions.requireRefundablePayment(request);
         String before = request.getStatus();
         jdbc.update("UPDATE refund_request SET status=?,admin_id=?,admin_decision='REJECTED',admin_note=?," +
                         "admin_decided_at=CURRENT_TIMESTAMP,active_order_id=NULL,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",
-                RefundStatus.ADMIN_REJECTED, adminId, note, id, before);
-        if (!closeRejectedComplaint(request, note)) restoreOrderStatusIfUnchanged(request);
-        audit(request, "ADMIN_REJECT", before, RefundStatus.ADMIN_REJECTED, "ADMIN", adminId, note);
+                RefundStatus.ADMIN_REJECTED, operatorId, note, id, before);
+        if (!closeRejectedComplaint(request, note, role)) restoreOrderStatusIfUnchanged(request);
+        audit(request, role + "_REJECT", before, RefundStatus.ADMIN_REJECTED, role, operatorId, note);
         request = getRequired(id);
-        publish(request, RefundEvents.ADMIN_REJECTED, "管理员驳回退款申请：" + note);
+        publish(request, RefundEvents.ADMIN_REJECTED, "退款申请已驳回：" + note);
         return request;
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public RefundRequest retry(Long id, Long adminId, String operatorType) {
-        requireAdmin(operatorType);
-        RefundRequest request = lockForUpdate(id);
+    public RefundRequest retry(Long id, Long operatorId, String operatorType) {
+        String role = decisions.requireGrant(operatorId, normalizeActorType(operatorType));
+        RefundRequest request = lockForUpdate(id, "CS".equals(role) ? operatorId : null);
+        if (!"APPROVED".equals(request.getAdminDecision()) || request.getAdminId() == null)
+            throw new BusinessException(409, "只有已批准的失败退款可以重试");
+        if (Set.of(RefundStatus.PROCESSING, RefundStatus.REFUNDED).contains(request.getStatus())) return request;
         requireStatus(request, Set.of(RefundStatus.FAILED), "只有失败退款可以重试");
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT status FROM payment WHERE id=? FOR UPDATE", request.getPaymentId());
-        if (rows.isEmpty()) throw new BusinessException(409, "原支付记录不存在");
-        String before = request.getStatus();
-        String paymentStatus = String.valueOf(rows.get(0).get("status"));
+        boolean dispatch = decisions.prepareRetry(request);
         jdbc.update("UPDATE refund_request SET status=?,last_error=NULL,processing_at=CURRENT_TIMESTAMP," +
                         "updated_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",
-                RefundStatus.PROCESSING, id, before);
-        if ("REFUND_FAILED".equals(paymentStatus)) {
-            jdbc.update("UPDATE payment SET status='REFUNDING',updated_at=CURRENT_TIMESTAMP " +
-                    "WHERE id=? AND status='REFUND_FAILED' AND refund_no IS NOT NULL", request.getPaymentId());
-        } else if ("PAID".equals(paymentStatus)) {
-            payments.executeApprovedRefund(id);
-        } else if (!"REFUNDING".equals(paymentStatus)) {
-            throw new BusinessException(409, "支付记录状态不允许重试退款");
-        }
-        audit(request, "ADMIN_RETRY", before, RefundStatus.PROCESSING, "ADMIN", adminId,
-                "管理员重试已批准退款");
-        request = getRequired(id);
+                RefundStatus.PROCESSING, id, RefundStatus.FAILED);
+        audit(request, role + "_RETRY", RefundStatus.FAILED, RefundStatus.PROCESSING, role, operatorId,
+                "重试已批准退款");
         publish(request, RefundEvents.PROCESSING, "退款重试已提交支付渠道");
-        return request;
+        return dispatch ? dispatchPayment(request) : getRequired(id);
     }
 
     public RefundRequest getRequired(Long id) {
@@ -354,11 +348,18 @@ public class OrderRefundWorkflowService {
             args.add(csId);
         }
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM refund_request" + where, Long.class, args.toArray());
+        if (csId != null) args.add(0, csId);
         args.add(safeSize);
         args.add((long) (safePage - 1) * safeSize);
         List<RefundRequest> records = jdbc.query(
-                "SELECT * FROM refund_request" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
-                this::map, args.toArray());
+                "SELECT refund_request.*, " + (csId == null ? "1" :
+                        "EXISTS(SELECT 1 FROM `order` o WHERE o.id=refund_request.order_id AND o.cs_id=?)") +
+                        " AS decision_scope FROM refund_request" + where + " ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",
+                (rs, i) -> {
+                    RefundRequest row = map(rs, i);
+                    row.setDecisionInScope(rs.getBoolean("decision_scope"));
+                    return row;
+                }, args.toArray());
         Page<RefundRequest> result = new Page<>(safePage, safeSize, total == null ? 0 : total);
         result.setRecords(records);
         return result;
@@ -407,26 +408,15 @@ public class OrderRefundWorkflowService {
         publish(request, RefundEvents.FAILED, message);
     }
 
-    private void assertPaymentRefundable(RefundRequest request) {
-        List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT order_id,amount,status FROM payment WHERE id=? FOR UPDATE", request.getPaymentId());
-        if (rows.isEmpty()) throw new BusinessException(409, "原支付记录不存在");
-        Map<String, Object> payment = rows.get(0);
-        if (!request.getOrderId().equals(number(payment.get("order_id"))))
-            throw new BusinessException(409, "退款申请与支付订单不一致");
-        String paymentStatus = String.valueOf(payment.get("status"));
-        if ("REFUNDING".equals(paymentStatus)) return;
-        if (!"PAID".equals(paymentStatus)) throw new BusinessException(409, "支付记录已经不再可退款");
-        Money.positive(request.getAmount());
-        if (request.getAmount().compareTo(money(payment.get("amount"))) > 0)
-            throw new BusinessException(409, "退款金额超过原支付金额");
+    private RefundRequest lockForUpdate(Long id) {
+        return lockForUpdate(id, null);
     }
 
-    private RefundRequest lockForUpdate(Long id) {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT order_id FROM refund_request WHERE id=?", id);
-        if (rows.isEmpty()) throw new BusinessException(404, "退款申请不存在");
-        long orderId = number(rows.get(0).get("order_id"));
-        jdbc.queryForList("SELECT id FROM `order` WHERE id=? FOR UPDATE", orderId);
+    private RefundRequest lockForUpdate(Long id, Long decisionCsId) {
+        List<Long> orders = jdbc.queryForList("SELECT order_id FROM refund_request WHERE id=?", Long.class, id);
+        if (orders.isEmpty()) throw new BusinessException(404, "退款申请不存在");
+        // Match creation lock order, and serialize a CS decision with order reassignment.
+        decisions.lockOrder(orders.get(0), decisionCsId);
         List<RefundRequest> locked = jdbc.query("SELECT * FROM refund_request WHERE id=? FOR UPDATE", this::map, id);
         if (locked.isEmpty()) throw new BusinessException(404, "退款申请不存在");
         return locked.get(0);
@@ -460,18 +450,18 @@ public class OrderRefundWorkflowService {
         }
     }
 
-    private boolean closeRejectedComplaint(RefundRequest request, String note) {
+    private boolean closeRejectedComplaint(RefundRequest request, String note, String role) {
         if (!"COMPLAINT".equals(request.getSourceType()) || request.getSourceId() == null) return false;
         int complaintUpdated = jdbc.update(
                 "UPDATE complaint SET status='RESOLVED',result='REJECT'," +
                         "result_reason=CASE WHEN result_reason IS NULL OR result_reason='' THEN ? " +
                         "ELSE CONCAT(result_reason,'；',?) END,resolved_at=CURRENT_TIMESTAMP " +
                         "WHERE id=? AND status='PROCESSING'",
-                "管理员驳回退款：" + note, "管理员驳回退款：" + note, request.getSourceId());
+                "退款申请已驳回：" + note, "退款申请已驳回：" + note, request.getSourceId());
         jdbc.update("UPDATE `order` SET status='CONFIRMED',confirm_time=COALESCE(confirm_time,CURRENT_TIMESTAMP)," +
                 "updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='ARBITRATED'", request.getOrderId());
         if (complaintUpdated > 0) {
-            events.publishEvent(new OrderConfirmedEvent(this, request.getOrderId(), "ADMIN"));
+            events.publishEvent(new OrderConfirmedEvent(this, request.getOrderId(), role));
             return true;
         }
         return false;
@@ -496,11 +486,6 @@ public class OrderRefundWorkflowService {
     private void requireStaff(String operatorType) {
         if (!STAFF_TYPES.contains(normalizeActorType(operatorType)))
             throw new BusinessException(403, "只有管理员或客服可以审核退款");
-    }
-
-    private void requireAdmin(String operatorType) {
-        if (!"ADMIN".equals(normalizeActorType(operatorType)))
-            throw new BusinessException(403, "退款终审仅限管理员");
     }
 
     private void requireStatus(RefundRequest request, Set<String> allowed, String message) {

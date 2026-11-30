@@ -9,7 +9,6 @@ import com.delta.system.entity.Banner;
 import com.delta.system.service.BannerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
-import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
@@ -26,13 +25,7 @@ public class BannerController {
 
     @GetMapping("/active")
     public R<List<Banner>> active() {
-        LocalDateTime now = LocalDateTime.now();
-        LambdaQueryWrapper<Banner> wrapper = new LambdaQueryWrapper<Banner>()
-                .eq(Banner::getStatus, 1)
-                .and(w -> w.isNull(Banner::getStartTime).or().le(Banner::getStartTime, now))
-                .and(w -> w.isNull(Banner::getEndTime).or().ge(Banner::getEndTime, now))
-                .orderByAsc(Banner::getSortOrder);
-        return R.ok(bannerService.list(wrapper));
+        return R.ok(bannerService.listActive());
     }
 
     @OpLog(module = "system", operation = "新增轮播图")

@@ -1,0 +1,115 @@
+<script setup lang="ts">
+import { choice as vChoice } from "../../shared/choice"
+import { computed,nextTick,ref,watch } from 'vue'
+import { useRoute,useRouter } from 'vue-router'
+import { getCategories,getProducts } from './api'
+import { usePagedList } from '../../shared/usePagedList'
+import { usePublicResource } from '../../shared/useResource'
+import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ProductCards from './ProductCards.vue'
+const route=useRoute(),router=useRouter()
+const cleanId=(value:unknown)=>typeof value==='string' && /^[1-9]\d{0,18}$/.test(value)?value:''
+const parent=computed(()=>cleanId(route.query.parent))
+const player=computed(()=>cleanId(route.query.player))
+const keyword=ref(''), sort=ref('sort')
+const currentKeyword=computed(()=>typeof route.query.q==='string'?route.query.q.trim().slice(0,50):'')
+const searchField=ref<HTMLInputElement>()
+const showSearch=computed(()=>!!currentKeyword.value||route.query.search==='1'||route.query.focus==='1')
+watch(()=>[route.query.search,route.query.focus],async()=>{
+  if(route.query.search==='1'||route.query.focus==='1'){await nextTick();searchField.value?.focus()}
+})
+const currentSort=computed(()=>['price_asc','price_desc','sales','newest'].includes(String(route.query.sort))?String(route.query.sort):'sort')
+watch([currentKeyword,currentSort],()=>{keyword.value=currentKeyword.value;sort.value=currentSort.value},{immediate:true})
+function filter(query:Record<string,string>){return { name:'catalog',query:{...(player.value?{player:player.value}:{}),...(currentKeyword.value?{q:currentKeyword.value}:{}),...(currentSort.value!=='sort'?{sort:currentSort.value}:{}),...query} }}
+function apply(){void router.push(filter({category:category.value,parent:parent.value,q:keyword.value.trim(),sort:sort.value}))}
+function selectSort(){void router.push(filter({category:category.value,parent:parent.value,sort:sort.value}))}
+const category = computed(() => typeof route.query.category === 'string' && /^[1-9]\d{0,18}$/.test(route.query.category) ? route.query.category : '')
+const { data: categories, pending: categoryPending, error: categoryError, refresh: refreshCategories } =
+  usePublicResource(() => 'public:category-tree', getCategories)
+const roots=computed(()=>Array.isArray(categories.value)?categories.value:[])
+const activeParent=computed(()=>{
+  const matchingChild=roots.value.find(root=>root.children?.some(child=>String(child.id)===category.value))
+  return matchingChild?.id?String(matchingChild.id):(parent.value||category.value)
+})
+const children=computed(()=>roots.value.find(root=>String(root.id)===activeParent.value)?.children??[])
+// Restore the active option inside its own rail without scrolling the page/header.
+const rootRail=ref<HTMLElement>(),childRail=ref<HTMLElement>()
+watch([roots,activeParent,category], async()=>{
+  await nextTick()
+  for(const [rail,axis] of [[rootRail.value,'y'],[childRail.value,'x']] as const){
+    const active=rail?.querySelector<HTMLElement>('[aria-current="true"]')
+    if(!rail || !active)continue
+    const r=rail.getBoundingClientRect(),a=active.getBoundingClientRect()
+    if(axis==='y')rail.scrollTop+=Math.min(0,a.top-r.top)+Math.max(0,a.bottom-r.bottom)
+    else rail.scrollLeft+=Math.min(0,a.left-r.left)+Math.max(0,a.right-r.right)
+  }
+},{immediate:true})
+const rootLink=(id:number,hasChildren:boolean)=>filter(hasChildren?{parent:String(id)}:{category:String(id)})
+const selectChild=(id:number)=>filter({parent:activeParent.value,category:String(id)})
+const {rows:items,pending,error,more,load}=usePagedList(
+  ()=>JSON.stringify([category.value,parent.value,currentKeyword.value,currentSort.value]),
+  (page,signal)=>getProducts({categoryId:category.value||undefined,parentCategoryId:parent.value||undefined,
+    keyword:currentKeyword.value,orderBy:currentSort.value},page,signal),24)
+</script>
+<template>
+  <section v-if="showSearch||categoryError||categoryPending" class="search-section" aria-label="商品分类">
+    <form v-if="showSearch" class="catalog-search" role="search" aria-label="搜索商品" @submit.prevent="apply">
+      <input ref="searchField" v-model="keyword" aria-label="服务名称" placeholder="搜索服务" maxlength="50">
+      <button class="button primary" type="submit">搜索</button>
+    </form>
+    <LoadFeedback v-if="categoryError || categoryPending" :pending="categoryPending" :error="categoryError" @retry="refreshCategories" />
+  </section>
+  <div class="catalog-body" :class="{'has-categories':roots.length}">
+    <nav ref="rootRail" v-if="roots.length" class="category-rail" aria-label="筛选分类">
+      <RouterLink :aria-current="!activeParent?'true':undefined" :to="filter({})">全部服务</RouterLink>
+      <template v-for="root in roots" :key="root.id">
+        <RouterLink v-if="root.id" :aria-current="String(root.id)===activeParent?'true':undefined"
+          :to="rootLink(root.id,!!root.children?.length)">{{ root.name }}</RouterLink>
+      </template>
+    </nav>
+    <section class="section catalog-results" aria-label="商品列表">
+      <nav ref="childRail" v-if="children.length" class="category-chips" aria-label="子分类">
+        <RouterLink class="button" :class="{primary:!category}" :aria-current="!category?'true':undefined"
+          :to="filter({parent:activeParent})">全部</RouterLink>
+        <template v-for="child in children" :key="child.id">
+          <RouterLink v-if="child.id" class="button" :class="{primary:category===String(child.id)}"
+            :aria-current="category===String(child.id)?'true':undefined" :to="selectChild(child.id)">{{ child.name }}</RouterLink>
+        </template>
+      </nav>
+      <select v-choice v-model="sort" aria-label="排序" @change="selectSort">
+        <option value="sort">综合排序</option><option value="sales">销量</option><option value="newest">最新</option>
+        <option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option>
+      </select>
+      <ProductCards v-if="items.length" :items="items" :player="player" layout="list" />
+      <LoadFeedback :pending="pending&&!items.length" :error="error" :empty="!items.length" @retry="load" />
+      <button v-if="more" class="button" :disabled="pending" @click="load">加载更多服务</button>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.catalog-search { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--ui-space-2); }
+.catalog-body { display: grid; align-items: start; gap: var(--ui-space-3); min-width: 0; }
+.catalog-body.has-categories { grid-template-columns: minmax(5em,21%) minmax(0,1fr); }
+.catalog-results { min-width: 0; gap: var(--ui-space-3); margin: 0; }
+.catalog-results select { min-width: 0; min-height: 44px; font-size: .875rem; border-radius: var(--ui-radius-md); }
+.category-rail { position: sticky; top: var(--ui-space-2); display: grid; align-content: start; gap: var(--ui-space-1); max-height: calc(100dvh - var(--tab-height) - var(--ui-topbar-height) - env(safe-area-inset-bottom) - var(--ui-space-4)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.category-rail a {
+  display: grid; position: relative; align-content: center; min-height: 48px; padding: var(--ui-space-2) var(--ui-space-3);
+  font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere;
+}
+.category-rail a::before { content:''; position:absolute; inset: 27% auto 27% 0; width:3px; border-radius:var(--ui-radius-pill); background:var(--accent); transform:scaleY(0); }
+.category-rail a[aria-current=true] { font-weight:700; color:var(--text); }
+.category-rail a[aria-current=true]::before { transform:scaleY(1); }
+@media (prefers-reduced-motion:no-preference) {
+  .category-rail a::before { transition:transform var(--ui-motion-fast) ease; }
+  .catalog-results :deep(.result-list) { animation: show-results var(--ui-motion-fast) ease-out; }
+  @keyframes show-results { from { opacity:.7; } to { opacity:1; } }
+}
+.category-chips { display: flex; gap: var(--ui-space-2); overflow-x: auto; scrollbar-width: none; padding: var(--ui-space-1); scroll-padding-inline: var(--ui-space-1); }
+.category-chips a { min-height: var(--ui-touch); border-radius: var(--ui-radius-pill); padding-inline: var(--ui-space-3); font-size: .8125rem; white-space: nowrap; }
+[data-theme=neumorphism] .catalog-body.has-categories { grid-template-columns: minmax(0,1fr); }
+[data-theme=neumorphism] .category-rail { position: static; display: flex; overflow-x: auto; }
+[data-theme=neumorphism] .category-rail a { white-space: nowrap; background: var(--surface); }
+[data-theme=neumorphism] .category-rail a[aria-current] { background: var(--tab-active); }
+</style>

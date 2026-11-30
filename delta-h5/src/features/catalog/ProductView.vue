@@ -1,0 +1,237 @@
+<script setup lang="ts">
+import { choice as vChoice } from "../../shared/choice"
+import { displayPrice } from '../../shared/displayPrice'
+import UiIcon from "../../shared/UiIcon.vue"
+import { computed,onScopeDispose,ref,shallowRef,watch } from 'vue'
+import {readEntryProduct,readEntrySkus} from '../../app/detailEntry'
+import { useSession } from '../../integrations/session'
+import { useScopedResource } from '../../shared/useScopedResource'
+import { productGallery } from '../../shared/publicImage'
+import { productTeaser } from '../../shared/sharedMedia'
+import { safeImage } from '../../shared/media'
+import ProductCart from './ProductCart.vue'
+import GalleryPreview from '../../shared/GalleryPreview.vue'
+import PublicReviews from './PublicReviews.vue'
+import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
+import { useRoute } from 'vue-router'
+import { getFlashSale } from './api'
+import { usePublicResource } from '../../shared/useResource'
+import LoadFeedback from '../../shared/LoadFeedback.vue'
+import MediaImage from '../../shared/MediaImage.vue'
+import CollectionButton from './CollectionButton.vue'
+import { localTables as vLocalTables } from '../../shared/localTables'
+import { contactURL, getPurchasePolicy } from '../order/checkout'
+const route=useRoute(),session=useSession()
+const id=computed(()=>route.name==='product'?String(route.params.id):'')
+const player=computed(()=>typeof route.query.player==='string' && /^[1-9]\d{0,18}$/.test(route.query.player)?route.query.player:'')
+// Price is scoped to this visit; never put a complete product in the public 45 s cache.
+const { data, pending, error, reload:refresh } = useScopedResource(()=>id.value,s=>readEntryProduct(id.value,s))
+const item = computed(() => data.value?.product ?? data.value)
+const sku=useScopedResource(()=>id.value,s=>readEntrySkus(id.value,s))
+const chosenSku=ref('')
+watch(id,()=>{chosenSku.value=''})
+const availableSkus=computed(()=>sku.data.value?.items.filter(s=>Number(s.stock)>0)??[])
+// Only list/recommend responses contain skuStartingPrice. On detail use the published catalog,
+// not the product's base price; checkout still requests its own authoritative quote.
+const startingPrice=computed(()=>{
+  const prices=availableSkus.value.map(s=>Number(s.price)).filter(price=>Number.isFinite(price)&&price>0)
+  return prices.length?Math.min(...prices):undefined
+})
+const skuReady=computed(()=>!!sku.data.value && (!sku.data.value.required || availableSkus.value.some(s=>String(s.id)===chosenSku.value)))
+const selectedSku=computed(()=>sku.data.value?.items.find(s=>String(s.id)===chosenSku.value))
+// Load the same allow-list sanitizer only when this detail actually contains markup.
+const source = computed(() => item.value?.detail ?? item.value?.description)
+const sanitize = shallowRef<typeof import('../../shared/richText').richText>()
+const richFailed = ref(false)
+let loadingRich = false, disposed = false
+onScopeDispose(() => { disposed = true })
+async function loadRich(){
+  if(!source.value || sanitize.value || loadingRich || disposed)return
+  loadingRich=true;richFailed.value=false
+  try{
+    const {richText}=await import('../../shared/richText')
+    if(!disposed)sanitize.value=richText
+  }catch{if(!disposed)richFailed.value=true}
+  finally{loadingRich=false}
+}
+watch(source,()=>{void loadRich()},{immediate:true})
+// Only functions are retained; read the active route's text at render time, never stale markup.
+const details = computed(() => source.value && sanitize.value ? sanitize.value(source.value) : '')
+const policy = usePublicResource(() => 'public:purchase-policy', () => getPurchasePolicy())
+const external=computed(()=>contactURL(policy.data.value))
+const categoryName=computed(()=>data.value?.categoryName)
+const limitLabel=computed(()=>{
+  const product=item.value
+  return ({1:'每账号限购一次',2:'每 7 天限购一次',3:'每月限购一次',4:'每 24 小时限购一次'} as Record<number,string>)[Number(product?.perUserLimitType)] ||
+    (product?.perUserLimitEnabled===1&&product.perUserLimitCount?'每账号限购 '+product.perUserLimitCount+' 单':(product?.perUserLimitType!=null||product?.perUserLimitEnabled!=null?'不限购':''))
+})
+const flash=useScopedResource(()=>id.value?JSON.stringify([id.value,session.tokens.user]):'',s=>getFlashSale(id.value,s,session.tokens.user))
+const galleryItems=computed(()=>productGallery(item.value?.images))
+// Detail fields always win. A clicked card may only fill the editorial shell while the real GET is pending.
+const teaser=computed(()=>!item.value && pending.value ? productTeaser(id.value) : undefined)
+const heading=computed(()=>item.value ?? teaser.value)
+const hero=computed(()=>safeImage(heading.value?.coverImage)||galleryItems.value[0]||'')
+const photoIndex=ref(0)
+function syncSlide(event:Event){
+  const rail=event.currentTarget as HTMLElement,slide=rail.firstElementChild
+  if(slide){const step=slide.getBoundingClientRect().width+(parseFloat(getComputedStyle(rail).columnGap)||0)
+    if(step>0)photoIndex.value=Math.min(Math.max(0,photos.value.length-1),Math.round(Math.abs(rail.scrollLeft)/step))}
+}
+watch(id,()=>{photoIndex.value=0})
+const thumbnails=computed(()=>galleryItems.value.filter(url=>safeImage(url)!==hero.value))
+const reviewSection=ref<HTMLElement>(),gallery=ref<InstanceType<typeof GalleryPreview>>()
+const photos=computed(()=>hero.value?[hero.value,...thumbnails.value]:[])
+const remaining=computed(()=>flash.data.value?.remainingStock)
+const shareStatus=ref('')
+async function share(){
+  const link=location.origin+'/products/'+encodeURIComponent(id.value)
+  try{
+    if(navigator.share)await navigator.share({title:item.value?.name??'服务详情',url:link})
+    else if(navigator.clipboard){await navigator.clipboard.writeText(link);shareStatus.value='已复制链接'}
+    else shareStatus.value=link
+  }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))shareStatus.value=link}
+}
+</script>
+<template>
+  <LoadFeedback :error="error" @retry="refresh" />
+  <article v-if="item || pending" data-product-presentation class="stack product-detail">
+    <Teleport defer v-if="item && route.name==='product'" to="#store-header-actions"><div class="shop-toolbar">
+      <button class="header-action" aria-label="分享" @click="share"><UiIcon name="svc-share"/></button>
+      <CollectionButton :id="id" collection="favorites" compact/>
+    </div></Teleport>
+    <section class="card product-showcase" aria-label="商品概览">
+      <div class="gallery-window">
+        <div class="photo-rail" aria-label="商品图片" @scroll.passive="syncSlide">
+          <component :is="hero?'button':'div'" :disabled="hero && !item ? true : undefined" class="hero-slide" :aria-haspopup="item && hero?'dialog':undefined" :aria-label="item && hero?'预览商品主图':undefined" @click="item && hero && gallery?.open(0,$event.currentTarget)">
+            <MediaImage class="product-cover" :alt="item && !hero ? '暂无商品图片' : ''" :src="hero" :eager="true" :data-shared-media="photoIndex===0?'product:'+id:undefined" data-shared-end="hero"/>
+          </component>
+          <button v-for="(url,i) in thumbnails" :key="url" class="hero-slide" aria-haspopup="dialog" :aria-label="'放大图库图片 '+(i+1)" @click="gallery?.open(photos.indexOf(url),$event.currentTarget)"><MediaImage class="product-cover" :src="url" alt="商品图片" :data-shared-media="photoIndex===i+1?'product:'+id:undefined" data-shared-end="hero"/></button>
+        </div>
+        <span v-if="photos.length>1" class="photo-count" aria-hidden="true">{{ photoIndex+1 }} / {{ photos.length }}</span>
+      </div>
+      <div class="product-intro">
+        <div class="summary-text">
+          <h2 v-if="heading?.name" data-product-text="title">{{ heading.name }}</h2>
+          <p v-if="heading?.subtitle" class="muted" data-product-text="subtitle">{{ heading.subtitle }}</p>
+        </div>
+        <div v-if="item" class="product-metrics">
+          <p v-if="flash.data.value?.active" class="price">秒杀 ¥{{displayPrice(flash.data.value.price)||'—'}}<small> · 剩余 {{remaining??'—'}} 份</small></p>
+          <p v-else-if="sku.data.value?.required && selectedSku" class="price">¥{{displayPrice(selectedSku.price)||'—'}}</p>
+          <p v-else-if="sku.data.value?.required && startingPrice!=null" class="price">¥{{displayPrice(startingPrice)}} 起</p>
+          <p v-else-if="sku.data.value && !sku.data.value.required && item.price != null" class="price">¥{{displayPrice(item.price)||'—'}}</p>
+          <button class="review-jump" @click="reviewSection?.scrollIntoView({block:'start'})">
+            <span v-if="item.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{item.avgRating}}</span><span>{{ item.reviewCount==null ? '查看评价' : item.reviewCount ? item.reviewCount+' 条评价' : '暂无评价' }} <UiIcon name="ui-next" :size="16"/></span>
+          </button>
+        </div>
+        <p v-if="pending && !item" class="muted" role="status">正在读取商品详情</p>
+        <p v-if="shareStatus" class="share-status" role="status">{{shareStatus}}</p>
+      </div>
+      <nav v-if="thumbnails.length" class="product-thumbnails" aria-label="更多商品图片">
+        <button v-for="(url,i) in thumbnails" :key="url" class="thumb" aria-haspopup="dialog" :aria-label="'预览商品图片 '+(i+1)" @click="gallery?.open(photos.indexOf(url),$event.currentTarget)"><MediaImage class="thumb-image" :src="url" alt="商品图片"/></button>
+      </nav>
+    </section>
+    <GalleryPreview ref="gallery" class="product-lightbox" :urls="photos" label="商品图片"/>
+    <template v-if="item">
+      <section v-if="sku.pending.value || sku.error.value" aria-label="读取商品规格">
+        <LoadFeedback :pending="sku.pending.value" :error="sku.error.value" @retry="sku.reload" />
+      </section>
+      <section v-if="sku.data.value?.required" class="card stack" aria-label="商品规格">
+        <h2>商品规格</h2>
+        <p v-if="!availableSkus.length" class="muted">当前没有可售规格</p>
+        <label v-if="sku.data.value.items.length" class="control">选择规格
+          <select v-choice v-model="chosenSku"><option value="">请选择</option>
+            <option v-for="row in sku.data.value.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<=0">
+              {{ row.name }} · ¥{{displayPrice(row.price)||'—'}} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}
+            </option>
+          </select>
+        </label>
+      </section>
+      <section v-if="item.serviceContent || item.serviceDuration || item.serviceMethod || item.serviceNotice || categoryName || item.salesCount!=null || limitLabel" class="card stack" aria-label="服务信息">
+        <h2>服务信息</h2>
+        <dl v-if="item.serviceContent || item.serviceDuration || item.serviceMethod || item.serviceNotice">
+          <div v-if="item.serviceContent"><dt><UiIcon name="svc-gamepad" :size="17"/><h3>服务内容</h3></dt><dd>{{ item.serviceContent }}</dd></div>
+          <div v-if="item.serviceDuration"><dt><UiIcon name="order-pending" :size="17"/>预计时长</dt><dd>{{item.serviceDuration}}</dd></div>
+          <div v-if="item.serviceMethod"><dt><UiIcon name="svc-player" :size="17"/>服务方式</dt><dd>{{item.serviceMethod}}</dd></div>
+          <div v-if="item.serviceNotice"><dt><UiIcon name="svc-info" :size="17"/>注意事项</dt><dd>{{item.serviceNotice}}</dd></div>
+
+        </dl>
+        <div v-if="categoryName || item.salesCount!=null || limitLabel" class="product-facts"><span v-if="categoryName">服务分类 · <b>{{categoryName}}</b></span><span v-if="item.salesCount!=null">已售 <b>{{item.salesCount}} 单</b></span><span v-if="limitLabel">限购规则 · <b>{{limitLabel}}</b></span></div>
+      </section>
+      <section v-if="details || (source && !sanitize)" class="card stack"><h2>详情与须知</h2>
+        <div v-if="details" class="rich-text" v-local-tables v-html="details"></div>
+        <LoadFeedback v-else :pending="!richFailed" :error="richFailed ? '商品详情文字未加载' : undefined" @retry="loadRich" />
+      </section>
+      <div ref="reviewSection"><PublicReviews :id="id" subject="product" :count="item.reviewCount"/></div>
+      <footer class="purchase-bar" role="region" aria-label="购买操作">
+        <div class="purchase-tools">
+          <template v-if="policy.data.value?.order_purchase_enabled==='true'||policy.data.value?.order_contact_purchase_enabled!=='true'">
+            <a v-if="external" class="button" :href="external" rel="noreferrer"><UiIcon name="header-headset"/>客服</a>
+            <CustomerServiceButton v-else :product-id="id" label="客服" with-icon/>
+          </template>
+          <ProductCart :line="{product:id,sku:chosenSku,player:flash.data.value?.active?'':player,title:item.name||'服务',spec:selectedSku?.name||''}"
+            :checkout-enabled="policy.data.value?.order_purchase_enabled==='true'"
+            :addable="(!player||!!session.tokens.user) && policy.data.value?.order_purchase_enabled==='true' && skuReady && !flash.data.value?.active"/>
+        </div>
+        <div class="purchase-main">
+      <p v-if="policy.data.value?.order_purchase_enabled==='true' && flash.data.value?.active && (remaining===0 || flash.data.value.claimed===true)" class="muted">{{ flash.data.value?.claimed?'本账号已参加本场秒杀':'本场秒杀已售罄' }}</p>
+      <RouterLink v-else-if="policy.data.value?.order_purchase_enabled==='true' && skuReady" class="button primary"
+        :to="{name:'checkout',params:{id},query:{...(player&&!flash.data.value?.active?{player}:{}),...(chosenSku?{sku:chosenSku}:{})}}">立即购买</RouterLink>
+      <button v-else-if="policy.data.value?.order_purchase_enabled==='true'" disabled class="button">{{ sku.data.value?.required?(availableSkus.length?'请选择可售规格':'暂无可售规格'):'正在确认规格' }}</button>
+      <template v-else-if="policy.data.value?.order_contact_purchase_enabled === 'true'">
+        <a v-if="external" class="button primary" :href="external" rel="noreferrer">联系客服购买</a>
+        <CustomerServiceButton v-else :product-id="id" label="联系客服购买" />
+      </template>
+      <button v-else-if="policy.data.value" disabled class="button">购买已暂停</button>
+      <button v-else-if="policy.error.value" type="button" class="button" @click="policy.refresh">重试购买配置</button>
+        </div>
+      </footer>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+.product-detail { min-width:0; display: flex; flex-direction: column; gap: var(--ui-space-3); min-block-size: calc(100dvh - var(--ui-topbar-height) - env(safe-area-inset-top) - var(--ui-space-2)); }
+.product-detail > * { flex: none; }
+.product-showcase { min-width:0; overflow:hidden; padding:0; }
+.gallery-window { position: relative; min-inline-size: 0; }
+.photo-count { position:absolute; inset:auto var(--ui-space-2) var(--ui-space-2) auto; color:white; background:rgb(0 0 0 / .65); border-radius:var(--ui-radius-pill); padding:2px var(--ui-space-2); font-size:.75rem; pointer-events:none; }
+/* Detail does not publish image dimensions. Reserve a banner from the first frame; never resize the page on decode. */
+.photo-rail { aspect-ratio: var(--ui-product-cover-ratio); scrollbar-width: none; display: flex; gap: var(--ui-space-2); overflow-x: auto; scroll-snap-type: x mandatory; }
+.hero-slide { touch-action:pan-x pan-y pinch-zoom; flex: 0 0 100%; min-width: 0; display: block; scroll-snap-align: center; border: 0; padding: 0; background: transparent; }
+.product-thumbnails { display:flex; gap:var(--ui-space-2); min-width:0; overflow-x:auto; scrollbar-width:none; margin-inline:var(--ui-space-4); padding-block:var(--ui-space-2) var(--ui-space-3); }
+.thumb { flex: 0 0 64px; background: none; padding: 0; border: 0; border-radius: var(--ui-radius-sm); }
+.thumb-image { width: 100%; aspect-ratio: 1; }
+.hero-slide:focus-visible { outline-offset: -3px; }
+.product-cover { width:100%; height:100%; aspect-ratio:inherit; border-radius:var(--ui-radius-lg) var(--ui-radius-lg) 0 0; }
+.product-cover :deep(img) { object-fit: cover; object-position: center; }
+.product-intro { padding:var(--ui-space-4); display:grid; gap: var(--ui-space-2) var(--ui-space-3); }
+.summary-text { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.product-intro h2 { font-size: 1.125rem; font-weight: 700; }
+.summary-text > p { margin-block-start: var(--ui-space-1); font-size: .875rem; }
+.product-metrics { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--ui-space-2); }
+.product-metrics .price { font-size: 1.25rem; line-height: 1.3; }
+.price small { display: block; font-size: .8125rem; }
+.share-status { flex-basis: 100%; }
+.review-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); min-height: var(--ui-touch); border: 0; padding: 0; color: var(--text); background: none; font-size: .8125rem; }
+.review-jump span + span { padding-inline-start: var(--ui-space-2); color: var(--muted); }
+.product-detail section > h2 { font-size: var(--ui-font-section); }
+dl, dd { margin: 0; }
+dl { display: grid; gap: var(--ui-space-1); }
+dl div { display: grid; grid-template-columns: minmax(5.75rem,auto) minmax(0,1fr); align-items: baseline; gap: var(--ui-space-2); padding-block: var(--ui-space-2); font-size: .875rem; }
+dt { display: flex; align-items: center; gap: var(--ui-space-2); color: var(--muted); }
+dt :deep(.ui-icon) { color: var(--text); }
+dt h3 { font: inherit; }
+dd { overflow-wrap: anywhere; }
+.product-facts { display: flex; flex-wrap: wrap; gap: var(--ui-space-1) var(--ui-space-3); padding-block-start: var(--ui-space-1); font-size: .8125rem; color: var(--muted); }
+.product-facts b { font-weight: 600; color: var(--text); }
+.purchase-bar {
+  margin-block-start: auto; position: sticky; bottom: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ui-space-2);
+  margin-inline: calc(-1 * var(--ui-gutter)); padding: var(--ui-space-2) var(--ui-gutter) calc(var(--ui-space-2) + env(safe-area-inset-bottom));
+  background: color-mix(in srgb, var(--surface) 94%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.purchase-tools { display: flex; align-items: center; gap: var(--ui-space-2); }
+.purchase-tools > :deep(.button) { flex-direction: column; gap: 0; min-width: var(--ui-touch); border: 0; padding-inline: var(--ui-space-1); background: none; font-size: .75rem; }
+.purchase-main { flex: 1 1 7.5rem; min-width: 0; }
+.purchase-main :deep(.button) { width: 100%; border-radius: var(--ui-radius-pill); font-weight: 650; }
+.purchase-main .muted { font-size: .875rem; }
+</style>

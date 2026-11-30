@@ -2,11 +2,14 @@ package com.delta.order.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.delta.common.chat.service.ChatSessionService;
+import com.delta.common.chat.util.ChatParticipantId;
+import com.delta.common.customer.CsRoutingService;
 import com.delta.common.enums.OrderStatusEnum;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.event.OrderConfirmedEvent;
 import com.delta.common.exception.BusinessException;
-import com.delta.common.utils.IdGenerator;
+import com.delta.common.tenant.TenantKeyEncoder;
 import com.delta.common.utils.ImageListUtils;
 import com.delta.order.dto.CreateOrderRequest;
 import com.delta.order.entity.Order;
@@ -17,23 +20,21 @@ import com.delta.order.service.OrderAssignmentRules;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
-import com.delta.common.chat.service.ChatSessionService;
-import com.delta.common.chat.util.ChatParticipantId;
-import com.delta.common.customer.CsRoutingService;
 import com.delta.product.entity.Product;
 import com.delta.product.enums.ProductLimitTypeEnum;
 import com.delta.product.service.ProductService;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Autowired;
-import com.delta.common.tenant.TenantKeyEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -51,8 +52,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private final com.delta.common.security.service.VerificationService verification;
     private final com.delta.order.service.OrderPricingService orderPricing;
     private final com.delta.order.service.CouponRedemptionService couponRedemption;
+    @Autowired(required = false) private com.delta.order.service.FlashSaleService flashSale;
     @Autowired(required = false)
     private CsRoutingService csRouting;
+    private final com.delta.product.service.ProductSkuService skus;
+    private final com.delta.common.order.SkuStock skuStock;
 
     @Override
     public Order getById(java.io.Serializable id) {
@@ -69,14 +73,28 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         if(userId==null || jdbc.queryForList("SELECT id FROM `user` WHERE id=? AND deleted=0 AND status=1 FOR UPDATE",userId).isEmpty())
             throw new BusinessException(403,"账号不可用，请重新登录");
+        if ("REQUIRED".equalsIgnoreCase(sysConfigService.getConfigValue("identity.prompt_mode", "OFF"))) {
+            List<Map<String, Object>> verified = jdbc.queryForList(
+                    "SELECT status FROM identity_verification WHERE user_id=? LIMIT 1", userId);
+            boolean approved = !verified.isEmpty() && "APPROVED".equals(String.valueOf(verified.get(0).get("status")));
+            if (!approved) {
+                List<Map<String, Object>> guestRows = jdbc.queryForList(
+                        "SELECT COALESCE(is_guest, 0) AS is_guest FROM `user` WHERE id=? LIMIT 1", userId);
+                boolean isGuest = !guestRows.isEmpty() && ((Number) guestRows.get(0).get("is_guest")).intValue() == 1;
+                throw new BusinessException(403, isGuest
+                        ? "当前站点要求完成实名认证后方可下单，请先登录并完成实名认证"
+                        : "请先完成实名认证后再下单");
+            }
+        }
         if(req.getExtraFields()!=null&&req.getExtraFields().entrySet().stream().anyMatch(entry->entry.getKey()==null||entry.getKey().isBlank()||entry.getKey().length()>64||entry.getValue()==null||entry.getValue().length()>500))
             throw new BusinessException(400,"下单附加信息格式不正确");
-        // 1. 查询商品并校验状态
+        // Serialize checkout with the first SKU publication and SKU/flash-sale edits.
+        skus.lockForOrder(req.getProductId());
         Product product = productService.getById(req.getProductId());
         if (product == null) throw new BusinessException("商品不存在");
         if (product.getStatus() != 1) throw new BusinessException("商品已下架");
         Long assignedCsId = csRouting == null ? null : csRouting.resolveForProduct(product.getId());
-        com.delta.order.dto.OrderQuote quote=orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId());
+        com.delta.order.dto.OrderQuote quote=orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true);
         LocalDateTime now = LocalDateTime.now();
 
         // 1.1 限购校验：按商品设置的周期限制重复购买
@@ -99,55 +117,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (req.getAmount()==null || serverPrice.compareTo(req.getAmount()) != 0) {
             throw new BusinessException("价格已变化，请核对最新金额后重新提交");
         }
+        var flashReservation = flashSale == null || quote.getSkuId()!=null ? null : flashSale.reserveIfActive(userId, req.getProductId());
+        if(quote.isFlashSale()!=(flashReservation!=null) || flashReservation!=null && quote.getBaseAmount().compareTo(flashReservation.price())!=0)
+            throw new BusinessException(409,"秒杀状态已变化，请重新核对报价");
 
         // 3. 构建订单
-        Order order = new Order();
-        order.setOrderNo(IdGenerator.nextOrderNo());
-        order.setUserId(userId);
-        order.setProductId(req.getProductId());
-        // 商品快照
-        order.setProductName(product.getName());
-        String specInfo = req.getSpecInfo();
-        order.setSpecInfo(specInfo != null && !specInfo.isEmpty() ? specInfo : null);
-        order.setAmount(serverPrice);
-        order.setBaseAmount(quote.getBaseAmount());
-        order.setPriceIncreaseRate(quote.getPriceIncreaseRate());
-        order.setPriceIncreaseAmount(quote.getPriceIncreaseAmount());
-        order.setMemberTier(quote.getMemberTier());
-        order.setMemberDiscountRate(quote.getMemberDiscountRate());
-        order.setMemberDiscountAmount(quote.getMemberDiscountAmount());
-        order.setCouponId(quote.getCouponId());
-        order.setCouponName(quote.getCouponName());
-        order.setCouponDiscountAmount(quote.getCouponDiscountAmount());
-        order.setRequestedPlayerLevelId(quote.getPlayerLevelId());
-        order.setPlayerLevelName(quote.getPlayerLevelName());
-        // 抽佣比例：商品级优先，否则用系统默认
-        if (product.getCommissionRate() != null) {
-            order.setCommissionRate(product.getCommissionRate());
-        } else {
-            String commissionRateStr = sysConfigService.getConfigValue("settlement.commission_rate", "0.1");
-            try {
-                order.setCommissionRate(new BigDecimal(commissionRateStr));
-            } catch (Exception e) {
-                order.setCommissionRate(new BigDecimal("0.1"));
-            }
-        }
-        order.setGameAccount(req.getGameAccount() != null ? req.getGameAccount() : "");
-        order.setContact(req.getContact() != null ? req.getContact() : "");
-        order.setRemark(req.getRemark() != null ? req.getRemark() : "");
-        // 动态表单字段
-        if (req.getExtraFields() != null && !req.getExtraFields().isEmpty()) {
-            order.setExtraFields(com.alibaba.fastjson2.JSON.toJSONString(req.getExtraFields()));
-        }
-        order.setDesignatedPlayerId(req.getDesignatedPlayerId());
-        order.setCsId(assignedCsId);
-        order.setStatus(OrderStatusEnum.PENDING_PAYMENT.name());
-        int payDeadlineMinutes = Integer.parseInt(sysConfigService.getConfigValue("order.pay_deadline_minutes", "30"));
-        order.setPayDeadline(now.plusMinutes(payDeadlineMinutes));
-        order.setSettled(0);
-        order.setCreatedAt(now);
-        order.setUpdatedAt(now);
-        save(order);
+        var draft = PendingOrderDraft.from(userId, req, product, quote, serverPrice, assignedCsId, now, sysConfigService);
+        Order order = draft.order();
+        int payDeadlineMinutes = draft.payDeadlineMinutes();
+        if(!save(order)) throw new IllegalStateException("订单保存失败");
+        if(quote.getSkuId()!=null) skuStock.hold(order.getId(),quote.getSkuId(),product.getId());
+        if (flashSale != null) flashSale.attachOrder(flashReservation, order.getId());
         if (assignedCsId != null) {
             try {
                 jdbc.update("UPDATE `order` SET cs_id=? WHERE id=?", assignedCsId, order.getId());
@@ -179,6 +159,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             // 未支付取消
             transition(order, OrderStatusEnum.CANCELLED, "USER", userId, "用户取消订单");
             couponRedemption.release(orderId);
+            skuStock.releaseCancelled(orderId);
             redisTemplate.delete(namespaced("order:pay_timeout:" + orderId));
             eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_CANCELLED", "USER", userId, orderId, "订单已取消"));
         } else if (OrderStatusEnum.PAID.name().equals(status) && order.getPlayerId() == null) {
@@ -212,33 +193,30 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void assignOrder(Long orderId, Long playerId) {
         assignOrder(orderId, playerId, "SYSTEM", null);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void assignOrder(Long orderId, Long playerId, String operatorType, Long operatorId) {
         Order order = getById(orderId);
         OrderAssignmentRules.requireAssignable(order);
+        OrderAssignmentRules.requireStaffAssignmentScope(order,operatorType,operatorId);
         String currentStatus = order.getStatus();
         Long previousPlayerId = order.getPlayerId();
         boolean reassign = OrderStatusEnum.ASSIGNED.name().equals(currentStatus);
         if (reassign && previousPlayerId != null && previousPlayerId.equals(playerId)) {
             throw new BusinessException("订单已指派给该打手，无需重复指派");
         }
+        OrderAssignmentRules.requireNotParticipating(orderPlayerService,orderId,playerId);
         // 与自主接单共用打手行锁，确保下班操作和并发指派不会绕过接单限制。
         if (crossModuleMapper.lockActivePlayer(playerId) == null) {
             throw new BusinessException("目标打手状态不可用，无法指派");
         }
         OrderAssignmentRules.requireRequestedLevel(order, () -> crossModuleMapper.selectPlayerLevelForUpdate(playerId));
-        // 校验打手当前活跃订单数是否已达上限
-        int maxConcurrent = OrderAssignmentRules.maxConcurrent(sysConfigService);
-        int activeOrders = crossModuleMapper.countActivePlayerOrders(playerId);
-        if (activeOrders >= maxConcurrent) {
-            throw new BusinessException("该打手当前已有" + activeOrders + "个进行中订单，已达最大接单数" + maxConcurrent + "，无法指派");
-        }
+        OrderAssignmentRules.requireCapacity(crossModuleMapper, sysConfigService, playerId);
         order.setPlayerId(playerId);
         order.setAssignTime(LocalDateTime.now());
         String normalizedOperatorType = normalizeAssignOperatorType(operatorType);
@@ -285,13 +263,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void acceptOrder(Long orderId, Long playerId) {
         acceptOrder(orderId,playerId,null,null,null,null,"");
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void acceptOrder(Long orderId,Long playerId,String captchaId,String captchaCode,String device,String agent,String ip) {
             Order order = getById(orderId);
             if (order == null) throw new BusinessException(404,"订单不存在");
@@ -301,6 +279,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 throw new BusinessException(409,"订单已被抢或当前状态不允许接单");
             if(order.getDesignatedPlayerId()!=null && !playerId.equals(order.getDesignatedPlayerId()))
                 throw new BusinessException(403,"该订单已指定其他打手");
+            OrderAssignmentRules.requireNotParticipating(orderPlayerService,orderId,playerId);
             String playerStatus=crossModuleMapper.selectPlayerStatus(playerId);
             if(!"ACTIVE".equals(playerStatus)) throw new BusinessException(403,"打手未通过审核或账号已冻结，无法接单");
             if(!Integer.valueOf(1).equals(crossModuleMapper.selectPlayerOnline(playerId)))
@@ -313,8 +292,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 throw new BusinessException(403,"打手账号状态已变化，请刷新后重试");
             }
             OrderAssignmentRules.requireRequestedLevel(order, () -> crossModuleMapper.selectPlayerLevel(playerId));
-            int max=Integer.parseInt(sysConfigService.getConfigValue("order.max_active_per_player","5"));
-            int active=crossModuleMapper.countActivePlayerOrders(playerId);
+            int max=OrderAssignmentRules.maxConcurrent(sysConfigService);
+            int active=OrderAssignmentRules.activeOrders(crossModuleMapper, playerId);
             if(assigned) active--; // This assigned order already occupies one slot.
             if(active>=max) throw new BusinessException(400,"您当前进行中的订单已达上限("+max+"单)");
             if(!Integer.valueOf(0).equals(crossModuleMapper.selectGrabCaptchaRequired(playerId)))

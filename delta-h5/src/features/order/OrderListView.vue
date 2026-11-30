@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import AccessEntry from '../../shared/AccessEntry.vue'
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { orderTab,orderTabs,orderStatusLabel,canRepeatOrder,canContactPlayer } from './order-tabs'
+import type { Order } from '../../../../contracts/api-types'
+import { useOrderActor } from '../../integrations/session'
+import { getOrderList } from './api'
+import { getProfile } from '../account/api'
+import { useScopedResource } from '../../shared/useScopedResource'
+import MediaImage from '../../shared/MediaImage.vue'
+import LoadFeedback from '../../shared/LoadFeedback.vue'
+const {role,token:actorToken}=useOrderActor()
+const route=useRoute(),tab=computed(()=>orderTab(route.query.tab))
+const ownerToken=()=>route.name==='orders'&&role.value==='user'?actorToken.value:''
+const {data:owner}=useScopedResource(ownerToken,s=>getProfile(ownerToken(),s))
+function ownerActions(item:Order) {
+  return role.value==='user'&&!!owner.value?.id&&String(owner.value.id)===String(item.userId)
+}
+function amount(value?:number){return value!=null&&Number.isFinite(Number(value))?'¥'+Number(value).toFixed(2):''}
+const directStatus=computed(()=>tab.value.statuses.length===1?tab.value.statuses[0]:undefined)
+const visible=computed(()=> items.value.filter(item => tab.value.statuses.length===0 ||
+  tab.value.statuses.some(status=>status===item.status)))
+
+const items = shallowRef<Order[]>([])
+const next = ref(1), ended = ref(false), pending = ref(false), error = ref('')
+let job: AbortController | undefined
+async function load() {
+  const token = actorToken.value, scope=role.value, page = next.value
+  if (!token || pending.value || ended.value) return
+  const current = new AbortController()
+  job = current; pending.value = true; error.value = ''
+  try {
+    const result = await getOrderList(page, token, current.signal,scope,directStatus.value)
+    if (current.signal.aborted || token !== actorToken.value || scope!==role.value) return
+    const rows = result.records ?? []
+    const byId = new Map(items.value.map(order => [order.id, order]))
+    rows.forEach(order => { if (order.id) byId.set(order.id,order) })
+    items.value = [...byId.values()]
+    next.value = page + 1
+    ended.value = !rows.length || (Number(result.pages) > 0 ? page >= Number(result.pages) : rows.length < 20)
+  } catch (e) {
+    if (!current.signal.aborted) error.value = e instanceof Error ? e.message : '订单列表读取失败'
+  } finally { if (!current.signal.aborted) pending.value = false }
+}
+function reload() {
+  job?.abort(); items.value = []; next.value = 1; ended.value = false; pending.value = false; error.value = ''
+  void load()
+}
+watch([role,actorToken,directStatus], reload, { immediate: true,flush:'sync' })
+onUnmounted(() => job?.abort())
+</script>
+<template>
+  <RouterLink to="/orders/lookup" class="button lookup-entry">{{ role==='user'?'绑定游客订单':'游客查单' }}</RouterLink>
+  <AccessEntry v-if="!actorToken" :to="{name:'login',query:{redirect:route.fullPath}}">登录查看我的订单</AccessEntry>
+  <section v-else class="stack order-list" aria-label="我的订单">
+    <nav class="order-tabs" aria-label="订单状态">
+      <RouterLink v-for="option in orderTabs" :key="option.key" class="button" :class="{primary:tab.key===option.key}"
+        :aria-current="tab.key===option.key?'page':undefined" :to="{name:'orders',query:option.key==='all'?{}:{tab:option.key}}">{{ option.label }}</RouterLink>
+    </nav>
+    <template v-for="item in visible" :key="item.id">
+      <article v-if="item.id" class="card stack">
+        <RouterLink class="stack" :to="{ name:'order', params:{ id:item.id } }">
+          <span class="order-main"><strong class="title">{{ item.productName }}</strong><strong v-if="amount(item.amount)" class="price">{{ amount(item.amount) }}</strong></span>
+          <span class="ord-pair"><span class="ord-metadata">{{ item.orderNo }}</span><span class="order-state">{{ orderStatusLabel(item.status) }}</span></span>
+          <span v-if="item.playerName" class="player-summary"><MediaImage :src="item.playerAvatar" class="small-avatar" />{{ item.playerName }}</span>
+        </RouterLink>
+        <footer class="order-foot">
+          <span class="order-total"><time v-if="item.createdAt" class="muted">{{ item.createdAt.replace('T',' ').slice(0,16) }}</time></span>
+          <nav v-if="ownerActions(item)" class="order-actions" aria-label="订单操作">
+            <RouterLink v-if="canRepeatOrder(item.status)" class="button" :to="{name:'checkout-repeat',params:{id:item.id}}">再次下单</RouterLink>
+            <RouterLink v-if="canContactPlayer(item.status,item.playerId)" class="button" :to="{name:'conversation-by-order',params:{id:item.id}}">聊天</RouterLink>
+            <RouterLink v-if="item.status==='PENDING_PAYMENT'" class="button primary" :to="{name:'order-payment',params:{id:item.id}}">去支付</RouterLink>
+            <RouterLink v-else-if="item.status==='COMPLETED'" class="button primary" :to="{name:'order',params:{id:item.id}}">确认完成</RouterLink>
+            <RouterLink v-else-if="item.status==='CONFIRMED'" class="button primary"
+              :to="{name:'review-create',query:{orderId:item.id}}">去评价</RouterLink>
+          </nav>
+        </footer>
+      </article>
+    </template>
+    <p v-if="!pending&&!error&&!ended&&!visible.length" class="muted">已加载的订单中没有这一状态，可继续加载。</p>
+    <LoadFeedback :pending="pending" :error="error" :empty="ended && !visible.length" @retry="load" />
+    <button v-if="!ended && !pending && !error" class="button" @click="load">加载更多</button>
+  </section>
+</template>
+<style scoped>
+.lookup-entry{justify-self:end}
+.order-main{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:var(--ui-space-3)}
+.order-main .price{font-size:1.125rem;font-variant-numeric:tabular-nums}
+.order-list{overflow-wrap:anywhere}
+.order-tabs{min-inline-size:0}
+.order-tabs{display:flex;gap:var(--ui-space-2);overflow-x:auto;padding:var(--ui-space-1)}
+.order-tabs a{white-space:nowrap;flex:1 0 auto;padding-inline:var(--ui-space-3);border-radius:var(--ui-radius-pill)}
+.order-state{flex:none;white-space:nowrap;font-size:.82rem;background:var(--tab-active);border-radius:var(--ui-radius-pill);padding:var(--ui-space-1) var(--ui-space-2)}
+.player-summary{display:flex;align-items:center;gap:var(--ui-space-2);color:var(--muted);overflow-wrap:anywhere}
+.small-avatar{width:2rem;aspect-ratio:1;flex:none;border-radius:50%}
+.order-foot{display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-3);flex-wrap:wrap;padding-block-start:var(--ui-space-2)}
+.order-total,.order-actions{display:flex;align-items:center;gap:var(--ui-space-2);flex-wrap:wrap}
+.order-total time{font-size:.82rem}
+.order-actions{margin-inline-start:auto;justify-content:flex-end}
+.order-actions a{padding-inline:var(--ui-space-4);white-space:nowrap}
+</style>
+<style src="./order-layout.css"></style>

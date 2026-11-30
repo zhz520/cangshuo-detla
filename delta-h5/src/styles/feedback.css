@@ -1,0 +1,100 @@
+/* Touch uses the control's own pressed feedback. Never suppress keyboard focus. */
+:where(.shell,.boot-frame) :where(button,a[href],[role=button],summary) {
+  -webkit-tap-highlight-color: transparent;
+}
+:where(.shell) :where(button:enabled,a[href],[role=button]):not([aria-disabled=true]):active {
+  opacity: .78;
+}
+.shell .tabbar a:active,
+.shell :is(a.card, a.stack, a[role=tab]):active { transform: none; }
+@media (hover:hover) and (pointer:fine) {
+  :where(.shell) :where(a.card,a.stack,[role=tab]):not([aria-disabled=true]):hover { background-color: var(--ui-subtle); }
+  :where(.shell) .tabbar a:not(.router-link-exact-active,[aria-disabled=true]):hover { background-color: color-mix(in srgb, var(--ui-subtle) 72%, transparent); }
+  :where(.shell) :where(.button,.icon-button):not(:disabled,[aria-disabled=true]):hover { opacity: .88; }
+}
+:where(button,a.button)[aria-busy=true] { cursor: progress; }
+
+/* Feedback follows the action. Do not hide populated regions behind a global overlay. */
+.skeleton { min-height: 84px; border-radius: var(--ui-radius-md); background: var(--ui-subtle); }
+.load-skeleton { display: grid; align-content: center; gap: var(--ui-space-2); padding: var(--ui-space-4); background: var(--surface); border-radius: var(--ui-radius-md); }
+.load-skeleton::before,.load-skeleton::after { content: ""; display:block; width: min(62%,19rem); height: .6rem; background: var(--tab-active); border-radius: var(--ui-radius-pill); }
+.load-skeleton::after { width: min(39%,12rem); }
+.feedback-error { justify-items: start; padding: var(--ui-space-4); border-inline-start: 3px solid var(--ui-error); }
+:where(.screen) p[role=alert] { color: var(--ui-error); overflow-wrap: anywhere; }
+:where(.screen) p[role=status] { font-size: .875rem; overflow-wrap: anywhere; }
+.feedback-empty { text-align: center; padding: var(--ui-space-5) var(--ui-space-3); }
+:where(dialog) { color: var(--text); background: var(--surface); border: 0; border-radius: var(--ui-radius-lg); max-width: calc(100% - 24px); max-height: 90dvh; overscroll-behavior: contain; }
+:where(dialog)::backdrop { background: var(--ui-overlay); }
+:where(dialog[data-presentation=center]) {
+  position:fixed; inset:0; margin:auto;
+  inline-size:min(var(--ui-dialog-width),calc(100% - 2 * var(--ui-dialog-inset) - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-block-size:calc(100dvh - 2 * var(--ui-dialog-inset) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-wrap:anywhere;box-shadow:var(--ui-dialog-shadow);
+}
+.ui-overlay-head,.ui-overlay-foot { display:flex;align-items:center;gap:var(--ui-space-3);min-inline-size:0 }
+.ui-overlay-head { justify-content:space-between }
+.ui-overlay-title { margin:0;min-inline-size:0;font-size:var(--ui-font-section);line-height:1.4;overflow-wrap:anywhere }
+.ui-overlay-body { min-block-size:0;min-inline-size:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere }
+dialog.ui-overlay-frame {padding:var(--ui-space-4);overflow:hidden}
+dialog.ui-overlay-frame[open] {display:grid;grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);gap:var(--ui-space-3)}
+.ui-overlay-foot.cards {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ui-overlay-close { display:inline-grid;place-items:center;flex:none;min-inline-size:var(--ui-touch);min-block-size:var(--ui-touch);padding:0;background:transparent;border:0;color:var(--text) }
+dialog[data-presentation]:not([open]),dialog[data-presentation]:not([open])::backdrop { pointer-events:none }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: ui-dialog-in var(--ui-motion-page) var(--ease); }
+  dialog[open]::backdrop { animation: ui-fade-in var(--ui-motion-normal) ease-out; }
+  dialog[open][data-presentation=sheet] { animation-name: ui-sheet-in; }
+  dialog[open][data-presentation=media] { animation: ui-fade-in var(--ui-motion-normal) ease-out; }
+  .load-skeleton::before,.load-skeleton::after { animation: ui-soft-pulse 1.45s ease-in-out .2s 3 alternate; }
+}
+/* Bound the actual modal scroll surface, not ordinary pages. showModal/close,
+   not a JS timer, own background lock, inertness and keyboard focus. */
+html:has(dialog:modal) { overflow-y: hidden; }
+.shell dialog[data-presentation=sheet] {
+  position: fixed; inset: auto 0 0; margin: 0 auto; box-sizing: border-box;
+  inline-size: min(100%,580px); max-inline-size: 100%;
+  max-block-size: 85vh; max-block-size: min(85dvh,calc(100dvh - env(safe-area-inset-top) - var(--ui-space-3)));
+  padding-block-end: calc(var(--ui-space-4) + env(safe-area-inset-bottom));
+  border-radius: var(--ui-radius-lg) var(--ui-radius-lg) 0 0;
+  overflow-y: auto; overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+/* Only the heading is a grip; the sheet body keeps native vertical scrolling. */
+.shell dialog[data-presentation=sheet] > :is(.heading,.ui-overlay-head) { touch-action: pan-x pinch-zoom; }
+/* The DOM's open state always changes immediately. Only the painted surface
+   may finish exiting. No timer, second backdrop or delayed business action. */
+@supports (transition-behavior: allow-discrete) and (overlay: auto) {
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[data-presentation=center] { --overlay-exit:scale(.975); --overlay-enter:scale(.975); --overlay-time:var(--ui-motion-normal) }
+    dialog[data-presentation=sheet] { --overlay-exit:translateY(100%); --overlay-enter:translateY(24px); --overlay-time:var(--ui-motion-page) }
+    dialog:is([data-presentation=center],[data-presentation=sheet]) {
+      opacity:0;transform:var(--overlay-exit);
+      transition:opacity var(--ui-motion-normal) var(--ease),transform var(--overlay-time) var(--ease),
+        overlay var(--overlay-time) allow-discrete,display var(--overlay-time) allow-discrete;
+    }
+    dialog:is([data-presentation=center],[data-presentation=sheet])::backdrop {
+      opacity:0;transition:opacity var(--ui-motion-normal) ease,overlay var(--ui-motion-normal) allow-discrete,display var(--ui-motion-normal) allow-discrete;
+    }
+    dialog:is([data-presentation=center],[data-presentation=sheet])[open] { opacity:1;transform:none;animation:none }
+    dialog:is([data-presentation=center],[data-presentation=sheet])[open]::backdrop { opacity:1;animation:none }
+    @starting-style {
+      dialog:is([data-presentation=center],[data-presentation=sheet])[open] { opacity:0;transform:var(--overlay-enter) }
+      dialog:is([data-presentation=center],[data-presentation=sheet])[open]::backdrop { opacity:0 }
+    }
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .shell dialog[data-presentation=sheet][open][data-dragging] {transform:translateY(var(--sheet-pull));transition:none;animation:none}
+}
+
+@keyframes ui-dialog-in { from { opacity: 0; transform:scale(.975); } }
+@keyframes ui-sheet-in { from { opacity: .55; transform: translateY(12px); } }
+@keyframes ui-fade-in { from { opacity: 0; } }
+@keyframes ui-soft-pulse { from { opacity: 1; } to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after { transition: none!important; animation: none!important; scroll-behavior: auto!important; }
+  :where(button,a.button):active { transform: none !important; }
+}
+
+.boot-frame { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: var(--ui-gutter); }
+.boot-frame > * { width: min(392px,100%); }
+.boot-frame > [hidden] { display: none; }

@@ -2,24 +2,12 @@
   <div class="page-container refund-page">
     <el-card shadow="never" class="workflow-card">
       <div class="page-head">
-        <div>
-          <h2>退款审批</h2>
-          <p>客服核验并提交初审，管理员终审后才会发起原路退款。</p>
-        </div>
+        <h2>退款审批</h2>
         <div class="head-actions">
-          <el-tag :type="isAdmin ? 'danger' : 'primary'" effect="light">{{ isAdmin ? '管理员终审' : '客服初审' }}</el-tag>
           <el-button :loading="loading" @click="load">刷新</el-button>
-          <el-button type="primary" @click="openCreate">创建退款申请</el-button>
+          <el-button v-if="hasRefundGrant" type="primary" @click="openCreate">创建退款申请</el-button>
         </div>
       </div>
-
-      <el-alert
-        v-if="!isAdmin"
-        title="客服只能核验和提交初审建议，不能直接执行退款。"
-        type="warning"
-        :closable="false"
-        show-icon
-      />
 
       <el-form :inline="true" class="filter-form" @submit.prevent="search">
         <el-form-item label="订单号">
@@ -53,12 +41,10 @@
         <el-table-column label="操作" width="260" :fixed="isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDetail(row)">详情</el-button>
-            <el-button v-if="!isAdmin && row.status === 'REQUESTED'" link type="primary" @click="startReview(row)">开始初审</el-button>
-            <el-button v-if="canSubmitReview(row)" link type="warning" @click="openReview(row)">提交初审</el-button>
-            <template v-if="isAdmin">
-              <el-button v-if="row.status === 'CS_REVIEWED'" link type="success" @click="approve(row)">终审通过</el-button>
-              <el-button v-if="canReject(row)" link type="danger" @click="reject(row)">驳回</el-button>
-              <el-button v-if="row.status === 'FAILED'" link type="warning" @click="retry(row)">重试退款</el-button>
+            <template v-if="hasRefundGrant && (isAdmin || row.decisionInScope)">
+              <el-button v-if="decidable(row)" link type="primary" :disabled="busy.has(row.id)" @click="decide('approve', row)">同意退款</el-button>
+              <el-button v-if="decidable(row)" link type="danger" :disabled="busy.has(row.id)" @click="decide('reject', row)">驳回</el-button>
+              <el-button v-if="row.status === 'FAILED'" link type="warning" :disabled="busy.has(row.id)" @click="decide('retry', row)">重试退款</el-button>
             </template>
           </template>
         </el-table-column>
@@ -79,7 +65,7 @@
         </el-form-item>
         <el-form-item label="退款金额" prop="amount">
           <el-input-number v-model="createForm.amount" :min="0.01" :precision="2" controls-position="right" placeholder="留空则为订单全额" style="width:100%" />
-          <div class="field-hint">只能小于等于原订单实付金额；部分退款也需经过同样审批。</div>
+          <div class="field-hint">仅支持按原支付单全额退款。</div>
         </el-form-item>
         <el-form-item label="退款原因" prop="reason">
           <el-input v-model="createForm.reason" type="textarea" :rows="4" maxlength="500" show-word-limit placeholder="说明退款原因及核验情况" />
@@ -105,7 +91,7 @@
         <el-form-item :label="reviewForm.recommendation === 'REJECT' ? '驳回建议说明（必填）' : '初审说明'">
           <el-input v-model="reviewForm.note" type="textarea" :rows="4" maxlength="500" show-word-limit />
         </el-form-item>
-        <el-alert title="初审建议不会修改支付，也不会结束申请；最终由管理员决定。" type="info" :closable="false" />
+        <el-alert title="初审建议不会修改支付，也不会结束申请。" type="info" :closable="false" />
       </el-form>
       <template #footer>
         <el-button @click="reviewVisible = false">取消</el-button>
@@ -128,7 +114,7 @@
           <el-descriptions-item label="申请原因">{{ detail.reason }}</el-descriptions-item>
           <el-descriptions-item label="申请前订单状态">{{ detail.orderStatusBefore }}</el-descriptions-item>
           <el-descriptions-item label="客服初审">{{ reviewText(detail) }}</el-descriptions-item>
-          <el-descriptions-item label="管理员终审">{{ adminText(detail) }}</el-descriptions-item>
+          <el-descriptions-item label="审批结果">{{ adminText(detail) }}</el-descriptions-item>
           <el-descriptions-item label="渠道退款单号">{{ detail.channelRefundNo || '-' }}</el-descriptions-item>
           <el-descriptions-item v-if="detail.lastError" label="失败原因">
             <span class="danger-text">{{ detail.lastError }}</span>
@@ -136,6 +122,10 @@
           <el-descriptions-item label="提交时间">{{ detail.submittedAt || '-' }}</el-descriptions-item>
           <el-descriptions-item label="完成时间">{{ detail.completedAt || '-' }}</el-descriptions-item>
         </el-descriptions>
+        <div v-if="hasRefundGrant && canSubmitReview(detail)" class="review-actions">
+          <el-button v-if="detail.status === 'REQUESTED'" @click="startReview(detail)">开始初审</el-button>
+          <el-button @click="openReview(detail)">提交初审建议</el-button>
+        </div>
         <h4 class="audit-title">操作审计</h4>
         <el-timeline v-if="auditRows.length">
           <el-timeline-item v-for="item in auditRows" :key="item.id" :timestamp="item.created_at" placement="top">
@@ -153,39 +143,39 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useResponsive } from '@/utils/responsive'
 import { useUserStore } from '@/stores/user'
+import { can } from '@/utils/staff-permissions'
+import { approveRefund, rejectRefund, retryRefund } from '@/api/refund-decisions'
 import {
-  adminRefundApprove,
   adminRefundDetail,
   adminRefundList,
-  adminRefundReject,
-  adminRefundRetry,
   csRefundCreate,
   csRefundDetail,
   csRefundAudit,
   csRefundList,
   csRefundStartReview,
   csRefundSubmitReview
-} from '@/api/business'
+} from '@/api/finance'
 
 const { isCompact } = useResponsive()
 const route = useRoute()
 const userStore = useUserStore()
 const isAdmin = computed(() => String(userStore.role).toLowerCase() === 'admin')
 
+const hasRefundGrant = computed(() => ['admin', 'cs'].includes(String(userStore.role).toLowerCase()) && can('order.refund'))
 const statusOptions = [
-  ['REQUESTED', '待客服初审'],
+  ['REQUESTED', '待审批'],
   ['CS_REVIEWING', '客服核验中'],
-  ['CS_REVIEWED', '待管理员终审'],
-  ['ADMIN_APPROVED', '管理员已批准'],
+  ['CS_REVIEWED', '已初审，待决定'],
+  ['ADMIN_APPROVED', '已批准'],
   ['PROCESSING', '退款处理中'],
   ['REFUNDED', '已退款'],
   ['FAILED', '退款失败'],
-  ['ADMIN_REJECTED', '管理员已驳回'],
+  ['ADMIN_REJECTED', '已驳回'],
   ['REJECTED', '已拒绝']
 ].map(([value, label]) => ({ value, label }))
 const statusMap = Object.fromEntries(statusOptions.map(item => [item.value, item.label]))
@@ -264,7 +254,7 @@ function openReview(row) {
 async function startReview(row) {
   await csRefundStartReview(row.id)
   ElMessage.success('已开始初审')
-  await load()
+  await Promise.all([load(), loadDetail(row.id)])
 }
 async function submitReview() {
   if (reviewForm.recommendation === 'REJECT' && reviewForm.note.trim().length < 2) {
@@ -277,43 +267,50 @@ async function submitReview() {
       recommendation: reviewForm.recommendation,
       note: reviewForm.note.trim()
     })
-    ElMessage.success('初审已提交，等待管理员终审')
+    ElMessage.success('初审已提交，等已初审，待决定')
     reviewVisible.value = false
-    await load()
+    await Promise.all([load(), loadDetail(activeId.value)])
   } finally {
     reviewing.value = false
   }
 }
 
-function canReject(row) {
-  return ['REQUESTED', 'CS_REVIEWING', 'CS_REVIEWED', 'FAILED'].includes(row.status)
-}
-async function approve(row) {
-  const { value } = await ElMessageBox.prompt(
-    `确认终审通过退款 ¥${money(row.amount)}？通过后会立即进入支付渠道退款。`,
-    '管理员终审通过',
-    { confirmButtonText: '确认退款', cancelButtonText: '取消', inputPlaceholder: '终审说明（可选）', inputValue: '' }
-  )
-  await adminRefundApprove(row.id, { note: value || undefined })
-  ElMessage.success('终审通过，退款已提交支付渠道')
-  await load()
-}
-async function reject(row) {
-  const { value } = await ElMessageBox.prompt('请输入驳回原因（至少2字）', '驳回退款申请', {
-    confirmButtonText: '确认驳回',
-    cancelButtonText: '取消',
-    inputType: 'textarea',
-    inputValidator: value => value?.trim().length >= 2 || '驳回原因至少2字'
-  })
-  await adminRefundReject(row.id, { note: value.trim() })
-  ElMessage.success('退款申请已驳回')
-  await load()
-}
-async function retry(row) {
-  await ElMessageBox.confirm('确认按原退款单号重试支付渠道退款？', '重试退款', { type: 'warning' })
-  await adminRefundRetry(row.id)
-  ElMessage.success('退款重试已提交')
-  await load()
+const busy = reactive(new Set())
+function decidable(row) { return ['REQUESTED', 'CS_REVIEWING', 'CS_REVIEWED'].includes(row.status) }
+
+async function decide(action, row) {
+  if (busy.has(row.id) || !hasRefundGrant.value || (!isAdmin.value && !row.decisionInScope)) return
+  if (action === 'retry' ? row.status !== 'FAILED' : !decidable(row)) return
+  busy.add(row.id)
+  const subject = `订单 ${row.orderNo} 的 ¥${money(row.amount)}`
+  try {
+    if (action === 'approve') {
+      const { value } = await ElMessageBox.prompt(`确认将${subject}按原支付方式退回？`, '同意退款', {
+        type: 'warning', confirmButtonText: '确认退款', cancelButtonText: '取消',
+        inputPlaceholder: '审批说明（可选）', inputValidator: text => !text || text.trim().length <= 500 || '审批说明不能超过 500 字'
+      })
+      await approveRefund(row.id, { note: value?.trim() || undefined })
+      ElMessage.success('退款审批已通过')
+    } else if (action === 'reject') {
+      const { value } = await ElMessageBox.prompt(`确认驳回${subject}退款申请？请填写原因。`, '驳回退款', {
+        confirmButtonText: '确认驳回', cancelButtonText: '取消', inputType: 'textarea',
+        inputValidator: text => (text?.trim().length >= 2 && text.trim().length <= 500) || '驳回原因须为 2 至 500 字'
+      })
+      await rejectRefund(row.id, { note: value.trim() })
+      ElMessage.success('退款申请已驳回')
+    } else {
+      await ElMessageBox.confirm(`确认重试${subject}的原路退款？`, '重试退款', {
+        type: 'warning', confirmButtonText: '确认重试', cancelButtonText: '取消'
+      })
+      await retryRefund(row.id)
+      ElMessage.success('退款重试已提交')
+    }
+    await load()
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') throw error
+  } finally {
+    busy.delete(row.id)
+  }
 }
 
 const detailVisible = ref(false)
@@ -350,8 +347,8 @@ async function loadDetail(id) {
 function retryDetail() { loadDetail(activeDetailId.value) }
 function auditAction(value) {
   return ({ SUBMIT: '提交申请', CS_START_REVIEW: '客服开始初审', CS_SUBMIT_REVIEW: '客服提交初审',
-    ADMIN_APPROVE: '管理员终审通过', ADMIN_REJECT: '管理员驳回', PROCESSING: '提交支付渠道',
-    CHANNEL_SUCCESS: '渠道退款成功', CHANNEL_FAILED: '渠道退款失败', ADMIN_RETRY: '管理员重试' })[value] || value
+    ADMIN_APPROVE: '同意退款', CS_APPROVE: '同意退款', ADMIN_REJECT: '驳回退款', CS_REJECT: '驳回退款', PROCESSING: '提交支付渠道',
+    CHANNEL_SUCCESS: '渠道退款成功', CHANNEL_FAILED: '渠道退款失败', ADMIN_RETRY: '重试退款', CS_RETRY: '重试退款' })[value] || value
 }
 function reviewText(row) {
   if (!row.csRecommendation) return '尚未提交'
@@ -374,7 +371,7 @@ onMounted(() => {
 .workflow-card { border-radius: 16px; }
 .page-head { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; margin-bottom: 18px; }
 .page-head h2 { margin: 0 0 6px; font-size: 22px; color: #111827; }
-.page-head p { margin: 0; color: #6b7280; font-size: 13px; }
+.review-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
 .head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .filter-form { margin-top: 18px; }
 .field-hint { color: #909399; font-size: 12px; line-height: 1.5; margin-top: 4px; }
@@ -388,6 +385,7 @@ onMounted(() => {
 @media (max-width: 720px) {
   .page-head { flex-direction: column; }
   .head-actions { width: 100%; }
+  .el-table :deep(.el-button.is-link) { min-height: 44px; }
   .head-actions .el-button { flex: 1; }
 }
 </style>

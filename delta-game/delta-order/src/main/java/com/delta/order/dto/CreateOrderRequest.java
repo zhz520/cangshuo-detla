@@ -8,6 +8,8 @@ import java.math.BigDecimal;
 public class CreateOrderRequest {
     @NotNull @Positive
     private Long productId;
+    @Positive
+    private Long skuId;
     @Size(max=2000)
     private String specInfo;
     @NotNull @DecimalMin("0.01") @DecimalMax("1000000") @Digits(integer=7,fraction=2)

@@ -2,10 +2,7 @@ package com.delta.common.job.task;
 
 import com.delta.common.event.OrderConfirmedEvent;
 import com.delta.common.mapper.ScheduledTaskMapper;
-import com.delta.common.redis.service.RedisService;
-import com.delta.common.tenant.TenantRegistry;
-import com.delta.common.tenant.TenantScheduler;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.delta.common.tenant.LeasedTenantJobs;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -14,24 +11,21 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OrderAutoCompleteTask {
     private final ScheduledTaskMapper scheduledTaskMapper;
-    private final RedisService redisService;
     private final ApplicationEventPublisher eventPublisher;
-    @Autowired(required=false) private TenantRegistry tenantRegistry;
+    private final LeasedTenantJobs jobs;
 
     @Scheduled(cron = "0 */10 * * * ?")
     public void execute() {
-        TenantScheduler.run(tenantRegistry,this::executeForTenant);
+        jobs.run("order-auto-complete", this::executeForTenant);
     }
 
     private void executeForTenant() {
-        if (!redisService.tryLock("lock:task:order_confirm", 9, TimeUnit.MINUTES)) return;
         try {
             // 1. 先查出待自动确认的订单ID
             List<Long> orderIds = scheduledTaskMapper.selectAutoConfirmOrderIds();
@@ -39,6 +33,7 @@ public class OrderAutoCompleteTask {
                 // 查出订单的user_id用于通知
                 List<Map<String, Object>> orderInfos = scheduledTaskMapper.selectAutoConfirmOrderInfos();
                 // 2. 批量更新状态
+                LeasedTenantJobs.checkpoint();
                 scheduledTaskMapper.confirmExpiredOrders();
                 // 记录order_progress
                 for (Long oid : orderIds) {
@@ -60,12 +55,14 @@ public class OrderAutoCompleteTask {
                     try {
                         eventPublisher.publishEvent(new OrderConfirmedEvent(this, orderId, "SYSTEM"));
                     } catch (Exception e) {
+                        LeasedTenantJobs.itemFailed();
                         log.error("订单{}自动确认结算失败", orderId, e);
                     }
                 }
             }
         } catch (Exception e) {
+            LeasedTenantJobs.itemFailed();
             log.error("订单自动确认任务异常", e);
-        } finally { redisService.unlock("lock:task:order_confirm"); }
+        }
     }
 }

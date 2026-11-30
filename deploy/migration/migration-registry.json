@@ -1,0 +1,326 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "scripts/migration_registry.py",
+  "migrations": [
+    {
+      "id": "20261023-player-directory",
+      "file": "deploy/baota/migrations/20261023-player-directory.sql",
+      "source": "APPLY",
+      "sha256": "c0134bad8e4ed71246f95f6f95091ec0b7b9158a8be509661e380e919b46c4f1",
+      "bytes": 318
+    },
+    {
+      "id": "20261023-player-homepage",
+      "file": "deploy/baota/migrations/20261023-player-homepage.sql",
+      "source": "APPLY",
+      "sha256": "d8ab31c1ef0c79068fa8ed5f15563b4301604cd51ab32faabb6f9a990e83d32b",
+      "bytes": 1453
+    },
+    {
+      "id": "20261024-reward-grab",
+      "file": "deploy/baota/migrations/20261024-reward-grab.sql",
+      "source": "APPLY",
+      "sha256": "75109320183ea2ece7c181cd03b9bced8ede2b5f9d96972007b6afe0f7347649",
+      "bytes": 2831
+    },
+    {
+      "id": "20261024-user-password-management",
+      "file": "deploy/baota/migrations/20261024-user-password-management.sql",
+      "source": "APPLY",
+      "sha256": "b0b0f81f10d126003df436985db94b4d1300d1b4364862be5f35630a08a0208f",
+      "bytes": 777
+    },
+    {
+      "id": "20261025-player-pricing",
+      "file": "deploy/baota/migrations/20261025-player-pricing.sql",
+      "source": "APPLY",
+      "sha256": "cc0cfe1268d7efa1d3bf4bb325d2924b59f1067016f4fda848b6d630df8af250",
+      "bytes": 2541
+    },
+    {
+      "id": "20261101-client-phone-unique",
+      "file": "deploy/baota/migrations/20261101-client-phone-unique.sql",
+      "source": "APPLY",
+      "sha256": "62f33ef5d3705554466ac7acb120938be3b853444da45193ca3f5f4b2e73712d",
+      "bytes": 993
+    },
+    {
+      "id": "20261102-identity-verification",
+      "file": "deploy/baota/migrations/20261102-identity-verification.sql",
+      "source": "APPLY",
+      "sha256": "4206a51fc61ccac7e70a13bd8a27fb23604f0e2d08b419beb3a772d47b145694",
+      "bytes": 943
+    },
+    {
+      "id": "20261102-player-deposit-modes",
+      "file": "deploy/baota/migrations/20261102-player-deposit-modes.sql",
+      "source": "APPLY",
+      "sha256": "c9770a2b800644ab24bd4193fca313ee1653ebedfb3d0f78ed5a26c76cfbf625",
+      "bytes": 1328
+    },
+    {
+      "id": "20261106-guest-checkout",
+      "file": "deploy/baota/migrations/20261106-guest-checkout.sql",
+      "source": "APPLY",
+      "sha256": "a9dfeb934f120d77378797ccc8f78733d85639965b95c4549c6d8a7b13fb1f79",
+      "bytes": 2583
+    },
+    {
+      "id": "20261106-workbench",
+      "file": "deploy/baota/migrations/20261106-workbench.sql",
+      "source": "APPLY",
+      "sha256": "1d9b6029b4c44ef4b2ca94253edf9d9a7a0cc585fa8624780245f5f10c6fd3bd",
+      "bytes": 637
+    },
+    {
+      "id": "20261107-settlement-hold",
+      "file": "deploy/baota/migrations/20261107-settlement-hold.sql",
+      "source": "APPLY",
+      "sha256": "79ea4fbf741b7d62d57f235d2da47806be7c58185fb2fd19b93fc87be7e9f33b",
+      "bytes": 2206
+    },
+    {
+      "id": "20261107-user-favorites-follows",
+      "file": "deploy/baota/migrations/20261107-user-favorites-follows.sql",
+      "source": "APPLY",
+      "sha256": "2364de820bc41275dabd062e31543a3e2414ce7c6f5da0912e36d267f6ca71ec",
+      "bytes": 619
+    },
+    {
+      "id": "20261108-dashboard-analytics",
+      "file": "deploy/baota/migrations/20261108-dashboard-analytics.sql",
+      "source": "APPLY",
+      "sha256": "b051f284005dae3849bafee3ae382e74b3ad094578be61db5a1cc32b3ee178f1",
+      "bytes": 890
+    },
+    {
+      "id": "20261108-notification-center",
+      "file": "deploy/baota/migrations/20261108-notification-center.sql",
+      "source": "APPLY",
+      "sha256": "c8c398e65c55a69e7208fb70549d13ebddc86b49a4c9610d5b725d201ed9e80c",
+      "bytes": 1990
+    },
+    {
+      "id": "20261108-two-stage-refunds",
+      "file": "deploy/baota/migrations/20261108-two-stage-refunds.sql",
+      "source": "APPLY",
+      "sha256": "5c3c5316c3d2d41b2e4ffff76585d7001d5b8a7300e202942337c942b0447b5f",
+      "bytes": 2148
+    },
+    {
+      "id": "20261109-official-wechat-one-wechat",
+      "file": "deploy/baota/migrations/20261109-official-wechat-one-wechat.sql",
+      "source": "APPLY",
+      "sha256": "366f80758bcb0ee305cef4a31702bd8b34049cd6a33c44feb9919e1d290665ef",
+      "bytes": 1122
+    },
+    {
+      "id": "20261112-coupon-multi-claim",
+      "file": "deploy/baota/migrations/20261112-coupon-multi-claim.sql",
+      "source": "APPLY",
+      "sha256": "33bbec1e478166026f7823b11cff05f21cad7c779067896981c920bc7d9d889d",
+      "bytes": 1844
+    },
+    {
+      "id": "20261112-marketing-display",
+      "file": "deploy/baota/migrations/20261112-marketing-display.sql",
+      "source": "APPLY",
+      "sha256": "560ab0ca9599f0a9099ce13569faee7e03c77d28fa64a93fbcc90055bef029b6",
+      "bytes": 772
+    },
+    {
+      "id": "20261116-privacy-request-review-note",
+      "file": "deploy/baota/migrations/20261116-privacy-request-review-note.sql",
+      "source": "APPLY",
+      "sha256": "d64a1167fab93b19a3d7d6d19df3f2741cbeb96cf3743d0089ee575343866419",
+      "bytes": 504
+    },
+    {
+      "id": "20261117-identity-attempt-limit",
+      "file": "deploy/baota/migrations/20261117-identity-attempt-limit.sql",
+      "source": "APPLY",
+      "sha256": "831ef58efbe0f3fca49c6dbde9ee0724f26ad8bc0ac92a55d6044b2e5d1f23f9",
+      "bytes": 1116
+    },
+    {
+      "id": "20261117-sms-authority-delivery-key",
+      "file": "deploy/baota/migrations/20261117-sms-authority-delivery-key.sql",
+      "source": "APPLY",
+      "sha256": "38ac95fe575d6f171c767dbbc8ab03908eac80d09b5ae36d6d9c01f5810948ba",
+      "bytes": 494
+    },
+    {
+      "id": "20261118-player-deposit-refund",
+      "file": "deploy/baota/migrations/20261118-player-deposit-refund.sql",
+      "source": "APPLY",
+      "sha256": "11fd438a8770f97bade322618bb97785af4118e6bce1a86933cbbf690a252f02",
+      "bytes": 1243
+    },
+    {
+      "id": "20261119-player-deposit-override",
+      "file": "deploy/baota/migrations/20261119-player-deposit-override.sql",
+      "source": "APPLY",
+      "sha256": "306ccee40e34f3bfd87f8dbe1b61f8cfb2bb07ee4ae66c477a156fbc36d452a8",
+      "bytes": 425
+    },
+    {
+      "id": "20261123-flash-sale",
+      "file": "deploy/baota/migrations/20261123-flash-sale.sql",
+      "source": "APPLY",
+      "sha256": "c8ae01f74c7c966784b01f83cda68491d62b7ecf2a71bf848842f6ff56670642",
+      "bytes": 1062
+    },
+    {
+      "id": "20261123-wechat-content",
+      "file": "deploy/baota/migrations/20261123-wechat-content.sql",
+      "source": "APPLY",
+      "sha256": "d723527d45e3de79ad8a4de6d98677de53b76b529955c2b2e262431f152418c8",
+      "bytes": 1296
+    },
+    {
+      "id": "20261123-wechat-notice-sender",
+      "file": "deploy/baota/migrations/20261123-wechat-notice-sender.sql",
+      "source": "APPLY",
+      "sha256": "0e8036e4c097067ed0c7cfe9ce6f632448d6efa54629d6eca3259309e28d93d1",
+      "bytes": 485
+    },
+    {
+      "id": "20261123-wechat-operations",
+      "file": "deploy/baota/migrations/20261123-wechat-operations.sql",
+      "source": "APPLY",
+      "sha256": "9b9640997b5cda76a52d581880f71eb490dbb868a66a3240bb46f6ff13ce8fad",
+      "bytes": 4502
+    },
+    {
+      "id": "20261123-wechat-template-setup",
+      "file": "deploy/baota/migrations/20261123-wechat-template-setup.sql",
+      "source": "APPLY",
+      "sha256": "4b14a0492786c2ffce466f1c6a8c4c8ef6acdd0a852540c01bc0553774719925",
+      "bytes": 517
+    },
+    {
+      "id": "20261124-wechat-display-preference",
+      "file": "deploy/baota/migrations/20261124-wechat-display-preference.sql",
+      "source": "APPLY",
+      "sha256": "7c3fb49d74b6ed702b017d4a93e5f1d0bf69a824fc9419e875a9305afc53fe31",
+      "bytes": 201
+    },
+    {
+      "id": "20261125-product-service-detail",
+      "file": "deploy/baota/migrations/20261125-product-service-detail.sql",
+      "source": "APPLY",
+      "sha256": "a23838737c0b608234e86e1b74a5b7de46f310c03915245f0c6af93fa98bf4ce",
+      "bytes": 641
+    },
+    {
+      "id": "20261125-product-sku",
+      "file": "deploy/baota/migrations/20261125-product-sku.sql",
+      "source": "APPLY",
+      "sha256": "7f42c01c2061015fa3f280166d9f5b0f96273b4a5db31c2fc7ebe3ef6fda52bc",
+      "bytes": 695
+    },
+    {
+      "id": "20261125-wechat-staff-approval",
+      "file": "deploy/baota/migrations/20261125-wechat-staff-approval.sql",
+      "source": "APPLY",
+      "sha256": "8c156b220abf5c85663092bb8b1277f0be4640feb6b4ae404ea3e99611997be2",
+      "bytes": 764
+    },
+    {
+      "id": "20261126-product-service-facts",
+      "file": "deploy/baota/migrations/20261126-product-service-facts.sql",
+      "source": "APPLY",
+      "sha256": "6a0a91a9842d1c7da3eb194bbd9a5442996a370dfb95d1d2a3cae12d2239197f",
+      "bytes": 1145
+    },
+    {
+      "id": "delta_game",
+      "file": "delta_game.sql",
+      "source": "BASELINE",
+      "sha256": "b31b5de794e5c5cda3e60b4fa87f7ec48a6e8beac985546336b6b4cd2e4e7ca3",
+      "bytes": 101579
+    },
+    {
+      "id": "delta_game_recharge_migration",
+      "file": "delta_game_recharge_migration.sql",
+      "source": "BASELINE",
+      "sha256": "f6375313d94c6d97f1df9423b06ed2e60eded39d6b592365cf4bf74469a55366",
+      "bytes": 229
+    },
+    {
+      "id": "analytics-v1",
+      "file": "delta-game/delta-admin/src/main/resources/db/analytics-v1.sql",
+      "source": "STARTUP",
+      "sha256": "b051f284005dae3849bafee3ae382e74b3ad094578be61db5a1cc32b3ee178f1",
+      "bytes": 890
+    },
+    {
+      "id": "governance-v1",
+      "file": "delta-game/delta-admin/src/main/resources/db/governance-v1.sql",
+      "source": "STARTUP",
+      "sha256": "5252387f52a68546428e5cc9afc469c64d8d614cc10e05dac26fb77f44dcb521",
+      "bytes": 13830
+    },
+    {
+      "id": "workbench",
+      "file": "delta-game/delta-admin/src/main/resources/db/workbench.sql",
+      "source": "STARTUP",
+      "sha256": "1d9b6029b4c44ef4b2ca94253edf9d9a7a0cc585fa8624780245f5f10c6fd3bd",
+      "bytes": 637
+    }
+  ],
+  "duplicateChecksums": [
+    {
+      "sha256": "1d9b6029b4c44ef4b2ca94253edf9d9a7a0cc585fa8624780245f5f10c6fd3bd",
+      "files": [
+        "deploy/baota/migrations/20261106-workbench.sql",
+        "delta-game/delta-admin/src/main/resources/db/workbench.sql"
+      ]
+    },
+    {
+      "sha256": "b051f284005dae3849bafee3ae382e74b3ad094578be61db5a1cc32b3ee178f1",
+      "files": [
+        "deploy/baota/migrations/20261108-dashboard-analytics.sql",
+        "delta-game/delta-admin/src/main/resources/db/analytics-v1.sql"
+      ]
+    }
+  ],
+  "activePlan": [
+    {
+      "id": "mysql/V001",
+      "file": "deploy/migration/mysql/V001__baseline.sql",
+      "sha256": "6877edf0316e7b530f138f696ff84e877a5e7c68ff76a873aa7fac35a316b6fb"
+    },
+    {
+      "id": "mysql/V002",
+      "file": "deploy/migration/mysql/V002__additions.sql",
+      "sha256": "1c6ac8b774eba43714a604d22e793b37f2115f99beef070ebc9cf03e509ed1a4"
+    },
+    {
+      "id": "mysql/V003",
+      "file": "deploy/migration/mysql/V003__defaults.sql",
+      "sha256": "8558d4a5c0f3ba04e16874e287d21c8e3e5abbfe766a7b42dcdafe21f0fa750c"
+    },
+    {
+      "id": "mysql/V004",
+      "file": "deploy/migration/mysql/V004__obsolete_keys.sql",
+      "sha256": "bc0d0a148c1a78f9e92c414fc66a9cce523160181c8a0cafe8bf619854536183"
+    },
+    {
+      "id": "mysql/V005",
+      "file": "deploy/migration/mysql/V005__ops_team.sql",
+      "sha256": "247721fa9290677b75a04ccc1e37fe13ea04c9435cd2f8c146932a676e2176a4"
+    },
+    {
+      "id": "mysql/V006",
+      "file": "deploy/migration/mysql/V006__ops_chat.sql",
+      "sha256": "5f05cabb54bd7e3607d5fa2367aff6506b1b54fc169caea45a4a92a0d8da2a6c"
+    },
+    {
+      "id": "mysql/V007",
+      "file": "deploy/migration/mysql/V007__ops_staff_session.sql",
+      "sha256": "b216049171825129c95386745aa6677fd4c1eb1cb9ef5629961f53f8df4b60ef"
+    }
+  ],
+  "legacyDisposition": "deploy/migration/mysql/history.json"
+}

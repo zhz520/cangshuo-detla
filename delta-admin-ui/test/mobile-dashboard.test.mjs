@@ -9,7 +9,8 @@ test('H5 uses the dedicated mobile dashboard while PC compact keeps the desktop 
   const mobile = await read('src/views/dashboard/MobileDashboard.vue')
 
   assert.match(dashboard, /<MobileDashboard v-if="h5Shell"/)
-  assert.match(dashboard, /<div v-else class="dashboard-desktop">/)
+  assert.match(dashboard, /<DesktopDashboard v-else/)
+  assert.match(await read('src/views/dashboard/DesktopDashboard.vue'), /class="dashboard-desktop"/)
   assert.match(mobile, /运营管理后台/)
   assert.match(mobile, /客服工作台/)
   for (const label of ['今日待办', '待指派', '退款审批', '投诉处理', '提现审核', '在线打手', '离线打手', '冻结打手', '当班客服']) {

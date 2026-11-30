@@ -1,0 +1,200 @@
+{
+  "fingerprint": "cdab20059a4f5bf990ed6b218eac488d8894abc9565e063018c81dfd5b7fbc65",
+  "bundleSha256": "2b709c3f881fc354430c77b45511b756c87fa91f4a9c8efadf7cf31b1ea3658e",
+  "baseline": "c13f9897a8b4a079c685d0b3c4948180937f983c",
+  "tests": 446,
+  "cases": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88
+  ],
+  "changedViews": [
+    "delta-h5/src/App.vue",
+    "delta-h5/src/features/account/AccountView.vue",
+    "delta-h5/src/features/account/SecurityView.vue",
+    "delta-h5/src/features/account/ServicesView.vue",
+    "delta-h5/src/features/account/SettingsRow.vue",
+    "delta-h5/src/features/account/WechatNoticeView.vue",
+    "delta-h5/src/features/catalog/HomeBannerContent.vue",
+    "delta-h5/src/features/catalog/HomeNotices.vue",
+    "delta-h5/src/features/catalog/HomeSearchSuggestions.vue",
+    "delta-h5/src/features/catalog/HomeView.vue",
+    "delta-h5/src/features/catalog/PlayerAlbum.vue",
+    "delta-h5/src/features/catalog/ProductCart.vue",
+    "delta-h5/src/features/catalog/ProductView.vue",
+    "delta-h5/src/features/catalog/PublicReviews.vue",
+    "delta-h5/src/features/order/OrderPhotos.vue",
+    "delta-h5/src/features/order/PaymentView.vue",
+    "delta-h5/src/features/workforce/InvitesView.vue",
+    "delta-h5/src/features/workforce/PlayerAcceptControl.vue",
+    "delta-h5/src/features/workforce/PlayerOrderView.vue",
+    "delta-h5/src/features/workforce/TasksView.vue",
+    "delta-h5/src/features/workforce/WithdrawProof.vue",
+    "delta-h5/src/features/workforce/WithdrawView.vue",
+    "delta-h5/src/shared/AgeConfirmation.vue",
+    "delta-h5/src/shared/ConfirmPrompt.vue",
+    "delta-h5/src/shared/GalleryPreview.vue",
+    "delta-h5/src/shared/NoticeReader.vue",
+    "delta-h5/src/shared/UiIcon.vue"
+  ],
+  "visual": {
+    "home": {
+      "label": "单一推荐商品、窄屏首页",
+      "images": [
+        {
+          "file": "weight-h5-visual/deep-catalog/home-320.png",
+          "sha256": "f7ed742ee36918d3676f760530f8f02b34fb6ea49c421dadba641a6e9ab4c47d"
+        }
+      ]
+    },
+    "catalog": {
+      "label": "子类与按价筛选、窄屏列表",
+      "images": [
+        {
+          "file": "weight-h5-visual/deep-catalog/catalog-320.png",
+          "sha256": "375f195ee7be971b08e4ec40b917e4c04a7ff641fee86ecd2f0886c03e36353d"
+        }
+      ]
+    },
+    "product": {
+      "label": "封面、多图、服务信息及购买区",
+      "images": [
+        {
+          "file": "weight-h5-visual/deep-catalog/product-320.png",
+          "sha256": "bffb52d679c08b87a36d41347c09840aaf84556ea18ce1aca7338ed13ef21b5c"
+        }
+      ]
+    },
+    "account": {
+      "label": "已登录账号、余额及订单入口",
+      "images": [
+        {
+          "file": "weight-h5-visual/320/account.png",
+          "sha256": "564f6bd725b288ebcd4db9b9a14d1df61eb1ec12709a19e0d8d38cab9436dae9"
+        }
+      ]
+    },
+    "messages": {
+      "label": "会话列表与未读数",
+      "images": [
+        {
+          "file": "weight-h5-visual/320/messages.png",
+          "sha256": "d7fccfe6570b748f53164e1439236ffe4c95207ff2e409895b6c0b300873f45e"
+        }
+      ]
+    },
+    "players": {
+      "label": "在线/离线与预约入口",
+      "images": [
+        {
+          "file": "weight-h5-visual/320/players.png",
+          "sha256": "ebb2a8f0af735ff63b39e12c89b75b5f61e0f553bca7685c20143ecb5776dd15"
+        }
+      ]
+    },
+    "inbox": {
+      "label": "短公告居中弹层、关闭及确认",
+      "images": [
+        {
+          "file": "weight-h5-visual/320-user-inbox-announcement.png",
+          "sha256": "cf5f46239d4b82dff760829a5130c042061f74cc5dc710a52b35ab4f92496d13"
+        }
+      ]
+    },
+    "login": {
+      "label": "已启用的手机验证码表单及其他入口",
+      "images": [
+        {
+          "file": "weight-h5-visual/access-reference/320-phone.png",
+          "sha256": "8ab1c6030f3ce5837dbd57b93a35000cb9a91edbfcf4129f5eb996cb1c19fda9"
+        }
+      ]
+    }
+  }
+}

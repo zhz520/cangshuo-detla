@@ -44,7 +44,7 @@ public class MaintenanceFilter extends OncePerRequestFilter {
         if (!maintenanceState.isEnabled() && !isMaintenancePath && !isProviderCallback) {
             response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
             response.setContentType("application/json;charset=UTF-8");
-            response.getWriter().write("{\"code\":503,\"msg\":\"系统维护中，请稍后再试\"}");
+            response.getWriter().write("{\"code\":503,\"msg\":\"系统维护中，请稍后再试\",\"maintenance\":true}");
             return;
         }
 

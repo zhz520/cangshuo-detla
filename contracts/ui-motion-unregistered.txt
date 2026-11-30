@@ -1,0 +1,1 @@
+# delta-h5 routes are checked by npm run check:routes.

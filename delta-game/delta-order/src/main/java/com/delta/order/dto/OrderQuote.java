@@ -7,6 +7,9 @@ import java.math.BigDecimal;
 public class OrderQuote {
     private Long productId;
     private String productName;
+    private Long skuId;
+    private String skuName;
+    private boolean flashSale;
     private Long designatedPlayerId;
     private Integer playerLevelId;
     private String playerLevelName;

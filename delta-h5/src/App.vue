@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import {initialHomeKey} from './ssr/initialHome'
+import { inject,computed,onMounted,onUnmounted,provide,ref,watch } from 'vue'
+import { provideShellUnread } from './features/chat/shellUnread'
+import CatalogScreen from './app/CatalogScreen.vue'
+import { useCatalogRetention } from './app/catalogRetention'
+import { navigationStyle,useTabPresentation } from './app/tabPresentation'
+import { refreshTheme,themeStorageChanged } from './app/theme'
+import { useStorefrontSite } from './app/site'
+import { createHomeResource,homeKey } from './app/homeResource'
+import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { links,playerLinks } from './app/routes'
+import AgeConfirmation from './shared/AgeConfirmation.vue'
+import LoadFeedback from './shared/LoadFeedback.vue'
+import UiIcon from './shared/UiIcon.vue'
+import { useSession } from './integrations/session'
+import { installSharedMedia } from './shared/sharedMedia'
+import { maintenanceEvent } from './integrations/http'
+
+const router = useRouter(), session=useSession()
+const currentRoute=router.currentRoute
+const initial=inject(initialHomeKey,undefined)
+const stopSharedMedia=import.meta.env.SSR?()=>{}:installSharedMedia(router)
+const playerDirectory=computed(()=>currentRoute.value.name==='players'||currentRoute.value.name==='player')
+// The public site name is the source for the browser title on every route,
+// including login and detail pages that do not render a tab shell.
+const gate=ref<'loading'|'confirm'|'blocked'|'error'|'open'>(initial?'open':'loading')
+const visibleHome=()=>currentRoute.value.name==='home' && gate.value==='open'
+const home=createHomeResource(visibleHome,initial?.take)
+provide(homeKey,home)
+// On home the age projection is the only site read before admission. The
+// aggregate owns the title and flags afterward, including its retry path.
+const store=useStorefrontSite(()=>!!currentRoute.value.name && currentRoute.value.name!=='home')
+const site=computed(()=>visibleHome() ? home.data.value?.site??store.data.value : store.data.value)
+const directoryDisabled=computed(()=>(visibleHome() && !home.data.value?.site) || site.value?.player_directory_enabled==='false')
+const playerShell=computed(()=>!!session.tokens.player&&typeof currentRoute.value.meta.playerTab==='number')
+const visibleLinks=computed(()=>playerShell.value?playerLinks:links.filter(link=>!directoryDisabled.value||link.to!=='/players'))
+function back() {
+  const previous=router.options.history.state.back
+  if(typeof previous==='string'&&previous.startsWith('/')&&!previous.startsWith('//')&&!/[\\\x00-\x1f]/.test(previous)){
+    const target=router.resolve(previous)
+    if(target.name!=='unavailable'&&target.matched.length&&!['ticket','wechat_ticket','state','code','token'].some(k=>k in target.query)){
+      router.back()
+      return
+    }
+  }
+  const path=currentRoute.value.path
+  const parent=currentRoute.value.name==='order-payment'?'/orders/'+currentRoute.value.params.id:
+    currentRoute.value.name==='wallet-recharge'?'/wallet':
+    currentRoute.value.name==='complaint-detail'?'/complaints':undefined
+  const fallback=parent??(path==='/work/player'?'/account':path.startsWith('/work/player/')?
+    (session.tokens.player?'/work/player':'/account'):
+    path.startsWith('/products/')?'/catalog':path.startsWith('/orders/')?'/orders':
+    path.startsWith('/account/')?'/account':'/')
+  void returnTo(fallback)
+}
+const tab=computed(()=>{
+  if(playerShell.value) return Number(currentRoute.value.meta.playerTab)
+  const position=currentRoute.value.meta.tab
+  if(typeof position!=='number')return null
+  const index=visibleLinks.value.findIndex(link=>link.to===links[position]?.to)
+  return index<0?null:index
+})
+const tabMoving=ref(false)
+let tabMotionTimer:number|undefined
+watch(tab,value=>{
+  window.clearTimeout(tabMotionTimer)
+  tabMoving.value=false
+  if(value===null || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  // Restart the inner stretch on the next paint, after the marker has adopted the new slot.
+  tabMotionTimer=window.setTimeout(()=>{tabMoving.value=true;tabMotionTimer=window.setTimeout(()=>tabMoving.value=false,420)},16)
+},{flush:'post'})
+const hasTabbar=computed(()=>tab.value!==null || currentRoute.value.name==='players')
+const shellElement=ref<HTMLElement>()
+const inboxRole=()=>playerShell.value?'player':'user'
+const unread=provideShellUnread(inboxRole,()=>shellElement.value&&(tab.value!==null||currentRoute.value.name==='services')
+  ?session.tokens[inboxRole()]:'')
+const title = computed(() => router.currentRoute.value.name==='player' && router.currentRoute.value.query.book==='1'?'预约服务':String(router.currentRoute.value.meta.title ?? '电竞服务'))
+const siteName = computed(() => String(site.value?.site_name || 'Delta 电竞').trim() || 'Delta 电竞')
+watch([() => currentRoute.value.name, title, siteName], ([name, page]) => {
+  if(!import.meta.env.SSR)document.title = name === 'home' ? siteName.value : `${page} · ${siteName.value}`
+}, { immediate: true, flush: 'post' })
+const {motion,pendingTab,notice,returnTo,tabTarget,selectTab,clear}=useTabPresentation(router,()=>!!session.tokens.player)
+const catalog=useCatalogRetention(router,()=>!Object.values(session.tokens).some(Boolean))
+watch(()=>session.tokens,()=>{clear();catalog.identityChanged()},{deep:true,flush:'sync'})
+function visible(){if(document.visibilityState==='visible')void refreshTheme()}
+watch(()=>Object.values(session.tokens).map(Boolean),()=>{void refreshTheme(true)})
+let maintenanceNavigation=false
+function maintenance(){
+  if(maintenanceNavigation || router.currentRoute.value.name==='maintenance')return
+  maintenanceNavigation=true
+  void router.replace({name:'maintenance'}).finally(()=>{maintenanceNavigation=false})
+}
+onMounted(()=>{
+  window.addEventListener(maintenanceEvent,maintenance)
+  window.addEventListener('storage',themeStorageChanged)
+  document.addEventListener('visibilitychange',visible)
+})
+onUnmounted(()=>{
+  stopSharedMedia();document.removeEventListener('visibilitychange',visible)
+  window.removeEventListener(maintenanceEvent,maintenance)
+  window.removeEventListener('storage',themeStorageChanged)
+})
+</script>
+
+<template>
+  <AgeConfirmation @stage="gate=$event">
+  <div class="shell" ref="shellElement" :data-view="currentRoute.name" :class="{ 'has-tabs': hasTabbar }" :style="navigationStyle">
+    <a class="skip-link" href="#content">跳到内容</a>
+    <header class="topbar">
+      <button v-if="!hasTabbar" type="button" class="back" aria-label="返回" @click="back"><UiIcon name="header-back"/></button>
+      <h1>{{ currentRoute.name==='home'?'首页':currentRoute.name==='players'?'打手':title }}</h1>
+      <div id="store-header-actions" class="header-actions"></div>
+      <RouterLink v-if="currentRoute.name==='catalog'" class="header-search" aria-label="搜索商品"
+        :to="{name:'catalog',query:{...currentRoute.query,search:'1'}}">
+        <UiIcon name="header-search"/>
+      </RouterLink>
+    </header>
+    <span role="status" class="navigation-status" :class="{'visually-hidden':!notice||visibleLinks.some(link=>hasTabbar && link.to===pendingTab)}">{{ notice }}</span>
+    <main id="content" class="view-stack" tabindex="-1">
+      <RouterView v-slot="{ Component, route }">
+        <KeepAlive v-if="route.name==='catalog'||catalog.retained.value" :key="catalog.generation.value" :max="1">
+          <CatalogScreen v-if="route.name==='catalog'" :route="route" :motion="motion">
+            <component :is="Component" />
+          </CatalogScreen>
+        </KeepAlive>
+        <div v-if="playerDirectory&&store.pending.value" class="screen"><LoadFeedback :pending="true" /></div>
+        <div v-else-if="playerDirectory&&store.error.value&&!store.data.value" class="screen"><LoadFeedback :error="store.error.value" @retry="store.refresh()" /></div>
+        <p v-else-if="playerDirectory&&directoryDisabled" class="screen">本站暂未开放打手目录。</p>
+        <div v-else-if="route.name!=='catalog'" :key="route.path" class="screen navigation-screen" :data-motion="motion">
+          <component :is="Component" />
+        </div>
+      </RouterView>
+    </main>
+    <nav v-show="hasTabbar" class="tabbar" :class="{moving:tabMoving}" :data-motion="motion" :style="{ '--tab-count': visibleLinks.length }" :aria-label="playerShell?'打手导航':'主导航'" data-testid="tabbar">
+      <span v-if="tab!==null" class="tab-marker" :style="{ '--tab-index': tab ?? 0 }" aria-hidden="true"><i></i></span>
+      <RouterLink v-for="(link, index) in visibleLinks" :key="link.to" :to="tabTarget(link.to)" @click.capture="selectTab($event,link.to)" :aria-label="link.label"
+        :aria-busy="pendingTab===link.to || undefined"
+        :aria-describedby="link.label==='消息'&&unread.chat.value?'tab-messages-unread':link.label==='我的'&&unread.system.value?'tab-system-unread':undefined">
+        <UiIcon :name="tab===index?link.activeIcon:link.icon"/>
+        <span>{{ pendingTab===link.to?'打开中':link.label }}</span>
+        <b v-if="link.label==='消息'&&unread.chat.value" class="tab-badge" aria-hidden="true">{{unread.chat.value>99?'99+':unread.chat.value}}</b>
+        <i v-if="link.label==='我的'&&unread.system.value" class="tab-dot" aria-hidden="true"/>
+        <span v-if="link.label==='消息'&&unread.chat.value" id="tab-messages-unread" class="tab-accessible">有未读会话消息</span>
+        <span v-if="link.label==='我的'&&unread.system.value" id="tab-system-unread" class="tab-accessible">有未读系统通知</span>
+      </RouterLink>
+    </nav>
+  </div>
+  </AgeConfirmation>
+</template>
+
+<style src="./styles/navigation.css"></style>

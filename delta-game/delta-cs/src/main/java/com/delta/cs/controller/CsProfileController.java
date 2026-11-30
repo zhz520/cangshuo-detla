@@ -41,9 +41,11 @@ public class CsProfileController {
         Long adminId = SecurityUtils.getUserId();
         Admin admin = adminService.getById(adminId);
         if (admin == null) return R.fail("用户不存在");
-        if (body.containsKey("nickname")) admin.setNickname(body.get("nickname"));
-        if (body.containsKey("avatar")) admin.setAvatar(body.get("avatar"));
-        adminService.updateById(admin);
+        Admin update = new Admin();
+        update.setId(adminId);
+        if (body.containsKey("nickname")) update.setNickname(body.get("nickname"));
+        if (body.containsKey("avatar")) update.setAvatar(body.get("avatar"));
+        adminService.updateById(update);
         return R.ok();
     }
 

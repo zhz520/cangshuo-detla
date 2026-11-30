@@ -51,9 +51,7 @@ public class BusinessSmsNotificationService {
                     event.getEventType(), event.getUserId());
             return;
         }
-        String maskedPhone=phone.length()>=7 ? phone.substring(0,3)+"****"+phone.substring(phone.length()-4) : "***";
-        log.info("business sms sent, eventType={}, playerId={}, phone={}",
-                event.getEventType(), event.getUserId(), maskedPhone);
+        log.info("business sms sent, eventType={}, playerId={}", event.getEventType(), event.getUserId());
     }
 
     @RequiredArgsConstructor

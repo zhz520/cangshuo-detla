@@ -30,6 +30,15 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=20
+      lease_redis:
+        image: redis:7-alpine
+        ports:
+          - '127.0.0.1::6379'
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=2s
+          --health-timeout=2s
+          --health-retries=20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -61,20 +70,57 @@ jobs:
           python scripts/check_openapi_types.py
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: |
             delta-admin-ui/package-lock.json
-            delta-mp/package-lock.json
+            delta-h5/package-lock.json
+      - name: Test the H5 cold-start report gate
+        run: node --test delta-h5/scripts/test-entry-budget.mjs
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
           cache-dependency-path: 'delta-game/**/pom.xml'
+      - name: Prepare isolated scheduling and transaction fixtures
+        shell: bash
+        env:
+          LEASE_REDIS_ID: ${{ job.services.lease_redis.id }}
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+        run: |
+          set -euo pipefail
+          test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw DBSIZE)" = 0
+          test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw SET p2b:test:fixture private-lease-fixture NX)" = OK
+          # Refuse to reuse old data. These databases belong only to this job's service container.
+          docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa;'
       - name: Test and build backend
         working-directory: delta-game
-        run: mvn --batch-mode --settings ../.github/maven-settings.xml -pl delta-admin -am verify
+        env:
+          P2B_LEASE_PORT: ${{ job.services.lease_redis.ports[6379] }}
+          WXPAY_SPLIT_TEST_MYSQL: '1'
+          BALANCE_TX_TEST_MYSQL: '1'
+          P2B_TAIL_MYSQL: '1'
+          TEST_MYSQL_PORT: '3306'
+        run: |
+          mvn --batch-mode --settings ../.github/maven-settings.xml -pl delta-admin -am verify
+          # ArchUnit prunes violations it no longer observes. Do not ship an older
+          # allowance that would silently let the same controller dependency return.
+          test -z "$(git status --porcelain -- delta-admin/archunit_store)"
+          python ../deploy/qa/check_fixture_suites.py delta-admin/target/surefire-reports
+      - name: Verify fresh and adopted MySQL 8.4 schemas
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -B deploy/migration/canonical_schema.py check
+          # Test with the actual driver the deployable application contains.
+          jar=delta-game/delta-admin/target/delta-admin.jar
+          driver=$(unzip -Z1 "$jar" | grep -E '^BOOT-INF/lib/mysql-connector-j-[0-9][^/]*\.jar$')
+          test "$(printf '%s\n' "$driver" | wc -l)" -eq 1
+          unzip -p "$jar" "$driver" > "$RUNNER_TEMP/schema-connector.jar"
+          python -B deploy/qa/check_mysql84_schema.py --connector "$RUNNER_TEMP/schema-connector.jar"
+      - name: Verify SKU reservations and cancellation on the canonical MySQL 8.4 schema
+        run: python -B deploy/qa/check_sku_mysql.py
       - name: Prepare MySQL money-path databases
         env:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
@@ -113,21 +159,61 @@ jobs:
           h5_log="$RUNNER_TEMP/delta-h5-ci.log"
           (cd delta-admin-ui && npm ci && npm test && npm run build) > "$admin_log" 2>&1 &
           admin_pid=$!
-          (cd delta-mp && npm ci && npm test && npm run build:h5 && npm run build:mp-weixin) > "$h5_log" 2>&1 &
+          (cd delta-h5 && npm ci && npm run typecheck && npm test && npm run build) > "$h5_log" 2>&1 &
           h5_pid=$!
           admin_status=0; wait "$admin_pid" || admin_status=$?
           h5_status=0; wait "$h5_pid" || h5_status=$?
           echo '::group::Admin build and tests'
           cat "$admin_log"
           echo '::endgroup::'
-          echo '::group::H5 and WeChat mini program build and tests'
+          echo '::group::H5 build and tests'
           cat "$h5_log"
           echo '::endgroup::'
-          echo "Admin exit: $admin_status; H5/mini program exit: $h5_status"
+          echo "Admin exit: $admin_status; H5 exit: $h5_status"
           (( admin_status == 0 && h5_status == 0 ))
+      - name: Check admin JavaScript API contracts with the locked workspace compiler
+        run: npm --prefix delta-admin-ui run check:api
+      - name: Check every registered UI route and generated motion tokens
+        run: node scripts/check_ui_motion.mjs
+      - name: Exercise admin routes, redirects and navigation in Chromium
+        shell: bash
+        run: |
+          npm ci --prefix deploy/qa --ignore-scripts --no-audit --no-fund
+          export QA_PLAYWRIGHT_MODULE="$GITHUB_WORKSPACE/deploy/qa/node_modules/playwright-core/index.mjs"
+          export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
+          test -x "$PLAYWRIGHT_CHROMIUM_EXECUTABLE"
+          ROUTE_THEME=default node delta-admin-ui/test/admin-routes-browser.mjs
+          node delta-admin-ui/test/admin-entry-budget-browser.mjs
       - name: Validate static asset references
         run: |
+          node --test deploy/qa/test_precompressed.mjs
+          node deploy/qa/check_precompressed.mjs delta-admin-ui/dist
           python -m unittest discover -s deploy/qa -p 'test_*.py'
-          python deploy/qa/check_static_assets.py delta-admin-ui/dist delta-mp/dist/build/h5
+          python deploy/qa/check_static_assets.py delta-admin-ui/dist delta-h5/dist
       # Formal release archives are generated and digest-checked separately.
       # Do not upload preview bundles on every push; they exhaust Actions storage.
+
+  vue-h5-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: delta-h5/package-lock.json
+      - name: Verify the isolated Vue client
+        working-directory: delta-h5
+        run: |
+          npm ci --include=dev --no-audit --no-fund
+          npm run check:routes
+          node scripts/ui-inventory.mjs --check
+          npm test
+          npm run build
+          npm run check:bundle
+          export DELTA_CHROMIUM_PATH="$(command -v google-chrome)"
+          test -x "$DELTA_CHROMIUM_PATH"
+          DELTA_E2E_DIST=1 npm run test:browser

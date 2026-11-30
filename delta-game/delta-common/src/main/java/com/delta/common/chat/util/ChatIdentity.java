@@ -22,6 +22,12 @@ public final class ChatIdentity {
                 || !(Long.valueOf(id).equals(session.getId1()) || Long.valueOf(id).equals(session.getId2())))
             throw new BusinessException(403,"无权限操作该会话");
     }
+    public static String moderate(String type, String content) {
+        if ("IMAGE".equals(type)) return content;
+        for (String word : java.util.List.of("开挂", "外挂", "代练骗子"))
+            content = content.replace(word, "***");
+        return content;
+    }
     public static void validateMessage(String type,String content) {
         if(type==null || !java.util.Set.of("TEXT","IMAGE","PRODUCT","ORDER").contains(type)
                 || content==null || content.isBlank() || content.length()>4000)

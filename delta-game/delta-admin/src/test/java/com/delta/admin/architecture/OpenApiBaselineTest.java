@@ -84,6 +84,14 @@ class OpenApiBaselineTest {
                 .as("OpenAPI document; body starts with: %s", json.substring(0, Math.min(160, json.length())))
                 .startsWith("3.");
         assertThat(document.path("paths").size()).isGreaterThan(100);
+        // Springdoc indexes component schemas by short names. An operator DTO
+        // named Snapshot previously documented this private endpoint as a version string pair.
+        JsonNode identity = getDataProperties(document, "/system/config/runtime-identity");
+        JsonNode metrics = getDataProperties(document, "/admin/operations/runtime");
+        assertThat(identity.has("version") && identity.has("buildId") && !identity.has("queues")).isTrue();
+        for (String field : List.of("observedAt", "queues", "thresholds", "pool", "diskUsablePercent", "alerts")) {
+            assertThat(metrics.has(field)).as("operator summary documents %s", field).isTrue();
+        }
 
         if (Boolean.getBoolean("openapi.baseline.write")) {
             String target = System.getProperty("openapi.baseline.path");
@@ -113,6 +121,15 @@ class OpenApiBaselineTest {
         assertSection("component schemas",
                 mapValues(baseline.requiredAt("/components/schemas"), OpenApiBaselineTest::schema),
                 mapValues(runtime.requiredAt("/components/schemas"), OpenApiBaselineTest::schema));
+    }
+
+    private static JsonNode getDataProperties(JsonNode document, String path) {
+        JsonNode content = document.required("paths").required(path).required("get")
+                .required("responses").required("200").required("content");
+        String wrapper = content.elements().next().required("schema").required("$ref").asText();
+        String data = document.requiredAt(wrapper.substring(1)).required("properties")
+                .required("data").required("$ref").asText();
+        return document.requiredAt(data.substring(1)).required("properties");
     }
 
     private static void assertSection(String section, ObjectNode baseline, ObjectNode runtime) {

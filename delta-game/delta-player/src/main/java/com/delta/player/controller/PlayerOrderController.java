@@ -1,10 +1,11 @@
 package com.delta.player.controller;
 
+import com.delta.player.service.PlayerOrderReplacementService;
+import com.delta.player.service.PlayerOrderHallService;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
-import com.delta.common.enums.OrderStatusEnum;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.utils.ImageListUtils;
@@ -18,37 +19,31 @@ import com.delta.order.service.OrderService;
 import com.delta.player.entity.Player;
 import com.delta.player.service.PlayerService;
 import com.delta.player.service.OrderTeamService;
-import com.delta.system.service.SysConfigService;
-import com.delta.common.mapper.CrossModuleMapper;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 打手订单操作接口（接单/拒绝指派/队友邀请）
  */
 @RestController
+@Import({PlayerOrderHallService.class, PlayerOrderReplacementService.class})
 @RequestMapping("/player/order")
 @RequiredArgsConstructor
 public class PlayerOrderController {
+    private final PlayerOrderHallService hallService;
+    private final PlayerOrderReplacementService replacements;
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
     private final OrderProgressService orderProgressService;
     private final PlayerService playerService;
     private final OrderTeamService teamwork;
     private final ApplicationEventPublisher eventPublisher;
-    private final SysConfigService sysConfigService;
-    private final CrossModuleMapper crossModuleMapper;
-    private final com.delta.common.security.service.VerificationService verification;
-    private final com.delta.system.service.RewardGrabRulesService grabRules;
 
     public record ReplaceTeammateRequest(Long teammatePlayerId) {}
 
@@ -58,20 +53,9 @@ public class PlayerOrderController {
     public R<java.util.Map<String,Object>> challenge(@PathVariable Long orderId,
             @RequestParam(required=false) String deviceId,jakarta.servlet.http.HttpServletRequest request,
             jakarta.servlet.http.HttpServletResponse response) {
-        response.setHeader("Cache-Control","no-store, private");response.setHeader("Pragma","no-cache");
-        Long id=SecurityUtils.getUserId();Player p=playerService.getById(id);
-        if(p==null || !"ACTIVE".equals(p.getStatus())) throw new BusinessException(403,"打手账号状态不允许接单");
-        if(!Integer.valueOf(1).equals(p.getIsOnline())) throw new BusinessException(400,"当前处于休息中，请先开启接单状态后再接单");
-        Order o=orderService.getById(orderId);
-        if(o==null || !("PAID".equals(o.getStatus())&&o.getPlayerId()==null || "ASSIGNED".equals(o.getStatus())&&id.equals(o.getPlayerId()))
-                || o.getDesignatedPlayerId()!=null&&!id.equals(o.getDesignatedPlayerId())) throw new BusinessException(409,"订单已被抢或当前不可接单");
-        boolean required=!Integer.valueOf(0).equals(crossModuleMapper.selectGrabCaptchaRequired(id));
-        if(o.getRequestedPlayerLevelId()!=null&&!o.getRequestedPlayerLevelId().equals(p.getLevel()))
-            throw new BusinessException(403,"该订单仅限所选等级的打手接单");
-        var rule=grabRules.get();var result=new java.util.HashMap<String,Object>();result.put("required",required);
-        result.put("refreshSeconds",rule.captchaRefreshSeconds());result.put("expiresIn",rule.captchaSeconds());
-        if(required) result.putAll(verification.grabCaptcha(id,orderId,deviceId,request.getHeader("User-Agent"),request.getRemoteAddr(),rule.captchaSeconds(),rule.captchaAttempts(),rule.captchaRefreshSeconds()));
-        return R.ok(result);
+        response.setHeader("Cache-Control", "no-store, private");
+        response.setHeader("Pragma", "no-cache");
+        return R.ok(hallService.challenge(orderId, deviceId, request.getHeader("User-Agent"), request.getRemoteAddr()));
     }
 
     /**
@@ -81,28 +65,7 @@ public class PlayerOrderController {
     @GetMapping("/hall")
     public R<Page<Order>> hall(PageQuery query,
                                @RequestParam(required = false) String categoryIds) {
-        Long playerId = SecurityUtils.getUserId();
-        LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
-                .eq(Order::getStatus, "PAID")
-                .isNull(Order::getPlayerId)
-                // 显示未指定打手的订单 + 指定给当前打手的订单
-                .and(aw -> aw.isNull(Order::getDesignatedPlayerId)
-                        .or().eq(Order::getDesignatedPlayerId, playerId))
-                .and(aw -> aw.isNull(Order::getRequestedPlayerLevelId)
-                        .or().eq(Order::getRequestedPlayerLevelId, crossModuleMapper.selectPlayerLevel(playerId)))
-                .orderByDesc(Order::getCreatedAt);
-        List<Long> ids = parseCategoryIds(categoryIds);
-        if (!ids.isEmpty()) {
-            String inList = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
-            w.inSql(Order::getProductId, "SELECT id FROM product WHERE category_id IN (" + inList + ")");
-        }
-        Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
-        // 接单前隐藏游戏账号（安全要求）
-        page.getRecords().forEach(o -> {
-            o.setGameAccount(null);
-            o.setContact(null);o.setRemark(null);o.setExtraFields(null);o.setUserId(null);
-        });
-        return R.ok(page);
+        return R.ok(hallService.hall(query, categoryIds));
     }
 
     /**
@@ -113,7 +76,7 @@ public class PlayerOrderController {
         Long playerId = SecurityUtils.getUserId();
         LambdaQueryWrapper<OrderPlayer> w = new LambdaQueryWrapper<OrderPlayer>()
                 .eq(OrderPlayer::getRole, "TEAMMATE")
-                .orderByDesc(OrderPlayer::getInvitedAt);
+                .orderByDesc(OrderPlayer::getId);
         if ("sent".equals(type)) {
             w.eq(OrderPlayer::getInvitedBy, playerId).and(actor -> actor.isNull(OrderPlayer::getInvitedByType)
                     .or().eq(OrderPlayer::getInvitedByType, "PLAYER"));
@@ -204,14 +167,14 @@ public class PlayerOrderController {
     }
 
     @PostMapping("/{orderId}/accept-invite")
-    public R<Void> acceptInvite(@PathVariable Long orderId) {
-        teamwork.accept(orderId, SecurityUtils.getUserId());
+    public R<Void> acceptInvite(@PathVariable Long orderId, @RequestBody(required=false) OrderTeamService.Decision request) {
+        teamwork.accept(orderId, SecurityUtils.getUserId(), request==null ? null : request.memberId());
         return R.ok();
     }
 
     @PostMapping("/{orderId}/reject-invite")
-    public R<Void> rejectInvite(@PathVariable Long orderId) {
-        teamwork.reject(orderId, SecurityUtils.getUserId());
+    public R<Void> rejectInvite(@PathVariable Long orderId, @RequestBody(required=false) OrderTeamService.Decision request) {
+        teamwork.reject(orderId, SecurityUtils.getUserId(), request==null ? null : request.memberId());
         return R.ok();
     }
 
@@ -283,41 +246,16 @@ public class PlayerOrderController {
      * 换人—换自己：主接单员退出，订单回到接单大厅
      */
     @PostMapping("/{orderId}/replace-self")
-    @Transactional(rollbackFor = Exception.class)
     public R<Void> replaceSelf(@PathVariable Long orderId) {
-        Long playerId = SecurityUtils.getUserId();
-        Order order = orderService.getById(orderId);
-        if (order == null) return R.fail("订单不存在");
-        if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail("当前状态不允许换人");
-        if (!playerId.equals(order.getPlayerId())) return R.fail("只有主接单员可以操作");
-        // 清除主接单员，订单回到 PAID 等待重新接单（使用显式更新，确保字段被置空）
-        orderService.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
-                .eq(Order::getId, orderId)
-                .set(Order::getPlayerId, null)
-                .set(Order::getDesignatedPlayerId, null)
-                .set(Order::getAssignTime, null)
-                .set(Order::getAcceptTime, null)
-                .set(Order::getStartTime, null)
-                .set(Order::getTeammateDeadline, null)
-                .set(Order::getStatus, "PAID")
-                .set(Order::getUpdatedAt, LocalDateTime.now()));
-        // 所有参与者标记为 REPLACED（包括主接单员和队友）
-        markAllPlayersReplaced(orderId);
-        addProgress(orderId, "PLAYER_REPLACED", "PLAYER", playerId, "接单员主动退出，订单回到接单大厅");
-        // 通知用户：订单回到接单大厅
-        eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_BACK_TO_HALL",
-                "USER", order.getUserId(), orderId, "接单员已退出，您的订单已重新回到接单大厅等待新的接单员"));
-        return R.ok();
+        return replacements.returnToHall(orderId);
     }
 
     /**
      * 换人—两个都换：主接单员+队友全部退出
      */
     @PostMapping("/{orderId}/replace-all")
-    @Transactional(rollbackFor = Exception.class)
     public R<Void> replaceAll(@PathVariable Long orderId) {
-        // 逻辑和 replace-self 一样，都是清除主接单员+队友回大厅
-        return replaceSelf(orderId);
+        return replacements.returnToHall(orderId);
     }
 
     /** Compatibility for older H5 assets that only provide an immediate removal action. */
@@ -343,44 +281,6 @@ public class PlayerOrderController {
 
     private OrderTeamService.Actor playerActor() {
         return new OrderTeamService.Actor("PLAYER", SecurityUtils.getUserId());
-    }
-
-    /** 标记所有参与者为 REPLACED（replaceSelf/replaceAll 用） */
-    private void markAllPlayersReplaced(Long orderId) {
-        List<OrderPlayer> all = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
-                .eq(OrderPlayer::getOrderId, orderId)
-                .in(OrderPlayer::getStatus, "INVITED", "ACCEPTED"));
-        for (OrderPlayer op : all) {
-            op.setStatus("REPLACED");
-            orderPlayerService.updateById(op);
-        }
-    }
-
-    private void addProgress(Long orderId, String type, String operatorType, Long operatorId, String content) {
-        OrderProgress progress = new OrderProgress();
-        progress.setOrderId(orderId);
-        progress.setType(type);
-        progress.setOperatorType(operatorType);
-        progress.setOperatorId(operatorId);
-        progress.setContent(content);
-        progress.setCreatedAt(LocalDateTime.now());
-        orderProgressService.save(progress);
-    }
-
-    /** 解析逗号分隔的分类 id 为 List，忽略无效值 */
-    private static List<Long> parseCategoryIds(String categoryIds) {
-        if (categoryIds == null || categoryIds.trim().isEmpty()) return Collections.emptyList();
-        if(categoryIds.length()>2000) throw new BusinessException(400,"分类筛选条件过长");
-        List<Long> list = new ArrayList<>();
-        for (String s : categoryIds.split(",")) {
-            s = s.trim();
-            if (s.isEmpty()) continue;
-            try {
-                list.add(Long.valueOf(s));
-            } catch (NumberFormatException ignored) { }
-            if(list.size()>=100) break;
-        }
-        return list;
     }
 
     @Data

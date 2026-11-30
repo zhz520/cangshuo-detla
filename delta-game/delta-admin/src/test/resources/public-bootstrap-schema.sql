@@ -1,0 +1,23 @@
+-- Only loaded by PublicBootstrapIntegrationTest into its two private H2 databases.
+DROP TABLE IF EXISTS sys_config, banner, category, product_sku, product;
+CREATE TABLE sys_config (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY, config_key VARCHAR(100) UNIQUE, config_value VARCHAR(512)
+);
+CREATE TABLE banner (
+    id BIGINT PRIMARY KEY, image_url VARCHAR(100), title VARCHAR(100), subtitle VARCHAR(100), button_text VARCHAR(40),
+    link_type VARCHAR(24), link_value VARCHAR(100), sort_order INT, status INT, start_time TIMESTAMP,
+    end_time TIMESTAMP, deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
+);
+CREATE TABLE category (
+    id BIGINT PRIMARY KEY, parent_id BIGINT, name VARCHAR(100), icon VARCHAR(100), icon_size INT,
+    sort_order INT, status INT, deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
+);
+CREATE TABLE product (
+    id BIGINT PRIMARY KEY, category_id BIGINT, name VARCHAR(100), subtitle VARCHAR(100), cover_image VARCHAR(100),
+    price DECIMAL(10,2), status INT, sort_order INT, sales_count INT, is_recommend INT, recommend_category_id BIGINT,
+    description CLOB, service_content VARCHAR(100), service_duration VARCHAR(80), service_method VARCHAR(80),
+    service_notice VARCHAR(100), detail CLOB, images CLOB, avg_rating DECIMAL(3,2), review_count INT,
+    commission_rate DECIMAL(4,2), per_user_limit_type INT, per_user_limit_enabled INT, per_user_limit_count INT,
+    deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
+);
+CREATE TABLE product_sku (product_id BIGINT, price DECIMAL(10,2), enabled BOOLEAN, available_stock INT);

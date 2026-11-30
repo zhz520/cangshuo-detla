@@ -1,0 +1,5 @@
+.rich-text:has(> .rich-table-wrap){min-inline-size:0;max-inline-size:100%}
+.rich-table-wrap { max-inline-size:100%;overflow-x:auto;margin-block:var(--ui-space-3);overscroll-behavior-inline:contain }
+.rich-table-wrap:focus-visible { outline-offset:-2px }
+.rich-table-wrap > table { border-collapse:collapse;min-inline-size:100%;font-variant-numeric:tabular-nums }
+.rich-table-wrap :is(th,td) { min-inline-size:5em;text-align:start;vertical-align:top;padding:var(--ui-space-2);border-block-end:1px solid var(--line) }

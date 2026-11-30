@@ -1,0 +1,43 @@
+/* Shared tenant tokens — KK UI V3 monochrome iOS design system. Do not substitute a design-time palette for server policy. */
+:root {
+  color-scheme: light;
+  --bg: #F5F5F6; --surface: #FFFFFF; --text: #171719; --muted: #6D6E73;
+  --line: #E9E9EB; --accent: #171719; --on-accent: #FFFFFF; --focus: #171719;
+  --tab-active: #ECECEF; --ui-subtle: #F0F0F2; --ui-error: #AE3838;
+  --ui-success: #171719; --ui-unread: #D93838; --ui-warning: #6D6E73;
+  --ui-space-1: 4px; --ui-space-2: 8px; --ui-space-3: 12px; --ui-space-4: 16px;
+  --ui-space-5: 20px; --ui-space-6: 24px; --ui-space-8: 32px;
+  --ui-radius-sm: 10px; --ui-radius-md: 16px; --ui-radius-lg: 20px; --ui-radius-pill: 999px;
+  --ui-font-caption: .8125rem; --ui-font-body: .9375rem; --ui-font-section: 1.0625rem; --ui-font-page: 1.25rem;
+  --ui-product-cover-ratio: 16 / 9; --ui-leading: 1.5; --ui-touch: 44px; --ui-gutter: var(--ui-space-4);
+  --ui-shadow: 0 2px 12px rgb(23 23 25 / .035); --store-shadow: var(--ui-shadow);
+  --ui-overlay: rgb(17 17 19 / .42);
+  /* Reading/decision surfaces share the same margins, even outside .shell. */
+  --ui-dialog-width: 22.5rem; --ui-dialog-inset: var(--ui-space-4);
+  --ui-dialog-shadow: var(--theme-elevation, 0 8px 32px rgb(17 17 19 / .12));
+  --ui-motion-fast: 120ms; --ui-motion-normal: 180ms; --ui-motion-page: 240ms;
+  --ease: cubic-bezier(.22,.8,.24,1); --shift: 18px; --tab-height: 82px; --ui-topbar-height: 52px;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+@media (max-width: 359px) { :root { --ui-gutter: var(--ui-space-3); } }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #202022; --bg: #111113; --text: #F7F7F8; --muted: #B0B0B5; --line: #303034;
+  --accent: #F7F7F8; --on-accent: #18181A; --focus: #F7F7F8; --tab-active: #2E2E32; --ui-subtle: #2B2B2D;
+  --ui-error: #FF9C99; --ui-success: #F7F7F8; --ui-warning: #B0B0B5; --ui-unread: #FF6B6B; --ui-shadow: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --surface: #202022; --bg: #111113; --text: #F7F7F8; --muted: #B0B0B5; --line: #303034;
+    --accent: #F7F7F8; --on-accent: #18181A; --focus: #F7F7F8; --tab-active: #2E2E32; --ui-subtle: #2B2B2D;
+    --ui-error: #FF9C99; --ui-success: #F7F7F8; --ui-warning: #B0B0B5; --ui-unread: #FF6B6B; --ui-shadow: none;
+  }
+}
+:root[data-theme="neumorphism"] {
+  --surface: #f0f3f8; --bg: #e8edf5; --text: #192235; --muted: #505d72; --line: #c6cfdd;
+  --accent: #192235; --on-accent: #f0f3f8; --ui-success: #192235;
+  --tab-active: #d9e0ec; --ui-subtle: #e5eaf1; --theme-elevation: 2px 3px 8px #c2cbd8,-2px -2px 7px #fff;
+}

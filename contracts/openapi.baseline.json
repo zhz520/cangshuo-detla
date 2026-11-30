@@ -764,6 +764,68 @@
         }
       }
     },
+    "/product/{id}/skus" : {
+      "get" : {
+        "tags" : [ "product-sku-controller" ],
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListSku"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "product-sku-controller" ],
+        "operationId" : "save_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveSku"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/category" : {
       "put" : {
         "tags" : [ "category-controller" ],
@@ -893,7 +955,7 @@
     "/player/account" : {
       "get" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1753,6 +1815,475 @@
         }
       }
     },
+    "/admin/wechat/notification-sender" : {
+      "get" : {
+        "tags" : [ "wechat-notification-sender-controller" ],
+        "operationId" : "get",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RSelection"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "wechat-notification-sender-controller" ],
+        "operationId" : "put",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Choice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RSelection"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/custom-copy" : {
+      "get" : {
+        "tags" : [ "official-wechat-controller" ],
+        "operationId" : "customCopy",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "official-wechat-controller" ],
+        "operationId" : "saveCustomCopy",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/templates" : {
+      "get" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "templates",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "saveTemplate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/templates/{templateId}/display-field" : {
+      "put" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "displayField",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "templateId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisplayFieldChoice"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/tags/{tagId}" : {
+      "put" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "updateTag",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tagId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "deleteTag",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tagId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/mass-sends/{taskId}" : {
+      "put" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "updateTask",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/autoreplies/{ruleId}" : {
+      "put" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "updateAutoReply",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "ruleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "deleteAutoReply",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "ruleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/articles/{articleId}" : {
+      "put" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "updateArticle",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "articleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "deleteArticle",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "articleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/user/{id}" : {
       "get" : {
         "tags" : [ "admin-user-controller" ],
@@ -1960,7 +2491,7 @@
     "/admin/reward-grab/settings" : {
       "get" : {
         "tags" : [ "reward-grab-settings-controller" ],
-        "operationId" : "get",
+        "operationId" : "get_1",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1976,7 +2507,7 @@
       },
       "put" : {
         "tags" : [ "reward-grab-settings-controller" ],
-        "operationId" : "save_1",
+        "operationId" : "save_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2462,7 +2993,7 @@
       },
       "put" : {
         "tags" : [ "player-directory-layout-controller" ],
-        "operationId" : "save_2",
+        "operationId" : "save_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2667,7 +3198,7 @@
       },
       "put" : {
         "tags" : [ "membership-admin-controller" ],
-        "operationId" : "save_3",
+        "operationId" : "save_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2870,6 +3401,69 @@
         }
       }
     },
+    "/admin/flash-sales/{id}" : {
+      "put" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "update_15",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "delete_3",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/email-notifications/settings" : {
       "get" : {
         "tags" : [ "email-notification-controller" ],
@@ -2889,7 +3483,7 @@
       },
       "put" : {
         "tags" : [ "email-notification-controller" ],
-        "operationId" : "save_4",
+        "operationId" : "save_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2914,10 +3508,47 @@
         }
       }
     },
+    "/admin/cs-routing/shift-windows/{staffId}" : {
+      "put" : {
+        "tags" : [ "cs-routing-controller" ],
+        "operationId" : "setShift",
+        "parameters" : [ {
+          "name" : "staffId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ShiftWindow"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/coupons/{id}" : {
       "put" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "update_15",
+        "operationId" : "update_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2955,7 +3586,7 @@
     "/admin/category-field" : {
       "put" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "update_16",
+        "operationId" : "update_17",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3290,7 +3921,7 @@
     "/user/game-info" : {
       "post" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "save_5",
+        "operationId" : "save_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3897,6 +4528,33 @@
         }
       }
     },
+    "/system/admin/{id}/force-offline" : {
+      "post" : {
+        "tags" : [ "admin-controller" ],
+        "operationId" : "forceOffline",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/batch/status" : {
       "post" : {
         "tags" : [ "product-controller" ],
@@ -4140,7 +4798,7 @@
     "/player/withdraw" : {
       "get" : {
         "tags" : [ "withdraw-controller" ],
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -4399,6 +5057,15 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -4643,6 +5310,15 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Decision"
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -6010,7 +6686,7 @@
     "/cs/product" : {
       "post" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "save_6",
+        "operationId" : "save_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6252,7 +6928,7 @@
     "/cs/category" : {
       "post" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "save_7",
+        "operationId" : "save_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6270,6 +6946,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/auth/refresh" : {
+      "post" : {
+        "tags" : [ "cs-auth-controller" ],
+        "operationId" : "refresh",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
                 }
               }
             }
@@ -6298,6 +6992,128 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RAdminLoginResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/wechat/callback/{accountId}" : {
+      "get" : {
+        "tags" : [ "wechat-callback-controller" ],
+        "operationId" : "verify",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "signature",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "timestamp",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "nonce",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "echostr",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-callback-controller" ],
+        "operationId" : "message",
+        "parameters" : [ {
+          "name" : "accountId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "signature",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "msg_signature",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "timestamp",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "nonce",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "encrypt_type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "string"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string"
                 }
               }
             }
@@ -6451,6 +7267,43 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/chat/session/{id}/transfer" : {
+      "post" : {
+        "tags" : [ "chat-handoff-controller" ],
+        "operationId" : "transfer",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RLong"
                 }
               }
             }
@@ -6748,6 +7601,937 @@
         }
       }
     },
+    "/admin/wechat/notifications/retry-failed" : {
+      "post" : {
+        "tags" : [ "official-wechat-controller" ],
+        "operationId" : "retryFailed",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts" : {
+      "get" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "accounts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "save_9",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/templates/sync" : {
+      "post" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "sync",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/templates/provision" : {
+      "post" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "provision",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TemplateRepair"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/tags" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "tags",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "createTag",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/tags/{tagId}/batch" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "batchTag",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "tagId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/tags/sync" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "syncTags",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/qrcodes" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "qrCodes",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "createQr",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/menu" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "menu",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "saveMenu",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/menu/publish" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "publishMenu",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/menu/import" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "importMenu",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/materials/upload" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "uploadMaterial",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/materials/sync" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "syncMaterials",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/mass-sends" : {
+      "get" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "tasks",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "createTask",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/mass-sends/{taskId}/{action}" : {
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "transition",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/mass-sends/{taskId}/send" : {
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "send_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/fans/sync" : {
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "syncFans",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/autoreplies" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "autoReplies",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "createAutoReply",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/articles" : {
+      "get" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "articles",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "saveArticle",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/articles/{articleId}/push" : {
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "pushArticle",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "articleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/articles/{articleId}/publish" : {
+      "post" : {
+        "tags" : [ "wechat-content-controller" ],
+        "operationId" : "publishArticle",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "articleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/open-platform/start" : {
+      "post" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "startOpenPlatform",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RAuthorization"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/open-platform/complete" : {
+      "post" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "completeOpenPlatform",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OpenPlatformCompletion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RProgress"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/user" : {
       "post" : {
         "tags" : [ "admin-user-controller" ],
@@ -6948,10 +8732,74 @@
         }
       }
     },
-    "/admin/refunds/{id}/reject" : {
+    "/cs/refunds/{id}/retry" : {
+      "post" : {
+        "tags" : [ "refund-controller" ],
+        "operationId" : "retry_3",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RRefundRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/refunds/{id}/reject" : {
       "post" : {
         "tags" : [ "refund-controller" ],
         "operationId" : "reject_5",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefundDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RRefundRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/refunds/{id}/reject" : {
+      "post" : {
+        "tags" : [ "refund-controller" ],
+        "operationId" : "reject_6",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -6989,6 +8837,42 @@
       "post" : {
         "tags" : [ "refund-controller" ],
         "operationId" : "approve_4",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefundDecisionRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RRefundRequest"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/refunds/{id}/approve" : {
+      "post" : {
+        "tags" : [ "refund-controller" ],
+        "operationId" : "approve_5",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7441,6 +9325,80 @@
         }
       }
     },
+    "/admin/order/{id}/teammates/primary" : {
+      "post" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "primary",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Primary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/order/{id}/teammates/primary" : {
+      "post" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "primary_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Primary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cs/order/{id}/teammates/invite" : {
       "post" : {
         "tags" : [ "staff-order-team-controller" ],
@@ -7482,6 +9440,80 @@
       "post" : {
         "tags" : [ "staff-order-team-controller" ],
         "operationId" : "invite_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Invite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/order/{id}/teammates/direct" : {
+      "post" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "direct",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Invite"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/order/{id}/teammates/direct" : {
+      "post" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "direct_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7630,6 +9662,51 @@
         }
       }
     },
+    "/admin/flash-sales" : {
+      "get" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "list_4",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "create_6",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/email-notifications/test" : {
       "post" : {
         "tags" : [ "email-notification-controller" ],
@@ -7660,7 +9737,7 @@
     "/admin/email-notifications/records/{id}/retry" : {
       "post" : {
         "tags" : [ "email-notification-controller" ],
-        "operationId" : "retry_3",
+        "operationId" : "retry_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7802,7 +9879,7 @@
     "/admin/coupons" : {
       "get" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "list_3",
+        "operationId" : "list_5",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -7818,7 +9895,7 @@
       },
       "post" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7847,7 +9924,7 @@
     "/workbench/tasks" : {
       "get" : {
         "tags" : [ "workbench-controller" ],
-        "operationId" : "tasks",
+        "operationId" : "tasks_1",
         "parameters" : [ {
           "name" : "kind",
           "in" : "query",
@@ -8036,7 +10113,7 @@
     "/user/game-info/list" : {
       "get" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "list_4",
+        "operationId" : "list_6",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -8396,7 +10473,7 @@
     "/system/sensitive-word/list" : {
       "get" : {
         "tags" : [ "sensitive-word-controller" ],
-        "operationId" : "list_5",
+        "operationId" : "list_7",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8436,7 +10513,7 @@
     "/system/recharge-packages" : {
       "get" : {
         "tags" : [ "recharge-package-controller" ],
-        "operationId" : "list_6",
+        "operationId" : "list_8",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -8454,7 +10531,7 @@
     "/system/quick-reply/list" : {
       "get" : {
         "tags" : [ "quick-reply-controller" ],
-        "operationId" : "list_7",
+        "operationId" : "list_9",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8513,7 +10590,7 @@
     "/system/operation-log/list" : {
       "get" : {
         "tags" : [ "operation-log-controller" ],
-        "operationId" : "list_8",
+        "operationId" : "list_10",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8553,7 +10630,7 @@
     "/system/notice/list" : {
       "get" : {
         "tags" : [ "notice-controller" ],
-        "operationId" : "list_9",
+        "operationId" : "list_11",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8622,7 +10699,7 @@
     "/system/content/list" : {
       "get" : {
         "tags" : [ "content-config-controller" ],
-        "operationId" : "list_10",
+        "operationId" : "list_12",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -8720,7 +10797,7 @@
     "/system/config/list" : {
       "get" : {
         "tags" : [ "sys-config-controller" ],
-        "operationId" : "list_11",
+        "operationId" : "list_13",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -8738,7 +10815,7 @@
     "/system/banner/list" : {
       "get" : {
         "tags" : [ "banner-controller" ],
-        "operationId" : "list_12",
+        "operationId" : "list_14",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8807,7 +10884,7 @@
       },
       "delete" : {
         "tags" : [ "admin-controller" ],
-        "operationId" : "delete_3",
+        "operationId" : "delete_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -8834,7 +10911,7 @@
     "/system/admin/list" : {
       "get" : {
         "tags" : [ "admin-controller" ],
-        "operationId" : "list_13",
+        "operationId" : "list_15",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -8857,6 +10934,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RPageAdmin"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/public/bootstrap" : {
+      "get" : {
+        "tags" : [ "public-bootstrap-controller" ],
+        "operationId" : "bootstrap",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPublicBootstrap"
                 }
               }
             }
@@ -8892,7 +10987,7 @@
       },
       "delete" : {
         "tags" : [ "product-controller" ],
-        "operationId" : "delete_4",
+        "operationId" : "delete_5",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -8980,7 +11075,7 @@
     "/product/list" : {
       "get" : {
         "tags" : [ "product-controller" ],
-        "operationId" : "list_14",
+        "operationId" : "list_16",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -9050,6 +11145,33 @@
         }
       }
     },
+    "/product/flash-sale/active" : {
+      "get" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "active_3",
+        "parameters" : [ {
+          "name" : "productId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/category/{categoryId}/form-fields" : {
       "get" : {
         "tags" : [ "category-form-field-controller" ],
@@ -9098,7 +11220,7 @@
     "/product/category/list" : {
       "get" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "list_15",
+        "operationId" : "list_17",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -9244,10 +11366,50 @@
         }
       }
     },
+    "/player/withdraw/{id}/proof" : {
+      "get" : {
+        "tags" : [ "withdraw-controller" ],
+        "operationId" : "proof",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "image/png" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              },
+              "image/jpeg" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              },
+              "image/gif" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/player/withdraw/list" : {
       "get" : {
         "tags" : [ "withdraw-controller" ],
-        "operationId" : "list_16",
+        "operationId" : "list_18",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -9582,7 +11744,7 @@
     "/player/deposit/refund/list" : {
       "get" : {
         "tags" : [ "player-deposit-refund-controller" ],
-        "operationId" : "list_17",
+        "operationId" : "list_19",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -9636,7 +11798,7 @@
     "/player/account/list" : {
       "get" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "list_18",
+        "operationId" : "list_20",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -9894,6 +12056,14 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "skuId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -10111,7 +12281,7 @@
     "/message/list" : {
       "get" : {
         "tags" : [ "message-controller" ],
-        "operationId" : "list_19",
+        "operationId" : "list_21",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10334,7 +12504,7 @@
     "/cs/withdraw/list" : {
       "get" : {
         "tags" : [ "cs-withdraw-controller" ],
-        "operationId" : "list_20",
+        "operationId" : "list_22",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10402,7 +12572,7 @@
     "/cs/user/list" : {
       "get" : {
         "tags" : [ "cs-user-controller" ],
-        "operationId" : "list_21",
+        "operationId" : "list_23",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10453,7 +12623,7 @@
     "/cs/replace/list" : {
       "get" : {
         "tags" : [ "cs-replace-controller" ],
-        "operationId" : "list_22",
+        "operationId" : "list_24",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10512,7 +12682,7 @@
     "/cs/relay/list" : {
       "get" : {
         "tags" : [ "cs-relay-controller" ],
-        "operationId" : "list_23",
+        "operationId" : "list_25",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10674,7 +12844,7 @@
     "/cs/product/list" : {
       "get" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "list_24",
+        "operationId" : "list_26",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10803,7 +12973,7 @@
     "/cs/player/list" : {
       "get" : {
         "tags" : [ "cs-player-controller" ],
-        "operationId" : "list_25",
+        "operationId" : "list_27",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -10999,7 +13169,7 @@
     "/cs/order/list" : {
       "get" : {
         "tags" : [ "cs-order-controller" ],
-        "operationId" : "list_26",
+        "operationId" : "list_28",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11142,7 +13312,7 @@
     "/cs/deposit-refunds/list" : {
       "get" : {
         "tags" : [ "cs-deposit-refund-controller" ],
-        "operationId" : "list_27",
+        "operationId" : "list_29",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11262,7 +13432,7 @@
     "/cs/complaint/list" : {
       "get" : {
         "tags" : [ "cs-complaint-controller" ],
-        "operationId" : "list_28",
+        "operationId" : "list_30",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11404,7 +13574,7 @@
     "/cs/category/list" : {
       "get" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "list_29",
+        "operationId" : "list_31",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11498,6 +13668,60 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RChatSession"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/chat/session/{id}/transfer-options" : {
+      "get" : {
+        "tags" : [ "chat-handoff-controller" ],
+        "operationId" : "options_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ROptions"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/common/chat/session/{id}/handoff-context" : {
+      "get" : {
+        "tags" : [ "chat-handoff-controller" ],
+        "operationId" : "context_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RContext"
                 }
               }
             }
@@ -11644,10 +13868,37 @@
         }
       }
     },
+    "/app/product/{id}/skus" : {
+      "get" : {
+        "tags" : [ "product-sku-controller" ],
+        "operationId" : "published",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RCatalog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app/product/list" : {
       "get" : {
         "tags" : [ "app-product-controller" ],
-        "operationId" : "list_30",
+        "operationId" : "list_32",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11697,7 +13948,7 @@
     "/app/players" : {
       "get" : {
         "tags" : [ "public-player-controller" ],
-        "operationId" : "list_31",
+        "operationId" : "list_33",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -11982,7 +14233,7 @@
     "/admin/withdraw/list" : {
       "get" : {
         "tags" : [ "admin-withdraw-controller" ],
-        "operationId" : "list_32",
+        "operationId" : "list_34",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12020,6 +14271,24 @@
         }
       }
     },
+    "/admin/wechat/recipients" : {
+      "get" : {
+        "tags" : [ "official-wechat-controller" ],
+        "operationId" : "recipients",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/wechat/notifications" : {
       "get" : {
         "tags" : [ "official-wechat-controller" ],
@@ -12038,10 +14307,139 @@
         }
       }
     },
+    "/admin/wechat/accounts/{id}/stats" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "stats",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/readiness" : {
+      "get" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "readiness",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/materials" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "materials",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/fans" : {
+      "get" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "fans",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/open-platform/status" : {
+      "get" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "openPlatformStatus",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RAvailability"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/user/list" : {
       "get" : {
         "tags" : [ "admin-user-controller" ],
-        "operationId" : "list_33",
+        "operationId" : "list_35",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12262,7 +14660,7 @@
     "/admin/settlements" : {
       "get" : {
         "tags" : [ "settlement-ledger-controller" ],
-        "operationId" : "list_34",
+        "operationId" : "list_36",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -12325,7 +14723,7 @@
     "/admin/rewards" : {
       "get" : {
         "tags" : [ "reward-controller" ],
-        "operationId" : "list_35",
+        "operationId" : "list_37",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -12397,7 +14795,7 @@
     "/admin/review/list" : {
       "get" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "list_36",
+        "operationId" : "list_38",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -12509,7 +14907,7 @@
     "/admin/recommend-category/list" : {
       "get" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "list_37",
+        "operationId" : "list_39",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -12527,7 +14925,7 @@
     "/admin/privacy/requests" : {
       "get" : {
         "tags" : [ "privacy-controller" ],
-        "operationId" : "list_38",
+        "operationId" : "list_40",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -12641,7 +15039,7 @@
     "/admin/player/list" : {
       "get" : {
         "tags" : [ "admin-player-controller" ],
-        "operationId" : "list_39",
+        "operationId" : "list_41",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12748,7 +15146,7 @@
     "/admin/player-level/list" : {
       "get" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "list_40",
+        "operationId" : "list_42",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -12802,7 +15200,7 @@
     "/admin/platform/themes" : {
       "get" : {
         "tags" : [ "theme-controller" ],
-        "operationId" : "list_41",
+        "operationId" : "list_43",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -12926,6 +15324,88 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ROrder"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/order/{id}/teammates/primary/candidates" : {
+      "get" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "primaryCandidates",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RCandidates"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/order/{id}/teammates/primary/candidates" : {
+      "get" : {
+        "tags" : [ "staff-order-team-controller" ],
+        "operationId" : "primaryCandidates_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RCandidates"
                 }
               }
             }
@@ -13181,7 +15661,7 @@
     "/admin/order/list" : {
       "get" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "list_42",
+        "operationId" : "list_44",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13242,10 +15722,28 @@
         }
       }
     },
+    "/admin/operations/runtime" : {
+      "get" : {
+        "tags" : [ "admin-runtime-metrics-controller" ],
+        "operationId" : "runtime",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ROperatorRuntimeSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/invites" : {
       "get" : {
         "tags" : [ "invite-admin-controller" ],
-        "operationId" : "list_43",
+        "operationId" : "list_45",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -13263,7 +15761,7 @@
     "/admin/identity/applications" : {
       "get" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "list_44",
+        "operationId" : "list_46",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -13394,6 +15892,24 @@
         }
       }
     },
+    "/admin/cs-routing/shift-windows" : {
+      "get" : {
+        "tags" : [ "cs-routing-controller" ],
+        "operationId" : "shiftWindows",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/cs-routing/ratings" : {
       "get" : {
         "tags" : [ "cs-routing-controller" ],
@@ -13501,7 +16017,7 @@
     "/admin/category-field/list" : {
       "get" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "list_45",
+        "operationId" : "list_47",
         "parameters" : [ {
           "name" : "categoryId",
           "in" : "query",
@@ -13670,7 +16186,7 @@
     "/user/game-info/{id}" : {
       "delete" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "delete_5",
+        "operationId" : "delete_6",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13715,7 +16231,7 @@
     "/system/sensitive-word/{id}" : {
       "delete" : {
         "tags" : [ "sensitive-word-controller" ],
-        "operationId" : "delete_6",
+        "operationId" : "delete_7",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13742,7 +16258,7 @@
     "/system/roles/{code}" : {
       "delete" : {
         "tags" : [ "staff-role-controller" ],
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [ {
           "name" : "code",
           "in" : "path",
@@ -13768,7 +16284,7 @@
     "/system/quick-reply/{id}" : {
       "delete" : {
         "tags" : [ "quick-reply-controller" ],
-        "operationId" : "delete_8",
+        "operationId" : "delete_9",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13795,7 +16311,7 @@
     "/system/notice/{id}" : {
       "delete" : {
         "tags" : [ "notice-controller" ],
-        "operationId" : "delete_9",
+        "operationId" : "delete_10",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13822,7 +16338,7 @@
     "/system/content/{id}" : {
       "delete" : {
         "tags" : [ "content-config-controller" ],
-        "operationId" : "delete_10",
+        "operationId" : "delete_11",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13849,7 +16365,7 @@
     "/system/banner/{id}" : {
       "delete" : {
         "tags" : [ "banner-controller" ],
-        "operationId" : "delete_11",
+        "operationId" : "delete_12",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13876,7 +16392,7 @@
     "/product/category/{id}" : {
       "delete" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "delete_12",
+        "operationId" : "delete_13",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13903,7 +16419,7 @@
     "/player/account/{id}" : {
       "delete" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "delete_13",
+        "operationId" : "delete_14",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13930,7 +16446,7 @@
     "/cs/category/{id}" : {
       "delete" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "delete_14",
+        "operationId" : "delete_15",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13954,10 +16470,109 @@
         }
       }
     },
+    "/admin/wechat/accounts/{id}" : {
+      "delete" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "delete_16",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/templates/{role}/{scenario}" : {
+      "delete" : {
+        "tags" : [ "wechat-operations-controller" ],
+        "operationId" : "deleteTemplate",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "scenario",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wechat/accounts/{id}/qrcodes/{qrId}" : {
+      "delete" : {
+        "tags" : [ "wechat-operations-tools-controller" ],
+        "operationId" : "deleteQr",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "qrId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/review/{id}" : {
       "delete" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "delete_15",
+        "operationId" : "delete_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13984,7 +16599,7 @@
     "/admin/recommend-category/{id}" : {
       "delete" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "delete_16",
+        "operationId" : "delete_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -14065,7 +16680,7 @@
     "/admin/category-field/{id}" : {
       "delete" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "delete_17",
+        "operationId" : "delete_19",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -14586,6 +17201,21 @@
           "description" : {
             "type" : "string"
           },
+          "serviceContent" : {
+            "type" : "string"
+          },
+          "serviceDuration" : {
+            "type" : "string"
+          },
+          "serviceMethod" : {
+            "type" : "string"
+          },
+          "serviceNotice" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
           "coverImage" : {
             "type" : "string"
           },
@@ -14593,6 +17223,12 @@
             "type" : "string"
           },
           "price" : {
+            "type" : "number"
+          },
+          "skuRequired" : {
+            "type" : "boolean"
+          },
+          "skuStartingPrice" : {
             "type" : "number"
           },
           "status" : {
@@ -14642,6 +17278,39 @@
             "format" : "int32"
           }
         }
+      },
+      "SaveSku" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "price" : {
+            "type" : "number",
+            "maximum" : 1000000.0,
+            "minimum" : 0.01
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 100000000,
+            "minimum" : 0
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled", "name", "price", "stock" ]
       },
       "Category" : {
         "type" : "object",
@@ -15229,6 +17898,77 @@
               "type" : "string"
             },
             "writeOnly" : true
+          }
+        }
+      },
+      "Choice" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string"
+          },
+          "accountId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Candidate" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "appId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RSelection" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Selection"
+          }
+        }
+      },
+      "Selection" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "accountId" : {
+            "type" : "string"
+          },
+          "appId" : {
+            "type" : "string"
+          },
+          "candidates" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            }
+          }
+        }
+      },
+      "DisplayFieldChoice" : {
+        "type" : "object",
+        "properties" : {
+          "fieldKey" : {
+            "type" : "string"
           }
         }
       },
@@ -16078,6 +18818,17 @@
           }
         }
       },
+      "ShiftWindow" : {
+        "type" : "object",
+        "properties" : {
+          "start" : {
+            "type" : "string"
+          },
+          "end" : {
+            "type" : "string"
+          }
+        }
+      },
       "CategoryFormField" : {
         "type" : "object",
         "properties" : {
@@ -16667,6 +19418,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "replacedMemberId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "splitType" : {
             "type" : "string"
           },
@@ -16836,6 +19591,10 @@
         "type" : "object",
         "properties" : {
           "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skuId" : {
             "type" : "integer",
             "format" : "int64"
           },
@@ -17481,6 +20240,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "decisionInScope" : {
+            "type" : "boolean"
+          },
           "refundNo" : {
             "type" : "string"
           },
@@ -17684,6 +20446,41 @@
           }
         }
       },
+      "TransferRequest" : {
+        "type" : "object",
+        "properties" : {
+          "targetCsId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "targetCsId", "version" ]
+      },
+      "RLong" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ChatSession" : {
         "type" : "object",
         "properties" : {
@@ -17713,6 +20510,10 @@
           "lastMessageAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "transferVersion" : {
+            "type" : "integer",
+            "format" : "int64"
           },
           "rating" : {
             "type" : "integer",
@@ -17822,6 +20623,109 @@
           "data" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "RListMapStringObject" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          }
+        }
+      },
+      "TemplateRepair" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "scenario" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Authorization" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          },
+          "authorizationUrl" : {
+            "type" : "string"
+          },
+          "expiresAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RAuthorization" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Authorization"
+          }
+        }
+      },
+      "OpenPlatformCompletion" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Progress" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "account" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "opened" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RProgress" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Progress"
           }
         }
       },
@@ -18148,6 +21052,22 @@
           }
         }
       },
+      "Primary" : {
+        "type" : "object",
+        "properties" : {
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expectedPrimaryId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
       "TestRequest" : {
         "type" : "object",
         "properties" : {
@@ -18181,22 +21101,6 @@
           },
           "remark" : {
             "type" : "string"
-          }
-        }
-      },
-      "RLong" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "msg" : {
-            "type" : "string"
-          },
-          "data" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         }
       },
@@ -18363,25 +21267,6 @@
           },
           "frozenAmount" : {
             "type" : "number"
-          }
-        }
-      },
-      "RListMapStringObject" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "msg" : {
-            "type" : "string"
-          },
-          "data" : {
-            "type" : "array",
-            "items" : {
-              "type" : "object",
-              "additionalProperties" : { }
-            }
           }
         }
       },
@@ -19452,6 +22337,126 @@
           }
         }
       },
+      "BannerCard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : "string"
+          },
+          "buttonText" : {
+            "type" : "string"
+          },
+          "linkType" : {
+            "type" : "string"
+          },
+          "linkValue" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ProductCard" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : "string"
+          },
+          "coverImage" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "skuRequired" : {
+            "type" : "boolean"
+          },
+          "skuStartingPrice" : {
+            "type" : "number"
+          }
+        }
+      },
+      "PublicBootstrap" : {
+        "type" : "object",
+        "properties" : {
+          "site" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          },
+          "banners" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BannerCard"
+            }
+          },
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicCategorySummary"
+            }
+          },
+          "products" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductCard"
+            }
+          }
+        }
+      },
+      "PublicCategorySummary" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "iconSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasChildren" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RPublicBootstrap" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PublicBootstrap"
+          }
+        }
+      },
       "RProduct" : {
         "type" : "object",
         "properties" : {
@@ -19464,6 +22469,50 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Product"
+          }
+        }
+      },
+      "RListSku" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Sku"
+            }
+          }
+        }
+      },
+      "Sku" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -19950,39 +22999,6 @@
           }
         }
       },
-      "Candidate" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "nickname" : {
-            "type" : "string"
-          },
-          "avatar" : {
-            "type" : "string"
-          },
-          "avgRating" : {
-            "type" : "number"
-          },
-          "completedOrders" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "activeOrders" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "levelId" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "levelName" : {
-            "type" : "string"
-          }
-        }
-      },
       "Candidates" : {
         "type" : "object",
         "properties" : {
@@ -20416,6 +23432,16 @@
           },
           "productName" : {
             "type" : "string"
+          },
+          "skuId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skuName" : {
+            "type" : "string"
+          },
+          "flashSale" : {
+            "type" : "boolean"
           },
           "designatedPlayerId" : {
             "type" : "integer",
@@ -21403,6 +24429,42 @@
           }
         }
       },
+      "Options" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "shortcuts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            }
+          },
+          "online" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Candidate"
+            }
+          }
+        }
+      },
+      "ROptions" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Options"
+          }
+        }
+      },
       "AppProductDetailVO" : {
         "type" : "object",
         "properties" : {
@@ -21426,6 +24488,54 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AppProductDetailVO"
+          }
+        }
+      },
+      "Catalog" : {
+        "type" : "object",
+        "properties" : {
+          "required" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublishedSku"
+            }
+          }
+        }
+      },
+      "PublishedSku" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "stock" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RCatalog" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Catalog"
           }
         }
       },
@@ -21776,6 +24886,32 @@
           }
         }
       },
+      "Availability" : {
+        "type" : "object",
+        "properties" : {
+          "ready" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RAvailability" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Availability"
+          }
+        }
+      },
       "PageReward" : {
         "type" : "object",
         "properties" : {
@@ -21958,6 +25094,153 @@
           },
           "averageOrderAmount" : {
             "type" : "number"
+          }
+        }
+      },
+      "Counts" : {
+        "type" : "object",
+        "properties" : {
+          "byStatus" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "other" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "backlog" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "failedEnqueuedInWindow" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "OperatorRuntimeSummary" : {
+        "type" : "object",
+        "properties" : {
+          "observedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "thresholds" : {
+            "$ref" : "#/components/schemas/Thresholds"
+          },
+          "queues" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "$ref" : "#/components/schemas/Queue"
+            }
+          },
+          "diskUsablePercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pool" : {
+            "$ref" : "#/components/schemas/Pool"
+          },
+          "alerts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "healthy" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Poll" : {
+        "type" : "object",
+        "properties" : {
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "NOT_RUN", "SUCCEEDED", "SKIPPED", "FAILED" ]
+          },
+          "lastSuccessfulPollAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "Pool" : {
+        "type" : "object",
+        "properties" : {
+          "active" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "idle" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maximum" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Queue" : {
+        "type" : "object",
+        "properties" : {
+          "counts" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
+          "poll" : {
+            "$ref" : "#/components/schemas/Poll"
+          }
+        }
+      },
+      "ROperatorRuntimeSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/OperatorRuntimeSummary"
+          }
+        }
+      },
+      "Thresholds" : {
+        "type" : "object",
+        "properties" : {
+          "backlog" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "retries" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recentFailures" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "failureWindowHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stalePollSeconds" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "diskWarnBelowPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "diskCriticalBelowPercent" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }
       }

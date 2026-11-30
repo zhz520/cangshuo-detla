@@ -4,9 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Autowired;
-import com.delta.common.tenant.TenantRegistry;
-import com.delta.common.tenant.TenantScheduler;
+import com.delta.common.tenant.LeasedTenantJobs;
 
 import java.time.LocalDateTime;
 
@@ -15,11 +13,11 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class IdentityVerificationCleanup {
     private final JdbcTemplate jdbc;
-    @Autowired(required=false) private TenantRegistry tenantRegistry;
+    private final LeasedTenantJobs jobs;
 
     @Scheduled(fixedDelay = 3_600_000, initialDelay = 60_000)
     public void clearAbandonedDrafts() {
-        TenantScheduler.run(tenantRegistry,this::clearForTenant);
+        jobs.run("identity-retention-cleanup", this::clearForTenant);
     }
 
     private void clearForTenant() {

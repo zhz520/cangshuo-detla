@@ -34,21 +34,23 @@ export function gitSnapshot() {
   return { branch: run(['branch', '--show-current']), head: run(['rev-parse', 'HEAD']), status: run(['status', '--short']).split(/\r?\n/).filter(Boolean) }
 }
 export async function hashSources() {
-  const files = ['delta-mp/pages.json', 'delta-admin-ui/src/router/index.js', 'delta-admin-ui/src/utils/h5-route.js',
+  const files = ['delta-h5/src/app/routes.ts', 'delta-admin-ui/src/router/index.js', 'delta-admin-ui/src/utils/h5-route.js',
     'docs/VIBE_CODING.md', 'docs/CURRENT_STATE.md', 'docs/ARCHITECTURE.md', 'docs/BUSINESS_RULES.md',
     'docs/CONFIGURATION.md', 'docs/ai/CONTEXT.md']
   return Object.fromEntries(await Promise.all(files.map(async file => [file, createHash('sha256').update(await readFile(path.join(repoRoot, file))).digest('hex')])))
 }
 
 // Interpret only static route declarations. No eval, router import, component execution, or guard replacement.
-function literal(node) {
+function literal(node, routeBindings) {
   if (!node) return undefined
   if (['StringLiteral', 'NumericLiteral', 'BooleanLiteral'].includes(node.type)) return node.value
   if (node.type === 'NullLiteral') return null
-  if (node.type === 'ArrayExpression') return node.elements.map(literal)
+  if (node.type === 'ArrayExpression') return node.elements.map(el => literal(el, routeBindings))
   if (node.type === 'ObjectExpression') return Object.fromEntries(node.properties.map(prop => {
     if (prop.type !== 'ObjectProperty' || prop.computed) throw new Error('Unsupported dynamic route property')
-    return [prop.key.name ?? prop.key.value, literal(prop.value)]
+    const key = prop.key.name ?? prop.key.value
+    const binding = prop.value.type === 'Identifier' && routeBindings?.get(key + ':' + prop.value.name)
+    return [key, binding || literal(prop.value, routeBindings)]
   }))
   if (node.type === 'Identifier' && ['Layout', 'H5Layout'].includes(node.name)) return `@/layout/${node.name === 'Layout' ? 'index' : 'H5Layout'}.vue`
   if (node.type === 'ArrowFunctionExpression' && node.body.type === 'CallExpression' && node.body.callee.type === 'Import') return literal(node.body.arguments[0])
@@ -80,6 +82,14 @@ function flatten(routes, variant, parent = '', inherited = {}, ancestors = []) {
       purpose: catchAll ? 'intentional-404' : routePath.endsWith('/403') ? 'intentional-403' : 'function-page' }]
   })
 }
+// Keep navigation-only entries separate: they have no independently rendered view.
+function redirectInventory(routes, variant, parent = '') {
+  return routes.flatMap(route => {
+    const p = joinRoute(parent, route.path)
+    return [...(route.redirect ? [{ path: p, variant, target: route.redirect }] : []),
+      ...redirectInventory(route.children || [], variant, p)]
+  })
+}
 const customerQuery = {
   'pages/players/detail': { id: '900001' },
   'pages/product/detail': { id: '900001' },
@@ -101,16 +111,36 @@ const customerQuery = {
 export async function buildInventory() {
   const require = createRequire(path.join(repoRoot, 'delta-admin-ui/package.json'))
   const { parse } = require('@babel/parser')
-  const pages = JSON.parse(await readFile(path.join(repoRoot, 'delta-mp/pages.json'), 'utf8'))
-  const registered = [...pages.pages.map(page => ({ ...page, group: 'pages' })),
-    ...(pages.subPackages || pages.subpackages || []).flatMap(group => group.pages.map(page => ({ ...page, path: `${group.root}/${page.path}`, group: group.root })))]
-  const customer = registered.map(page => {
-    const query = customerQuery[page.path] || {}
-    return { id: `customer:${page.path}`, app: 'customer', path: `/${page.path}`, group: page.group, title: page.style?.navigationBarTitleText || page.path,
-      samplePath: `/#/${page.path}${Object.keys(query).length ? '?' + new URLSearchParams(query) : ''}`, query,
-      fixtureAuth: page.path === 'pages-player/apply/index' ? 'user' : page.path.startsWith('pages-player/') ? 'player' : /^(pages\/login\/|pages-cs\/)/.test(page.path) ? 'anonymous' : 'user',
-      purpose: page.group === 'pages-cs' ? 'staff-transfer-unconfigured-fixture' : 'function-page',
-      component: `delta-mp/${page.path}.vue` }
+  const h5Source = await readFile(path.join(repoRoot, 'delta-h5/src/app/routes.ts'), 'utf8')
+  const h5Ast = parse(h5Source, { sourceType: 'module', plugins: ['typescript'] })
+  let customerNode
+  walk(h5Ast, node => {
+    if (node.type === 'VariableDeclarator' && node.id.name === 'routes' && node.init?.type === 'ArrayExpression') customerNode = node.init
+  })
+  if (!customerNode) throw new Error('delta-h5 routes declaration changed: inspect delta-h5/src/app/routes.ts')
+  // The cold-home outlet is a registered Vue component, not a second route.
+  // Resolve only its two named imports in their declared record fields. Other
+  // identifiers and computed expressions must still fail closed.
+  const bindings = new Map()
+  for (const stmt of h5Ast.program.body) {
+    if (stmt.type !== 'ImportDeclaration' || stmt.source.value !== './homeOutlet') continue
+    for (const spec of stmt.specifiers) {
+      if (spec.type !== 'ImportSpecifier') continue
+      const field = {homeOutlet:'component', enterHome:'beforeEnter'}[spec.imported.name]
+      if (field) bindings.set(field + ':' + spec.local.name, 'delta-h5/src/app/homeOutlet.ts#' + spec.imported.name)
+    }
+  }
+  const customer = literal(customerNode, bindings).filter(r => r && !r.path.includes(':pathMatch')).map(r => {
+    const clean = r.path.replace(/\([^)]*\)/g, '')
+    const group = clean.startsWith('/work/') ? 'work' : clean.startsWith('/account') ? 'account' : 'customer'
+    const sample = clean.replace(/:id\b/g, '900001')
+    return {
+      id: `customer:${r.path}`, app: 'customer', path: r.path, group, title: r.meta?.title || r.name || r.path,
+      samplePath: sample, query: {},
+      fixtureAuth: r.path === '/work/player/apply' ? 'user' : r.path.startsWith('/work/player') ? 'player' : (r.path.startsWith('/login') || r.path === '/work/staff') ? 'anonymous' : 'user',
+      purpose: r.path === '/work/staff' ? 'staff-transfer-unconfigured-fixture' : 'function-page',
+      component: String(r.component || '').replace(/^\.\.\//, 'delta-h5/src/')
+    }
   })
   const routerSource = await readFile(path.join(repoRoot, 'delta-admin-ui/src/router/index.js'), 'utf8')
   const ast = parse(routerSource, { sourceType: 'module' })
@@ -135,11 +165,12 @@ export async function buildInventory() {
   if (new Set(customer.map(route => route.path)).size !== customer.length || new Set(admin.map(route => route.id)).size !== admin.length) throw new Error('Duplicate registered routes')
   return { schemaVersion: 1, generatedAt: new Date().toISOString(), classification: 'SYNTHETIC ISOLATED LOCAL VISUAL AUDIT — NOT BUSINESS ACCEPTANCE',
     worktree: repoRoot, git: gitSnapshot(), sourceHashes: await hashSources(),
-    derivation: { customer: 'pages.json main pages plus every subpackage; includes staff transfer entry', admin: 'Static AST of desktopRoutes; actual buildH5Routes helper; explicit H5 login/403/404 declarations; inherited metadata and role requirements retained' },
+    derivation: { customer: 'delta-h5/src/app/routes.ts client routes', admin: 'Static AST of desktopRoutes; actual buildH5Routes helper; explicit H5 login/403/404 declarations; inherited metadata and role requirements retained' },
     counts: { customerRegistered: customer.length, customerMain: customer.filter(r => r.group === 'pages').length, player: customer.filter(r => r.group === 'pages-player').length, staffTransfer: customer.filter(r => r.group === 'pages-cs').length,
       adminPcLeaves: admin.filter(r => r.variant === 'pc').length, adminH5Leaves: admin.filter(r => r.variant === 'h5').length,
       adminPcFunctionPages: admin.filter(r => r.variant === 'pc' && r.purpose === 'function-page').length },
     themes: ['default', 'neumorphism', 'dark'], profiles, routes: { customer, admin },
+    redirects: [...redirectInventory(desktop, 'pc'), ...redirectInventory(h5, 'h5')],
     limitations: ['Inventory presence never constitutes rendering or business acceptance.', 'Fixtures use generated identities and records; list-empty states and seeded details are explicitly recorded per request.', 'No real login, payment, SMS, upload, settlement, authorization, upgrade, or production operation is exercised.', 'Closed dialogs, every status/data combination, actual iOS/Android/WeChat/QQ, mini-program builds, and subjective visual acceptance need separate validation.', 'Staff transfer fixture leaves staff_web_url empty; staff business pages are audited through the separate admin router.'] }
 }
 export async function writeInventory() {

@@ -44,24 +44,19 @@ test('both deposit settings remain editable together in enrollment and preserve 
   assert.deepEqual(orderConfigFields(fields), [mode, amount])
 })
 
-test('official notification fields follow the paid feature and save only visible values', () => {
+test('official notification templates and toggles are unified out of generic system config while login OAuth credentials remain', () => {
   const official = config('wechat.official.enabled', '公众号通知', '公众号通知')
-  assert.equal(isSystemConfigVisible(official, new Set()), false)
-  assert.equal(isSystemConfigVisible(official, new Set(['official_wechat_notifications'])), true)
-  assert.deepEqual(
-    editableSystemConfigs([official], new Set(['official_wechat_notifications'])).map(item => item.configKey),
-    ['wechat.official.enabled']
-  )
-})
-
-test('official notification settings expose one dedicated template group per role', () => {
+  const customCopy = config('wechat.notice.custom_copy', '自定义通知文案', '公众号通知')
   const legacy = config('wechat.official.template.new_order', '旧版通用模板', '公众号通知')
+  const appId = config('wechat.official.app_id', '公众号 AppID', '公众号通知')
   const roles = ['user', 'player', 'admin', 'cs'].map(role =>
     config(`wechat.official.templates.${role}`, `${role}专属模板`, '公众号通知'))
   const enabled = new Set(['official_wechat_notifications'])
 
+  assert.equal(isSystemConfigVisible(official, enabled), false)
+  assert.equal(isSystemConfigVisible(customCopy, enabled), false)
   assert.equal(isSystemConfigVisible(legacy, enabled), false)
-  assert.deepEqual(editableSystemConfigs([legacy, ...roles], enabled).map(item => item.configKey), roles.map(item => item.configKey))
+  assert.deepEqual(editableSystemConfigs([appId, official, customCopy, legacy, ...roles], enabled).map(item => item.configKey), ['wechat.official.app_id'])
 })
 
 test('system config groups keep a stable menu order and expose item counts', () => {

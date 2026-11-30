@@ -110,6 +110,13 @@
             <artifactId>lombok</artifactId>
         </dependency>
 
+        <!-- Stable libwebp C ABI; the runtime image supplies the distro-maintained codec. -->
+        <dependency>
+            <groupId>net.java.dev.jna</groupId>
+            <artifactId>jna</artifactId>
+            <version>5.17.0</version>
+        </dependency>
+
         <!-- Caffeine -->
         <dependency>
             <groupId>com.github.ben-manes.caffeine</groupId>

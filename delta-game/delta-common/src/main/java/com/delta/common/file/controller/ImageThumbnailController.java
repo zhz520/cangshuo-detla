@@ -1,108 +1,91 @@
 package com.delta.common.file.controller;
 
-import com.delta.common.file.service.ImageEncoding;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.http.CacheControl;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
-import org.springframework.http.HttpStatus;
+import com.delta.common.file.service.ThumbnailRenderer;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantIds;
 import com.delta.common.tenant.TenantProperties;
 import com.delta.common.tenant.TenantRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
-import javax.imageio.ImageIO;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.*;
-import java.security.MessageDigest;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
 import java.time.Duration;
-import java.util.HexFormat;
 import java.util.Set;
-import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** Derivatives of already-public upload images. Never fetch remote URLs or arbitrary paths. */
 @RestController
 public class ImageThumbnailController {
+    private static final Set<Integer> WIDTHS = Set.of(160, 320, 640, 1080);
+    private static final Pattern PUBLIC_IMAGE = Pattern.compile("\\d{4}/\\d{2}/\\d{2}/[a-fA-F0-9-]{32,36}\\.(?i:png|jpg|jpeg|gif)");
+    private static final CacheControl PUBLIC_CACHE = CacheControl.maxAge(Duration.ofDays(365)).cachePublic()
+            .immutable().staleWhileRevalidate(Duration.ofDays(7));
+
     @Value("${file.upload.path:/data/upload}")
     private String uploadPath;
     @Autowired(required = false) private TenantProperties tenantProperties;
     @Autowired(required = false) private TenantRegistry tenantRegistry;
-    private final Semaphore workers = new Semaphore(2);
+    private final ThumbnailRenderer renderer = new ThumbnailRenderer();
 
     @GetMapping("/file/thumbnail/{width}/{year}/{month}/{day}/{filename:.+}")
     public ResponseEntity<FileSystemResource> thumbnail(@PathVariable int width, @PathVariable String year,
-            @PathVariable String month, @PathVariable String day, @PathVariable String filename) throws Exception {
-        if(!sharedMode()) return thumbnailFor(null,width,year,month,day,filename);
-        String current = TenantContext.currentIdOrNull();
-        if(current==null || tenantRegistry==null || tenantRegistry.findById(current).filter(t->t.active()).isEmpty())
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return thumbnailFor(current,width,year,month,day,filename);
+            @PathVariable String month, @PathVariable String day, @PathVariable String filename,
+            @RequestHeader HttpHeaders headers) throws Exception {
+        String tenant = sharedMode() ? requireActiveTenant(TenantContext.currentIdOrNull()) : null;
+        return thumbnailFor(tenant, width, year, month, day, filename, headers);
     }
 
     @GetMapping("/file/thumbnail/{width}/{tenant}/{year}/{month}/{day}/{filename:.+}")
-    public ResponseEntity<FileSystemResource> tenantThumbnail(@PathVariable int width,@PathVariable String tenant,
-            @PathVariable String year,@PathVariable String month,@PathVariable String day,@PathVariable String filename) throws Exception {
-        if(!sharedMode())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        String id=TenantIds.requireContext(tenant);
-        String current = TenantContext.currentIdOrNull();
-        if(current==null || !current.equals(id) || tenantRegistry==null || tenantRegistry.findById(id).filter(t->t.active()).isEmpty())
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        return thumbnailFor(id,width,year,month,day,filename);
+    public ResponseEntity<FileSystemResource> tenantThumbnail(@PathVariable int width, @PathVariable String tenant,
+            @PathVariable String year, @PathVariable String month, @PathVariable String day, @PathVariable String filename,
+            @RequestHeader HttpHeaders headers) throws Exception {
+        if (!sharedMode() || !TenantIds.requireContext(tenant).equals(TenantContext.currentIdOrNull())) throw notFound();
+        return thumbnailFor(requireActiveTenant(tenant), width, year, month, day, filename, headers);
     }
 
-    private ResponseEntity<FileSystemResource> thumbnailFor(String tenantId,int width,String year,String month,String day,String filename) throws Exception {
+    private ResponseEntity<FileSystemResource> thumbnailFor(String tenant, int width, String year, String month,
+            String day, String filename, HttpHeaders headers) throws Exception {
         String relative = year + "/" + month + "/" + day + "/" + filename;
-        if (!Set.of(160, 320, 640, 1080).contains(width)
-                || !relative.matches("\\d{4}/\\d{2}/\\d{2}/[a-fA-F0-9-]{32,36}\\.(?i:png|jpg|jpeg|gif)"))
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        Path rootPath = tenantId==null?Paths.get(uploadPath):Paths.get(uploadPath,tenantId);
-        if (!Files.isDirectory(rootPath)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        Path root = rootPath.toRealPath();
-        Path source = root.resolve(relative).normalize();
-        if (!Files.isRegularFile(source) || !source.toRealPath().startsWith(root)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        String digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(
-                (relative + ":" + width + ":" + Files.size(source) + ":" + Files.getLastModifiedTime(source).toMillis()).getBytes(StandardCharsets.UTF_8)));
+        if (!WIDTHS.contains(width) || !PUBLIC_IMAGE.matcher(relative).matches()) throw notFound();
+        Path uploads = Path.of(uploadPath);
+        if (!Files.isDirectory(uploads)) throw notFound();
+        Path root = uploads.toRealPath();
+        if (tenant != null) root = root.resolve(tenant);
+        Path source = root.resolve(relative);
+        if (!Files.isRegularFile(source, LinkOption.NOFOLLOW_LINKS) || !source.toRealPath().equals(source)) throw notFound();
         Path cache = root.resolve(".thumbnails");
-        Files.createDirectories(cache);
-        if (!cache.toRealPath().startsWith(root)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-        Path jpg = cache.resolve(digest + ".jpg"), png = cache.resolve(digest + ".png");
-        Path result = Files.isRegularFile(jpg) ? jpg : Files.isRegularFile(png) ? png : null;
-        if (result == null) {
-            // A product grid often requests several thumbnails at once. Queue the
-            // first render briefly instead of surfacing 429 for a normal page load.
-            if (!workers.tryAcquire(10, TimeUnit.SECONDS))
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
-            Path temp = null;
-            try (var input = ImageIO.createImageInputStream(source.toFile())) {
-                var readers = ImageIO.getImageReaders(input);
-                if (!readers.hasNext()) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
-                var reader = readers.next();
-                try {
-                    reader.setInput(input, true, true);
-                    int w = reader.getWidth(0), h = reader.getHeight(0);
-                    if (w < 1 || h < 1 || (long) w * h > 16_000_000L) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-                    var image = ImageEncoding.resize(reader.read(0), width, width * 4);
-                    boolean transparent = ImageEncoding.hasTransparency(image);
-                    result = transparent ? png : jpg;
-                    temp = Files.createTempFile(cache, "encoding-", ".tmp");
-                    ImageEncoding.write(image, temp, transparent);
-                    Files.move(temp, result, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                } finally { reader.dispose(); }
-            } finally {
-                if (temp != null) Files.deleteIfExists(temp);
-                workers.release();
-            }
-        }
-        return ResponseEntity.ok().cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic()
-                        .immutable().staleWhileRevalidate(Duration.ofDays(7)))
-                .eTag(digest).contentType(result.equals(png) ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG)
-                .header("X-Content-Type-Options", "nosniff").body(new FileSystemResource(result));
+        if (Files.exists(cache, LinkOption.NOFOLLOW_LINKS) &&
+                (!Files.isDirectory(cache, LinkOption.NOFOLLOW_LINKS) || !cache.toRealPath().equals(cache))) throw notFound();
+
+        var result = renderer.render(source, cache, (tenant == null ? "" : tenant) + "/" + relative, width,
+                headers.get(HttpHeaders.ACCEPT));
+        if (result == null) return ResponseEntity.status(HttpStatus.NOT_ACCEPTABLE).varyBy(HttpHeaders.ACCEPT)
+                .cacheControl(CacheControl.noStore()).build();
+        // Spring MVC evaluates If-None-Match after this representation and its Vary header are selected.
+        return ResponseEntity.ok().cacheControl(PUBLIC_CACHE).varyBy(HttpHeaders.ACCEPT).eTag(result.etag())
+                .contentType(result.type()).header("X-Content-Type-Options", "nosniff")
+                .body(new FileSystemResource(result.path()));
     }
 
-    private boolean sharedMode(){return tenantProperties!=null&&tenantProperties.isEnabled();}
+    private boolean sharedMode() { return tenantProperties != null && tenantProperties.isEnabled(); }
+
+    private String requireActiveTenant(String id) {
+        if (id == null || tenantRegistry == null || tenantRegistry.findById(id).filter(t -> t.active()).isEmpty())
+            throw notFound();
+        return id;
+    }
+
+    private static ResponseStatusException notFound() { return new ResponseStatusException(HttpStatus.NOT_FOUND); }
 }

@@ -121,6 +121,18 @@
   },
   {
     "controller": "CsRoutingController",
+    "handler": "shiftWindows",
+    "method": "GET",
+    "path": "/admin/cs-routing/shift-windows"
+  },
+  {
+    "controller": "CsRoutingController",
+    "handler": "setShift",
+    "method": "PUT",
+    "path": "/admin/cs-routing/shift-windows/{staffId}"
+  },
+  {
+    "controller": "CsRoutingController",
     "handler": "staff",
     "method": "GET",
     "path": "/admin/cs-routing/staff"
@@ -160,6 +172,30 @@
     "handler": "test",
     "method": "POST",
     "path": "/admin/email-notifications/test"
+  },
+  {
+    "controller": "FlashSaleController",
+    "handler": "list",
+    "method": "GET",
+    "path": "/admin/flash-sales"
+  },
+  {
+    "controller": "FlashSaleController",
+    "handler": "create",
+    "method": "POST",
+    "path": "/admin/flash-sales"
+  },
+  {
+    "controller": "FlashSaleController",
+    "handler": "delete",
+    "method": "DELETE",
+    "path": "/admin/flash-sales/{id}"
+  },
+  {
+    "controller": "FlashSaleController",
+    "handler": "update",
+    "method": "PUT",
+    "path": "/admin/flash-sales/{id}"
   },
   {
     "controller": "AdminHomeController",
@@ -246,6 +282,12 @@
     "path": "/admin/membership/"
   },
   {
+    "controller": "AdminRuntimeMetricsController",
+    "handler": "runtime",
+    "method": "GET",
+    "path": "/admin/operations/runtime"
+  },
+  {
     "controller": "AdminOrderController",
     "handler": "list",
     "method": "GET",
@@ -307,9 +349,27 @@
   },
   {
     "controller": "StaffOrderTeamController",
+    "handler": "direct",
+    "method": "POST",
+    "path": "/admin/order/{id}/teammates/direct"
+  },
+  {
+    "controller": "StaffOrderTeamController",
     "handler": "invite",
     "method": "POST",
     "path": "/admin/order/{id}/teammates/invite"
+  },
+  {
+    "controller": "StaffOrderTeamController",
+    "handler": "primary",
+    "method": "POST",
+    "path": "/admin/order/{id}/teammates/primary"
+  },
+  {
+    "controller": "StaffOrderTeamController",
+    "handler": "primaryCandidates",
+    "method": "GET",
+    "path": "/admin/order/{id}/teammates/primary/candidates"
   },
   {
     "controller": "StaffOrderTeamController",
@@ -804,6 +864,312 @@
     "path": "/admin/user/{id}/status"
   },
   {
+    "controller": "WechatOperationsController",
+    "handler": "accounts",
+    "method": "GET",
+    "path": "/admin/wechat/accounts"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "save",
+    "method": "POST",
+    "path": "/admin/wechat/accounts"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "completeOpenPlatform",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/open-platform/complete"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "startOpenPlatform",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/open-platform/start"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "openPlatformStatus",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/open-platform/status"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "delete",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "articles",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/articles"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "saveArticle",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/articles"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "deleteArticle",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}/articles/{articleId}"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "updateArticle",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/articles/{articleId}"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "publishArticle",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/articles/{articleId}/publish"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "pushArticle",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/articles/{articleId}/push"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "autoReplies",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/autoreplies"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "createAutoReply",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/autoreplies"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "deleteAutoReply",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}/autoreplies/{ruleId}"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "updateAutoReply",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/autoreplies/{ruleId}"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "fans",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/fans"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "syncFans",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/fans/sync"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "tasks",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/mass-sends"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "createTask",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/mass-sends"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "updateTask",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/mass-sends/{taskId}"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "send",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/mass-sends/{taskId}/send"
+  },
+  {
+    "controller": "WechatContentController",
+    "handler": "transition",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/mass-sends/{taskId}/{action}"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "materials",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/materials"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "syncMaterials",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/materials/sync"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "uploadMaterial",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/materials/upload"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "menu",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/menu"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "saveMenu",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/menu"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "importMenu",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/menu/import"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "publishMenu",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/menu/publish"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "qrCodes",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/qrcodes"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "createQr",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/qrcodes"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "deleteQr",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}/qrcodes/{qrId}"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "readiness",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/readiness"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "stats",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/stats"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "tags",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/tags"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "createTag",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/tags"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "syncTags",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/tags/sync"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "deleteTag",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}/tags/{tagId}"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "updateTag",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/tags/{tagId}"
+  },
+  {
+    "controller": "WechatOperationsToolsController",
+    "handler": "batchTag",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/tags/{tagId}/batch"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "templates",
+    "method": "GET",
+    "path": "/admin/wechat/accounts/{id}/templates"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "saveTemplate",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/templates"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "provision",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/templates/provision"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "sync",
+    "method": "POST",
+    "path": "/admin/wechat/accounts/{id}/templates/sync"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "deleteTemplate",
+    "method": "DELETE",
+    "path": "/admin/wechat/accounts/{id}/templates/{role}/{scenario}"
+  },
+  {
+    "controller": "WechatOperationsController",
+    "handler": "displayField",
+    "method": "PUT",
+    "path": "/admin/wechat/accounts/{id}/templates/{templateId}/display-field"
+  },
+  {
+    "controller": "OfficialWechatController",
+    "handler": "customCopy",
+    "method": "GET",
+    "path": "/admin/wechat/custom-copy"
+  },
+  {
+    "controller": "OfficialWechatController",
+    "handler": "saveCustomCopy",
+    "method": "PUT",
+    "path": "/admin/wechat/custom-copy"
+  },
+  {
+    "controller": "WechatNotificationSenderController",
+    "handler": "get",
+    "method": "GET",
+    "path": "/admin/wechat/notification-sender/"
+  },
+  {
+    "controller": "WechatNotificationSenderController",
+    "handler": "put",
+    "method": "PUT",
+    "path": "/admin/wechat/notification-sender/"
+  },
+  {
     "controller": "OfficialWechatController",
     "handler": "notices",
     "method": "GET",
@@ -811,9 +1177,21 @@
   },
   {
     "controller": "OfficialWechatController",
+    "handler": "retryFailed",
+    "method": "POST",
+    "path": "/admin/wechat/notifications/retry-failed"
+  },
+  {
+    "controller": "OfficialWechatController",
     "handler": "retry",
     "method": "POST",
     "path": "/admin/wechat/notifications/{id}/retry"
+  },
+  {
+    "controller": "OfficialWechatController",
+    "handler": "recipients",
+    "method": "GET",
+    "path": "/admin/wechat/recipients"
   },
   {
     "controller": "AdminWithdrawController",
@@ -912,6 +1290,12 @@
     "path": "/app/product/{id}"
   },
   {
+    "controller": "ProductSkuController",
+    "handler": "published",
+    "method": "GET",
+    "path": "/app/product/{id}/skus"
+  },
+  {
     "controller": "LogoutController",
     "handler": "logout",
     "method": "POST",
@@ -972,10 +1356,28 @@
     "path": "/common/chat/session/{id}/close"
   },
   {
+    "controller": "ChatHandoffController",
+    "handler": "context",
+    "method": "GET",
+    "path": "/common/chat/session/{id}/handoff-context"
+  },
+  {
     "controller": "ChatController",
     "handler": "rateSession",
     "method": "POST",
     "path": "/common/chat/session/{id}/rate"
+  },
+  {
+    "controller": "ChatHandoffController",
+    "handler": "transfer",
+    "method": "POST",
+    "path": "/common/chat/session/{id}/transfer"
+  },
+  {
+    "controller": "ChatHandoffController",
+    "handler": "options",
+    "method": "GET",
+    "path": "/common/chat/session/{id}/transfer-options"
   },
   {
     "controller": "ChatController",
@@ -1020,6 +1422,18 @@
     "path": "/common/wechat/binding/start"
   },
   {
+    "controller": "WechatCallbackController",
+    "handler": "verify",
+    "method": "GET",
+    "path": "/common/wechat/callback/{accountId}"
+  },
+  {
+    "controller": "WechatCallbackController",
+    "handler": "message",
+    "method": "POST",
+    "path": "/common/wechat/callback/{accountId}"
+  },
+  {
     "controller": "DashboardAnalyticsController",
     "handler": "dashboard",
     "method": "GET",
@@ -1042,6 +1456,12 @@
     "handler": "login",
     "method": "POST",
     "path": "/cs/auth/login"
+  },
+  {
+    "controller": "CsAuthController",
+    "handler": "refresh",
+    "method": "POST",
+    "path": "/cs/auth/refresh"
   },
   {
     "controller": "CsCategoryController",
@@ -1267,9 +1687,27 @@
   },
   {
     "controller": "StaffOrderTeamController",
+    "handler": "direct",
+    "method": "POST",
+    "path": "/cs/order/{id}/teammates/direct"
+  },
+  {
+    "controller": "StaffOrderTeamController",
     "handler": "invite",
     "method": "POST",
     "path": "/cs/order/{id}/teammates/invite"
+  },
+  {
+    "controller": "StaffOrderTeamController",
+    "handler": "primary",
+    "method": "POST",
+    "path": "/cs/order/{id}/teammates/primary"
+  },
+  {
+    "controller": "StaffOrderTeamController",
+    "handler": "primaryCandidates",
+    "method": "GET",
+    "path": "/cs/order/{id}/teammates/primary/candidates"
   },
   {
     "controller": "StaffOrderTeamController",
@@ -1399,9 +1837,27 @@
   },
   {
     "controller": "RefundController",
+    "handler": "approve",
+    "method": "POST",
+    "path": "/cs/refunds/{id}/approve"
+  },
+  {
+    "controller": "RefundController",
     "handler": "audit",
     "method": "GET",
     "path": "/cs/refunds/{id}/audit"
+  },
+  {
+    "controller": "RefundController",
+    "handler": "reject",
+    "method": "POST",
+    "path": "/cs/refunds/{id}/reject"
+  },
+  {
+    "controller": "RefundController",
+    "handler": "retry",
+    "method": "POST",
+    "path": "/cs/refunds/{id}/retry"
   },
   {
     "controller": "RefundController",
@@ -2118,6 +2574,12 @@
     "path": "/player/withdraw/{id}"
   },
   {
+    "controller": "WithdrawController",
+    "handler": "proof",
+    "method": "GET",
+    "path": "/player/withdraw/{id}/proof"
+  },
+  {
     "controller": "PlayerWorkController",
     "handler": "available",
     "method": "GET",
@@ -2238,6 +2700,12 @@
     "path": "/product/category/{id}"
   },
   {
+    "controller": "FlashSaleController",
+    "handler": "active",
+    "method": "GET",
+    "path": "/product/flash-sale/active"
+  },
+  {
     "controller": "ProductController",
     "handler": "list",
     "method": "GET",
@@ -2268,10 +2736,28 @@
     "path": "/product/{id}"
   },
   {
+    "controller": "ProductSkuController",
+    "handler": "list",
+    "method": "GET",
+    "path": "/product/{id}/skus"
+  },
+  {
+    "controller": "ProductSkuController",
+    "handler": "save",
+    "method": "PUT",
+    "path": "/product/{id}/skus"
+  },
+  {
     "controller": "ProductController",
     "handler": "updateStatus",
     "method": "PUT",
     "path": "/product/{id}/status"
+  },
+  {
+    "controller": "PublicBootstrapController",
+    "handler": "bootstrap",
+    "method": "GET",
+    "path": "/public/bootstrap"
   },
   {
     "controller": "AdminController",
@@ -2302,6 +2788,12 @@
     "handler": "getById",
     "method": "GET",
     "path": "/system/admin/{id}"
+  },
+  {
+    "controller": "AdminController",
+    "handler": "forceOffline",
+    "method": "POST",
+    "path": "/system/admin/{id}/force-offline"
   },
   {
     "controller": "BannerController",

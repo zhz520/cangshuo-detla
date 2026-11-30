@@ -8,6 +8,11 @@ import com.delta.player.dto.WithdrawRequest;
 import com.delta.player.entity.Withdraw;
 import com.delta.player.service.PlayerWithdrawService;
 import com.delta.player.service.WithdrawDepositPolicy;
+import com.delta.player.service.WithdrawProofReader;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class WithdrawController {
     private final PlayerWithdrawService withdraws;
+    private final WithdrawProofReader proofs;
 
     @GetMapping("/deposit-status")
     public R<WithdrawDepositPolicy.Status> depositStatus() {
@@ -30,6 +36,21 @@ public class WithdrawController {
     @GetMapping("/{id}")
     public R<Withdraw> detail(@PathVariable Long id) {
         return R.ok(withdraws.detail(SecurityUtils.getUserId(), id));
+    }
+
+    @GetMapping(value = "/{id}/proof", produces = {"image/png", "image/jpeg", "image/gif"})
+    @PreAuthorize("hasRole('PLAYER')")
+    public ResponseEntity<byte[]> proof(@PathVariable Long id, HttpServletRequest request) {
+        if (!"PLAYER".equals(SecurityUtils.getUserType())) return ResponseEntity.status(403).build();
+        var recorded = withdraws.ownedProof(SecurityUtils.getUserId(), id);
+        if (recorded == null || recorded.isBlank()) return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+        var picture = proofs.open(recorded, request.getServerName());
+        if (picture.isEmpty()) return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Disposition", "inline")
+                .contentType(picture.get().type()).body(picture.get().bytes());
     }
 
     @PostMapping

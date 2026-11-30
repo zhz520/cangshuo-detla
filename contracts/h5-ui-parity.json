@@ -1,0 +1,299 @@
+{
+  "baseline": {
+    "tenant": "520",
+    "version": "1.23.12",
+    "commit": "1fc87b8e65b75ea263fdd29d141e44d2defc5b7b"
+  },
+  "groups": [
+    {
+      "id": "storefront",
+      "role": "visitor",
+      "level": "local-tested",
+      "routes": [
+        "/pages/index/index",
+        "/pages/category/index",
+        "/pages/product/list",
+        "/pages/product/detail",
+        "/pages/players/index",
+        "/pages/players/detail"
+      ],
+      "acceptance": [
+        "年龄确认与拒绝、首页配置、公告、分类、搜索、排序、商品规格",
+        "两级分类、滚动与返回保留筛选",
+        "打手过滤、翻页、主页预览与受控咨询",
+        "商品图、打手头像从卡片进详情及返回的双向连续动效；减少动态效果和加载失败时不拦导航",
+        "320/390/440 宽度真实组件布局；预约、暂停直购与联系客服；时长、方式、须知独立展示"
+      ],
+      "test": [
+        "legacy-layout.pw.ts",
+        "storefront-entries.pw.ts",
+        "parity.pw.ts",
+        "sku.pw.ts",
+        "proof-motion.pw.ts",
+        "reference-layout.pw.ts",
+        "storefront-controls.pw.ts"
+      ],
+      "open": [
+        "在 520 实机核对浅色/深色/拟态主题和微信 WebView 中的共享元素动效。"
+      ]
+    },
+    {
+      "id": "identity-account",
+      "role": "customer",
+      "level": "real-pending",
+      "routes": [
+        "/pages/login/index",
+        "/pages/login/bind-phone",
+        "/pages/mine/security",
+        "/pages/mine/identity",
+        "/pages/mine/privacy-center"
+      ],
+      "acceptance": [
+        "验证码、微信与手机号合并、安全设置",
+        "二要素和人工实名、隐私与注销"
+      ],
+      "test": [
+        "migration.pw.ts",
+        "regulated.pw.ts",
+        "remaining.pw.ts",
+        "reference-layout.pw.ts"
+      ],
+      "open": [
+        "在 520 真机验证微信扫码回跳、绑定老账号、错误及重试，不使用真实证件号码。"
+      ]
+    },
+    {
+      "id": "account-services",
+      "role": "customer",
+      "level": "review-pending",
+      "routes": [
+        "/pages/mine/index",
+        "/pages/mine/profile",
+        "/pages/mine/services",
+        "/pages/mine/library",
+        "/pages/display/index",
+        "/pages/membership/index",
+        "/pages/coupons/index",
+        "/pages/invites/index"
+      ],
+      "acceptance": [
+        "我的和设置分组、资料、收藏关注",
+        "会员、优惠券、邀请、消费隐私"
+      ],
+      "test": [
+        "storefront-entries.pw.ts",
+        "parity.pw.ts",
+        "legacy-layout.pw.ts",
+        "reference-layout.pw.ts"
+      ],
+      "open": [
+        "会员进度、领券和旧邀请链接已有本地操作测试；仍需核对 520 资料编辑、真实绑定结果、隐私展示与会员权益。"
+      ]
+    },
+    {
+      "id": "order-list",
+      "role": "customer",
+      "level": "local-tested",
+      "routes": [
+        "/pages/order/list",
+        "/pages/order/detail",
+        "/pages/review/create"
+      ],
+      "acceptance": [
+        "状态分组、支付和复购、售后和评价入口及游客历史权限",
+        "详情里的订单、指派、聊天与确认"
+      ],
+      "test": [
+        "storefront-entries.pw.ts",
+        "parity.pw.ts",
+        "remaining.pw.ts"
+      ],
+      "open": [
+        "520 测试账号按订单状态核对真实数据和按钮可见性。"
+      ]
+    },
+    {
+      "id": "purchase",
+      "role": "customer-guest",
+      "level": "real-pending",
+      "routes": [
+        "/pages/order/create",
+        "/pages/order/lookup",
+        "/pages/order/pay",
+        "/pages/wallet/index",
+        "/pages/wallet/recharge"
+      ],
+      "acceptance": [
+        "游客与会员订单分离",
+        "报价、库存、复购、余额、公众号和微信外付款",
+        "本标签页购物车按账号/规格隔离；重新报价，订单确认后仅移除匹配项"
+      ],
+      "test": [
+        "migration.pw.ts",
+        "remaining.pw.ts",
+        "sku.pw.ts",
+        "storefront-controls.pw.ts"
+      ],
+      "open": [
+        "520 真实微信收银台、回跳、支付回执和余额对账待验收；只准用测试人员。"
+      ]
+    },
+    {
+      "id": "complaints",
+      "role": "customer",
+      "level": "review-pending",
+      "routes": [
+        "/pages/complaint/create",
+        "/pages/complaint/detail",
+        "/pages/complaint/list"
+      ],
+      "acceptance": [
+        "投诉相关订单、提交、历史、私有证据、处理进度"
+      ],
+      "test": [
+        "regulated.pw.ts"
+      ],
+      "open": [
+        "投诉列表筛选、状态与旧版字段、客服处理后客户回看还需逐项核对。"
+      ]
+    },
+    {
+      "id": "messaging",
+      "role": "customer-player",
+      "level": "real-pending",
+      "routes": [
+        "/pages/wechat/binding",
+        "/pages/chat/list",
+        "/pages/chat/room",
+        "/pages/message/index",
+        "/pages/workbench/index",
+        "/pages-player/chat/list",
+        "/pages-player/chat/room"
+      ],
+      "acceptance": [
+        "角色隔离的实时聊天、会话动作、系统公告和消息已读",
+        "公众号设置、测试白名单通知与提醒"
+      ],
+      "test": [
+        "migration.pw.ts",
+        "parity.pw.ts",
+        "remaining.pw.ts",
+        "reference-layout.pw.ts"
+      ],
+      "open": [
+        "520 真实公众号通知送达和各角色收件人需独立验收。"
+      ]
+    },
+    {
+      "id": "content",
+      "role": "visitor",
+      "level": "review-pending",
+      "routes": [
+        "/pages/agreement/user",
+        "/pages/agreement/privacy",
+        "/pages/agreement/about",
+        "/pages/maintenance/index"
+      ],
+      "acceptance": [
+        "协议和关于信息读取后台配置、维护页恢复入口"
+      ],
+      "test": [
+        "remaining.pw.ts"
+      ],
+      "open": [
+        "管理后台配置发布后，对照旧端逐项核实公网标题、内容和关闭状态。"
+      ]
+    },
+    {
+      "id": "player-entry",
+      "role": "customer-player",
+      "level": "real-pending",
+      "routes": [
+        "/pages-player/profile/introduction",
+        "/pages-player/apply/index"
+      ],
+      "acceptance": [
+        "入驻、审核、补证、押金和主页资料发布"
+      ],
+      "test": [
+        "parity.pw.ts",
+        "regulated.pw.ts"
+      ],
+      "open": [
+        "用测试账号核对入驻状态、微信押金与退款回跳、主页可见范围。"
+      ]
+    },
+    {
+      "id": "player-orders",
+      "role": "player",
+      "level": "local-tested",
+      "routes": [
+        "/pages-player/mine/index",
+        "/pages-player/hall/index",
+        "/pages-player/order/list",
+        "/pages-player/order/detail",
+        "/pages-player/order/progress",
+        "/pages-player/invite/list",
+        "/pages-player/invite/teammate",
+        "/pages-player/review/list"
+      ],
+      "acceptance": [
+        "四页签、工作台预览、接单验证码、分类与状态切换",
+        "协同、服务进度、完单、评价"
+      ],
+      "test": [
+        "legacy-layout.pw.ts",
+        "workforce.pw.ts",
+        "parity.pw.ts"
+      ],
+      "open": [
+        "520 测试打手同时核对待接、在途、协同和完单各状态，以及页面返回和翻页。"
+      ]
+    },
+    {
+      "id": "player-finance",
+      "role": "player",
+      "level": "real-pending",
+      "routes": [
+        "/pages-player/earnings/index",
+        "/pages-player/earnings/detail",
+        "/pages-player/withdraw/index",
+        "/pages-player/withdraw/list",
+        "/pages-player/withdraw/detail",
+        "/pages-player/deposit/refund",
+        "/pages-player/account/list",
+        "/pages-player/account/edit"
+      ],
+      "acceptance": [
+        "收益勾稽、提现记录、收款账户、押金申请",
+        "提现详情顺序为状态、金额、收款字段、凭证；有凭证才显示，缩略图可点开并缩放，只允许该单的打手本人读取。"
+      ],
+      "test": [
+        "legacy-layout.pw.ts",
+        "regulated.pw.ts",
+        "proof-motion.pw.ts"
+      ],
+      "open": [
+        "用授权的 520 测试打手核对本人有凭证、本人无凭证和其他打手不可读；确认微信内可打开、缩放和返回。",
+        "真实资金处理仍须 520 测试环境对账。"
+      ]
+    },
+    {
+      "id": "staff",
+      "role": "staff",
+      "level": "real-pending",
+      "routes": [
+        "/pages-cs/login/index"
+      ],
+      "acceptance": [
+        "从客户端进入配置的独立客服后台，员工会话不串到客户端"
+      ],
+      "test": [
+        "workforce.pw.ts"
+      ],
+      "open": [
+        "还需用获准客服测试账号核对登录后的接待/订单动作，不能以打开入口签收。"
+      ]
+    }
+  ]
+}

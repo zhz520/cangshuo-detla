@@ -50,6 +50,10 @@
                 <h3><component :is="panelIcons[panel.id] || Document" aria-hidden="true" />{{ panel.title }}</h3>
                 <el-button v-if="panel.id === 'deposit'" link type="primary"
                   @click="router.push(mobileShell ? '/h5/player-level' : '/player-level')">设置各等级提现押金</el-button>
+                <el-button v-else-if="panel.id === 'wechat'" link type="primary"
+                  @click="router.push(mobileShell ? '/h5/wechat/accounts' : '/wechat/accounts')">前往公众号与通知管理</el-button>
+                <el-button v-else-if="panel.id === 'sms-send'" link type="primary"
+                  @click="router.push(mobileShell ? '/h5/system/sms-account' : '/system/sms-account')">前往短信服务与发送记录</el-button>
                 <span v-else-if="panel.status" class="settings-tag" :class="{ incomplete:panel.status === 'incomplete' }">
                   {{ panel.status === 'incomplete' ? '未配置' : '已配置' }}
                 </span>
@@ -112,7 +116,7 @@
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { Bell, Box, Check, Document, Grid, InfoFilled, Link, Lock, Monitor, Setting, Wallet } from '@element-plus/icons-vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import SystemConfigField from '@/components/SystemConfigField.vue'

@@ -42,11 +42,15 @@ public class SecurityConfig {
             .exceptionHandling(e -> e.authenticationEntryPoint(authenticationEntryPoint)
                                      .accessDeniedHandler(accessDeniedHandler))
             .authorizeHttpRequests(auth -> auth
+                // The management listener is loopback-only; no other actuator paths are public.
+                .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.GET,"/user/auth/captcha","/user/auth/login-policy","/user/auth/wechat/start","/user/auth/wechat/callback","/cs/auth/captcha").permitAll()
                 .requestMatchers(HttpMethod.POST, "/user/auth/login", "/user/auth/h5-login", "/user/auth/wechat/exchange", "/user/auth/wechat/phone/code", "/user/auth/wechat/phone/complete", "/user/auth/wechat/phone/confirm", "/user/auth/set-password", "/user/auth/password-login", "/user/auth/sms-code", "/user/auth/reset-code", "/user/auth/reset-password", "/player/auth/login", "/player/auth/register", "/cs/auth/login", "/guest/orders", "/guest/lookup").permitAll()
                 .requestMatchers(HttpMethod.GET, "/order/quote", "/order/available-players").permitAll()
                 .requestMatchers(HttpMethod.POST, "/pay/wx/notify", "/pay/wx/refund-notify").permitAll()
                 .requestMatchers(HttpMethod.GET, "/pay/wx/official/callback").permitAll()
+                .requestMatchers(HttpMethod.GET, "/common/wechat/callback/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/common/wechat/callback/**").permitAll()
                 .requestMatchers("/maintenance/**").hasRole("ADMIN")
                 .requestMatchers("/auth/logout").hasAnyRole("ADMIN", "CS", "USER", "GUEST", "PLAYER")
                 .requestMatchers("/ws/**").permitAll()
@@ -58,6 +62,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/file/**").permitAll()
                 .requestMatchers("/common/file/**").hasAnyRole("ADMIN", "CS", "USER", "GUEST", "PLAYER")
                 .requestMatchers(HttpMethod.GET, "/product/list", "/product/recommend", "/product/recommend/categories", "/product/{id}", "/product/category/list", "/product/category/all", "/product/category/tree", "/product/category/*/form-fields").permitAll()
+                .requestMatchers(HttpMethod.GET, "/public/bootstrap").permitAll()
+                .requestMatchers(HttpMethod.GET, "/product/flash-sale/**").permitAll()
                 // 以上 product 接口供匿名访问（含首页热门推荐、热门分类 Tab）
                 .requestMatchers(HttpMethod.GET, "/app/product/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/display/**").permitAll()

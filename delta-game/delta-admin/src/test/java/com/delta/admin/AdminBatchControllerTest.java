@@ -4,6 +4,9 @@ import com.delta.admin.controller.AdminPlayerController;
 import com.delta.admin.controller.AdminUserController;
 import com.delta.admin.service.UserManagementService;
 import com.delta.common.exception.BusinessException;
+import com.delta.common.event.BusinessEvent;
+import com.delta.system.entity.Admin;
+import com.delta.system.service.AdminService;
 import com.delta.order.service.OrderService;
 import com.delta.pay.service.TransactionService;
 import com.delta.player.entity.Player;
@@ -22,6 +25,7 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -58,9 +62,17 @@ class AdminBatchControllerTest {
         doThrow(new BusinessException(409, "媒体资料未通过")).when(governance).checkApplication(1L);
         when(players.update(any())).thenReturn(true);
         when(players.update(any(), any())).thenReturn(true);
-        var controller = playerController(players, governance);
+        AdminService admins=mock(AdminService.class);
+        Admin operator=new Admin(); operator.setStatus(1); operator.setNickname("审批测试员");
+        when(admins.getById(32L)).thenReturn(operator);
+        ApplicationEventPublisher events=mock(ApplicationEventPublisher.class);
+        var controller = playerController(players, governance,admins,events);
 
-        var result = controller.batchApprove(new AdminPlayerController.BatchIdsRequest(List.of(1L, 2L))).getData();
+        var security=org.springframework.security.core.context.SecurityContextHolder.getContext();
+        security.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(Map.of("userId",32L),null,List.of()));
+        com.delta.common.domain.BatchResult result;
+        try { result = controller.batchApprove(new AdminPlayerController.BatchIdsRequest(List.of(1L, 2L))).getData(); }
+        finally { org.springframework.security.core.context.SecurityContextHolder.clearContext(); }
 
         assertThat(result.success()).isEqualTo(1);
         assertThat(result.failed()).isEqualTo(1);
@@ -68,6 +80,11 @@ class AdminBatchControllerTest {
         assertThat(result.messages().get(0)).contains("媒体资料未通过");
         verify(players).update(any());
         verify(players, never()).updateById(any(Player.class));
+        var emitted=org.mockito.ArgumentCaptor.forClass(BusinessEvent.class);
+        verify(events).publishEvent(emitted.capture());
+        assertThat(emitted.getValue().getUserId()).isEqualTo(2L);
+        assertThat(emitted.getValue().getApproval().operator()).isEqualTo("审批测试员");
+        assertThat(emitted.getValue().getApproval().approvedAt()).isNotNull();
     }
 
     @Test
@@ -93,9 +110,13 @@ class AdminBatchControllerTest {
     }
 
     private AdminPlayerController playerController(PlayerService players, PlayerGovernanceService governance) {
+        return playerController(players,governance,mock(AdminService.class),mock(ApplicationEventPublisher.class));
+    }
+
+    private AdminPlayerController playerController(PlayerService players, PlayerGovernanceService governance, AdminService admins, ApplicationEventPublisher publisher) {
         return new AdminPlayerController(players, governance, mock(PlayerLevelService.class),
                 mock(PlayerWalletService.class), mock(OrderService.class), mock(TransactionService.class),
-                mock(ApplicationEventPublisher.class), mock(FeatureAuditService.class),
-                mock(com.delta.player.service.PlayerDepositService.class));
+                publisher, mock(FeatureAuditService.class),
+                mock(com.delta.player.service.PlayerDepositService.class),admins);
     }
 }

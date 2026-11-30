@@ -1,3 +1,5 @@
+import { ElMessage } from 'element-plus'
+import { confirmStaffLogout, sameStaffSession } from '@/utils/staff-session'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { login as loginApi, logout as logoutApi } from '@/api/auth'
@@ -38,15 +40,21 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function logout() {
-    try { await logoutApi() } catch (_) { /* local logout must still complete */ }
-    finally {
-      token.value = ''
-      adminId.value = null
-      nickname.value = ''
-      avatar.value = ''
-      role.value = ''
-      removeToken()
+    const original = getToken()
+    try { await confirmStaffLogout(original, getToken, logoutApi) }
+    catch (error) {
+      // Do not report a transport failure as successful revocation.
+      ElMessage.error('未能确认退出，请重试')
+      throw error
     }
+    const current = getToken()
+    if (current && !sameStaffSession(original, current)) throw new Error('登录身份已变更')
+    token.value = ''
+    adminId.value = null
+    nickname.value = ''
+    avatar.value = ''
+    role.value = ''
+    removeToken()
   }
 
   return { token, adminId, nickname, avatar, role, login, logout, updateProfile }

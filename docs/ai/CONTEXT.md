@@ -78,8 +78,8 @@
 ## 5. 前端入口
 
 - 管理后台 PC 固定 `/`，工作人员 H5 固定 `/h5`；不按窗口宽度自动跳转。
-- 客户 H5 / 打手 H5 在 `delta-mp`；页面必须注册到 `pages.json`，看到 Vue 文件不代表可访问。
-- 页面请求统一走 `src/api/*` 或 `delta-mp/api/*`，不散落 URL。
+- **移动端主线**：纯 Vue 3 + Vite 8 + TypeScript 独立应用 `delta-h5`（路由注册在 `delta-h5/src/app/routes.ts`）是唯一移动端主线（原 `delta-mp` 目录已彻底移除，520 已在线运行 `delta-h5`）。独立工作人员后台固定 `/h5`，不属于客户侧路由。改用户/打手端页面先读 [用户端设计规范](../ui/UI_DESIGN_SYSTEM.md) 和[回归清单](../ui/UI_REGRESSION_CHECKLIST.md)。
+- 请求沿用对应端的 API 层；纯 Vue H5 使用已有 integrations 和各 feature 的 API，不在展示组件另造请求。
 - 管理端权限三层：`meta.roles`、`meta.permission`、`meta.feature`；后端仍二次校验。
 - 主题必须覆盖默认、暗黑、拟态；不能只改一个页面。
 
@@ -108,7 +108,7 @@
 | P0-refund-replay | 退款重复回调/空币种/金额不一致 | 幂等、金额、交易号、币种、日志 |
 | P0-pay-browser | 微信内直付、微信外二维码规则被破坏 | 公众号、桌面轮询、CSP、IPv4 出口 |
 | P1-config-no-effect | 后台配置能保存但前端/后端不读取 | 保存后回读、开关关闭路径、未配置提示 |
-| P1-pages-unregistered | 新增 H5 页面未写 `pages.json` | 构建产物、路由、H5/小程序构建 |
+| P1-pages-unregistered | 新增 H5 页面未注册到路由表 | 构建产物、路由清单 `npm run check:routes` |
 | P1-admin-permission | 只隐藏按钮没做后端权限 | 管理员/客服/越权负向测试 |
 | P1-static-mime | JS/图片 200 但返回 HTML | 公网状态码、Content-Type、实际内容 |
 | P1-doc-drift | 当前版本/计划写入多份文档后冲突 | `ai_context.py validate --strict` |
@@ -126,7 +126,7 @@
 - 版本/Release/执行器 → 打包、摘要、标签不可变、计划审计。
 - 普通后端模块 → 模块依赖、模块测试、ArchUnit。
 - 管理端 views/router/api → PC/H5、权限、构建、API 边界。
-- `delta-mp` → `pages.json`、H5/小程序分别构建、真机未验证要标注。
+- `delta-h5/**` → 路由与对账清单、类型检查、单测、构建、真机未验证要标注。
 - `deploy/**` → 执行器、迁移、回滚、备份，不把代码测试当生产验收。
 
 ## 9. 开始任务的最低动作
@@ -146,4 +146,5 @@ python scripts/ai_context.py brief --strict --task "<当前任务>"
 - 数据库/版本/发布说明同步，真实未验证项明确写出。
 - 发现新坑：更新本文件或 `routing.json`，并尽量补测试。
 - 不能把“提交了代码”“CI 通过”“容器 healthy”混同为“业务已验证”或“客户已验收”。
+- 用户明确要求“部署前不要停”时，阶段反馈不得作为结束；继续完成剩余可逆工作，直到进入部署测试或出现具体外部阻塞。
 

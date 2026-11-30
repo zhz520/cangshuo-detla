@@ -3,11 +3,8 @@
     <el-card>
       <template #header>
         <div class="card-header">
-          <div class="header-copy">
-            <span>客服分配</span>
-            <small>商品、分类和默认规则决定订单、售后与客服会话归谁处理</small>
-          </div>
-          <el-button type="primary" @click="openRule()">新增分配规则</el-button>
+          <span>客服分配</span>
+          <el-button ref="addRuleButton" type="primary" @click="openRule(null, $event)">新增分配规则</el-button>
         </div>
       </template>
 
@@ -21,7 +18,7 @@
             title="商品规则优先于分类规则，分类从最末级向上匹配；没有命中规则的订单进入公共池。"
             description="规则目标可以是单个客服，也可以是客服组。客服组只从当前上班成员中选人，并优先分配给进行中订单较少的成员；组内无人上班时订单进入公共池。"
           />
-          <el-table :data="rules" v-loading="loading" stripe>
+          <el-table row-key="id" :data="rules" v-loading="loading" stripe>
             <el-table-column label="匹配方式" width="110">
               <template #default="{ row }">
                 <el-tag size="small" :type="row.matchType === 'DEFAULT' ? 'info' : 'primary'">
@@ -42,14 +39,14 @@
             </el-table-column>
             <el-table-column label="启用" width="90">
               <template #default="{ row }">
-                <el-switch :model-value="row.enabled === 1" @change="toggleRule(row)" />
+                <el-switch :aria-label="'启用规则：' + (row.targetName || matchTypeLabel(row.matchType))" :model-value="row.enabled === 1" @change="toggleRule(row)" />
               </template>
             </el-table-column>
             <el-table-column prop="remark" label="备注" min-width="160" show-overflow-tooltip />
             <el-table-column prop="updatedAt" label="更新时间" width="165" />
             <el-table-column label="操作" width="130" fixed="right">
               <template #default="{ row }">
-                <el-button link type="primary" @click="openRule(row)">编辑</el-button>
+                <el-button link type="primary" @click="openRule(row, $event)">编辑</el-button>
                 <el-button link type="danger" @click="removeRule(row)">删除</el-button>
               </template>
             </el-table-column>
@@ -92,6 +89,7 @@
           </el-table>
         </el-tab-pane>
 
+        <el-tab-pane label="交接班次" name="shifts" lazy><CsShiftWindows :staff="staff" /></el-tab-pane>
         <el-tab-pane label="评分统计" name="ratings">
           <div class="rating-summary" v-loading="ratingLoading">
             <div class="rating-summary-card">
@@ -155,124 +153,21 @@
       </el-tabs>
     </el-card>
 
-    <el-dialog v-model="ruleVisible" :title="ruleForm.id ? '编辑分配规则' : '新增分配规则'" width="min(560px, calc(100vw - 32px))" destroy-on-close>
-      <el-form label-position="top">
-        <el-form-item label="匹配方式">
-          <el-radio-group v-model="ruleForm.matchType" @change="resetRuleTargets">
-            <el-radio-button label="PRODUCT">指定商品</el-radio-button>
-            <el-radio-button label="CATEGORY">商品分类</el-radio-button>
-            <el-radio-button label="DEFAULT">默认规则</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="ruleForm.matchType === 'PRODUCT'" label="选择商品" required>
-          <el-select
-            v-model="ruleForm.targetId"
-            filterable remote clearable
-            :remote-method="searchProducts"
-            :loading="productLoading"
-            placeholder="输入商品名搜索"
-            style="width:100%"
-          >
-            <el-option v-for="p in productOptions" :key="p.id" :label="p.name + '（ID ' + p.id + '）'" :value="p.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="ruleForm.matchType === 'CATEGORY' && ruleForm.id" label="选择分类" required>
-          <el-tree-select
-            v-model="ruleForm.targetId"
-            :data="categoryTree"
-            node-key="id"
-            :props="{ label: 'name', children: 'children' }"
-            check-strictly
-            placeholder="选择商品分类"
-            style="width:100%"
-          />
-        </el-form-item>
-        <el-form-item v-if="ruleForm.matchType === 'CATEGORY' && !ruleForm.id" label="选择分类（可多选）" required>
-          <el-tree-select
-            v-model="ruleForm.targetIds"
-            :data="categoryTree"
-            node-key="id"
-            :props="{ label: 'name', children: 'children' }"
-            multiple
-            show-checkbox
-            check-strictly
-            default-expand-all
-            collapse-tags
-            collapse-tags-tooltip
-            :max-collapse-tags="3"
-            placeholder="可同时选择大分类和小分类"
-            style="width:100%"
-          />
-          <div class="field-hint">小分类没有独立规则时，沿用上级规则。已有规则的分类请在列表里单独编辑。</div>
-        </el-form-item>
-        <el-form-item label="分配给" required>
-          <el-radio-group v-model="ruleForm.assigneeType" @change="ruleForm.assigneeId = null">
-            <el-radio-button label="GROUP">客服组</el-radio-button>
-            <el-radio-button label="CS">指定客服</el-radio-button>
-          </el-radio-group>
-        </el-form-item>
-        <el-form-item v-if="ruleForm.assigneeType === 'GROUP'" label="客服组" required>
-          <el-select v-model="ruleForm.assigneeId" placeholder="选择客服组" style="width:100%">
-            <el-option
-              v-for="g in enabledGroups"
-              :key="g.id"
-              :label="g.name + '（上班 ' + onlineCount(g) + '/' + (g.memberCount || 0) + '）'"
-              :value="g.id"
-            />
-          </el-select>
-          <div v-if="!enabledGroups.length" class="form-tip">还没有启用的客服组，请先到“客服组”标签创建。</div>
-        </el-form-item>
-        <el-form-item v-else label="指定客服" required>
-          <el-select v-model="ruleForm.assigneeId" placeholder="选择客服" filterable style="width:100%">
-            <el-option v-for="s in staff" :key="s.id" :label="staffLabel(s)" :value="s.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="ruleForm.enabled" :active-value="1" :inactive-value="0" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="ruleForm.remark" maxlength="200" show-word-limit placeholder="可选，例如：A类商品固定由晚班组处理" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="ruleVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveRule">保存规则</el-button>
-      </template>
-    </el-dialog>
+    <CsRoutingRuleDialog v-model="ruleVisible" :rule="editingRule" :saving="saving"
+      :category-tree="categoryTree" :products="productOptions" :product-loading="productLoading"
+      :staff-options="staffOptions" :group-options="groupOptions"
+      @search-products="searchProducts" @save="saveRule" @closed="restoreRuleFocus" />
 
-    <el-dialog v-model="groupVisible" :title="groupForm.id ? '编辑客服组' : '新建客服组'" width="560px" destroy-on-close>
-      <el-form label-position="top">
-        <el-form-item label="客服组名称" required>
-          <el-input v-model="groupForm.name" maxlength="64" placeholder="例如：白班组、晚班组、售后组" />
-        </el-form-item>
-        <el-form-item label="组长">
-          <el-select v-model="groupForm.leaderId" clearable placeholder="可选" style="width:100%">
-            <el-option v-for="s in selectedMembers" :key="s.id" :label="staffLabel(s)" :value="s.id" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="组内客服" required>
-          <el-select v-model="groupForm.memberIds" multiple filterable placeholder="选择至少一名客服" style="width:100%">
-            <el-option v-for="s in staff" :key="s.id" :label="staffLabel(s)" :value="s.id" />
-          </el-select>
-          <div class="form-tip">只有当前“上班中”的成员会参与新订单分配；组内无人上班时订单进入公共池。</div>
-        </el-form-item>
-        <el-form-item label="启用">
-          <el-switch v-model="groupForm.enabled" :active-value="1" :inactive-value="0" />
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input v-model="groupForm.remark" maxlength="200" show-word-limit placeholder="可选" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="groupVisible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveGroup">保存客服组</el-button>
-      </template>
-    </el-dialog>
+    <CsRoutingGroupDialog v-model="groupVisible" :seed="groupSeed" :staff-options="staffOptions"
+      :saving="saving" @save="saveGroup" />
   </div>
 </template>
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, computed, onMounted } from 'vue'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
+import CsShiftWindows from './CsShiftWindows.vue'
+import CsRoutingGroupDialog from './CsRoutingGroupDialog.vue'
+import CsRoutingRuleDialog from './CsRoutingRuleDialog.vue'
 import { getProductList, getCategoryTree } from '@/api/product'
 import {
   csRoutingStaff, csRoutingRules, saveCsRoutingRule, saveCsRoutingRules, deleteCsRoutingRule,
@@ -296,17 +191,15 @@ const ratingSummary = computed(() => ratingStats.value.summary || {})
 const ratingStaff = computed(() => ratingStats.value.staff || [])
 const ratingRecent = computed(() => ratingStats.value.recent || [])
 
-const ruleForm = reactive({
-  id: null, matchType: 'PRODUCT', targetId: null, targetIds: [],
-  assigneeType: 'GROUP', assigneeId: null, enabled: 1, remark: ''
-})
-const groupForm = reactive({
-  id: null, name: '', leaderId: null, memberIds: [], enabled: 1, remark: ''
-})
+const editingRule = ref(null), addRuleButton = ref(null)
+let ruleTrigger = null
+const groupSeed = ref(null)
 
 const staffMap = computed(() => Object.fromEntries(staff.value.map(item => [item.id, item])))
-const enabledGroups = computed(() => groups.value.filter(item => item.enabled === 1))
-const selectedMembers = computed(() => groupForm.memberIds.map(id => staffMap.value[id]).filter(Boolean))
+const staffOptions = computed(() => staff.value.map(item => ({ value: item.id, label: staffLabel(item) })))
+const groupOptions = computed(() => groups.value.filter(item => item.enabled === 1).map(item => ({
+  value: item.id, label: item.name + '（上班 ' + onlineCount(item) + '/' + (item.memberCount || 0) + '）'
+})))
 
 function matchTypeLabel(value) {
   return ({ PRODUCT: '指定商品', CATEGORY: '商品分类', DEFAULT: '默认规则' })[value] || value
@@ -368,64 +261,22 @@ async function searchProducts(keyword) {
   }
 }
 
-function resetRuleTargets() {
-  ruleForm.targetId = null
-  ruleForm.targetIds = []
-}
-
-function openRule(row = null) {
-  Object.assign(ruleForm, {
-    id: row?.id || null,
-    matchType: row?.matchType || 'PRODUCT',
-    targetId: row?.targetId ?? null,
-    targetIds: [],
-    assigneeType: row?.assigneeType || (enabledGroups.value.length ? 'GROUP' : 'CS'),
-    assigneeId: row?.assigneeId ?? null,
-    enabled: row?.enabled ?? 1,
-    remark: row?.remark || ''
-  })
-  if (row?.matchType === 'PRODUCT' && !productOptions.value.some(item => item.id === row.targetId)) {
-    productOptions.value.unshift({ id: row.targetId, name: row.targetName || ('商品 ' + row.targetId) })
-  }
+function openRule(row, event) {
+  editingRule.value = row
+  ruleTrigger = event.currentTarget
   ruleVisible.value = true
 }
-
-async function saveRule() {
-  const batch = ruleForm.matchType === 'CATEGORY' && !ruleForm.id
-  if (batch && !ruleForm.targetIds.length) {
-    ElMessage.warning('请至少选择一个分类')
-    return
-  }
-  if (!batch && ruleForm.matchType !== 'DEFAULT' && !ruleForm.targetId) {
-    ElMessage.warning('请选择要匹配的商品或分类')
-    return
-  }
-  if (!ruleForm.assigneeId) {
-    ElMessage.warning('请选择客服或客服组')
-    return
-  }
+function restoreRuleFocus() {
+  const trigger = ruleTrigger?.isConnected ? ruleTrigger : addRuleButton.value?.$el
+  trigger?.focus()
+  ruleTrigger = null
+}
+async function saveRule(payload) {
+  if (saving.value) return
   saving.value = true
   try {
-    if (batch) {
-      await saveCsRoutingRules({
-        matchType: 'CATEGORY',
-        targetIds: ruleForm.targetIds,
-        assigneeType: ruleForm.assigneeType,
-        assigneeId: ruleForm.assigneeId,
-        enabled: ruleForm.enabled,
-        remark: ruleForm.remark
-      })
-    } else {
-      await saveCsRoutingRule({
-        id: ruleForm.id,
-        matchType: ruleForm.matchType,
-        targetId: ruleForm.matchType === 'DEFAULT' ? 0 : ruleForm.targetId,
-        assigneeType: ruleForm.assigneeType,
-        assigneeId: ruleForm.assigneeId,
-        enabled: ruleForm.enabled,
-        remark: ruleForm.remark
-      })
-    }
+    if (payload.targetIds) await saveCsRoutingRules(payload)
+    else await saveCsRoutingRule(payload)
     ElMessage.success('分配规则已保存')
     ruleVisible.value = false
     rules.value = (await csRoutingRules()).data || []
@@ -461,32 +312,25 @@ async function removeRule(row) {
 }
 
 function openGroup(row = null) {
-  Object.assign(groupForm, {
+  groupSeed.value = {
     id: row?.id || null,
     name: row?.name || '',
     leaderId: row?.leaderId || null,
     memberIds: row ? memberIds(row) : [],
     enabled: row?.enabled ?? 1,
     remark: row?.remark || ''
-  })
+  }
   groupVisible.value = true
 }
 
-async function saveGroup() {
-  if (!groupForm.name.trim()) return ElMessage.warning('请输入客服组名称')
-  if (!groupForm.memberIds.length) return ElMessage.warning('请选择至少一名客服')
+async function saveGroup(payload) {
+  if (saving.value || !groupVisible.value) return
+  const target = groupSeed.value
   saving.value = true
   try {
-    await saveCsRoutingGroup({
-      id: groupForm.id,
-      name: groupForm.name.trim(),
-      leaderId: groupForm.leaderId,
-      memberIds: groupForm.memberIds,
-      enabled: groupForm.enabled,
-      remark: groupForm.remark
-    })
+    await saveCsRoutingGroup(payload)
     ElMessage.success('客服组已保存')
-    groupVisible.value = false
+    if (groupSeed.value === target) groupVisible.value = false
     const [groupRes, staffRes] = await Promise.all([csRoutingGroups(), csRoutingStaff()])
     groups.value = groupRes.data || []
     staff.value = staffRes.data || []
@@ -508,22 +352,19 @@ async function removeGroup(row) {
 onMounted(() => { loadAll(); loadRatings() })
 </script>
 <style scoped>
-.field-hint { margin-top: 6px; color: var(--el-text-color-secondary); font-size: 12px; line-height: 1.5; }
 .cs-routing-page .card-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.header-copy span { color: #171717; font-size: 16px; font-weight: 800; }
-.header-copy small { display: block; margin-top: 4px; color: #909399; font-size: 12px; font-weight: 400; }
+.cs-routing-page .card-header > span { color: var(--el-text-color-primary); font-size: 16px; font-weight: 700; }
 .rule-note { margin-bottom: 16px; }
-.group-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; color: #777777; font-size: 12px; }
-.form-tip { margin-top: 6px; color: #909399; font-size: 12px; line-height: 1.5; }
+.group-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; color: var(--el-text-color-regular); font-size: 12px; }
 .rating-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.rating-summary-card { padding: 16px; border-radius: 12px; background: #f6f7f8; }
-.rating-summary-card span { display: block; color: #777; font-size: 12px; }
-.rating-summary-card strong { display: block; margin: 7px 0 3px; color: #171717; font-size: 26px; line-height: 1.1; }
-.rating-summary-card small { color: #999; font-size: 11px; }
-.rating-recent-title { margin: 22px 0 10px; color: #171717; font-size: 14px; font-weight: 700; }
-.rating-stars { color: #c58a22; letter-spacing: 2px; }
+.rating-summary-card { padding: 16px; border-radius: 12px; background: var(--el-fill-color-light); }
+.rating-summary-card span { display: block; color: var(--el-text-color-regular); font-size: 12px; }
+.rating-summary-card strong { display: block; margin: 7px 0 3px; color: var(--el-text-color-primary); font-size: 26px; line-height: 1.1; }
+.rating-summary-card small { color: var(--el-text-color-secondary); font-size: 11px; }
+.rating-recent-title { margin: 22px 0 10px; color: var(--el-text-color-primary); font-size: 14px; font-weight: 700; }
+.rating-stars { color: var(--el-color-warning); letter-spacing: 2px; }
 @media (max-width: 768px) {
-  .card-header { align-items: flex-start; }
+  .cs-routing-page .card-header { align-items: flex-start; flex-wrap: wrap; }
   .group-toolbar { align-items: flex-start; flex-direction: column; }
   .rating-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

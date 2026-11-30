@@ -64,11 +64,20 @@ public class PlayerWithdrawService {
     }
 
     public Withdraw detail(Long playerId, Long id) {
-        Withdraw w = withdrawService.getById(id);
-        if (w == null || !w.getPlayerId().equals(playerId)) {
-            throw new BusinessException("记录不存在");
-        }
+        Withdraw w = ownedWithdrawal(playerId, id);
+        if (w == null) throw new BusinessException("记录不存在");
         return w;
+    }
+
+    public String ownedProof(Long playerId, Long id) {
+        Withdraw w = ownedWithdrawal(playerId, id);
+        return w == null ? null : w.getProofImage();
+    }
+
+    private Withdraw ownedWithdrawal(Long playerId, Long id) {
+        if (playerId == null || id == null || id <= 0) return null;
+        Withdraw w = withdrawService.getById(id);
+        return w != null && playerId.equals(w.getPlayerId()) ? w : null;
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)

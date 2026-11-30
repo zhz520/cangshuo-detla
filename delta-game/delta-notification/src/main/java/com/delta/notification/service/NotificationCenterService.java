@@ -1,12 +1,16 @@
 package com.delta.notification.service;
 
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
 import com.delta.platform.PlatformService;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.event.OrderConfirmedEvent;
 import com.delta.common.security.service.StaffPermissions;
 import com.delta.common.sms.service.SmsGatewayClient;
+import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -52,13 +56,25 @@ public class NotificationCenterService {
     private final StaffPermissions permissions;
     private final PlatformService platform;
     private final SmsGatewayClient smsGateway;
+    @Autowired(required=false) private SysConfigService configs;
+
+    static final List<Map<String,String>> CUSTOM_COPY_PLACEHOLDERS=List.of(
+            Map.of("key","{siteName}","label","站点名称"),
+            Map.of("key","{orderNo}","label","订单编号"),
+            Map.of("key","{productName}","label","商品名称"),
+            Map.of("key","{amount}","label","订单金额"),
+            Map.of("key","{status}","label","当前状态"),
+            Map.of("key","{customerName}","label","客户昵称"),
+            Map.of("key","{playerName}","label","打手昵称"),
+            Map.of("key","{message}","label","默认内容")
+    );
 
     @TransactionalEventListener(phase=TransactionPhase.AFTER_COMMIT,fallbackExecution=true)
     @Transactional(propagation=Propagation.REQUIRES_NEW)
     public void onBusinessEvent(BusinessEvent event){
         try{
             dispatch(event.getEventType(),event.getUserType(),event.getUserId(),event.getOrderId(),
-                    event.getMessage(),Long.toString(event.getTimestamp()));
+                    event.getMessage(),Long.toString(event.getTimestamp()),event.getApproval());
         }catch(Exception error){
             log.error("通知中心事件分发失败: {}",event.getEventType(),error);
         }
@@ -71,13 +87,14 @@ public class NotificationCenterService {
             String operator=event.getOperatorType();
             dispatch("ORDER_CONFIRMED","SYSTEM",null,event.getOrderId(),
                     "订单已确认完成"+("ADMIN".equals(operator)?"（管理员确认）":"CS".equals(operator)?"（客服确认）":""),
-                    Long.toString(event.getTimestamp()));
+                    Long.toString(event.getTimestamp()),null);
         }catch(Exception error){
             log.error("订单确认通知分发失败: orderId={}",event.getOrderId(),error);
         }
     }
 
-    private void dispatch(String eventType,String sourceType,Long sourceId,Long orderId,String baseMessage,String eventStamp){
+    private void dispatch(String eventType,String sourceType,Long sourceId,Long orderId,String baseMessage,String eventStamp,
+                          BusinessEvent.Approval approval){
         String group=OfficialWechatService.groupForEvent(eventType);
         if(!isSupported(eventType,group))return;
         Map<String,Recipient> recipients=new LinkedHashMap<>();
@@ -100,9 +117,11 @@ public class NotificationCenterService {
 
         String orderText=orderSummary(order,eventType);
         String defaultMessage=baseMessage==null||baseMessage.isBlank()?orderText:baseMessage;
+        JSONObject customCopy=customCopyMap();
+        String siteName=configs==null?"":java.util.Objects.toString(configs.getConfigValue("site_name",""),"");
         for(Recipient recipient:recipients.values()){
             try{
-                String message=messageFor(recipient,eventType,group,defaultMessage,orderText);
+                String message=messageFor(recipient,eventType,group,defaultMessage,orderText,order,customCopy,siteName);
                 String scope;
                 if(ORDER_EVENTS.contains(eventType)){
                     scope=LocalDate.now(BUSINESS_ZONE).toString();
@@ -115,8 +134,11 @@ public class NotificationCenterService {
                     scope="event:"+eventStamp+"|"+defaultMessage;
                 }
                 String dedupe=digest(scope+"|"+eventType+"|"+orderId+"|"+recipient.type+"|"+recipient.id);
-                if(platform.featureEnabled("official_wechat_notifications"))
-                    wechat.enqueue(eventType,recipient.type,recipient.id,orderId,message,dedupe);
+                if(platform.featureEnabled("official_wechat_notifications")){
+                    if ("PLAYER_APPROVED".equals(eventType))
+                        wechat.enqueueApproval(recipient.type,recipient.id,message,dedupe,approval);
+                    else wechat.enqueue(eventType,recipient.type,recipient.id,orderId,message,dedupe);
+                }
                 String phone=recipient.phone==null?sms.phoneFor(recipient.type,recipient.id):recipient.phone;
                 if(phone==null)phone="";
                 if(smsGateway!=null&&smsGateway.enabled())
@@ -186,7 +208,34 @@ public class NotificationCenterService {
         };
     }
 
-    private String messageFor(Recipient recipient,String event,String group,String base,String orderText){
+    private String messageFor(Recipient recipient,String event,String group,String base,String orderText,
+                              Map<String,Object> order,JSONObject customCopy,String siteName){
+        String standard=standardMessageFor(recipient,event,group,base,orderText);
+        if(customCopy==null||customCopy.isEmpty()) return standard;
+        String wechatGroup=OfficialWechatService.wechatGroupForEvent(event);
+        String template=customCopy.getString(recipient.type+":"+wechatGroup);
+        if((template==null||template.isBlank()) && !wechatGroup.equals(group))
+            template=customCopy.getString(recipient.type+":"+group);
+        if(template==null||template.isBlank()) return standard;
+        String orderNo=order==null?"-":java.util.Objects.toString(order.get("order_no"),"-");
+        String productName=order==null?"-":java.util.Objects.toString(order.get("product_name"),"-");
+        String amount=order==null||order.get("amount")==null?"0.00":String.valueOf(order.get("amount"));
+        String customerName=order==null||order.get("customer_name")==null?"-":String.valueOf(order.get("customer_name"));
+        String playerName=order==null||order.get("player_name")==null?"未指派":String.valueOf(order.get("player_name"));
+        String rendered=template
+                .replace("{siteName}",siteName)
+                .replace("{orderNo}",orderNo)
+                .replace("{productName}",productName)
+                .replace("{amount}",amount)
+                .replace("{status}",baseStatus(event))
+                .replace("{customerName}",customerName)
+                .replace("{playerName}",playerName)
+                .replace("{message}",standard)
+                .replaceAll("[\\r\\n\\t]+"," ").trim();
+        return rendered.isEmpty()?standard:rendered.substring(0,Math.min(1000,rendered.length()));
+    }
+
+    private String standardMessageFor(Recipient recipient,String event,String group,String base,String orderText){
         if(WITHDRAW_EVENTS.contains(event)&&("ADMIN".equals(recipient.type)||"CS".equals(recipient.type)))
             return "提现流程更新："+base;
         if("PLAYER".equals(recipient.type)&&"ORDER_PAID".equals(event))
@@ -202,6 +251,14 @@ public class NotificationCenterService {
             };
         }
         return base;
+    }
+
+    private JSONObject customCopyMap(){
+        if(configs==null) return null;
+        try{
+            String raw=configs.getConfigValue("wechat.notice.custom_copy","{}");
+            return raw==null||raw.isBlank()?null:JSON.parseObject(raw);
+        }catch(Exception ignored){return null;}
     }
 
     private String orderSummary(Map<String,Object> order,String event){

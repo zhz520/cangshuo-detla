@@ -1,0 +1,487 @@
+{
+  "version": 1,
+  "cutoverFrom": "c13f9897",
+  "canonicalOrder": [
+    "V001__baseline.sql",
+    "V002__additions.sql",
+    "V003__defaults.sql",
+    "V004__obsolete_keys.sql",
+    "V005__ops_team.sql",
+    "V006__ops_chat.sql",
+    "V007__ops_staff_session.sql"
+  ],
+  "policy": "Legacy files remain byte-preserved public artifacts, not another apply order. On an existing database take and verify a tenant-local backup and match prior receipts/data semantics below before explicit adoption. Never infer a historical data backfill from DDL. Address reported drift before starting the new application. Roll back the application and restore the verified backup when a data migration must be undone; do not delete new tables or reverse customer data in place.",
+  "artifacts": [
+    {
+      "file": "delta_game.sql",
+      "sha256LF": "b31b5de794e5c5cda3e60b4fa87f7ec48a6e8beac985546336b6b4cd2e4e7ca3",
+      "adoption": "Archived fresh installer with destructive table replacement and demonstration rows. Never replay on an installed database.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "delta_game_recharge_migration.sql",
+      "sha256LF": "f6375313d94c6d97f1df9423b06ed2e60eded39d6b592365cf4bf74469a55366",
+      "adoption": "Retain the recharge bonus snapshot migration for pre-column payment tables.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261023-player-directory.sql",
+      "sha256LF": "c0134bad8e4ed71246f95f6f95091ec0b7b9158a8be509661e380e919b46c4f1",
+      "adoption": "Use original column checks before introducing player directory fields.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261023-player-homepage.sql",
+      "sha256LF": "d8ab31c1ef0c79068fa8ed5f15563b4301604cd51ab32faabb6f9a990e83d32b",
+      "adoption": "Preserve existing level IDs and imported player levels; do not replay its unguarded ADD statements.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261024-reward-grab.sql",
+      "sha256LF": "75109320183ea2ece7c181cd03b9bced8ede2b5f9d96972007b6afe0f7347649",
+      "adoption": "Retain reward uniqueness, binary request identifiers and tenant-edited config.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261024-user-password-management.sql",
+      "sha256LF": "b0b0f81f10d126003df436985db94b4d1300d1b4364862be5f35630a08a0208f",
+      "adoption": "Retain credentials and auth versions; old additive upgrade remains available.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261025-player-pricing.sql",
+      "sha256LF": "cc0cfe1268d7efa1d3bf4bb325d2924b59f1067016f4fda848b6d630df8af250",
+      "adoption": "Preserve historical order pricing snapshots; do not recompute old orders.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261101-client-phone-unique.sql",
+      "sha256LF": "62f33ef5d3705554466ac7acb120938be3b853444da45193ca3f5f4b2e73712d",
+      "adoption": "Review duplicate nonempty phones before adding the generated unique column; never delete accounts automatically.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261102-identity-verification.sql",
+      "sha256LF": "4206a51fc61ccac7e70a13bd8a27fb23604f0e2d08b419beb3a772d47b145694",
+      "adoption": "Keep the original identity schema and private records in the tenant database.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261102-player-deposit-modes.sql",
+      "sha256LF": "c9770a2b800644ab24bd4193fca313ee1653ebedfb3d0f78ed5a26c76cfbf625",
+      "adoption": "Derive a missing mode from the previous deposit setting; do not overwrite existing policy.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261106-guest-checkout.sql",
+      "sha256LF": "a9dfeb934f120d77378797ccc8f78733d85639965b95c4549c6d8a7b13fb1f79",
+      "adoption": "Preserve shadow identities, guest links and existing order switches.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261106-workbench.sql",
+      "sha256LF": "1d9b6029b4c44ef4b2ca94253edf9d9a7a0cc585fa8624780245f5f10c6fd3bd",
+      "adoption": "Workbench receipt tables. Same-purpose bundled startup script remains archived.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261107-settlement-hold.sql",
+      "sha256LF": "79ea4fbf741b7d62d57f235d2da47806be7c58185fb2fd19b93fc87be7e9f33b",
+      "adoption": "Preserve pending income and settlements. Insert missing defaults only.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261107-user-favorites-follows.sql",
+      "sha256LF": "2364de820bc41275dabd062e31543a3e2414ce7c6f5da0912e36d267f6ca71ec",
+      "adoption": "Keep customer favorite and follow relationship rows.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261108-dashboard-analytics.sql",
+      "sha256LF": "b051f284005dae3849bafee3ae382e74b3ad094578be61db5a1cc32b3ee178f1",
+      "adoption": "Analytics visitor table, also shipped as the startup analytics resource.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261108-notification-center.sql",
+      "sha256LF": "c8c398e65c55a69e7208fb70549d13ebddc86b49a4c9610d5b725d201ed9e80c",
+      "adoption": "Preserve delivery keys and queue contents. Check dedupe and delivery indexes.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261108-two-stage-refunds.sql",
+      "sha256LF": "5c3c5316c3d2d41b2e4ffff76585d7001d5b8a7300e202942337c942b0447b5f",
+      "adoption": "Preserve both refund requests and refund audit records.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261109-official-wechat-one-wechat.sql",
+      "sha256LF": "366f80758bcb0ee305cef4a31702bd8b34049cd6a33c44feb9919e1d290665ef",
+      "adoption": "Run the conflict-backup step and resolve duplicate bindings by review before adding the global unique index. Never coalesce/delete recipients automatically.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261112-coupon-multi-claim.sql",
+      "sha256LF": "33bbec1e478166026f7823b11cff05f21cad7c779067896981c920bc7d9d889d",
+      "adoption": "Apply the published scoped index replacement (remove legacy unique; keep both lookup indexes); preserve claim rows.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V004__obsolete_keys.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261112-marketing-display.sql",
+      "sha256LF": "560ab0ca9599f0a9099ce13569faee7e03c77d28fa64a93fbcc90055bef029b6",
+      "adoption": "Keep historical debt/privacy rows; same topic as the backend script.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261116-privacy-request-review-note.sql",
+      "sha256LF": "d64a1167fab93b19a3d7d6d19df3f2741cbeb96cf3743d0089ee575343866419",
+      "adoption": "Add the nullable review note without rewriting requests.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261117-identity-attempt-limit.sql",
+      "sha256LF": "831ef58efbe0f3fca49c6dbde9ee0724f26ad8bc0ac92a55d6044b2e5d1f23f9",
+      "adoption": "Preserve attempt counts, locks and identity verification evidence.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261117-sms-authority-delivery-key.sql",
+      "sha256LF": "38ac95fe575d6f171c767dbbc8ab03908eac80d09b5ae36d6d9c01f5810948ba",
+      "adoption": "Do not regenerate existing SMS delivery keys.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261118-player-deposit-refund.sql",
+      "sha256LF": "11fd438a8770f97bade322618bb97785af4118e6bce1a86933cbbf690a252f02",
+      "adoption": "Keep every refund application and its idempotency keys.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261119-player-deposit-override.sql",
+      "sha256LF": "306ccee40e34f3bfd87f8dbe1b61f8cfb2bb07ee4ae66c477a156fbc36d452a8",
+      "adoption": "Preserve NULL (inherit) vs explicit deposit overrides.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261123-flash-sale.sql",
+      "sha256LF": "c8ae01f74c7c966784b01f83cda68491d62b7ecf2a71bf848842f6ff56670642",
+      "adoption": "Preserve stock and claims; do not seed new sales.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261123-wechat-content.sql",
+      "sha256LF": "d723527d45e3de79ad8a4de6d98677de53b76b529955c2b2e262431f152418c8",
+      "adoption": "Preserve drafts and send tasks. Installation must not send any message.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261123-wechat-notice-sender.sql",
+      "sha256LF": "0e8036e4c097067ed0c7cfe9ce6f632448d6efa54629d6eca3259309e28d93d1",
+      "adoption": "Keep the selected sender and per-app recipients.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261123-wechat-operations.sql",
+      "sha256LF": "9b9640997b5cda76a52d581880f71eb490dbb868a66a3240bb46f6ff13ce8fad",
+      "adoption": "Preserve per-account operations, templates, bindings and operator state.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261123-wechat-template-setup.sql",
+      "sha256LF": "4b14a0492786c2ffce466f1c6a8c4c8ef6acdd0a852540c01bc0553774719925",
+      "adoption": "Preserve jobs, leases and configuration results.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261124-wechat-display-preference.sql",
+      "sha256LF": "7c3fb49d74b6ed702b017d4a93e5f1d0bf69a824fc9419e875a9305afc53fe31",
+      "adoption": "Preserve the per-account display choice.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261125-product-service-detail.sql",
+      "sha256LF": "a23838737c0b608234e86e1b74a5b7de46f310c03915245f0c6af93fa98bf4ce",
+      "adoption": "If upgrading a pre-detail schema, complete the historical guarded description-to-detail backfill; do not reapply the unguarded ADD on existing columns.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261125-product-sku.sql",
+      "sha256LF": "8e19ee487ca89e821793c971627e83a0b00a1753aba0a711573f2def2a73a8e3",
+      "adoption": "Preserve SKU stock and existing durable holds, including their lookup index.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261125-wechat-staff-approval.sql",
+      "sha256LF": "8c156b220abf5c85663092bb8b1277f0be4640feb6b4ae404ea3e99611997be2",
+      "adoption": "Add nullable approval snapshots; never fabricate snapshots for history.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "deploy/baota/migrations/20261126-product-service-facts.sql",
+      "sha256LF": "6a0a91a9842d1c7da3eb194bbd9a5442996a370dfb95d1d2a3cae12d2239197f",
+      "adoption": "Retain nullable duration/method/notice fields; no data rewrite.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/analytics-v1.sql",
+      "sha256LF": "b051f284005dae3849bafee3ae382e74b3ad094578be61db5a1cc32b3ee178f1",
+      "adoption": "Former startup analytics DDL, retained for rollback and old distributions.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/governance-v1.sql",
+      "sha256LF": "5252387f52a68546428e5cc9afc469c64d8d614cc10e05dac26fb77f44dcb521",
+      "adoption": "Former startup SQL, now archived. Preserve existing schema_migrations/staff grants and never rewrite historical receipts.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/workbench.sql",
+      "sha256LF": "1d9b6029b4c44ef4b2ca94253edf9d9a7a0cc585fa8624780245f5f10c6fd3bd",
+      "adoption": "Former startup workbench DDL, retained for legacy tests and distributions.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20260318__player_deposit_amount_config.sql",
+      "sha256LF": "731ed85e419d086c2ee21794d3b37f704b14253e51cb0918ae315ee90afdee9c",
+      "adoption": "Install missing deposit amount only; never replace a configured amount.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V003__defaults.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20260323__image_columns_use_varchar_csv.sql",
+      "sha256LF": "6184b5ebc1c73f12d9b59451e25da48306c510beb78d899978d168e45043601a",
+      "adoption": "Prior JSON-to-CSV rewrite: backup, review length and representation, execute only on its original version boundary. A matching type cannot prove the data backfill.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20260407_1__admin_login_lock_state_cleanup.sql",
+      "sha256LF": "325066e4ad2bd16ebd37b501415bc5764930fa5e9ab66fb764018ff893fd8181",
+      "adoption": "One-time historical account lock cleanup, not an install default. Require an operator decision; never replay blindly.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20260407__product_limit_type.sql",
+      "sha256LF": "a1cd1c774b2d8adfc6d9bb005e49800b94fa96aa11a48134fd6d02406113a475",
+      "adoption": "A missing product limit type requires its ORIGINAL data backfill based on the previous flags. Do not reset already edited limits.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261112__coupon_multi_claim.sql",
+      "sha256LF": "614042a3bb17bb5e2fae119548f54ebc59a3da34cbce0d8379024615357be17a",
+      "adoption": "Not equivalent to the complete BaoTa upgrade: review its historical DROP and both lookup indexes in 20261112-coupon-multi-claim.sql.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V004__obsolete_keys.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261112__marketing_display.sql",
+      "sha256LF": "560ab0ca9599f0a9099ce13569faee7e03c77d28fa64a93fbcc90055bef029b6",
+      "adoption": "Same domain as 20261112-marketing-display.sql. Retain both public artifact identities.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261114_1__category_icon_size.sql",
+      "sha256LF": "591dfd59ca8440cd3c61aaac7910701bf70e99acad4897729cb28df03859d283",
+      "adoption": "Preserve previously configured icon sizes.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261114_2__banner_text.sql",
+      "sha256LF": "ec25ff6b9df62bf242a9164a54af9838670f883de57370b8e30d992486c25992",
+      "adoption": "Preserve existing banner text.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261114_3__chat_rating.sql",
+      "sha256LF": "41f58c714be1f97813a6d9195789b8385dc23d23b0a29e85e126d684deb1f88a",
+      "adoption": "Preserve ratings and their timestamps.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261114_4__chat_session_active_unique.sql",
+      "sha256LF": "7e736d4518e16b82b17edd49103a2032e63d13483ffe1e8bb09c7b35023068f4",
+      "adoption": "Verify the generated slot and unique ordered key BEFORE removing the three named obsolete pair indexes; preserve all chat history.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql",
+        "V004__obsolete_keys.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261114__cs_routing.sql",
+      "sha256LF": "14f5796d2369da092b42c4f7717b1120cc4ec873fd71b0fd749a89c25e8b5ce2",
+      "adoption": "Keep groups and rules; verify the assigned-order index.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261116__teammate_management.sql",
+      "sha256LF": "8e88017153792c7d5659ca656d908bc646f96f4b93ec414ad8d61d1cfc2ea204",
+      "adoption": "Preserve inviter type and participant replacement history.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    },
+    {
+      "file": "delta-game/delta-admin/src/main/resources/db/migration/V20261119__player_deposit_override.sql",
+      "sha256LF": "306ccee40e34f3bfd87f8dbe1b61f8cfb2bb07ee4ae66c477a156fbc36d452a8",
+      "adoption": "Same domain as the BaoTa override migration; preserve NULL vs override.",
+      "successors": [
+        "V001__baseline.sql",
+        "V002__additions.sql"
+      ]
+    }
+  ]
+}

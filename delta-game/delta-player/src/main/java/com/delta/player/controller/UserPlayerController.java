@@ -1,5 +1,6 @@
 package com.delta.player.controller;
 
+import com.delta.order.service.OrderAssignmentRules;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
@@ -48,10 +49,10 @@ public class UserPlayerController {
             row.put("levelName",view.getLevelName());row.put("priceIncreaseRate",view.getPriceIncreaseRate());
             row.put("isOnline",p.getIsOnline());row.put("avgRating",p.getAvgRating());
             row.put("completedOrders",crossModuleMapper.selectPlayerCompletedOrders(p.getId()));
-            row.put("activeOrders",crossModuleMapper.selectPlayerActiveOrders(p.getId()));
+            row.put("activeOrders",OrderAssignmentRules.activeOrders(crossModuleMapper, p.getId()));
             return row;
         }).toList();
-        int maxConcurrent = Integer.parseInt(sysConfigService.getConfigValue("order.max_active_per_player", "5"));
+        int maxConcurrent = OrderAssignmentRules.maxConcurrent(sysConfigService);
         Map<String, Object> result = new HashMap<>();
         Page<Map<String,Object>> safePage=new Page<>(page.getCurrent(),page.getSize(),page.getTotal());
         safePage.setRecords(records);result.put("players", safePage);
@@ -71,9 +72,9 @@ public class UserPlayerController {
         if (order.getPlayerId() != null) return R.fail("订单已分配打手，无需重复指定");
         Long playerId = body == null ? null : body.get("playerId");
         if (playerId == null) return R.fail("请选择打手");
-        var quote=pricing.quote(order.getProductId(),playerId,null);
+        var rate=pricing.reassignmentRate(id,playerId);
         java.math.BigDecimal paidRate=order.getPriceIncreaseRate()==null?java.math.BigDecimal.ZERO:order.getPriceIncreaseRate();
-        if(quote.getPriceIncreaseRate().compareTo(paidRate)>0)
+        if(rate.compareTo(paidRate)>0)
             return R.fail(400,"所选打手需要加价，请在下单时选择该打手");
         orderService.assignOrder(id, playerId);
         return R.ok();

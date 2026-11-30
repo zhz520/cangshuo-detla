@@ -75,7 +75,7 @@ const adminEntries = [
   ['/platform/features', '功能商城'],
   ['/platform/themes', '主题商店'],
   ['/platform/updates', '系统更新'],
-  ['/system/wechat-notices', '通知记录'],
+  ['/wechat/accounts', '公众号与通知'],
   ['/system/email-notifications', '邮件通知'],
   ['/system/roles', '角色与权限'],
   ['/system/admin', '管理员管理'],

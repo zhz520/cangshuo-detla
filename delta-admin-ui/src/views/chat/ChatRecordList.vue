@@ -15,12 +15,15 @@
         <el-table-column prop="status" label="状态" width="90">
           <template #default="{ row }"><el-tag size="small">{{ row.status === 'ACTIVE' ? '进行中' : (row.status || '-') }}</el-tag></template>
         </el-table-column>
-        <el-table-column label="操作" width="100" :fixed="isCompact ? false : 'right'" @click.stop>
+        <el-table-column label="操作" width="180" :fixed="isCompact ? false : 'right'" @click.stop>
           <template #default="{ row }">
-            <el-button link type="primary" @click="goDetail(row)">查看记录</el-button>
+            <el-button link type="primary" @click.stop="goDetail(row)">查看记录</el-button>
+            <el-button v-if="isAdmin && row.status==='ACTIVE' && row.id1<3000000000 && row.id2>=3000000000 && row.id2<4000000000"
+              link type="primary" @click.stop="transferId=row.id">转接聊天</el-button>
           </template>
         </el-table-column>
       </el-table>
+      <ChatTransferDialog v-if="transferId" :key="transferId" :session-id="transferId" @close="transferId=null" @transferred="transferred" />
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
   </div>
@@ -32,6 +35,10 @@ import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { adminChatSessionList, csChatSessionAllList } from '@/api/business'
 import { useUserStore } from '@/stores/user'
+import ChatTransferDialog from './ChatTransferDialog.vue'
+import { ElMessage } from '@/utils/confirmation-service'
+const transferId=ref(null)
+function transferred(){ transferId.value=null; ElMessage.success('会话已转接'); fetchData() }
 import Pagination from '@/components/Pagination.vue'
 import { h5Path, isH5Path } from '@/utils/h5-route'
 

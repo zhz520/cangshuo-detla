@@ -33,7 +33,7 @@
         <p class="event-trigger">小程序跳转（选填，优先于网页链接）</p>
         <div class="primary-fields two">
           <label><span>小程序 AppID</span><el-input v-model="form[event.key].miniAppId" maxlength="64" placeholder="wx..." @input="commit" /></label>
-          <label><span>页面路径</span><el-input v-model="form[event.key].miniPagepath" maxlength="200" placeholder="pages/order/detail?id=..." @input="commit" /></label>
+          <label><span>页面路径</span><el-input v-model="form[event.key].miniPagepath" maxlength="200" placeholder="/orders/123" @input="commit" /></label>
         </div>
       </div>
 

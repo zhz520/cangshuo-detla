@@ -26,6 +26,9 @@ public class ChatController {
     private final ChatAccessService chatAccessService;
     private final com.delta.common.security.service.RateLimitService limits;
     private final CsRoutingService csRouting;
+    private final com.delta.common.chat.handler.ChatWebSocketHandler chatSocket;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.delta.common.moderation.TextModerationService moderation;
 
     /** 会话列表：id1=我的编码ID OR id2=我的编码ID */
     @GetMapping("/session/list")
@@ -131,7 +134,13 @@ public class ChatController {
         long encodedUser = getMyEncodedId(null);
         limits.check("chat-create:"+encodedUser,10,60);
         Long resolved = null;
-        if (orderId != null) resolved = csRouting.resolveForOrder(orderId);
+        if (orderId != null) {
+            var order = chatAccessService.findOrderParticipants(orderId);
+            if (order == null || !(encodedUser == ChatParticipantId.encodeUser(order.userId()) ||
+                    order.playerId() != null && encodedUser == ChatParticipantId.encodePlayer(order.playerId())))
+                return R.fail(404,"订单不存在");
+            resolved = csRouting.resolveForOrder(orderId);
+        }
         if (resolved == null && productId != null) resolved = csRouting.resolveForProduct(productId);
         if (resolved == null) resolved = csRouting.anyOnDutyCs();
         long csId;
@@ -143,7 +152,7 @@ public class ChatController {
             csId = fallback;
         }
         long encodedCs = ChatParticipantId.encodeCs(csId);
-        ChatSession s = chatService.findOrCreate(encodedUser, encodedCs);
+        ChatSession s = orderId == null ? chatService.findOrResumeSupport(encodedUser, encodedCs) : chatService.findOrCreateForOrder(encodedUser,encodedCs,orderId);
         chatAccessService.enrichSession(s, encodedUser);
         return R.ok(s);
     }
@@ -155,16 +164,21 @@ public class ChatController {
         long myEncodedId=getMyEncodedId(chatRole);
         limits.check("chat-http:"+myEncodedId,30,60);
         ChatSession session = chatService.getById(msg.getSessionId());
-        com.delta.common.chat.util.ChatIdentity.requireMember(session, myEncodedId);
+        if (!isSessionMember(session, myEncodedId)) return R.fail(403, "无权限操作该会话");
         if (!"ACTIVE".equals(session.getStatus())) return R.fail(409, "会话已结束，无法继续发送消息");
         if(msg.getSenderType()!=null && !userType.equals(msg.getSenderType())) return R.fail(403,"聊天身份不匹配");
         com.delta.common.chat.util.ChatIdentity.validateMessage(msg.getType(),msg.getContent());
+        String moderated = !"IMAGE".equals(msg.getType()) && moderation != null
+                ? moderation.mask(msg.getContent())
+                : com.delta.common.chat.util.ChatIdentity.moderate(msg.getType(), msg.getContent());
+        msg.setContent(moderated);
         msg.setId(null);
         msg.setSenderType(userType);
         msg.setSenderId(userId);
         msg.setIsRead(0);
         msg.setCreatedAt(LocalDateTime.now());
         chatService.saveMessage(msg);
+        chatSocket.pushToSessionMembers(msg);
         return R.ok();
     }
 
@@ -176,10 +190,12 @@ public class ChatController {
         if (!isSessionMember(s, myEncodedId)) return R.fail(403, "无权限操作该会话");
         limits.check("chat-close:" + myEncodedId, 6, 60);
         if ("ACTIVE".equals(s.getStatus())) {
-            chatService.lambdaUpdate()
-                    .eq(ChatSession::getId, s.getId())
+            boolean closed = chatService.lambdaUpdate()
+                    .eq(ChatSession::getId, s.getId()).eq(ChatSession::getStatus,"ACTIVE")
+                    .and(q -> q.eq(ChatSession::getId1,myEncodedId).or().eq(ChatSession::getId2,myEncodedId))
                     .set(ChatSession::getStatus, "CLOSED")
                     .update();
+            if (!closed) return R.fail(409,"会话已变化，请刷新");
         }
         return R.ok();
     }

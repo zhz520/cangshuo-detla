@@ -1,5 +1,7 @@
 package com.delta.admin.controller;
 
+import org.springframework.context.annotation.Import;
+import com.delta.admin.service.PlayerLevelMaintenance;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.annotation.OpLog;
 import com.delta.common.domain.R;
@@ -13,13 +15,15 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
+@Import(PlayerLevelMaintenance.class)
 @RequestMapping("/admin/player-level")
 @PreAuthorize("hasRole('ADMIN')")
 @RequiredArgsConstructor
 public class AdminPlayerLevelController {
+    private final PlayerLevelMaintenance commands;
+
     private final PlayerLevelService levels;
     private final PlayerService players;
-    private final com.delta.system.service.FeatureAuditService featureAudit;
     public record LevelRequest(@NotBlank @Size(max=30) String name,
             @NotNull @Min(0) @Max(99999) Integer sortOrder, @NotNull @Min(0) @Max(1) Integer status,
             @Min(0) @Max(1) Integer grabCaptchaRequired,
@@ -29,25 +33,15 @@ public class AdminPlayerLevelController {
     public R<List<PlayerLevel>> list() { return R.ok(levels.ordered(false)); }
     @PostMapping
     @OpLog(module="player-level",operation="新增打手等级分类")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
-    public R<PlayerLevel> create(@Valid @RequestBody LevelRequest body) { return save(null,body); }
+    public R<PlayerLevel> create(@Valid @RequestBody LevelRequest body) {
+        return commands.save(null, body.name(), body.sortOrder(), body.status(), body.grabCaptchaRequired(),
+                body.priceIncreaseRate(), body.withdrawDepositAmount());
+    }
     @PutMapping("/{id}")
     @OpLog(module="player-level",operation="更新打手等级分类")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
-    public R<PlayerLevel> update(@PathVariable Integer id,@Valid @RequestBody LevelRequest body) { return save(id,body); }
-    private R<PlayerLevel> save(Integer id,LevelRequest body) {
-        if(id!=null&&levels.getById(id)==null) return R.fail(404,"分类不存在");
-        if(id==null&&levels.count()>=50) return R.fail(400,"最多设置50个等级分类");
-        String name=body.name().trim();
-        if(levels.count(new LambdaQueryWrapper<PlayerLevel>().eq(PlayerLevel::getName,name).ne(id!=null,PlayerLevel::getId,id))>0) return R.fail(400,"分类名称已存在");
-        PlayerLevel level=new PlayerLevel();level.setId(id);level.setName(name);level.setSortOrder(body.sortOrder());level.setStatus(body.status());
-        level.setGrabCaptchaRequired(body.grabCaptchaRequired()==null?(id==null?1:levels.getById(id).getGrabCaptchaRequired()):body.grabCaptchaRequired());
-        PlayerLevel before=id==null?null:levels.getById(id);
-        level.setPriceIncreaseRate(body.priceIncreaseRate()!=null?body.priceIncreaseRate():
-                before==null?java.math.BigDecimal.ZERO:before.getPriceIncreaseRate());
-        level.setWithdrawDepositAmount(body.withdrawDepositAmount()!=null?body.withdrawDepositAmount():
-                before==null?java.math.BigDecimal.ZERO:before.getWithdrawDepositAmount());
-        levels.saveOrUpdate(level);featureAudit.record("修改打手等级验证规则",level.getId().longValue(),before,level);return R.ok(level);
+    public R<PlayerLevel> update(@PathVariable Integer id,@Valid @RequestBody LevelRequest body) {
+        return commands.save(id, body.name(), body.sortOrder(), body.status(), body.grabCaptchaRequired(),
+                body.priceIncreaseRate(), body.withdrawDepositAmount());
     }
     @DeleteMapping("/{id}")
     @OpLog(module="player-level",operation="删除打手等级分类")

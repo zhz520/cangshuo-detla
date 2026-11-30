@@ -24,12 +24,12 @@
         <el-form-item label="图片" prop="imageUrl">
           <div class="upload-field">
             <ImageUpload v-model="form.imageUrl" />
-            <div class="link-tip">推荐 2:1（如 1200×600），主体居中；文字安全区距边缘至少 8%，避免不同屏幕被裁掉。</div>
+            <div class="link-tip">最佳比例 2.2:1（建议 1320×600），主体居中，四边预留至少 8% 安全区。标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
           </div>
         </el-form-item>
-        <el-form-item label="主标题"><el-input v-model="form.title" maxlength="100" placeholder="例如：站点服务商城，留空则不显示文字" /></el-form-item>
-        <el-form-item label="副标题"><el-input v-model="form.subtitle" maxlength="200" placeholder="例如：护航 · 陪玩 · 训练 · 挑战" /></el-form-item>
-        <el-form-item label="按钮文字"><el-input v-model="form.buttonText" maxlength="30" placeholder="例如：立即体验；留空不显示按钮" /></el-form-item>
+        <el-form-item label="主标题"><el-input v-model="form.title" maxlength="100" placeholder="仅用于无障碍描述，不叠加到图片" /></el-form-item>
+        <el-form-item label="副标题"><el-input v-model="form.subtitle" maxlength="200" placeholder="仅用于后台识别，不叠加到图片" /></el-form-item>
+        <el-form-item label="按钮文字"><el-input v-model="form.buttonText" maxlength="30" placeholder="仅用于无障碍描述，不显示按钮" /></el-form-item>
         <el-form-item label="点击行为"><el-select v-model="form.linkType"><el-option label="放大图片" value="none" /><el-option label="跳转链接" value="url" /><el-option label="跳转商品" value="product" /></el-select></el-form-item>
         <el-form-item v-if="form.linkType !== 'none'" :label="form.linkType === 'product' ? '商品ID' : '链接'" prop="linkValue"><el-input v-model="form.linkValue" :placeholder="form.linkType === 'product' ? '填写商品ID' : 'https://网址 或 /pages/站内页面路径'" /><div class="link-tip">不填写跳转地址时，点击轮播图会放大图片。</div></el-form-item>
         <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>

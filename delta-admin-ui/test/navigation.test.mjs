@@ -34,9 +34,19 @@ test('a limited administrator cannot see finance, chat or configuration entries 
 })
 
 test('paid feature routes are hidden until the platform reports them enabled',()=>{
-  const routes=[screen('/dashboard','仪表盘'),screen('/system/wechat-notices','公众号通知记录',['admin'],{permission:'system.manage',feature:'official_wechat_notifications'}),screen('/system/email-notifications','邮件通知',['admin'],{permission:'system.manage',feature:'email_notifications'}),screen('/system/player-layout','打手列表布局',['admin'],{permission:'system.manage',feature:'player_directory_layouts'})]
+  const routes=[screen('/dashboard','仪表盘'),screen('/wechat/accounts','公众号与通知',['admin'],{permission:'system.manage',feature:'official_wechat_notifications'}),screen('/system/email-notifications','邮件通知',['admin'],{permission:'system.manage',feature:'email_notifications'}),screen('/system/player-layout','打手列表布局',['admin'],{permission:'system.manage',feature:'player_directory_layouts'})]
   assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>false)),['/dashboard'])
-  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>true)),['/dashboard','/system/player-layout','/system/wechat-notices','/system/email-notifications'])
+  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>true)),['/dashboard','/wechat/accounts','/system/player-layout','/system/email-notifications'])
+})
+
+test('公众号与通知入口随付费权益显示且保留账号管理子页',()=>{
+  const routes=[screen('/dashboard','仪表盘'),{
+    path:'/wechat',meta:{title:'公众号与通知',roles:['admin']},children:[{
+      path:'accounts',meta:{title:'公众号与通知',roles:['admin'],permission:'system.manage',feature:'official_wechat_notifications'}
+    }]
+  }]
+  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>false)),['/dashboard'])
+  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>true)),['/dashboard','/wechat/accounts'])
 })
 
 test('identity review moves into user detail while the feature market entry stays in navigation', () => {

@@ -7,8 +7,13 @@ import com.delta.system.dto.RechargePackage;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.mapper.SysConfigMapper;
 import com.delta.system.service.SysConfigService;
+import com.delta.system.service.config.AdminConfigProjection;
+import com.delta.system.service.config.BuiltinConfigCatalog;
+import com.delta.system.service.config.ConfigEdits;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -33,6 +38,32 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     );
     private final RedisService redisService;
     private final ObjectMapper objectMapper;
+
+    @Value("${wx.pay.enabled:false}")
+    private boolean wxPayEnabledFallback;
+
+    @Override
+    public List<SysConfig> listAdminSettings() {
+        new BuiltinConfigCatalog(this).ensure(wxPayEnabledFallback);
+        return AdminConfigProjection.read(this);
+    }
+
+    @Override
+    public List<RechargePackage> listAdminRechargePackages() {
+        new BuiltinConfigCatalog(this).ensure(wxPayEnabledFallback);
+        return getRechargePackages(false);
+    }
+
+    @Override
+    public void updateAdminSetting(SysConfig setting) {
+        new ConfigEdits(this).apply(setting);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean applyAdminBatch(List<SysConfig> settings) {
+        return new ConfigEdits(this).applyBatch(settings);
+    }
 
     @Override
     public String getConfigValue(String key) {

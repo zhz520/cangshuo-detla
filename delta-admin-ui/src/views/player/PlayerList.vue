@@ -8,23 +8,17 @@
       </template>
       <div v-if="query.taskId" style="margin-bottom:10px">已定位待办 #{{ query.taskId }}
         <el-button link @click="router.replace({ query: {} })">查看全部记录</el-button></div>
-      <el-form :inline="true" :model="query" class="search-form">
-        <el-form-item><el-input v-model="query.keyword" placeholder="搜索打手" clearable @keyup.enter="fetchData" /></el-form-item>
-        <el-form-item>
-          <el-select v-model="query.status" placeholder="状态" clearable>
-            <el-option label="待审核" value="PENDING" /><el-option label="正常" value="ACTIVE" />
-            <el-option label="已驳回" value="REJECTED" /><el-option label="已冻结" value="FROZEN" />
-          </el-select>
-        </el-form-item>
-        <el-form-item><el-button type="primary" @click="fetchData">查询</el-button><el-button @click="query.keyword='';query.status='';fetchData()">重置</el-button></el-form-item>
-      </el-form>
+      <PlayerFilterBar ref="filters" v-model:keyword="query.keyword" v-model:status="query.status"
+        :statuses="statusMap" :busy="refreshVisible" @search="fetchData" />
       <BatchActionBar v-if="isAdmin" :count="selectedRows.length" :disabled="batchBusy" hint="批量操作会逐项校验审核、等级和冻结状态" @clear="clearSelection">
         <el-button link :disabled="batchBusy" @click="batchApprove">批量通过</el-button>
-        <el-button link :disabled="batchBusy" @click="batchRejectVisible = true">批量驳回</el-button>
-        <el-button link :disabled="batchBusy" @click="batchLevelVisible = true">批量调整等级</el-button>
+        <el-button link :disabled="batchBusy" @click="batchRejectReason = ''; batchRejectVisible = true">批量驳回</el-button>
+        <el-button link :disabled="batchBusy" @click="batchLevelId = null; batchLevelVisible = true">批量调整等级</el-button>
         <el-button link :disabled="batchBusy" @click="batchUnfreeze">批量解冻</el-button>
       </BatchActionBar>
-      <el-table ref="tableRef" row-key="id" :data="list" v-loading="loading" stripe @selection-change="onSelectionChange">
+      <LoadFeedback :error="listError" label="打手列表" @retry="fetchData" />
+      <el-table :aria-busy="loading" ref="tableRef" row-key="id" :data="list" v-loading="refreshVisible && !list.length" :inert="loading || reviewVisible" stripe @selection-change="onSelectionChange">
+        <template #empty>{{ listError || loading ? '—' : '暂无数据' }}</template>
         <el-table-column v-if="isAdmin" type="selection" width="48" :selectable="row => !batchBusy && row.id > 0" />
         <el-table-column label="头像" width="70">
           <template #default="{ row }">
@@ -52,7 +46,7 @@
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-dropdown trigger="click" @command="command => handleRowAction(command, row)">
-              <el-button link type="primary">更多<el-icon><ArrowDown /></el-icon></el-button>
+              <el-button :data-player-actions="row.id" link type="primary">更多<el-icon><ArrowDown /></el-icon></el-button>
               <template #dropdown>
                 <el-dropdown-menu>
                   <el-dropdown-item command="edit">{{ isAdmin ? '编辑' : '改名' }}</el-dropdown-item>
@@ -82,33 +76,8 @@
       <el-select v-model="batchLevelId" placeholder="选择打手等级" style="width:100%"><el-option v-for="level in levelOptions.filter(item => item.status !== 0)" :key="level.id" :label="level.name" :value="level.id" /></el-select>
       <template #footer><el-button @click="batchLevelVisible = false">取消</el-button><el-button type="primary" :loading="batchBusy" :disabled="!batchLevelId || batchBusy" @click="batchLevel">确认调整</el-button></template>
     </el-dialog>
-    <!-- 驳回弹窗 -->
-    <el-dialog v-model="rejectDialogVisible" title="驳回入驻申请" width="min(420px, 94vw)">
-      <p class="dialog-tip">驳回「{{ rejectName }}」的入驻申请，原因会通过站内通知发送给申请人。</p>
-      <el-input v-model="rejectReason" type="textarea" :rows="3" maxlength="255" show-word-limit placeholder="请输入驳回原因，例如：证明截图不清晰，请重新上传" />
-      <template #footer><el-button @click="rejectDialogVisible = false">取消</el-button><el-button type="primary" @click="handleReject">确定驳回</el-button></template>
-    </el-dialog>
-    <el-dialog v-model="approveVisible" title="通过入驻审核" width="min(520px, 94vw)" destroy-on-close>
-      <p class="dialog-tip">请再次核对申请资料，通过后该打手可立即接单。</p>
-      <el-descriptions v-if="approveRow" :column="1" border size="small">
-        <el-descriptions-item label="接单名">{{ approveRow.nickname || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="真实姓名">{{ approveRow.realName || '未填写' }}</el-descriptions-item>
-        <el-descriptions-item label="手机号">{{ approveRow.phone || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="游戏ID/段位">{{ approveRow.gameLevel || '未填写' }}</el-descriptions-item>
-        <el-descriptions-item label="擅长服务">{{ approveRow.serviceTypes || '未填写' }}</el-descriptions-item>
-      </el-descriptions>
-      <el-form v-if="isAdmin" label-width="88px" style="margin-top:16px">
-        <el-form-item label="分配等级">
-          <el-select v-model="approveLevelId" clearable placeholder="不选择则保持当前等级" style="width:100%">
-            <el-option v-for="level in levelOptions.filter(item => item.status !== 0)" :key="level.id" :label="level.name" :value="level.id" />
-          </el-select>
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="approveVisible = false">取消</el-button>
-        <el-button type="primary" :loading="approveSubmitting" @click="confirmApprove">确认通过</el-button>
-      </template>
-    </el-dialog>
+    <PlayerReviewDialog v-model="reviewVisible" :row="reviewRow" :mode="reviewMode" :is-admin="isAdmin"
+      :levels="levelOptions" :saving="reviewSaving" @submit="submitReview" @closed="restoreReviewFocus" />
     <!-- 打手详情弹窗（精简版） -->
     <el-dialog v-model="detailVisible" title="打手详情" width="980px" destroy-on-close>
       <div v-loading="detailLoading" class="player-detail">
@@ -245,23 +214,8 @@
       </template>
     </el-dialog>
     <!-- 打手订单弹窗 -->
-    <el-dialog v-model="ordersVisible" :title="ordersPlayerName + ' 的订单'" width="800px" destroy-on-close>
-      <el-table :data="playerOrders" v-loading="ordersLoading" stripe size="small">
-        <el-table-column prop="id" label="ID" width="70" />
-        <el-table-column prop="orderNo" label="订单号" width="180" />
-        <el-table-column prop="productName" label="商品" min-width="140" show-overflow-tooltip />
-        <el-table-column prop="amount" label="金额" width="90">
-          <template #default="{ row }">¥{{ row.amount }}</template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="下单时间" width="170" />
-      </el-table>
-      <Pagination :total="ordersTotal" v-model:page="ordersQuery.pageNum" v-model:limit="ordersQuery.pageSize" @pagination="fetchPlayerOrders" />
-    </el-dialog>
+    <PlayerOrdersDialog v-if="ordersPlayer" :key="ordersPlayer.id" :player="ordersPlayer"
+      :is-admin="isAdmin" @closed="ordersPlayer = null" />
     <!-- 冻结弹窗 -->
     <el-dialog v-if="isAdmin" v-model="reviewsVisible" :title="reviewsPlayerName + ' 的评价'" width="850px" destroy-on-close>
       <el-table :data="playerReviews" v-loading="reviewsLoading" stripe empty-text="暂无评价">
@@ -299,17 +253,22 @@
   </div>
 </template>
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
+import { useDelayedBusy } from '@/composables/useDelayedBusy'
+import { useLoadTask } from '@/composables/useLoadTask'
+import PlayerFilterBar from './PlayerFilterBar.vue'
+import PlayerReviewDialog from './PlayerReviewDialog.vue'
+import PlayerOrdersDialog from './PlayerOrdersDialog.vue'
 import { useRoute, useRouter } from 'vue-router'
-import { watch } from 'vue'
 import request from '@/utils/request'
 import { useResponsive } from '@/utils/responsive'
 import GrabVerificationStats from '@/components/GrabVerificationStats.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import { ArrowDown } from '@element-plus/icons-vue'
-import { computed, ref, reactive, onMounted } from 'vue'
-import { adminPlayerList, adminPlayerDetail, adminPlayerTransactions, adminPlayerDeposits, adminSetPlayerDepositAmount, adminPlayerApprove, adminPlayerReject, adminPlayerUpdateStatus, adminPlayerFreeze, adminPlayerUnfreeze, adminPlayerDelete, adminPlayerUpdate, adminPlayerBatchApprove, adminPlayerBatchReject, adminPlayerBatchLevel, adminPlayerBatchUnfreeze, csPlayerList, csPlayerDetail, csPlayerTransactions, csPlayerAudit, csPlayerFreeze, csPlayerUnfreeze, csPlayerUpdateNickname, adminOrderList, csOrderList } from '@/api/business'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { adminPlayerList, adminPlayerDetail, adminPlayerTransactions, adminPlayerDeposits, adminSetPlayerDepositAmount, adminPlayerApprove, adminPlayerReject, adminPlayerUpdateStatus, adminPlayerFreeze, adminPlayerUnfreeze, adminPlayerDelete, adminPlayerUpdate, adminPlayerBatchApprove, adminPlayerBatchReject, adminPlayerBatchLevel, adminPlayerBatchUnfreeze, csPlayerList, csPlayerDetail, csPlayerTransactions, csPlayerAudit, csPlayerFreeze, csPlayerUnfreeze, csPlayerUpdateNickname } from '@/api/business'
 import { useUserStore } from '@/stores/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { adminReviewList, adminReviewDelete } from '@/api/business'
 import Pagination from '@/components/Pagination.vue'
 import BatchActionBar from '@/components/BatchActionBar.vue'
@@ -317,7 +276,7 @@ import { showBatchResult } from '@/utils/batch-result'
 import PlayerHomepageFields from '@/components/PlayerHomepageFields.vue'
 import {playerLevelList} from '@/api/business'
 import {thumbnailUrl} from '@/utils/image'
-const { isCompact, isNarrow } = useResponsive()
+const { isNarrow } = useResponsive()
 
 const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
@@ -325,7 +284,14 @@ const levelOptions=ref([]),mediaBusy=ref(false)
 function levelLabel(id){return levelOptions.value.find(l=>l.id===id)?.name || `Lv.${id||1}`}
 onMounted(async()=>{if(isAdmin)levelOptions.value=(await playerLevelList()).data||[]})
 async function setOffline(row){await ElMessageBox.confirm('确认让该打手下班？需要打手本人操作才能重新上班。','打手下班');await request.put('/cs/player/'+row.id+'/online-status',{online:false});await fetchData()}
-const loading = ref(false), list = ref([]), total = ref(0)
+const { data: result, loading, error: listError, run: loadPlayers } = useLoadTask(async params => {
+  const readPlayers = isAdmin ? adminPlayerList : csPlayerList
+  const { data } = await readPlayers(params, { silent: true })
+  return { records: data.records, total: Number(data.total) }
+}, { records: [], total: 0 })
+const refreshVisible = useDelayedBusy(loading)
+const list = computed(() => result.value.records)
+const total = computed(() => result.value.total)
 const tableRef = ref(null), selectedRows = ref([]), batchBusy = ref(false)
 const batchRejectVisible = ref(false), batchRejectReason = ref('')
 const batchLevelVisible = ref(false), batchLevelId = ref(null)
@@ -335,8 +301,7 @@ async function handleRowAction(command, row) {
   if (command === 'edit') return openEditDialog(row)
   if (command === 'orders') return showPlayerOrders(row)
   if (command === 'reviews') return showPlayerReviews(row)
-  if (command === 'approve') return handleApprove(row)
-  if (command === 'reject') return openRejectDialog(row)
+  if (command === 'approve' || command === 'reject') return openReview(command, row)
   if (command === 'offline') return setOffline(row)
   if (command === 'freeze') return openFreezeDialog(row)
   if (command === 'unfreeze') {
@@ -361,12 +326,7 @@ function paymentStatusText(s) { return ({ PAID: '已到账', PAYING: '支付中'
 function money(value) { return Number(value || 0).toFixed(2) }
 async function fetchData() {
   clearSelection()
-  loading.value = true
-  try {
-    const fn = isAdmin ? adminPlayerList : csPlayerList
-    const res = await fn(query)
-    list.value = res.data.records; total.value = Number(res.data.total)
-  } finally { loading.value = false }
+  await loadPlayers({ ...query })
 }
 async function runBatch(action, label) {
   if (!selectedIds.value.length || batchBusy.value) return
@@ -398,45 +358,52 @@ async function batchUnfreeze() {
   try { await ElMessageBox.confirm('确认批量解冻已选的 '+selectedIds.value.length+' 个打手？解冻后打手需要自行重新上班。', '批量解冻打手', { type: 'warning', confirmButtonText: '确认解冻' }) } catch (_) { return }
   await runBatch(ids => adminPlayerBatchUnfreeze(ids), '批量解冻打手')
 }
-const approveVisible = ref(false), approveRow = ref(null), approveLevelId = ref(null), approveSubmitting = ref(false)
-function handleApprove(row) {
+const filters = ref(null)
+const reviewVisible = ref(false), reviewSaving = ref(false)
+const reviewRow = ref(null), reviewMode = ref('approve')
+function openReview(mode, row) {
   if (!row || row.status !== 'PENDING') return
-  approveRow.value = row
-  approveLevelId.value = null
-  approveVisible.value = true
+  reviewRow.value = row
+  reviewMode.value = mode
+  reviewVisible.value = true
 }
-async function confirmApprove() {
-  if (!approveRow.value || approveSubmitting.value) return
-  const row = approveRow.value
-  const name = row.nickname || row.realName || ('ID ' + row.id)
-  approveSubmitting.value = true
+async function restoreReviewFocus() {
+  const closedRow = reviewRow.value
+  // On Escape/X Element emits closed *before* updating v-model. A nextTick
+  // registered during that event can run before the table's inert patch.
+  await new Promise(resolve => requestAnimationFrame(resolve))
+  await nextTick()
+  if (reviewVisible.value || reviewRow.value !== closedRow) return
+  // The menu item is gone. Return to this row's durable trigger, or the filters
+  // if a server refresh has removed the row from the current result set.
+  const id = CSS.escape(String(reviewRow.value?.id))
+  const trigger = tableRef.value?.$el.querySelector(`[data-player-actions="${id}"]`)
+  if (trigger && !trigger.closest('[inert]')) trigger.focus()
+  else filters.value?.focusSearch()
+}
+async function submitReview({ levelId, reason }) {
+  const row = reviewRow.value
+  if (!reviewVisible.value || reviewSaving.value || row?.status !== 'PENDING') return
+  const approve = reviewMode.value === 'approve'
+  if (!approve && !reason.trim()) return
+  reviewSaving.value = true
   try {
-    if (isAdmin) await adminPlayerApprove(row.id, approveLevelId.value ?? undefined)
-    else await csPlayerAudit(row.id, 'ACTIVE', '')
-    ElMessage.success(`已通过「${name}」的入驻申请`)
-    approveVisible.value = false
+    if (isAdmin) {
+      if (approve) await adminPlayerApprove(row.id, levelId ?? undefined)
+      else await adminPlayerReject(row.id, reason)
+    } else {
+      await csPlayerAudit(row.id, approve ? 'ACTIVE' : 'REJECTED', approve ? '' : reason)
+    }
+    const name = row.nickname || row.realName || ('ID ' + row.id)
+    ElMessage.success(`已${approve ? '通过' : '驳回'}「${name}」的入驻申请`)
+    reviewVisible.value = false
     await fetchData()
     if (detailVisible.value && detailData.value?.id === row.id) await showDetail(row.id)
+  } catch (_) {
+    // The request interceptor shows the failure; a rejected write leaves the draft open.
   } finally {
-    approveSubmitting.value = false
+    reviewSaving.value = false
   }
-}
-const rejectDialogVisible = ref(false), rejectId = ref(null), rejectReason = ref(''), rejectName = ref('')
-function openRejectDialog(row) {
-  if (!row || row.status !== 'PENDING') return
-  rejectId.value = row.id
-  rejectName.value = row.nickname || row.realName || ('ID ' + row.id)
-  rejectReason.value = ''
-  rejectDialogVisible.value = true
-}
-async function handleReject() {
-  if (!rejectReason.value.trim()) return ElMessage.warning('请填写驳回原因')
-  if (isAdmin) await adminPlayerReject(rejectId.value, rejectReason.value)
-  else await csPlayerAudit(rejectId.value, 'REJECTED', rejectReason.value)
-  ElMessage.success(`已驳回「${rejectName.value}」的入驻申请`)
-  rejectDialogVisible.value = false
-  await fetchData()
-  if (detailVisible.value && detailData.value?.id === rejectId.value) await showDetail(rejectId.value)
 }
 // 冻结弹窗
 const freezeVisible = ref(false), freezeRow = ref(null), freezeDuration = ref(7), freezeCustomDate = ref(''), freezeSubmitting = ref(false)
@@ -657,44 +624,8 @@ async function deleteReview(review) {
   await Promise.all([fetchPlayerReviews(), fetchData()])
   if (detailVisible.value && detailData.value?.id === reviewsQuery.playerId) showDetail(reviewsQuery.playerId)
 }
-const orderStatusMap = {
-  PENDING_PAYMENT: '待支付', PAID: '待接单', ASSIGNED: '已指派', ACCEPTED: '已接单',
-  WAITING_TEAMMATE: '组队中', IN_PROGRESS: '进行中', COMPLETED: '待确认',
-  CONFIRMED: '已完成', REVIEWED: '已评价', CANCELLED: '已取消',
-  REFUNDING: '退款中', REFUNDED: '已退款', DISPUTED: '争议中', ARBITRATED: '已仲裁'
-}
-const orderTagTypeMap = {
-  PENDING_PAYMENT: 'info', PAID: '', ASSIGNED: '', ACCEPTED: '',
-  WAITING_TEAMMATE: '', IN_PROGRESS: 'warning', COMPLETED: 'success',
-  CONFIRMED: 'success', REVIEWED: 'success', CANCELLED: 'info',
-  REFUNDING: 'danger', REFUNDED: 'info', DISPUTED: 'danger', ARBITRATED: 'info'
-}
-function orderStatusLabel(s) { return orderStatusMap[s] || s }
-function orderTagType(s) { return orderTagTypeMap[s] || '' }
-
-const ordersVisible = ref(false), ordersLoading = ref(false)
-const playerOrders = ref([]), ordersTotal = ref(0), ordersPlayerName = ref('')
-const ordersQuery = reactive({ pageNum: 1, pageSize: 10, playerId: null })
-
-function showPlayerOrders(row) {
-  ordersPlayerName.value = row.nickname || ('ID: ' + row.id)
-  ordersQuery.playerId = row.id
-  ordersQuery.pageNum = 1
-  playerOrders.value = []
-  ordersVisible.value = true
-  fetchPlayerOrders()
-}
-async function fetchPlayerOrders() {
-  ordersLoading.value = true
-  try {
-    const params = { pageNum: ordersQuery.pageNum, pageSize: ordersQuery.pageSize }
-    if (ordersQuery.playerId) params.playerId = ordersQuery.playerId
-    const fn = isAdmin ? adminOrderList : csOrderList
-    const res = await fn(params)
-    playerOrders.value = res.data?.records || []
-    ordersTotal.value = Number(res.data?.total || 0)
-  } finally { ordersLoading.value = false }
-}
+const ordersPlayer = ref(null)
+function showPlayerOrders(row) { ordersPlayer.value = row }
 
 watch(() => route.query.taskId, id => {
   query.taskId = typeof id === 'string' && /^\d{1,19}$/.test(id) ? id : ''
@@ -704,7 +635,6 @@ watch(() => route.query.taskId, id => {
 }, { immediate: true })
 </script>
 <style scoped>
-.search-form { margin-bottom: 16px; }
 .deposit-time { font-size:12px; color:var(--el-text-color-secondary); margin-top:2px; }
 .inline-tip { width:100%; color:var(--el-text-color-secondary); font-size:12px; }
 .dialog-tip { margin: 0 0 12px; color: var(--el-text-color-secondary); font-size: 13px; line-height: 1.7; }

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.18.5",
-  "inputDigest": "sha256:39bf65b3344a4239d2ab6c50e47c1692eddf0a0b13b9eaec6624911bc85a204a",
+  "catalogVersion": "1.26.4",
+  "inputDigest": "sha256:3059d28c00b51ad9ebe24723656471382225311c4d14efaa4cf409fc45588e46",
   "counts": {
     "modules": 19,
-    "controllers": 111,
-    "adminViews": 57,
-    "adminRoutes": 68,
-    "h5Pages": 60,
+    "controllers": 121,
+    "adminViews": 81,
+    "adminRoutes": 72,
+    "h5Pages": 64,
     "baseTables": 53,
-    "migrations": 36,
-    "backendTests": 125,
-    "adminTests": 38,
-    "h5Tests": 24
+    "migrations": 46,
+    "backendTests": 169,
+    "adminTests": 66,
+    "h5Tests": 56
   },
   "modules": [
     {
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 24,
+      "mainJavaCount": 33,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -78,6 +78,11 @@
           "endpoints": 2
         },
         {
+          "name": "AdminRuntimeMetricsController",
+          "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminRuntimeMetricsController.java",
+          "endpoints": 1
+        },
+        {
           "name": "AdminUserController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminUserController.java",
           "endpoints": 9
@@ -111,14 +116,17 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/CsProfilePasswordTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CsRoutingServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/EmailNotificationControllerIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/FlashSaleServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/GlobalExceptionHandlerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/GovernanceIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/GuestCheckoutIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/IdentityVerificationIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/InviteServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/MembershipPricingTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/MembershipTierRulesTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OfficialWechatAuthorizationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OrderAssignmentCandidatesTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/OrderOpsTeamTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OrderPurchaseGateTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OrderRefundWorkflowTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerBusinessRegressionTest.java",
@@ -127,9 +135,14 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerDirectoryIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerIdentityNameServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PresentationIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/ProductSkuIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapSnapshotTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/RefundDecisionAuthorizationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RewardGrabIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ScheduledTaskStatisticsSqlTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SensitiveWordControllerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/SensitiveWordModerationServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementPendingFlowTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementRecoveryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementRelayTest.java",
@@ -140,8 +153,14 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserLoginPolicyControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatAccountLinkControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatIdentityServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/WechatNotificationSenderRequestTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatWebLoginServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/WithdrawProofReaderTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/AccountCommandTransactionTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/AdminBalanceTransactionBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/ArchitectureGuardrailsTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/ControllerCommandDelegationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/ControllerPersistenceBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/OpenApiBaselineTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/OpenApiContractTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/chat/ChatAccessServiceTest.java",
@@ -149,21 +168,34 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/config/DatabaseCompatibilityTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/config/ProductionSecurityValidatorTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/RuntimeIdentityControllerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigBatchTransactionTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigControllerRepairTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigPublicSiteTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigWriteContractTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/observability/AccountAuditPrivacyTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/observability/RequestLogContextTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/observability/ScheduledLogContextTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/observability/SensitiveLogTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/observability/WebSocketLogContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/DepositH5IntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/DepositVerificationRegressionTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/PaymentSceneIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/PlayerDepositPolicyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/WechatOfficialPayServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeMetricsAccessTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeOperatorMetricsTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeOperatorWatchTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/service/EmailNotificationServiceContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/sms/SmsGatewayClientTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/system/MojibakeTextRepairTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/system/SysConfigMetadataRepairTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/AsyncTenantContextTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/BackgroundEntryPointTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/BackgroundExecutionTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/CorsTenantIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/FileAccessBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/LegacyFileCompatibilityTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/RedisScheduledLeaseTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantDataSourceConfigurationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantFileStorageTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantMaintenanceStateTest.java",
@@ -178,12 +210,14 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/WebSocketHandshakeIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/WebSocketTenantIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailCacheCleanerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailRepresentationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/maintenance/MaintenanceFilterTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/config/WxPayConfigurationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/controller/PaymentKeyStorePathTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/WxPaymentRecoveryTaskTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/PlayerDepositOverpaymentTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/RepeatedRefundNotificationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/WxPaymentSecurityTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/AuthorityInteropTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/ComponentUpdateRegressionTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/IncomeAnalysisServiceTest.java",
@@ -205,12 +239,17 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 111,
+      "mainJavaCount": 129,
       "controllers": [
         {
           "name": "ChatController",
           "file": "delta-game/delta-common/src/main/java/com/delta/common/chat/controller/ChatController.java",
           "endpoints": 11
+        },
+        {
+          "name": "ChatHandoffController",
+          "file": "delta-game/delta-common/src/main/java/com/delta/common/chat/controller/ChatHandoffController.java",
+          "endpoints": 3
         },
         {
           "name": "FileController",
@@ -251,12 +290,12 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 24,
+      "mainJavaCount": 27,
       "controllers": [
         {
           "name": "CsAuthController",
           "file": "delta-game/delta-cs/src/main/java/com/delta/cs/controller/CsAuthController.java",
-          "endpoints": 2
+          "endpoints": 3
         },
         {
           "name": "CsCategoryController",
@@ -340,7 +379,9 @@
         }
       ],
       "tests": [
-        "delta-game/delta-cs/src/test/java/com/delta/cs/controller/CsComplaintAttachmentControllerTest.java"
+        "delta-game/delta-cs/src/test/java/com/delta/cs/controller/CsComplaintAttachmentControllerTest.java",
+        "delta-game/delta-cs/src/test/java/com/delta/cs/security/StaffLoginFreezeTest.java",
+        "delta-game/delta-cs/src/test/java/com/delta/cs/security/StaffSessionRedisTest.java"
       ]
     },
     {
@@ -363,7 +404,7 @@
         {
           "name": "RefundController",
           "file": "delta-game/delta-finance/src/main/java/com/delta/finance/controller/RefundController.java",
-          "endpoints": 13
+          "endpoints": 16
         },
         {
           "name": "SettlementLedgerController",
@@ -422,7 +463,7 @@
         "delta-platform",
         "delta-system"
       ],
-      "mainJavaCount": 8,
+      "mainJavaCount": 10,
       "controllers": [
         {
           "name": "IdentityGatewayAdminController",
@@ -458,7 +499,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 21,
+      "mainJavaCount": 22,
       "controllers": [
         {
           "name": "CouponAdminController",
@@ -544,7 +585,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 16,
+      "mainJavaCount": 45,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -559,12 +600,37 @@
         {
           "name": "OfficialWechatController",
           "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/OfficialWechatController.java",
-          "endpoints": 8
+          "endpoints": 12
         },
         {
           "name": "WechatAccountLinkController",
           "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatAccountLinkController.java",
           "endpoints": 1
+        },
+        {
+          "name": "WechatCallbackController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatCallbackController.java",
+          "endpoints": 2
+        },
+        {
+          "name": "WechatContentController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatContentController.java",
+          "endpoints": 11
+        },
+        {
+          "name": "WechatNotificationSenderController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatNotificationSenderController.java",
+          "endpoints": 2
+        },
+        {
+          "name": "WechatOperationsController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatOperationsController.java",
+          "endpoints": 13
+        },
+        {
+          "name": "WechatOperationsToolsController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatOperationsToolsController.java",
+          "endpoints": 23
         },
         {
           "name": "WechatWebLoginController",
@@ -575,10 +641,21 @@
       "tests": [
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/EmailNotificationServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationCenterServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationDeliveryJobsTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationTemplateDataServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/OfficialWechatBindingPersistenceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/OfficialWechatRoleTemplateTest.java",
-        "delta-game/delta-notification/src/test/java/com/delta/notification/service/SmsNoticeServiceTest.java"
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/SecretCipherTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/SmsNoticeServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatAccountServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatAssetScopeTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatBindingGatewayContractTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatCallbackServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatContentServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatNotificationDeliveryTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatOperationsServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatTemplateProvisionerTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatTemplateSetupJobsTest.java"
       ]
     },
     {
@@ -591,7 +668,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 49,
+      "mainJavaCount": 55,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -602,6 +679,11 @@
           "name": "ComplaintController",
           "file": "delta-game/delta-order/src/main/java/com/delta/order/controller/ComplaintController.java",
           "endpoints": 4
+        },
+        {
+          "name": "FlashSaleController",
+          "file": "delta-game/delta-order/src/main/java/com/delta/order/controller/FlashSaleController.java",
+          "endpoints": 5
         },
         {
           "name": "OrderController",
@@ -624,7 +706,8 @@
         "delta-game/delta-order/src/test/java/com/delta/order/entity/ComplaintSerializationTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/ComplaintAttachmentTokenCodecTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/impl/ComplaintAttachmentServiceImplTest.java",
-        "delta-game/delta-order/src/test/java/com/delta/order/service/impl/ComplaintServiceImplTest.java"
+        "delta-game/delta-order/src/test/java/com/delta/order/service/impl/ComplaintServiceImplTest.java",
+        "delta-game/delta-order/src/test/java/com/delta/order/service/impl/OrderCreationSnapshotTest.java"
       ]
     },
     {
@@ -639,7 +722,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 22,
+      "mainJavaCount": 29,
       "controllers": [
         {
           "name": "PayController",
@@ -658,7 +741,7 @@
         "delta-platform",
         "delta-system"
       ],
-      "mainJavaCount": 14,
+      "mainJavaCount": 16,
       "controllers": [
         {
           "name": "PlatformController",
@@ -695,7 +778,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 49,
+      "mainJavaCount": 58,
       "controllers": [
         {
           "name": "PlayerAccountController",
@@ -750,7 +833,7 @@
         {
           "name": "WithdrawController",
           "file": "delta-game/delta-player/src/main/java/com/delta/player/controller/WithdrawController.java",
-          "endpoints": 5
+          "endpoints": 6
         }
       ],
       "tests": []
@@ -763,7 +846,7 @@
         "delta-common",
         "delta-product"
       ],
-      "mainJavaCount": 30,
+      "mainJavaCount": 34,
       "controllers": [
         {
           "name": "CategoryController",
@@ -779,6 +862,11 @@
           "name": "ProductController",
           "file": "delta-game/delta-product/src/main/java/com/delta/product/controller/ProductController.java",
           "endpoints": 13
+        },
+        {
+          "name": "ProductSkuController",
+          "file": "delta-game/delta-product/src/main/java/com/delta/product/controller/ProductSkuController.java",
+          "endpoints": 3
         }
       ],
       "tests": []
@@ -791,7 +879,7 @@
         "delta-common",
         "delta-reporting"
       ],
-      "mainJavaCount": 8,
+      "mainJavaCount": 7,
       "controllers": [
         {
           "name": "AdminStatisticsController",
@@ -818,7 +906,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 55,
+      "mainJavaCount": 64,
       "controllers": [
         {
           "name": "AdminChatController",
@@ -828,7 +916,7 @@
         {
           "name": "AdminController",
           "file": "delta-game/delta-system/src/main/java/com/delta/system/controller/AdminController.java",
-          "endpoints": 5
+          "endpoints": 6
         },
         {
           "name": "BannerController",
@@ -896,7 +984,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 41,
+      "mainJavaCount": 46,
       "controllers": [
         {
           "name": "AppHomeController",
@@ -917,6 +1005,11 @@
           "name": "InviteController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/InviteController.java",
           "endpoints": 2
+        },
+        {
+          "name": "PublicBootstrapController",
+          "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/PublicBootstrapController.java",
+          "endpoints": 1
         },
         {
           "name": "UserAuthController",
@@ -989,7 +1082,7 @@
         {
           "name": "CsRoutingController",
           "file": "delta-game/delta-workforce/src/main/java/com/delta/workforce/controller/CsRoutingController.java",
-          "endpoints": 9
+          "endpoints": 11
         },
         {
           "name": "StaffOrderAssignmentController",
@@ -999,7 +1092,7 @@
         {
           "name": "StaffOrderTeamController",
           "file": "delta-game/delta-workforce/src/main/java/com/delta/workforce/controller/StaffOrderTeamController.java",
-          "endpoints": 10
+          "endpoints": 16
         },
         {
           "name": "StaffRoleController",
@@ -1013,6 +1106,7 @@
         }
       ],
       "tests": [
+        "delta-game/delta-workforce/src/test/java/com/delta/common/chat/service/ChatHandoffTest.java",
         "delta-game/delta-workforce/src/test/java/com/delta/workforce/controller/CsRoutingBatchRuleTest.java"
       ]
     }
@@ -1022,15 +1116,25 @@
       "delta-admin-ui/src/views/chat/ChatRecordDetail.vue",
       "delta-admin-ui/src/views/chat/ChatRecordList.vue",
       "delta-admin-ui/src/views/chat/ChatService.vue",
+      "delta-admin-ui/src/views/chat/ChatSessionPanel.vue",
+      "delta-admin-ui/src/views/chat/ChatTransferDialog.vue",
       "delta-admin-ui/src/views/chat/CsRouting.vue",
+      "delta-admin-ui/src/views/chat/CsRoutingGroupDialog.vue",
+      "delta-admin-ui/src/views/chat/CsRoutingRuleDialog.vue",
+      "delta-admin-ui/src/views/chat/CsShiftWindows.vue",
+      "delta-admin-ui/src/views/chat/MessageStream.vue",
+      "delta-admin-ui/src/views/chat/OrderContextDrawer.vue",
       "delta-admin-ui/src/views/complaint/ComplaintList.vue",
       "delta-admin-ui/src/views/dashboard/AnalyticsPanel.vue",
+      "delta-admin-ui/src/views/dashboard/DashboardPlayersDrawer.vue",
+      "delta-admin-ui/src/views/dashboard/DesktopDashboard.vue",
       "delta-admin-ui/src/views/dashboard/MobileDashboard.vue",
       "delta-admin-ui/src/views/dashboard/index.vue",
       "delta-admin-ui/src/views/error/403.vue",
       "delta-admin-ui/src/views/error/404.vue",
       "delta-admin-ui/src/views/login/index.vue",
       "delta-admin-ui/src/views/marketing/Coupons.vue",
+      "delta-admin-ui/src/views/marketing/FlashSales.vue",
       "delta-admin-ui/src/views/marketing/Invites.vue",
       "delta-admin-ui/src/views/marketing/MembershipLevels.vue",
       "delta-admin-ui/src/views/order/OrderList.vue",
@@ -1042,13 +1146,17 @@
       "delta-admin-ui/src/views/player/DepositRefunds.vue",
       "delta-admin-ui/src/views/player/Governance.vue",
       "delta-admin-ui/src/views/player/PlayerDeposits.vue",
+      "delta-admin-ui/src/views/player/PlayerFilterBar.vue",
       "delta-admin-ui/src/views/player/PlayerLevels.vue",
       "delta-admin-ui/src/views/player/PlayerList.vue",
+      "delta-admin-ui/src/views/player/PlayerOrdersDialog.vue",
+      "delta-admin-ui/src/views/player/PlayerReviewDialog.vue",
       "delta-admin-ui/src/views/player/RewardList.vue",
       "delta-admin-ui/src/views/product/CategoryFieldList.vue",
       "delta-admin-ui/src/views/product/CategoryList.vue",
       "delta-admin-ui/src/views/product/ProductForm.vue",
       "delta-admin-ui/src/views/product/ProductList.vue",
+      "delta-admin-ui/src/views/product/ProductSkuEditor.vue",
       "delta-admin-ui/src/views/product/RecommendCategoryList.vue",
       "delta-admin-ui/src/views/refund/RefundList.vue",
       "delta-admin-ui/src/views/relay/RelayList.vue",
@@ -1074,7 +1182,17 @@
       "delta-admin-ui/src/views/user/IdentityReview.vue",
       "delta-admin-ui/src/views/user/SpendingRank.vue",
       "delta-admin-ui/src/views/user/UserList.vue",
+      "delta-admin-ui/src/views/wechat/Accounts.vue",
       "delta-admin-ui/src/views/wechat/Binding.vue",
+      "delta-admin-ui/src/views/wechat/Content.vue",
+      "delta-admin-ui/src/views/wechat/CustomCopyDialog.vue",
+      "delta-admin-ui/src/views/wechat/RecipientBindingPanel.vue",
+      "delta-admin-ui/src/views/wechat/SenderControlCard.vue",
+      "delta-admin-ui/src/views/wechat/TemplateMappingDialog.vue",
+      "delta-admin-ui/src/views/wechat/TemplateReadinessTable.vue",
+      "delta-admin-ui/src/views/wechat/Tools.vue",
+      "delta-admin-ui/src/views/wechat/WechatMenuEditor.vue",
+      "delta-admin-ui/src/views/wechat/WechatMenuPhonePreview.vue",
       "delta-admin-ui/src/views/withdraw/WithdrawList.vue"
     ],
     "routes": [
@@ -1106,9 +1224,11 @@
       "/user",
       "/user/identity-review",
       "/user/list",
+      "/wechat",
       "/withdraw",
       "403",
       ":pathMatch(.*)*",
+      "accounts",
       "admin",
       "banner",
       "category",
@@ -1120,6 +1240,7 @@
       "edit/:id",
       "email-notifications",
       "features",
+      "flash-sales",
       "form-fields",
       "identity-account",
       "income-analysis",
@@ -1143,6 +1264,7 @@
       "sms-account",
       "spending-rank",
       "themes",
+      "tools",
       "updates",
       "wechat-binding",
       "wechat-notices"
@@ -1168,139 +1290,42 @@
       },
       {
         "module": "business.js",
+        "exports": [],
+        "urls": []
+      },
+      {
+        "module": "chat-handoff.js",
+        "exports": [
+          "handoffContext",
+          "saveShiftWindow",
+          "shiftWindows",
+          "transferChat",
+          "transferOptions"
+        ],
+        "urls": []
+      },
+      {
+        "module": "chat.js",
         "exports": [
           "adminChatMessageList",
           "adminChatSessionList",
-          "adminOrderAssign",
-          "adminOrderConfirm",
-          "adminOrderDetail",
-          "adminOrderList",
-          "adminOrderProgress",
-          "adminOrderReassignCs",
-          "adminOrderRefund",
-          "adminPlayerApprove",
-          "adminPlayerBatchApprove",
-          "adminPlayerBatchLevel",
-          "adminPlayerBatchReject",
-          "adminPlayerBatchUnfreeze",
-          "adminPlayerDelete",
-          "adminPlayerDepositList",
-          "adminPlayerDeposits",
-          "adminPlayerDetail",
-          "adminPlayerFreeze",
-          "adminPlayerList",
-          "adminPlayerReject",
-          "adminPlayerTransactions",
-          "adminPlayerUnfreeze",
-          "adminPlayerUpdate",
-          "adminPlayerUpdateStatus",
-          "adminRefundApprove",
-          "adminRefundDetail",
-          "adminRefundList",
-          "adminRefundReject",
-          "adminRefundRetry",
-          "adminReviewDelete",
-          "adminReviewList",
-          "adminSetPlayerDepositAmount",
-          "adminUserAdjustBalance",
-          "adminUserBatchDelete",
-          "adminUserBatchStatus",
-          "adminUserCreate",
-          "adminUserDelete",
-          "adminUserDetail",
-          "adminUserList",
-          "adminUserUpdate",
-          "adminUserUpdateStatus",
-          "adminWithdrawList",
-          "adminWithdrawProcess",
-          "adminWithdrawReject",
           "chatMarkRead",
           "chatMessageList",
           "chatSendMessage",
           "csChatMessageList",
           "csChatSessionAllList",
           "csChatSessionList",
-          "csComplaintCreate",
-          "csComplaintDetail",
-          "csComplaintList",
-          "csComplaintProcess",
-          "csComplaintResolve",
-          "csOrderAssign",
-          "csOrderConfirm",
-          "csOrderDetail",
-          "csOrderList",
-          "csOrderProgress",
-          "csOrderRefund",
-          "csPlayerAudit",
-          "csPlayerDetail",
-          "csPlayerFreeze",
-          "csPlayerList",
-          "csPlayerTransactions",
-          "csPlayerUnfreeze",
-          "csPlayerUpdateNickname",
-          "csRefundAudit",
-          "csRefundCreate",
-          "csRefundDetail",
-          "csRefundList",
-          "csRefundStartReview",
-          "csRefundSubmitReview",
-          "csRelayApprove",
-          "csRelayList",
-          "csRelayReject",
-          "csReplaceApprove",
-          "csReplaceList",
-          "csReplaceReject",
-          "csUserDetail",
-          "csUserList",
-          "csUserUpdateStatus",
-          "csWithdrawApprove",
-          "csWithdrawList",
-          "csWithdrawReject",
-          "customerRefundCreate",
-          "customerRefundHistory",
-          "depositRefundList",
-          "depositRefundRetry",
-          "depositRefundReview",
-          "getActiveQuickReplies",
-          "getPlayerLayoutSettings",
-          "getSettlementLedger",
-          "playerLevelCreate",
-          "playerLevelDelete",
-          "playerLevelList",
-          "playerLevelUpdate",
-          "savePlayerLayoutSettings"
+          "getActiveQuickReplies"
         ],
         "urls": [
           "/admin/chat/message/list",
           "/admin/chat/session/list",
-          "/admin/order/",
-          "/admin/order/list",
-          "/admin/player-layout",
-          "/admin/player-level",
-          "/admin/player-level/list",
-          "/admin/player/deposits",
-          "/admin/player/list",
-          "/admin/refunds",
-          "/admin/review/list",
-          "/admin/settlements",
-          "/admin/user/list",
-          "/admin/withdraw/list",
           "/common/chat/message/list",
           "/common/chat/message/read",
           "/common/chat/message/send",
           "/cs/chat/message/list",
           "/cs/chat/session/list",
           "/cs/chat/sessions",
-          "/cs/complaint/create",
-          "/cs/complaint/list",
-          "/cs/deposit-refunds/list",
-          "/cs/order/list",
-          "/cs/player/list",
-          "/cs/refunds",
-          "/cs/relay/list",
-          "/cs/replace/list",
-          "/cs/user/list",
-          "/cs/withdraw/list",
           "/system/quick-reply/active"
         ]
       },
@@ -1386,6 +1411,53 @@
         ]
       },
       {
+        "module": "finance.js",
+        "exports": [
+          "adminRefundApprove",
+          "adminRefundDetail",
+          "adminRefundList",
+          "adminRefundReject",
+          "adminRefundRetry",
+          "adminWithdrawList",
+          "adminWithdrawProcess",
+          "adminWithdrawReject",
+          "csRefundAudit",
+          "csRefundCreate",
+          "csRefundDetail",
+          "csRefundList",
+          "csRefundStartReview",
+          "csRefundSubmitReview",
+          "csWithdrawApprove",
+          "csWithdrawList",
+          "csWithdrawReject",
+          "customerRefundCreate",
+          "customerRefundHistory",
+          "depositRefundList",
+          "depositRefundRetry",
+          "depositRefundReview",
+          "getSettlementLedger"
+        ],
+        "urls": [
+          "/admin/refunds",
+          "/admin/settlements",
+          "/admin/withdraw/list",
+          "/cs/deposit-refunds/list",
+          "/cs/refunds",
+          "/cs/withdraw/list"
+        ]
+      },
+      {
+        "module": "flash-sale.js",
+        "exports": [
+          "deleteFlashSale",
+          "getFlashSales",
+          "saveFlashSale"
+        ],
+        "urls": [
+          "/admin/flash-sales"
+        ]
+      },
+      {
         "module": "governance.js",
         "exports": [
           "createGovernanceInvitation",
@@ -1452,13 +1524,54 @@
       {
         "module": "order-team.js",
         "exports": [
+          "orderPrimaryCandidates",
           "orderTeamCandidates",
+          "orderTeamDirect",
           "orderTeamInvite",
+          "orderTeamPrimary",
           "orderTeamRemove",
           "orderTeamRevoke",
           "orderTeamRoster"
         ],
         "urls": []
+      },
+      {
+        "module": "orders.js",
+        "exports": [
+          "adminOrderAssign",
+          "adminOrderConfirm",
+          "adminOrderDetail",
+          "adminOrderList",
+          "adminOrderProgress",
+          "adminOrderReassignCs",
+          "adminOrderRefund",
+          "csComplaintCreate",
+          "csComplaintDetail",
+          "csComplaintList",
+          "csComplaintProcess",
+          "csComplaintResolve",
+          "csOrderAssign",
+          "csOrderConfirm",
+          "csOrderDetail",
+          "csOrderList",
+          "csOrderProgress",
+          "csOrderRefund",
+          "csRelayApprove",
+          "csRelayList",
+          "csRelayReject",
+          "csReplaceApprove",
+          "csReplaceList",
+          "csReplaceReject"
+        ],
+        "urls": [
+          "/admin/order/",
+          "/admin/order/list",
+          "/cs/complaint/create",
+          "/cs/complaint/list",
+          "/cs/order/list",
+          "/cs/relay/list",
+          "/cs/replace/list"
+        ]
       },
       {
         "module": "platform.js",
@@ -1482,6 +1595,52 @@
           "syncFeatureMarket"
         ],
         "urls": []
+      },
+      {
+        "module": "players.js",
+        "exports": [
+          "adminPlayerApprove",
+          "adminPlayerBatchApprove",
+          "adminPlayerBatchLevel",
+          "adminPlayerBatchReject",
+          "adminPlayerBatchUnfreeze",
+          "adminPlayerDelete",
+          "adminPlayerDepositList",
+          "adminPlayerDeposits",
+          "adminPlayerDetail",
+          "adminPlayerFreeze",
+          "adminPlayerList",
+          "adminPlayerReject",
+          "adminPlayerTransactions",
+          "adminPlayerUnfreeze",
+          "adminPlayerUpdate",
+          "adminPlayerUpdateStatus",
+          "adminReviewDelete",
+          "adminReviewList",
+          "adminSetPlayerDepositAmount",
+          "csPlayerAudit",
+          "csPlayerDetail",
+          "csPlayerFreeze",
+          "csPlayerList",
+          "csPlayerTransactions",
+          "csPlayerUnfreeze",
+          "csPlayerUpdateNickname",
+          "getPlayerLayoutSettings",
+          "playerLevelCreate",
+          "playerLevelDelete",
+          "playerLevelList",
+          "playerLevelUpdate",
+          "savePlayerLayoutSettings"
+        ],
+        "urls": [
+          "/admin/player-layout",
+          "/admin/player-level",
+          "/admin/player-level/list",
+          "/admin/player/deposits",
+          "/admin/player/list",
+          "/admin/review/list",
+          "/cs/player/list"
+        ]
       },
       {
         "module": "product.js",
@@ -1508,8 +1667,10 @@
           "getCategoryTree",
           "getProductDetail",
           "getProductList",
+          "getProductSkus",
           "getRecommendCategories",
           "getRecommendCategoryList",
+          "saveProductSku",
           "updateCategory",
           "updateCategoryField",
           "updateProduct",
@@ -1534,6 +1695,15 @@
         ]
       },
       {
+        "module": "refund-decisions.js",
+        "exports": [
+          "approveRefund",
+          "rejectRefund",
+          "retryRefund"
+        ],
+        "urls": []
+      },
+      {
         "module": "reward.js",
         "exports": [
           "getGrabMetrics",
@@ -1553,6 +1723,16 @@
         "urls": [
           "/cs/shift/status",
           "/cs/shift/toggle"
+        ]
+      },
+      {
+        "module": "staff-session.js",
+        "exports": [
+          "forceOffline",
+          "refreshStaff"
+        ],
+        "urls": [
+          "/cs/auth/refresh"
         ]
       },
       {
@@ -1594,6 +1774,7 @@
           "getSysConfigList",
           "getWechatNotifications",
           "pushNotice",
+          "retryFailedWechatNotifications",
           "retryNotification",
           "saveAuthoritySettings",
           "saveIdentityLimits",
@@ -1613,6 +1794,7 @@
           "/admin/sms/account",
           "/admin/sms/notifications",
           "/admin/wechat/notifications",
+          "/admin/wechat/notifications/retry-failed",
           "/pay/config/upload",
           "/system/admin",
           "/system/admin/list",
@@ -1634,16 +1816,105 @@
           "/system/sensitive-word",
           "/system/sensitive-word/list"
         ]
+      },
+      {
+        "module": "users.js",
+        "exports": [
+          "adminUserAdjustBalance",
+          "adminUserBatchDelete",
+          "adminUserBatchStatus",
+          "adminUserCreate",
+          "adminUserDelete",
+          "adminUserDetail",
+          "adminUserList",
+          "adminUserUpdate",
+          "adminUserUpdateStatus",
+          "csUserDetail",
+          "csUserList",
+          "csUserUpdateStatus"
+        ],
+        "urls": [
+          "/admin/user/list",
+          "/cs/user/list"
+        ]
+      },
+      {
+        "module": "wechat-operations.js",
+        "exports": [
+          "changeNoticeSender",
+          "completeWechatOpenAuthorization",
+          "createWechatQrCode",
+          "deleteWechatAccount",
+          "deleteWechatArticle",
+          "deleteWechatAutoReply",
+          "deleteWechatQrCode",
+          "deleteWechatTag",
+          "deleteWechatTemplate",
+          "getNoticeSender",
+          "getWechatAccounts",
+          "getWechatArticles",
+          "getWechatAutoReplies",
+          "getWechatCustomCopy",
+          "getWechatFans",
+          "getWechatMassSends",
+          "getWechatMaterials",
+          "getWechatMenu",
+          "getWechatOpenStatus",
+          "getWechatQrCodes",
+          "getWechatReadiness",
+          "getWechatRecipients",
+          "getWechatStats",
+          "getWechatTags",
+          "getWechatTemplateCatalog",
+          "importWechatMenu",
+          "provisionWechatTemplates",
+          "publishWechatArticle",
+          "publishWechatMenu",
+          "pushWechatArticle",
+          "saveWechatAccount",
+          "saveWechatArticle",
+          "saveWechatAutoReply",
+          "saveWechatCustomCopy",
+          "saveWechatMassSend",
+          "saveWechatMenu",
+          "saveWechatTag",
+          "saveWechatTemplate",
+          "sendWechatMassSend",
+          "setWechatDisplayField",
+          "startWechatOpenAuthorization",
+          "syncWechatFans",
+          "syncWechatMaterials",
+          "syncWechatTags",
+          "syncWechatTemplates",
+          "transitionWechatMassSend",
+          "uploadWechatMaterial"
+        ],
+        "urls": [
+          "/admin/wechat/accounts",
+          "/admin/wechat/custom-copy",
+          "/admin/wechat/notification-sender",
+          "/admin/wechat/recipients"
+        ]
       }
     ],
     "tests": [
+      "delta-admin-ui/test/admin-dashboard-browser.mjs",
+      "delta-admin-ui/test/admin-entry-budget-browser.mjs",
+      "delta-admin-ui/test/admin-routes-browser-chat.mjs",
+      "delta-admin-ui/test/admin-routes-browser-fixture.mjs",
+      "delta-admin-ui/test/admin-routes-browser-journeys.mjs",
+      "delta-admin-ui/test/admin-routes-browser-sku.mjs",
+      "delta-admin-ui/test/admin-routes-browser.mjs",
       "delta-admin-ui/test/api-boundary.test.mjs",
       "delta-admin-ui/test/batch-actions-browser.mjs",
+      "delta-admin-ui/test/business-api.test.mjs",
       "delta-admin-ui/test/complaint-attachment.test.mjs",
       "delta-admin-ui/test/content-admin.test.mjs",
       "delta-admin-ui/test/cs-routing-admin.test.mjs",
       "delta-admin-ui/test/dashboard-analytics.test.mjs",
+      "delta-admin-ui/test/dashboard-entry-fixture.mjs",
       "delta-admin-ui/test/design-system.test.mjs",
+      "delta-admin-ui/test/element-on-demand.test.mjs",
       "delta-admin-ui/test/email-notifications-browser.mjs",
       "delta-admin-ui/test/feature-market-browser.mjs",
       "delta-admin-ui/test/feature-market.test.mjs",
@@ -1661,122 +1932,165 @@
       "delta-admin-ui/test/mobile-redirect.test.mjs",
       "delta-admin-ui/test/navigation.test.mjs",
       "delta-admin-ui/test/nginx-static.test.mjs",
+      "delta-admin-ui/test/notice-editor-fixture.mjs",
       "delta-admin-ui/test/notification-examples.test.mjs",
+      "delta-admin-ui/test/ops-team-browser.mjs",
       "delta-admin-ui/test/order-assignment-candidates.test.mjs",
+      "delta-admin-ui/test/page-viewport.test.mjs",
       "delta-admin-ui/test/platform-shell.test.mjs",
       "delta-admin-ui/test/player-admin-delete.test.mjs",
       "delta-admin-ui/test/player-application-review.test.mjs",
       "delta-admin-ui/test/player-image-guidance.test.mjs",
+      "delta-admin-ui/test/player-routing-browser.mjs",
+      "delta-admin-ui/test/player-routing-fixture.mjs",
+      "delta-admin-ui/test/product-form-fields.test.mjs",
+      "delta-admin-ui/test/product-sku-browser.mjs",
+      "delta-admin-ui/test/refund-decisions-browser.mjs",
       "delta-admin-ui/test/request-client.test.mjs",
       "delta-admin-ui/test/sensitive-word-admin.test.mjs",
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
+      "delta-admin-ui/test/staff-local-reads.test.mjs",
+      "delta-admin-ui/test/staff-session-browser.mjs",
+      "delta-admin-ui/test/staff-session.test.mjs",
       "delta-admin-ui/test/system-config.test.mjs",
       "delta-admin-ui/test/update-selection.test.mjs",
+      "delta-admin-ui/test/wechat-accounts-browser.mjs",
+      "delta-admin-ui/test/wechat-auto-template-browser.mjs",
       "delta-admin-ui/test/wechat-binding.test.mjs",
+      "delta-admin-ui/test/wechat-menu-model.test.mjs",
+      "delta-admin-ui/test/wechat-menu-preview-browser.mjs",
+      "delta-admin-ui/test/wechat-operations-theme.test.mjs",
+      "delta-admin-ui/test/wechat-priority-display.test.mjs",
+      "delta-admin-ui/test/wechat-template-mapping.test.mjs",
       "delta-admin-ui/test/workbench-links.test.mjs"
     ]
   },
   "h5": {
     "pages": [
-      "pages/agreement/about",
-      "pages/agreement/privacy",
-      "pages/agreement/user",
-      "pages/category/index",
-      "pages/chat/list",
-      "pages/chat/room",
-      "pages/complaint/create",
-      "pages/complaint/detail",
-      "pages/complaint/list",
-      "pages/coupons/index",
-      "pages/display/index",
-      "pages/index/index",
-      "pages/invites/index",
-      "pages/login/bind-phone",
-      "pages/login/index",
-      "pages/maintenance/index",
-      "pages/membership/index",
-      "pages/message/index",
-      "pages/mine/identity",
-      "pages/mine/index",
-      "pages/mine/library",
-      "pages/mine/privacy-center",
-      "pages/mine/profile",
-      "pages/mine/security",
-      "pages/mine/services",
-      "pages/order/create",
-      "pages/order/detail",
-      "pages/order/list",
-      "pages/order/lookup",
-      "pages/order/pay",
-      "pages/players/detail",
-      "pages/players/index",
-      "pages/product/detail",
-      "pages/product/list",
-      "pages/review/create",
-      "pages/wallet/index",
-      "pages/wallet/recharge",
-      "pages/wechat/binding",
-      "pages/workbench/index"
+      "/",
+      "/:pathMatch(.*)*",
+      "/account",
+      "/account/coupons",
+      "/account/identity",
+      "/account/invites",
+      "/account/library",
+      "/account/membership",
+      "/account/privacy",
+      "/account/profile",
+      "/account/security",
+      "/account/services",
+      "/account/wechat-notifications",
+      "/catalog",
+      "/checkout/:id(\\\\d+)",
+      "/checkout/repeat/:id(\\\\d+)",
+      "/complaints",
+      "/complaints/:id(\\\\d+)",
+      "/complaints/new",
+      "/display",
+      "/inbox",
+      "/legal/about",
+      "/legal/privacy",
+      "/legal/terms",
+      "/login",
+      "/login/bind-phone",
+      "/maintenance",
+      "/messages",
+      "/messages/:id(\\\\d+)",
+      "/messages/by-order/:id(\\\\d+)",
+      "/orders",
+      "/orders/:id(\\\\d+)",
+      "/orders/:id(\\\\d+)/pay",
+      "/orders/lookup",
+      "/players",
+      "/players/:id(\\\\d+)",
+      "/products/:id(\\\\d+)",
+      "/reviews/new",
+      "/wallet",
+      "/wallet/recharge",
+      "/work/player",
+      "/work/player/accounts",
+      "/work/player/accounts/edit",
+      "/work/player/apply",
+      "/work/player/deposit/refund",
+      "/work/player/earnings",
+      "/work/player/earnings/detail",
+      "/work/player/hall",
+      "/work/player/homepage",
+      "/work/player/inbox",
+      "/work/player/invites",
+      "/work/player/messages",
+      "/work/player/messages/:id(\\\\d+)",
+      "/work/player/messages/by-order/:id(\\\\d+)",
+      "/work/player/orders",
+      "/work/player/orders/:id(\\\\d+)",
+      "/work/player/orders/:id(\\\\d+)/invite",
+      "/work/player/orders/:id(\\\\d+)/progress",
+      "/work/player/reviews",
+      "/work/player/withdraw",
+      "/work/player/withdraw/history",
+      "/work/player/withdraw/history/:id(\\\\d+)",
+      "/work/staff",
+      "/work/tasks"
     ],
-    "subPackages": [
-      {
-        "root": "pages-player",
-        "pages": [
-          "account/edit",
-          "account/list",
-          "apply/index",
-          "chat/list",
-          "chat/room",
-          "deposit/refund",
-          "earnings/detail",
-          "earnings/index",
-          "hall/index",
-          "invite/list",
-          "invite/teammate",
-          "mine/index",
-          "order/detail",
-          "order/list",
-          "order/progress",
-          "profile/introduction",
-          "review/list",
-          "withdraw/detail",
-          "withdraw/index",
-          "withdraw/list"
-        ]
-      },
-      {
-        "root": "pages-cs",
-        "pages": [
-          "login/index"
-        ]
-      }
-    ],
+    "subPackages": [],
     "tests": [
-      "delta-mp/test/agreement-content.test.mjs",
-      "delta-mp/test/complaint-private-attachment.test.mjs",
-      "delta-mp/test/connection-url.test.mjs",
-      "delta-mp/test/contact-purchase-entrypoints.test.mjs",
-      "delta-mp/test/cs-workbench.test.mjs",
-      "delta-mp/test/guest-checkout-ui.test.mjs",
-      "delta-mp/test/image-url.test.mjs",
-      "delta-mp/test/nginx-static.test.mjs",
-      "delta-mp/test/notice-layout.test.mjs",
-      "delta-mp/test/operations-features.test.mjs",
-      "delta-mp/test/payment-qr-polling.test.mjs",
-      "delta-mp/test/platform-payment.test.mjs",
-      "delta-mp/test/player-image-display.test.mjs",
-      "delta-mp/test/player-layout.test.mjs",
-      "delta-mp/test/player-lists.test.mjs",
-      "delta-mp/test/player-order-actions.test.mjs",
-      "delta-mp/test/request.test.mjs",
-      "delta-mp/test/soft-theme.test.mjs",
-      "delta-mp/test/staff-binding-entry.test.mjs",
-      "delta-mp/test/staff-entry.test.mjs",
-      "delta-mp/test/ui-remediation.test.mjs",
-      "delta-mp/test/usePagedList.test.mjs",
-      "delta-mp/test/websocket.test.mjs",
-      "delta-mp/test/wechat-official-payment.test.mjs"
+      "delta-h5/e2e/admin-config-docking.pw.ts",
+      "delta-h5/e2e/all-route-visual.pw.ts",
+      "delta-h5/e2e/audit-accounts.pw.ts",
+      "delta-h5/e2e/audit-catalog.pw.ts",
+      "delta-h5/e2e/audit-orders.pw.ts",
+      "delta-h5/e2e/audit-shell.pw.ts",
+      "delta-h5/e2e/audit-workforce.pw.ts",
+      "delta-h5/e2e/choice-sheet-viewport.pw.ts",
+      "delta-h5/e2e/deep-account-chat.pw.ts",
+      "delta-h5/e2e/deep-catalog.pw.ts",
+      "delta-h5/e2e/deep-documents.pw.ts",
+      "delta-h5/e2e/deep-feedback.pw.ts",
+      "delta-h5/e2e/deep-navigation.pw.ts",
+      "delta-h5/e2e/deep-order.pw.ts",
+      "delta-h5/e2e/deep-recovery.pw.ts",
+      "delta-h5/e2e/deep-workforce.pw.ts",
+      "delta-h5/e2e/home-entry-hint.pw.ts",
+      "delta-h5/e2e/independent-mobile.pw.ts",
+      "delta-h5/e2e/legacy-layout.pw.ts",
+      "delta-h5/e2e/legacy-routes.pw.ts",
+      "delta-h5/e2e/media-overlay-interactions.pw.ts",
+      "delta-h5/e2e/migration.pw.ts",
+      "delta-h5/e2e/navigation-state.pw.ts",
+      "delta-h5/e2e/notice-binding-confirm.pw.ts",
+      "delta-h5/e2e/notice-reader-parity.pw.ts",
+      "delta-h5/e2e/notice-state.pw.ts",
+      "delta-h5/e2e/order-ops-team.pw.ts",
+      "delta-h5/e2e/parity.pw.ts",
+      "delta-h5/e2e/player-booking-ux.pw.ts",
+      "delta-h5/e2e/product-card-flight.pw.ts",
+      "delta-h5/e2e/product-home-notices.pw.ts",
+      "delta-h5/e2e/product-rich-read.pw.ts",
+      "delta-h5/e2e/product-ux-account-wallet.pw.ts",
+      "delta-h5/e2e/product-ux-choice.pw.ts",
+      "delta-h5/e2e/product-ux-motion.pw.ts",
+      "delta-h5/e2e/progressive-home.pw.ts",
+      "delta-h5/e2e/proof-motion.pw.ts",
+      "delta-h5/e2e/public-home-bootstrap.pw.ts",
+      "delta-h5/e2e/reference-layout.pw.ts",
+      "delta-h5/e2e/regulated.pw.ts",
+      "delta-h5/e2e/remaining.pw.ts",
+      "delta-h5/e2e/sku.pw.ts",
+      "delta-h5/e2e/storefront-controls.pw.ts",
+      "delta-h5/e2e/storefront-entries.pw.ts",
+      "delta-h5/e2e/tenant-entry-loading.pw.ts",
+      "delta-h5/e2e/transaction-overlays.pw.ts",
+      "delta-h5/e2e/ui-feedback.pw.ts",
+      "delta-h5/e2e/ui-subpages.pw.ts",
+      "delta-h5/e2e/user-session-expiry.pw.ts",
+      "delta-h5/e2e/workforce.pw.ts",
+      "delta-h5/test/bundled-media.test.ts",
+      "delta-h5/test/contracts.test.ts",
+      "delta-h5/test/detail-entry.test.ts",
+      "delta-h5/test/ready-home-handoff.test.ts",
+      "delta-h5/test/ui-v3-contract.test.ts",
+      "delta-h5/test/user-session-expiry.test.ts"
     ]
   },
   "database": {
@@ -1979,13 +2293,53 @@
       {
         "kind": "baota",
         "path": "deploy/baota/migrations/20261119-player-deposit-override.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261123-flash-sale.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261123-wechat-content.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261123-wechat-notice-sender.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261123-wechat-operations.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261123-wechat-template-setup.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261124-wechat-display-preference.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261125-product-service-detail.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261125-product-sku.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261125-wechat-staff-approval.sql"
+      },
+      {
+        "kind": "baota",
+        "path": "deploy/baota/migrations/20261126-product-service-facts.sql"
       }
     ],
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 487,
-    "operations": 487,
-    "schemas": 282
+    "endpoints": 569,
+    "operations": 569,
+    "schemas": 317
   }
 }

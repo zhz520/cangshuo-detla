@@ -1,7 +1,11 @@
 package com.delta.common.file.service;
 
+import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantProperties;
+import com.delta.common.tenant.TenantScheduler;
 import com.delta.common.tenant.TenantRegistry;
+import com.delta.common.tenant.BackgroundJobOutcome;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,7 +34,8 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 public class ThumbnailCacheCleaner {
-    private static final Pattern THUMBNAIL = Pattern.compile("[a-f0-9]{64}\\.(?:jpg|png)");
+    @org.springframework.beans.factory.annotation.Autowired private ApplicationEventPublisher outcomes;
+    private static final Pattern THUMBNAIL = Pattern.compile("[a-f0-9]{64}\\.(?:jpg|png|webp)");
     private static final Pattern TEMPORARY = Pattern.compile("encoding-[^/]+" + Pattern.quote(".tmp"));
     private static final Set<String> PRIVATE_STORAGE = Set.of("private", "wxpay");
     private static final Result EMPTY = new Result(0, 0, 0, 0);
@@ -60,26 +65,38 @@ public class ThumbnailCacheCleaner {
                 }
                 Path root = configuredRoot(Path.of(uploadPath));
                 if (root == null) return;
-                for (var tenant : tenantRegistry.activeTenants()) {
-                    String tenantId = tenant.id();
-                    if (PRIVATE_STORAGE.contains(tenantId)) continue;
-                    try {
-                        Path tenantRoot = root.resolve(tenantId);
-                        if (directDirectory(tenantRoot) == null) continue;
-                        Result result = cleanupAt(tenantRoot, age, maxBytes);
-                        if (result.removed() > 0) log.info("租户[{}]缩略图缓存清理完成: retained={}, removed={}, freedBytes={}",
-                                tenantId, result.retained(), result.removed(), result.removedBytes());
-                    } catch (IOException | RuntimeException error) {
-                        log.warn("租户[{}]缩略图缓存清理失败: {}", tenantId, error.getClass().getSimpleName());
-                    }
-                }
+                TenantScheduler.runLocal("thumbnail-cache-cleanup", tenantRegistry, () -> cleanCurrentTenant(root, age, maxBytes));
             } else {
-                Result result = cleanup(Path.of(uploadPath), age, maxBytes);
-                if (result.removed() > 0) log.info("缩略图缓存清理完成: retained={}, removed={}, freedBytes={}",
-                        result.retained(), result.removed(), result.removedBytes());
+                TenantScheduler.runLocal("thumbnail-cache-cleanup", null, () -> {
+                    try {
+                        Result result = cleanup(Path.of(uploadPath), age, maxBytes);
+                        if (result.removed() > 0) log.info("缩略图缓存清理完成: retained={}, removed={}, freedBytes={}",
+                            result.retained(), result.removed(), result.removedBytes());
+                    } catch (IOException | RuntimeException error) {
+                        BackgroundJobOutcome.record(outcomes, "thumbnail-cache-cleanup", "node_failed");
+                        log.warn("缩略图缓存清理失败: {}", error.getClass().getSimpleName());
+                    }
+                });
             }
         } catch (Exception error) {
+            BackgroundJobOutcome.record(outcomes, "thumbnail-cache-cleanup", "node_failed");
             log.warn("缩略图缓存清理失败: {}", error.getClass().getSimpleName());
+        }
+    }
+
+    private void cleanCurrentTenant(Path root, Duration age, long maxBytes) {
+        String tenantId = TenantContext.requireId();
+        if (PRIVATE_STORAGE.contains(tenantId)) return;
+        try {
+            Path tenantRoot = root.resolve(tenantId);
+            if (directDirectory(tenantRoot) == null) return;
+            Result result = cleanupAt(tenantRoot, age, maxBytes);
+            if (result.removed() > 0) log.info("租户[{}]缩略图缓存清理完成: retained={}, removed={}, freedBytes={}",
+                    tenantId, result.retained(), result.removed(), result.removedBytes());
+        } catch (IOException | RuntimeException error) {
+            BackgroundJobOutcome.record(outcomes, "thumbnail-cache-cleanup", "node_failed");
+            // Stay inside this tenant's MDC; filesystem exception text can contain the full path.
+            log.warn("租户[{}]缩略图缓存清理失败: {}", tenantId, error.getClass().getSimpleName());
         }
     }
 

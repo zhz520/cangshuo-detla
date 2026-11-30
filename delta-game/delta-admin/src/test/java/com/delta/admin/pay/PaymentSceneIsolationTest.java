@@ -13,6 +13,7 @@ import com.delta.pay.entity.Payment;
 import com.delta.pay.service.TransactionService;
 import com.delta.pay.service.WechatPayScene;
 import com.delta.pay.service.impl.PaymentServiceImpl;
+import com.delta.pay.service.impl.PaymentTestServices;
 import com.delta.product.service.ProductService;
 import com.delta.system.service.SysConfigService;
 import com.delta.user.service.WalletService;
@@ -44,8 +45,8 @@ class PaymentSceneIsolationTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc);
+        PaymentServiceImpl service = new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc).payments;
         Order guestOrder = new Order();
         guestOrder.setId(100L);
         guestOrder.setUserId(7L);
@@ -68,8 +69,8 @@ class PaymentSceneIsolationTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc);
+        PaymentServiceImpl service = new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc).payments;
         Order guestOrder = new Order();
         guestOrder.setId(100L);
         guestOrder.setUserId(7L);
@@ -96,8 +97,8 @@ class PaymentSceneIsolationTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc);
+        PaymentServiceImpl service = new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc).payments;
         Order foreign = new Order();
         foreign.setId(100L);
         foreign.setUserId(8L);
@@ -122,8 +123,8 @@ class PaymentSceneIsolationTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = spy(new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc));
+        PaymentServiceImpl service = spy(new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc).payments);
 
         Order order = new Order();
         order.setId(100L);

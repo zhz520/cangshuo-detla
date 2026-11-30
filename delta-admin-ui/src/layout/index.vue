@@ -63,22 +63,20 @@
         <LoadFeedback :error="platformFeatureError" label="功能菜单" @retry="loadPlatformFeatureVisibility(true)" />
         <LoadFeedback v-if="loadingFeedback.readError?.path === route.fullPath" :error="loadingFeedback.readError.message" label="页面数据" retry-label="重新加载页面" @retry="reloadPage" />
         <router-view v-slot="{ Component, route: pageRoute }">
-          <transition name="page-fade" mode="out-in">
-            <div :key="`${pageRoute.path}:${pageVersion}`" class="layout-page-frame">
-              <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :is="Component" read-only />
-              <DemoReadOnlyPage v-else-if="demoMode && !pageRoute.meta.errorPage" />
-              <component v-else :is="Component" />
-            </div>
-          </transition>
+          <PageViewport v-if="Component" :page="pageRoute">
+            <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="`config:${pageVersion}`" :is="Component" read-only />
+            <DemoReadOnlyPage :key="`demo:${pageVersion}`" v-else-if="demoMode && !pageRoute.meta.errorPage" />
+            <component v-else :key="pageVersion" :is="Component" />
+          </PageViewport>
         </router-view>
       </el-main>
     </el-container>
 
-    <el-drawer v-model="compactMenuOpen" class="compact-navigation-drawer" direction="ltr" size="min(86vw, 330px)" :with-header="false" append-to-body>
+    <DeferredDrawer v-model="compactMenuOpen" class="compact-navigation-drawer" direction="ltr" size="min(86vw, 330px)" :with-header="false" append-to-body>
       <div class="compact-menu-shell">
         <SidebarNavigation :collapsed="false" :active="activeMenu" :groups="menuGroups" :badges="menuBadges" :title="siteStore.adminTitle" :initial="logoInitial" :logo="siteStore.logo" @select="compactMenuOpen = false" />
       </div>
-    </el-drawer>
+    </DeferredDrawer>
 
     <!-- 编辑资料弹窗 -->
     <ProfileEditDialog v-model="profileDialogVisible" @saved="onProfileSaved" />
@@ -88,24 +86,27 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, onErrorCaptured } from 'vue'
+import { deferredOverlay, DeferredDrawer } from '@/utils/deferred-overlay'
+import { useRouteSurface } from '@/composables/useRouteSurface'
+import { defineAsyncComponent, ref, computed, watch, onMounted, onUnmounted, nextTick, onErrorCaptured } from 'vue'
 import {can, isDemoSession} from '@/utils/staff-permissions'
-import DemoReadOnlyPage from '@/components/DemoReadOnlyPage.vue'
+const DemoReadOnlyPage = defineAsyncComponent(() => import('@/components/DemoReadOnlyPage.vue'))
 import {buildNavigation} from '@/utils/navigation'
 import {enabledPlatformFeatures,loadPlatformFeatureVisibility,platformFeatureAllowed,platformFeatureError} from '@/utils/platform-feature-visibility'
 import { loadingFeedback } from '@/utils/loading-feedback'
+import PageViewport from '@/components/PageViewport.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Fold, Expand, ArrowDown, ChatDotRound, List, Bell, Menu } from '@element-plus/icons-vue'
 import SidebarNavigation from './SidebarNavigation.vue'
 import { useResponsive } from '@/utils/responsive'
 import { useUserStore } from '@/stores/user'
-import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
-import PasswordChangeDialog from '@/components/PasswordChangeDialog.vue'
+const ProfileEditDialog = deferredOverlay(() => import('@/components/ProfileEditDialog.vue'))
+const PasswordChangeDialog = deferredOverlay(() => import('@/components/PasswordChangeDialog.vue'))
 import { useChatStore } from '@/stores/chat'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { taskPaths } from '@/utils/workbench-links'
-import WorkbenchCenter from '@/components/WorkbenchCenter.vue'
+const WorkbenchCenter = deferredOverlay(() => import('@/components/WorkbenchCenter.vue'))
 import { useSiteStore } from '@/stores/site'
 import { installMobileTableCards } from '@/utils/mobile-table-cards'
 import { canonicalAdminPath, h5Path, isH5Path } from '@/utils/h5-route'
@@ -146,11 +147,7 @@ let stopMobileTables = () => {}
 function toggleNavigation() {
   isCollapse.value = !isCollapse.value
 }
-watch(() => route.path, async () => {
-  await nextTick()
-  const element = main.value?.$el
-  if (element) { element.scrollTop = 0; element.scrollLeft = 0; element.focus({ preventScroll: true }) }
-})
+useRouteSurface(route, () => main.value?.$el)
 const nickname = computed(() => userStore.nickname)
 const role = computed(() => userStore.role)
 const currentAdminPath = computed(() => canonicalAdminPath(route.path))
@@ -239,7 +236,7 @@ onUnmounted(() => {
   background: #ffffff;
   border-right: 1px solid #eeeeee;
   box-shadow: none;
-  transition: width 0.24s ease;
+  transition: width var(--delta-motion-back, 240ms) var(--delta-motion-ease);
   overflow: hidden;
 }
 .layout-header {

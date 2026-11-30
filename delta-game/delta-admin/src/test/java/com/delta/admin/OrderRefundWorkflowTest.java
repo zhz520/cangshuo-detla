@@ -1,10 +1,20 @@
 package com.delta.admin;
 
 import com.delta.common.event.BusinessEvent;
+import com.delta.common.security.service.StaffPermissions;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.aop.framework.ProxyFactory;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.annotation.AnnotationTransactionAttributeSource;
+import org.springframework.transaction.interceptor.TransactionInterceptor;
+import java.util.concurrent.*;
+
 import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.pay.refund.OrderRefundWorkflowService;
 import com.delta.pay.refund.RefundCreateRequest;
+import com.delta.pay.refund.RefundDecisionPolicy;
 import com.delta.pay.refund.RefundDecisionRequest;
 import com.delta.pay.refund.RefundEvents;
 import com.delta.pay.refund.RefundRequest;
@@ -41,21 +51,27 @@ class OrderRefundWorkflowTest {
 
     @BeforeEach
     void setUp() {
-        boolean mysql = MySqlTestSupport.enabled("ORDER_REFUND_TEST_MYSQL");
+        boolean ops = MySqlTestSupport.enabled("OPS520_MYSQL");
+        boolean mysql = ops || MySqlTestSupport.enabled("ORDER_REFUND_TEST_MYSQL");
         String url = mysql
-                ? MySqlTestSupport.jdbcUrl("refund_workflow_qa")
+                ? MySqlTestSupport.jdbcUrl(ops ? "ops520_refund_qa" : "refund_workflow_qa")
                 : "jdbc:h2:mem:refund_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE";
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 url, mysql ? MySqlTestSupport.username() : "sa", mysql ? MySqlTestSupport.password() : "");
         jdbc = new JdbcTemplate(dataSource);
         if (mysql) {
+            jdbc.execute("DROP TABLE IF EXISTS staff_role_member");
+            jdbc.execute("DROP TABLE IF EXISTS staff_role");
             jdbc.execute("DROP TABLE IF EXISTS refund_request_audit");
             jdbc.execute("DROP TABLE IF EXISTS refund_request");
             jdbc.execute("DROP TABLE IF EXISTS complaint");
             jdbc.execute("DROP TABLE IF EXISTS payment");
             jdbc.execute("DROP TABLE IF EXISTS `order`");
         }
-        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,order_no VARCHAR(64),user_id BIGINT,amount DECIMAL(12,2),status VARCHAR(32),confirm_time TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)") ;
+        jdbc.execute("CREATE TABLE staff_role(code VARCHAR(16) PRIMARY KEY,permissions VARCHAR(512),enabled INT)");
+        jdbc.execute("CREATE TABLE staff_role_member(admin_id BIGINT PRIMARY KEY,role_code VARCHAR(16))");
+        jdbc.update("INSERT INTO staff_role VALUES(?,?,1),(?,?,1)", "ADMIN", "[\"order.refund\"]", "CS", "[\"order.refund\"]");
+        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,order_no VARCHAR(64),user_id BIGINT,cs_id BIGINT,amount DECIMAL(12,2),status VARCHAR(32),confirm_time TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)") ;
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,biz_type VARCHAR(20),user_id BIGINT," +
                 "amount DECIMAL(12,2),pay_method VARCHAR(32),status VARCHAR(32),refund_amount DECIMAL(12,2)," +
                 "refund_no VARCHAR(64),refund_reason VARCHAR(255),refund_time TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
@@ -75,13 +91,17 @@ class OrderRefundWorkflowTest {
                 "operator_id BIGINT,note VARCHAR(500),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE TABLE complaint(id BIGINT PRIMARY KEY,status VARCHAR(20),result VARCHAR(30)," +
                 "result_reason TEXT,resolved_at TIMESTAMP)");
-        jdbc.update("INSERT INTO `order` VALUES(100,'O100',7,100.00,'PAID',NULL,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO `order` VALUES(100,'O100',7,2,100.00,'PAID',NULL,CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO payment VALUES(10,100,'ORDER',7,100.00,'BALANCE','PAID',NULL,NULL,NULL,NULL,CURRENT_TIMESTAMP)");
-        service = new OrderRefundWorkflowService(jdbc, payments, events, crossModuleMapper);
+        ProxyFactory proxy = new ProxyFactory(new OrderRefundWorkflowService(new RefundDecisionPolicy(jdbc, new StaffPermissions(jdbc)),
+                jdbc, payments, events, crossModuleMapper));
+        proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(dataSource),
+                new AnnotationTransactionAttributeSource()));
+        service = (OrderRefundWorkflowService) proxy.getProxy();
     }
 
     @Test
-    void customerRequestIsIdempotentAndCsCannotFinalApprove() {
+    void customerRequestIsIdempotentAndUnassignedCsCannotDecide() {
         assertThatThrownBy(() -> service.requestByCustomer(100L, 7L, "USER", input("req-partial", "50.00", "部分退款")))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(409))
                 .hasMessageContaining("部分退款");
@@ -94,21 +114,15 @@ class OrderRefundWorkflowTest {
         assertThat(first.getStatus()).isEqualTo(RefundStatus.REQUESTED);
         assertThat(first.getAmount()).isEqualByComparingTo("100.00");
         service.submitPreliminaryReview(first.getId(), 2L, "CS", review("APPROVE", "资料完整"));
-        assertThatThrownBy(() -> service.approve(first.getId(), 2L, "CS", new RefundDecisionRequest()))
+        assertThatThrownBy(() -> service.approve(first.getId(), 3L, "CS", new RefundDecisionRequest()))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(403))
-                .hasMessageContaining("仅限管理员");
+                .hasMessageContaining("归属");
         verify(payments, never()).executeApprovedRefund(anyLong());
     }
 
     @Test
-    void adminApprovalRequiresCsReviewAndExecutesExactlyOnce() {
+    void adminCanApproveWithoutPreReviewAndExecutesExactlyOnce() {
         RefundRequest request = service.requestByCustomer(100L, 7L, "USER", input("req-2", null, "客户申请全额退款"));
-        assertThatThrownBy(() -> service.approve(request.getId(), 1L, "ADMIN", new RefundDecisionRequest()))
-                .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(409))
-                .hasMessageContaining("客服初审");
-        verify(payments, never()).executeApprovedRefund(anyLong());
-
-        service.submitPreliminaryReview(request.getId(), 2L, "CS", review("APPROVE", "订单未履约"));
         doAnswer(invocation -> {
             jdbc.update("UPDATE payment SET status='REFUNDING',refund_amount=100.00,refund_no='P-RF-1'," +
                     "refund_reason='客户申请全额退款' WHERE id=10");
@@ -170,7 +184,7 @@ class OrderRefundWorkflowTest {
         assertThat(jdbc.queryForObject("SELECT active_order_id FROM refund_request WHERE id=?", Long.class, request.getId()))
                 .isNull();
 
-        jdbc.update("INSERT INTO `order` VALUES(101,'O101',8,88.00,'PAID',NULL,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO `order` VALUES(101,'O101',8,2,88.00,'PAID',NULL,CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO payment VALUES(11,101,'ORDER',8,88.00,'WECHAT','PAID',NULL,NULL,NULL,NULL,CURRENT_TIMESTAMP)");
         RefundRequest failed = service.requestByCustomer(101L, 8L, "USER", input("req-9", null, "客户申请退款"));
         jdbc.update("UPDATE refund_request SET status='PROCESSING',admin_id=1,admin_decision='APPROVED' WHERE id=?", failed.getId());
@@ -182,7 +196,7 @@ class OrderRefundWorkflowTest {
         List<String> types = captured.getAllValues().stream().map(BusinessEvent::getEventType).toList();
         assertThat(types).contains(RefundEvents.SUCCEEDED, RefundEvents.FAILED);
         assertThat(captured.getAllValues()).allSatisfy(event ->
-                assertThat(event.getMessage()).doesNotContain("13900000000", "11111111111"));
+                assertThat(event.getMessage()).doesNotMatch(".*(?<![A-Z0-9])1[3-9][0-9]{9}(?![0-9]).*"));
     }
 
     @Test
@@ -204,6 +218,195 @@ class OrderRefundWorkflowTest {
         assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=100", String.class))
                 .isEqualTo("CONFIRMED");
         verify(events).publishEvent(argThat(event -> event instanceof com.delta.common.event.OrderConfirmedEvent));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "CS,2,REQUESTED", "CS,2,CS_REVIEWING", "CS,2,CS_REVIEWED",
+            "ADMIN,1,REQUESTED", "ADMIN,1,CS_REVIEWING", "ADMIN,1,CS_REVIEWED"
+    })
+    void directDecisionsRecordActualRoleAndId(String role, long actor, String stage) {
+        RefundRequest r = pending();
+        jdbc.update("UPDATE refund_request SET status=? WHERE id=?", stage, r.getId());
+        assertThat(service.reject(r.getId(), actor, role, decision("资料不符")).getStatus()).isEqualTo(RefundStatus.ADMIN_REJECTED);
+        service.reject(r.getId(), actor, role, decision("重复提交"));
+        assertThat(audits(r.getId(), role + "_REJECT", actor, role)).isEqualTo(1);
+        verifyNoInteractions(payments);
+
+        RefundRequest next = pending();
+        jdbc.update("UPDATE refund_request SET status=? WHERE id=?", stage, next.getId());
+        assertThat(service.approve(next.getId(), actor, role, null).getStatus()).isEqualTo(RefundStatus.PROCESSING);
+        assertThat(audits(next.getId(), role + "_APPROVE", actor, role)).isEqualTo(1);
+        assertThat(audits(next.getId(), "PROCESSING", actor, role)).isEqualTo(1);
+        assertThat(service.getRequired(next.getId()).getAdminId()).isEqualTo(actor);
+        verify(payments).executeApprovedRefund(next.getId());
+    }
+
+    @Test
+    void roleGrantAndLockedOwnerAlsoProtectReplayRetryAndPublicPool() {
+        long id = pending().getId();
+        for (String role : List.of("CS", "ADMIN")) {
+            jdbc.update("UPDATE staff_role SET permissions='[\"*\"]' WHERE code=?", role);
+            denied(id, role.equals("CS") ? 2L : 1L, role);
+        }
+        jdbc.update("UPDATE staff_role SET permissions='[\"order.refund\"]' WHERE code='CS'");
+        denied(id, 2L, "USER");
+        denied(id, 3L, "CS");
+        jdbc.update("UPDATE `order` SET cs_id=NULL WHERE id=100");
+        denied(id, 2L, "CS");
+        assertThat(service.page(1, 10, null, null, 2L).getRecords()).singleElement()
+                .satisfies(row -> assertThat(row.isDecisionInScope()).isFalse());
+        jdbc.update("UPDATE `order` SET cs_id=3 WHERE id=100");
+        assertThat(service.page(1, 10, null, null, 2L).getRecords()).isEmpty();
+        assertThat(service.page(1, 10, null, null, 3L).getRecords()).singleElement()
+                .satisfies(row -> assertThat(row.isDecisionInScope()).isTrue());
+        service.reject(id, 3L, "CS", decision("资料不符"));
+        denied(id, 2L, "CS");
+        verifyNoInteractions(payments);
+    }
+
+    private void denied(long id, long actor, String role) {
+        for (Runnable call : List.<Runnable>of(() -> service.approve(id, actor, role, null),
+                () -> service.reject(id, actor, role, decision("资料不符")), () -> service.retry(id, actor, role)))
+            assertThatThrownBy(call::run).isInstanceOfSatisfying(BusinessException.class,
+                    e -> assertThat(e.getCode()).isEqualTo(403));
+    }
+
+    @Test
+    void paymentMismatchAndProviderExceptionRollBackDecisionAndAudit() {
+        long id = pending().getId();
+        jdbc.update("UPDATE payment SET status='PAYING' WHERE id=10");
+        assertThatThrownBy(() -> service.approve(id, 2L, "CS", null)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reject(id, 2L, "CS", decision("申请驳回"))).isInstanceOf(BusinessException.class);
+        jdbc.update("UPDATE payment SET status='PAID',order_id=101 WHERE id=10");
+        assertThatThrownBy(() -> service.approve(id, 2L, "CS", null)).isInstanceOf(BusinessException.class);
+        jdbc.update("UPDATE payment SET order_id=100 WHERE id=10");
+        doThrow(new IllegalStateException("fixture failure")).when(payments).executeApprovedRefund(id);
+        assertThatThrownBy(() -> service.approve(id, 2L, "CS", null)).isInstanceOf(IllegalStateException.class);
+        assertThat(service.getRequired(id).getStatus()).isEqualTo(RefundStatus.REQUESTED);
+        assertThat(service.auditTrail(id)).hasSize(1);
+    }
+
+    @Test
+    void concurrentApproveAndRejectHaveExactlyOneWinner() throws Exception {
+        long id = pending().getId();
+        var results = race(() -> service.approve(id, 1L, "ADMIN", null),
+                () -> service.reject(id, 2L, "CS", decision("资料不符")));
+        assertThat(results).containsExactlyInAnyOrder(200, 409);
+        int approved = audits(id, "ADMIN_APPROVE", 1L, "ADMIN");
+        assertThat(approved + audits(id, "CS_REJECT", 2L, "CS")).isEqualTo(1);
+        verify(payments, times(approved)).executeApprovedRefund(id);
+    }
+
+    @Test
+    void concurrentApprovalsSubmitOnlyOnce() throws Exception {
+        long id = pending().getId();
+        assertThat(race(() -> service.approve(id, 1L, "ADMIN", null),
+                () -> service.approve(id, 2L, "CS", null))).containsExactly(200, 200);
+        verify(payments).executeApprovedRefund(id);
+        assertThat(audits(id, "ADMIN_APPROVE", 1L, "ADMIN") + audits(id, "CS_APPROVE", 2L, "CS")).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentRejectionsReleaseOnlyOnceAndCannotBeRetriedAsPayments() throws Exception {
+        long id = pending().getId();
+        assertThat(race(() -> service.reject(id, 1L, "ADMIN", decision("资料不符")),
+                () -> service.reject(id, 2L, "CS", decision("资料不符")))).containsExactly(200, 200);
+        assertThat(audits(id, "ADMIN_REJECT", 1L, "ADMIN") + audits(id, "CS_REJECT", 2L, "CS")).isEqualTo(1);
+        assertThatThrownBy(() -> service.retry(id, 2L, "CS")).isInstanceOfSatisfying(BusinessException.class,
+                e -> assertThat(e.getCode()).isEqualTo(409));
+        assertThat(service.getRequired(id).getStatus()).isEqualTo(RefundStatus.ADMIN_REJECTED);
+        verifyNoInteractions(payments);
+    }
+
+    @Test
+    void concurrentRetriesRespectOriginalChannelAndDoNotCreateANewPayment() throws Exception {
+        jdbc.update("UPDATE payment SET pay_method='WECHAT' WHERE id=10");
+        long id = pending().getId();
+        jdbc.update("UPDATE refund_request SET status='FAILED',admin_decision='APPROVED',admin_id=1,channel_refund_no='qa-refund' WHERE id=?", id);
+        jdbc.update("UPDATE payment SET status='REFUND_FAILED',refund_no='other',refund_amount=100 WHERE id=10");
+        assertThatThrownBy(() -> service.retry(id, 2L, "CS")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.reject(id, 2L, "CS", decision("申请驳回"))).isInstanceOf(BusinessException.class);
+        assertThat(service.getRequired(id).getStatus()).isEqualTo(RefundStatus.FAILED);
+        jdbc.update("UPDATE payment SET refund_no='qa-refund' WHERE id=10");
+        assertThat(race(() -> service.retry(id, 2L, "CS"), () -> service.retry(id, 2L, "CS"))).containsExactly(200, 200);
+        assertThat(audits(id, "CS_RETRY", 2L, "CS")).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE id=10", String.class)).isEqualTo("REFUNDING");
+        assertThat(jdbc.queryForObject("SELECT refund_no FROM payment WHERE id=10", String.class)).isEqualTo("qa-refund");
+        verifyNoInteractions(payments);
+    }
+
+    @Test
+    void reassignmentCommittedWhileApprovalWaitsRevokesPreviousOwner() throws Exception {
+        long id = pending().getId();
+        var tx = new org.springframework.transaction.support.TransactionTemplate(
+                new DataSourceTransactionManager(jdbc.getDataSource()));
+        var entered = new CountDownLatch(1);
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> oldOwner = tx.execute(ignored -> {
+                jdbc.update("UPDATE `order` SET cs_id=3 WHERE id=100");
+                var waiting = pool.submit(() -> {
+                    entered.countDown();
+                    try { service.approve(id, 2L, "CS", null); return 200; }
+                    catch (BusinessException e) { return e.getCode(); }
+                });
+                try {
+                    assertThat(entered.await(5, TimeUnit.SECONDS)).isTrue();
+                    assertThatThrownBy(() -> waiting.get(250, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                } catch (InterruptedException e) { throw new AssertionError(e); }
+                return waiting;
+            });
+            assertThat(oldOwner.get(10, TimeUnit.SECONDS)).isEqualTo(403);
+            assertThat(service.getRequired(id).getStatus()).isEqualTo(RefundStatus.REQUESTED);
+            assertThat(service.auditTrail(id)).hasSize(1);
+            verifyNoInteractions(payments);
+        } finally { pool.shutdownNow(); }
+    }
+
+    @Test
+    void simultaneousStaffApprovalsPostOneRealBalanceCreditAndLedgerEntry() throws Exception {
+        // Only the order repository adapter and progress notification are fixtures; the payment
+        // posting, wallet lock/update, ledger mapper and synchronous refund-result listener are real.
+        PaymentService posting = com.delta.pay.service.impl.RefundPostingFixture.balance(jdbc,
+                event -> { if (event instanceof BusinessEvent e && "ORDER_REFUNDED".equals(e.getEventType()))
+                    service.onPaymentRefunded(e.getOrderId(), null); });
+        ProxyFactory proxy = new ProxyFactory(new OrderRefundWorkflowService(
+                new RefundDecisionPolicy(jdbc, new StaffPermissions(jdbc)), jdbc, posting, events, crossModuleMapper));
+        proxy.addAdvice(new TransactionInterceptor(new DataSourceTransactionManager(jdbc.getDataSource()),
+                new AnnotationTransactionAttributeSource()));
+        service = (OrderRefundWorkflowService) proxy.getProxy();
+        long id = pending().getId();
+        assertThat(race(() -> service.approve(id, 2L, "CS", null),
+                () -> service.approve(id, 1L, "ADMIN", null))).containsExactly(200, 200);
+        assertThat(service.getRequired(id).getStatus()).isEqualTo(RefundStatus.REFUNDED);
+        assertThat(jdbc.queryForObject("SELECT balance FROM wallet WHERE user_id=7", BigDecimal.class)).isEqualByComparingTo("105");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `transaction` WHERE type='REFUND' AND related_payment_id=10 " +
+                "AND amount=100 AND balance_before=5 AND balance_after=105", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE id=10", String.class)).isEqualTo("REFUNDED");
+        assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=100", String.class)).isEqualTo("REFUNDED");
+    }
+
+    private List<Integer> race(Runnable first, Runnable second) throws Exception {
+        var pool = Executors.newFixedThreadPool(2);
+        var barrier = new CyclicBarrier(2);
+        try {
+            var futures = List.of(first, second).stream().map(action -> pool.submit(() -> {
+                barrier.await(10, TimeUnit.SECONDS);
+                try { action.run(); return 200; }
+                catch (BusinessException e) { return e.getCode(); }
+            })).toList();
+            return List.of(futures.get(0).get(15, TimeUnit.SECONDS), futures.get(1).get(15, TimeUnit.SECONDS));
+        } finally { pool.shutdownNow(); }
+    }
+
+    private int audits(long id, String action, long actor, String role) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM refund_request_audit WHERE refund_request_id=? " +
+                "AND action=? AND operator_id=? AND operator_type=?", Integer.class, id, action, actor, role);
+    }
+
+    private RefundRequest pending() {
+        return service.requestByCustomer(100L, 7L, "USER", input(null, null, "申请退款"));
     }
 
     private RefundCreateRequest input(String requestId, String amount, String reason) {

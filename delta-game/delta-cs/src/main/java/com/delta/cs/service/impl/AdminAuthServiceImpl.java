@@ -42,6 +42,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private final VerificationService verification;
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(noRollbackFor = BusinessException.class)
     public AdminLoginResponse login(AdminLoginRequest request) {
         String username = request.getUsername() == null ? "" : request.getUsername().trim();
         if(username.isEmpty() || username.length()>64 || request.getPassword()==null || request.getPassword().length()>128)
@@ -52,8 +53,9 @@ public class AdminAuthServiceImpl implements AdminAuthService {
         limits.check("admin-login-name:"+username.toLowerCase(java.util.Locale.ROOT),50,900);
         verification.verifyAdminLoginCaptcha(request.getCaptchaId(),request.getCaptchaCode(),remoteAddress);
         LocalDateTime now = LocalDateTime.now();
-        Admin admin = adminService.getOne(new LambdaQueryWrapper<Admin>().eq(Admin::getUsername, username));
-        if (admin == null || !Integer.valueOf(1).equals(admin.getStatus())) {
+        Admin admin = adminService.getOne(new LambdaQueryWrapper<Admin>().eq(Admin::getUsername, username).last("FOR UPDATE"));
+        if (admin == null || !Integer.valueOf(1).equals(admin.getStatus())
+                || (admin.getLockTime() != null && admin.getLockTime().isAfter(now))) {
             passwordEncoder.matches(request.getPassword(), DUMMY_PASSWORD_HASH);
             throw new BusinessException(LOGIN_FAILED);
         }
@@ -128,10 +130,10 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             opLog.setOperation("login");
             opLog.setOperatorType(role);
             opLog.setOperatorId(admin.getId());
-            opLog.setOperatorName(admin.getNickname());
+            opLog.setOperatorName("ID:" + admin.getId());
             opLog.setTargetType("admin");
             opLog.setTargetId(admin.getId());
-            opLog.setDetail(admin.getUsername() + " 以 " + role + " 角色登录");
+            opLog.setDetail("以 " + role + " 角色登录");
             // 获取请求IP
             ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
             if (attrs != null) {
@@ -140,7 +142,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
             opLog.setCreatedAt(LocalDateTime.now());
             operationLogService.save(opLog);
         } catch (Exception e) {
-            log.warn("记录登录日志失败", e);
+            log.warn("记录登录日志失败: errorType={}", e.getClass().getSimpleName());
         }
     }
 }

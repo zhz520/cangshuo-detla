@@ -22,6 +22,8 @@ const SOURCE_FIELDS = Object.freeze([
   Object.freeze({category: '通知与事件', source: 'status', label: '事件状态', example: '新订单', note: '系统按事件转换后的中文短状态，如“退款已初审”“提现已完成”。'}),
   Object.freeze({category: '通知与事件', source: 'time', label: '通知时间', example: '2026-11-08 20:30:00', note: '通知队列创建时间，便于公众号 time 类型字段直接使用。'}),
   Object.freeze({category: '通知与事件', source: 'eventType', label: '事件编码', example: 'ORDER_ACCEPTED', note: '系统内部事件编码，适合排查问题或配置固定说明。'}),
+  Object.freeze({category: '通知与事件', source: 'approvalOperator', label: '审批人', example: '林川', note: '仅入驻审批通过取审批当时的审核账号名称。'}),
+  Object.freeze({category: '通知与事件', source: 'approvalTime', label: '审批时间', example: '2026-11-25 17:30:00', note: '仅入驻审批通过取实际审批时间。'}),
 
   Object.freeze({category: '客户信息', source: 'customerId', label: '客户 ID', example: '7', note: '订单下单客户的内部 ID。'}),
   Object.freeze({category: '客户信息', source: 'customerName', label: '客户昵称', example: '阿岚', note: '完整昵称；没有客户资料时为“-”。'}),
@@ -139,7 +141,7 @@ const EVENTS = Object.freeze([
   Object.freeze({
     key: 'refund_status',
     label: '退款与提现',
-    trigger: '退款申请、客服初审、管理员终审、退款执行和失败，以及打手提现完成或驳回。',
+    trigger: '退款申请、核验、审批、退款执行和失败，以及打手提现完成或驳回。',
     wechatContent: '{{thing1.DATA}}\n订单号：{{character_string2.DATA}}\n金额：{{amount3.DATA}}\n客户：{{thing4.DATA}}\n打手：{{thing5.DATA}}\n时间：{{time6.DATA}}',
     wechatFields: { thing1: 'status', character_string2: 'orderNo', amount3: 'amount', thing4: 'customerName', thing5: 'playerName', time6: 'time' },
     smsFields: { message: 'message', orderNo: 'orderNo', status: 'status', amount: 'amount', customer: 'customerName', player: 'playerName', time: 'time' },
@@ -169,7 +171,7 @@ const ROLE_SAMPLES = Object.freeze({
   user: Object.freeze({
     new_order: '订单支付成功，等待打手接单。订单号 DG202611080001，商品：绝密双护，金额：¥68.00。',
     order_status: '您的订单已开始服务。订单号 DG202611080001，打手：林川，时间：2026-11-08 20:35:00。',
-    refund_status: '退款已初审，正在等待管理员终审。退款单 RF202611080001，订单号 DG202611080001，退款金额：¥68.00。',
+    refund_status: '退款已初审，等待审批决定。退款单 RF202611080001，订单号 DG202611080001，退款金额：¥68.00。',
     complaint_status: '投诉仲裁已完成：退款申请已进入终审。订单号 DG202611080001，处理时间：2026-11-08 20:45:00。',
     staff_review: '账号资料审核结果：已通过。审核时间：2026-11-08 20:50:00。'
   }),
@@ -183,7 +185,7 @@ const ROLE_SAMPLES = Object.freeze({
   admin: Object.freeze({
     new_order: '新订单待处理：订单号 DG202611080001，客户：阿岚，打手：未指派，商品：绝密双护，金额：¥68.00。',
     order_status: '订单状态更新：订单号 DG202611080001 已开始服务，客户：阿岚，打手：林川。',
-    refund_status: '退款流程更新：投诉退款等待管理员终审（退款单 RF202611080001，订单 DG202611080001）。',
+    refund_status: '退款流程更新：投诉退款待审批（退款单 RF202611080001，订单 DG202611080001）。',
     complaint_status: '投诉处理更新：新投诉待处理（订单 DG202611080001，客户：阿岚）。',
     staff_review: '人员审核更新：新的打手入驻申请待审核（申请人：林川）。'
   }),

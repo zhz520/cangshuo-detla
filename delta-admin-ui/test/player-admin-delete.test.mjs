@@ -6,7 +6,7 @@ const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8')
 
 test('administrators can delete a player only after the guarded confirmation', async () => {
   const page = await read('src/views/player/PlayerList.vue')
-  const api = await read('src/api/business.js')
+  const api = await read('src/api/players.js')
   assert.match(api, /adminPlayerDelete/)
   assert.match(api, /url: `\/admin\/player\/\$\{id\}`, method: 'delete'/)
   assert.match(page, /handleDelete/)

@@ -1,5 +1,7 @@
 package com.delta.user.controller;
 
+import org.springframework.context.annotation.Import;
+import com.delta.user.service.VerifiedPhoneBinding;
 import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.user.dto.UserProfileVO;
@@ -11,13 +13,17 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
+@Import(VerifiedPhoneBinding.class)
 @RequestMapping("/user")
 @RequiredArgsConstructor
 public class UserController {
+    private final VerifiedPhoneBinding commands;
+
     private final UserService userService;
     private final WalletService walletService;
     private final com.delta.common.security.service.VerificationService verification;
-    private final com.delta.common.mapper.CrossModuleMapper crossModuleMapper;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.delta.common.moderation.TextModerationService moderation;
 
     @GetMapping("/profile")
     public R<UserProfileVO> profile() {
@@ -36,6 +42,7 @@ public class UserController {
     @PutMapping("/profile")
     public R<Void> updateProfile(@RequestBody User user) {
         if(user.getNickname()!=null && (user.getNickname().isBlank() || user.getNickname().length()>64)) return R.fail(400,"昵称长度不符合要求");
+        if(user.getNickname()!=null && moderation!=null && moderation.containsSensitiveWord(user.getNickname())) return R.fail(400,"昵称包含违规内容，请修改后重试");
         if(user.getAvatar()!=null && !(user.getAvatar().isEmpty() || user.getAvatar().matches("/file/.{1,500}"))) return R.fail(400,"头像地址无效");
         User update=new User();update.setId(SecurityUtils.getUserId());update.setNickname(user.getNickname());update.setAvatar(user.getAvatar());
         userService.updateById(update);
@@ -52,24 +59,7 @@ public class UserController {
     }
 
     @PutMapping("/phone")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
     public R<Void> bindPhone(@RequestBody java.util.Map<String, String> body) {
-        String phone = body != null ? body.getOrDefault("phone", "") : "";
-        com.delta.common.security.service.VerificationService.requirePhone(phone);
-        User current=userService.getOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>().eq(User::getId,SecurityUtils.getUserId()).last("FOR UPDATE"));
-        if(current.getPhone()!=null && !current.getPhone().isBlank())
-            verification.verify(current.getPhone(),"BIND_OLD",String.valueOf(current.getId()),body.get("oldRequestId"),body.get("oldCode"));
-        verification.verify(phone,"BIND_NEW",String.valueOf(current.getId()),body.get("requestId"),body.get("code"));
-        User existing=userService.getByPhone(phone);
-        if(existing!=null && !existing.getId().equals(current.getId())) return R.fail(409,"该手机号暂不可绑定，请联系客服");
-        User user = new User();
-        user.setId(SecurityUtils.getUserId());
-        user.setPhone(phone);
-        user.setAuthVersion((current.getAuthVersion()==null?0:current.getAuthVersion())+1);
-        String newOpenid=current.getOpenid()!=null && current.getOpenid().startsWith("h5:")?"h5:"+phone:current.getOpenid();
-        user.setOpenid(newOpenid);
-        crossModuleMapper.syncVerifiedIdentity(current.getOpenid(),newOpenid,phone);
-        userService.updateById(user);
-        return R.ok();
+        return commands.bindPhone(body);
     }
 }

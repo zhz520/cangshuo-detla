@@ -7,6 +7,9 @@ export function getProductList(params) {
 export function getProductDetail(id) {
   return request({ url: `/product/${id}`, method: 'get' })
 }
+export const getProductSkus = id => request.get('/product/'+encodeURIComponent(id)+'/skus')
+/** @param {number|string} id @param {import('../../../contracts/api-types').SaveSku} data */
+export const saveProductSku = (id,data) => request.put('/product/'+encodeURIComponent(id)+'/skus',data,{silent:true})
 export function addProduct(data) {
   return request({ url: '/product', method: 'post', data })
 }

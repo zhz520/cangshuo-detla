@@ -49,10 +49,16 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
             archiveDeletedOwner(entity.getUsername(), entity.getId());
         }
         try {
+            if (entity.getRole() != null || entity.getStatus() != null) baseMapper.invalidateChangedIdentity(entity);
             return super.updateById(entity);
         } catch (DuplicateKeyException error) {
             throw usernameExists();
         }
+    }
+
+    @Override
+    public void forceOffline(long id) {
+        if (baseMapper.revokeSessions(id) != 1) throw new BusinessException(404, "工作人员不存在");
     }
 
     private void archiveDeletedOwner(String username, Long currentId) {

@@ -1,0 +1,2 @@
+// Synthetic, locally rendered 120 × 38 challenge. No SMS is issued.
+export const captcha = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHgAAAAmAQAAAAAnm2L4AAAA1ElEQVR4nM2RQWrCUBCGv7xEGnCRLLvS3EDpRleaFg/iETyAiOQCeoN6BI/RlWbtKmKhLRSagIunaKY8X1Fcu6iz++f/ZpifcYSrUvy3Fp/pMUqIitg05OBKkNfQ9awuIoguymBzGA5efyYioqj4xN8kVULDKxTlGPAu+4+kjP72e4CmeFl9zEibJ3+vyNdfsJtZPt8SDAybWf4dP2y04GFu/bfdE2VvDI9WTw2bXO6Puov8nMejjKGdzl34NAOikWXWQTunPDZ/+OwCfcC5u3/cpn8BBVxIc02TYlMAAAAASUVORK5CYII='

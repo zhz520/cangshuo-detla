@@ -1,11 +1,11 @@
 package com.delta.notification.service;
 
+import com.delta.common.tenant.LeasedTenantJobs;
+
 import com.alibaba.fastjson2.JSON;
 import com.delta.platform.PlatformService;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.exception.BusinessException;
-import com.delta.common.tenant.TenantRegistry;
-import com.delta.common.tenant.TenantScheduler;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.SysConfigService;
 import jakarta.mail.AuthenticationFailedException;
@@ -20,7 +20,6 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,7 +74,6 @@ public class EmailNotificationService {
     private final PlatformService platform;
     private final EmailNotificationTemplate templates;
     private final Clock clock;
-    @Autowired(required=false) private TenantRegistry tenantRegistry;
 
     @Autowired
     public EmailNotificationService(JdbcTemplate jdbc, SysConfigService configs,
@@ -217,15 +215,10 @@ public class EmailNotificationService {
         for (String recipient : data.recipients()) enqueue(hash, eventType, recipient, content);
     }
 
-    @Scheduled(fixedDelay = 15_000, initialDelay = 15_000)
-    public void deliver() {
-        TenantScheduler.run(tenantRegistry,this::deliverForTenant);
-    }
-
-    private synchronized void deliverForTenant() {
-        if (!platform.featureEnabled(FEATURE_ID)) return;
+    synchronized boolean deliver() {
+        if (!platform.featureEnabled(FEATURE_ID)) return false;
         SettingsData data = readSettings();
-        if (!data.enabled() || !isDeliveryConfigured(data)) return;
+        if (!data.enabled() || !isDeliveryConfigured(data)) return false;
 
         LocalDateTime now = LocalDateTime.now(clock);
         jdbc.update("UPDATE email_notice_queue SET status='EXPIRED',last_error=NULL " +
@@ -238,6 +231,7 @@ public class EmailNotificationService {
                         "ORDER BY created_at,id LIMIT ?", DELIVERY_BATCH);
         JavaMailSender mailSender = createMailSender(data);
         for (Map<String, Object> row : batch) {
+            LeasedTenantJobs.checkpoint();
             String id = Objects.toString(row.get("id"), "");
             int nextAttempt = ((Number) row.get("attempts")).intValue() + 1;
             int claimed = jdbc.update("UPDATE email_notice_queue SET status='SENDING',attempts=?,next_at=? " +
@@ -248,6 +242,7 @@ public class EmailNotificationService {
                 send(mailSender, data, row);
                 jdbc.update("UPDATE email_notice_queue SET status='SENT',last_error=NULL,sent_at=CURRENT_TIMESTAMP WHERE id=?", id);
             } catch (Exception error) {
+                LeasedTenantJobs.itemFailed();
                 LocalDateTime createdAt = asDateTime(row.get("created_at"));
                 boolean expired = createdAt != null && !now.isBefore(createdAt.plus(MAX_AGE));
                 boolean failed = nextAttempt >= MAX_ATTEMPTS;
@@ -257,6 +252,7 @@ public class EmailNotificationService {
                         status, failureCode(error), nextAt, id);
             }
         }
+        return true;
     }
 
     public void ensureDefaults() {

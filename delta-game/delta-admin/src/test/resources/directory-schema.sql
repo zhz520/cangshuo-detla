@@ -1,4 +1,6 @@
 DROP TABLE IF EXISTS review;
+DROP TABLE IF EXISTS order_player;
+CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20));
 DROP TABLE IF EXISTS player;
 DROP TABLE IF EXISTS player_level;
 DROP TABLE IF EXISTS product;

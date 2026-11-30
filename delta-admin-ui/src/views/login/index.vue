@@ -6,14 +6,14 @@
       <p class="login-subtitle">管理员与客服统一登录</p>
       <el-form ref="formRef" :model="form" :rules="rules" size="large" @submit.prevent="handleLogin">
         <el-form-item prop="username">
-          <el-input v-model="form.username" placeholder="用户名" aria-label="用户名" autocomplete="username" prefix-icon="User" />
+          <el-input v-model="form.username" placeholder="用户名" aria-label="用户名" autocomplete="username" :prefix-icon="User" />
         </el-form-item>
         <el-form-item prop="password">
-          <el-input v-model="form.password" type="password" placeholder="密码" aria-label="密码" autocomplete="current-password" prefix-icon="Lock" show-password />
+          <el-input v-model="form.password" type="password" placeholder="密码" aria-label="密码" autocomplete="current-password" :prefix-icon="Lock" show-password />
         </el-form-item>
         <el-form-item prop="captchaCode">
           <div class="captcha-row">
-            <el-input v-model="form.captchaCode" maxlength="6" placeholder="图形验证码" aria-label="图形验证码" autocomplete="one-time-code" prefix-icon="Key" />
+            <el-input v-model="form.captchaCode" maxlength="6" placeholder="图形验证码" aria-label="图形验证码" autocomplete="one-time-code" :prefix-icon="Key" />
             <button type="button" class="captcha-image" :disabled="captchaLoading" aria-label="刷新图形验证码" title="点击刷新验证码" @click="refreshCaptcha">
               <img v-if="captchaImage" :src="captchaImage" alt="图形验证码" />
               <span v-else>{{ captchaLoading ? '加载中' : '点击刷新' }}</span>
@@ -37,6 +37,7 @@ import { computed, ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useSiteStore } from '@/stores/site'
+import { User, Lock, Key } from '@element-plus/icons-vue'
 import { getLoginCaptcha } from '@/api/auth'
 import { h5Path, isH5Path } from '@/utils/h5-route'
 import { ElMessage } from 'element-plus'

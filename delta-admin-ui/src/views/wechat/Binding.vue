@@ -16,7 +16,7 @@
         <StaffAvatar :size="48" :thumbnail-width="160" />
         <div>
           <strong>{{ userStore.nickname || '工作人员' }}</strong>
-          <span>{{ roleLabel }} · {{ status.bound ? '微信通知已启用' : '等待绑定微信' }}</span>
+          <span>{{ roleLabel }} · {{ status.accountName ? `发件号：${status.accountName} · ` : '' }}{{ status.bound ? '微信通知已启用' : '等待绑定微信' }}</span>
         </div>
       </div>
       <div class="binding-state">
@@ -29,7 +29,7 @@
       <template #default>请管理员在「功能与更新 → 功能商城」开通并启用公众号模板通知。</template>
     </el-alert>
     <el-alert v-else-if="!status.enabled" title="公众号通知尚未启用" type="warning" :closable="false" show-icon>
-      <template #default>请管理员在「系统管理 → 系统配置 → 公众号通知」完成公众号和模板配置。</template>
+      <template #default>请管理员在「公众号与通知」完成公众号绑定、发件号选择和模板配置。</template>
     </el-alert>
     <el-alert v-else-if="status.templateReady === false" title="当前角色模板尚未配置完整" type="warning" :closable="false" show-icon>
       <template #default>绑定不受影响；配置完成前，缺少的 {{ status.missingTemplateGroups?.length || 0 }} 类通知会记录为模板未配置。</template>
@@ -61,7 +61,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { useUserStore } from '@/stores/user'
 import StaffAvatar from '@/components/StaffAvatar.vue'
 import { completeOfficialWechatBinding, getOfficialWechatBinding, removeOfficialWechatBinding, startOfficialWechatBinding } from '@/api/official-wechat'
@@ -72,7 +72,7 @@ const userStore = useUserStore()
 const loading = ref(false)
 const busy = ref(false)
 const error = ref('')
-const status = reactive({ licensed: false, enabled: false, bound: false, templateReady: true, missingTemplateGroups: [] })
+const status = reactive({ licensed: false, enabled: false, bound: false, templateReady: true, accountName: '', appId: '', missingTemplateGroups: [] })
 const wechatEnvironment = /MicroMessenger/i.test(navigator.userAgent)
 const roleLabel = computed(() => userStore.role === 'admin' ? '管理员' : '客服')
 
@@ -81,7 +81,7 @@ async function load() {
   error.value = ''
   try {
     const { data } = await getOfficialWechatBinding()
-    Object.assign(status, { licensed: false, enabled: false, bound: false, templateReady: true, missingTemplateGroups: [] }, data || {})
+    Object.assign(status, { licensed: false, enabled: false, bound: false, templateReady: true, accountName: '', appId: '', missingTemplateGroups: [] }, data || {})
   } catch (err) {
     error.value = err?.message || '公众号绑定状态暂时无法读取'
   } finally {

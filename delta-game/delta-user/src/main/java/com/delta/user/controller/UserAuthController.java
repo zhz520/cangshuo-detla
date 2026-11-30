@@ -1,5 +1,7 @@
 package com.delta.user.controller;
 
+import org.springframework.context.annotation.Import;
+import com.delta.user.service.PasswordCredentialService;
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaJscode2SessionResult;
 import com.delta.common.domain.R;
@@ -17,14 +19,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import com.delta.common.tenant.TenantWxMaServiceProvider;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 @Slf4j
 @RestController
+@Import(PasswordCredentialService.class)
 @RequestMapping("/user/auth")
 @RequiredArgsConstructor
 public class UserAuthController {
+
     private final ObjectProvider<TenantWxMaServiceProvider> wxMaServiceProvider;
     private final UserService userService;
     private final TokenService tokenService;
@@ -36,7 +39,6 @@ public class UserAuthController {
     private final InviteController inviteController;
     private final WebLoginPolicy loginPolicy;
     private final org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
-    private final String dummyPasswordHash=new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder().encode("unused-account-password-1234");
 
     @GetMapping("/captcha")
     public R<java.util.Map<String,String>> captcha(jakarta.servlet.http.HttpServletRequest request) {
@@ -54,12 +56,8 @@ public class UserAuthController {
         return R.ok(verification.send(body.get("phone"),"RESET","RESET",body.get("captchaId"),body.get("captchaCode"),request.getRemoteAddr()));
     }
     @PostMapping("/reset-password")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
     public R<Void> resetPassword(@jakarta.validation.Valid @RequestBody com.delta.user.dto.PasswordResetRequest body) {
-        if (!loginPolicy.passwordEnabled()) return R.fail(403, "密码登录已关闭");
-        verification.verify(body.phone(),"RESET","RESET",body.requestId(),body.code());
-        passwords.reset(body.phone(),body.password(),body.confirmation());
-        return R.ok();
+        return loginPolicy.resetPassword(body);
     }
     @PostMapping("/login")
     public R<LoginResponse> wxLogin(@RequestBody WxLoginRequest request) {
@@ -84,7 +82,7 @@ public class UserAuthController {
                     var phoneInfo = wxMaService.getUserService().getPhoneNoInfo(request.getPhoneCode());
                     phone = phoneInfo.getPhoneNumber();
                 } catch (Exception ex) {
-                    log.warn("首次登录获取手机号失败", ex);
+                    log.warn("首次登录获取手机号失败: errorType={}", ex.getClass().getSimpleName());
                     return R.fail("获取手机号失败，请重试");
                 }
 
@@ -112,7 +110,7 @@ public class UserAuthController {
             if (user.getStatus() == 0) return R.fail("账号已被封禁");
             return R.ok(buildLoginResponse(user));
         } catch (Exception e) {
-            log.error("微信登录失败", e);
+            log.error("微信登录失败: errorType={}", e.getClass().getSimpleName());
             return R.fail("登录失败，请重试");
         }
     }
@@ -141,16 +139,8 @@ public class UserAuthController {
     }
 
     @PostMapping("/password-login")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
     public R<LoginResponse> passwordLogin(@jakarta.validation.Valid @RequestBody com.delta.user.dto.PasswordLoginRequest request,jakarta.servlet.http.HttpServletRequest servlet) {
-        if (!loginPolicy.passwordEnabled()) return R.fail(403, "密码登录已关闭");
-        limits.check("user-password-ip:"+servlet.getRemoteAddr(),50,600);
-        limits.check("user-password-phone:"+request.getPhone(),10,600);
-        verification.verifyLoginCaptcha(request.getCaptchaId(),request.getCaptchaCode(),servlet.getRemoteAddr());
-        User user=userService.getOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>().eq(User::getPhone,request.getPhone()).last("FOR UPDATE"));
-        boolean matched=passwordEncoder.matches(request.getPassword(),user!=null&&user.isPasswordSet()?user.getPassword():dummyPasswordHash);
-        if(user==null || !user.isPasswordSet() || !Integer.valueOf(1).equals(user.getStatus()) || !matched) return R.fail(400,"手机号或密码错误，或账号不可用");
-        return R.ok(buildLoginResponse(user));
+        return loginPolicy.passwordLogin(request, servlet::getRemoteAddr, passwordEncoder);
     }
 
     public record AccountPassword(
@@ -169,15 +159,7 @@ public class UserAuthController {
     }
 
     private LoginResponse buildLoginResponse(User user) {
-        String token = tokenService.createToken(user.getId(), UserTypeEnum.USER);
-        LoginResponse resp = new LoginResponse();
-        resp.setToken(token);
-        resp.setUserId(user.getId());
-        resp.setNickname(user.getNickname());
-        resp.setAvatar(user.getAvatar());
-        resp.setPasswordSetupRequired(false);
-        resp.setPhoneBound(user.getPhone()!=null&&!user.getPhone().isBlank());
-        return resp;
+        return PasswordCredentialService.loginResponse(tokenService, user);
     }
 
     private void bindInvite(Long userId, String inviteCode) {
@@ -186,7 +168,7 @@ public class UserAuthController {
             inviteController.bindCode(userId, inviteCode);
         } catch (com.delta.common.exception.BusinessException error) {
             // A stale or already-used invite code must not roll back a valid account registration.
-            log.info("邀请码未绑定 userId={} reason={}", userId, error.getMessage());
+            log.info("邀请码未绑定 userId={} code={}", userId, error.getCode());
         } catch (Exception error) {
             log.warn("邀请码绑定异常 userId={}", userId, error);
         }

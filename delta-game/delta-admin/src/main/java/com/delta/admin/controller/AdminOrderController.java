@@ -1,5 +1,8 @@
 package com.delta.admin.controller;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import com.delta.admin.service.StaffOrderAssignment;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
@@ -22,9 +25,13 @@ import java.util.List;
 import java.util.Map;
 
 @RestController
+@Import(StaffOrderAssignment.class)
 @RequestMapping("/admin/order")
 @RequiredArgsConstructor
 public class AdminOrderController {
+    @Autowired
+    private StaffOrderAssignment commands;
+
     private final OrderService orderService;
     private final OrderProgressService orderProgressService;
     private final OrderPlayerService orderPlayerService;
@@ -87,13 +94,8 @@ public class AdminOrderController {
     @OpLog(module = "order", operation = "改派归属客服")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}/cs")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public R<Void> assignCs(@PathVariable Long id, @RequestBody Map<String, Long> body) {
-        Order order = orderService.getById(id);
-        if (order == null) return R.fail(404, "订单不存在");
-        Long csId = body == null ? null : body.get("csId");
-        orderService.assignCs(id, csId, SecurityUtils.getUserId());
-        return R.ok();
+        return commands.assignCs(id, body);
     }
 
     @OpLog(module = "order", operation = "创建订单退款申请")

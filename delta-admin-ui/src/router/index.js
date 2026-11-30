@@ -3,6 +3,7 @@ import { getToken, getUserInfo, removeToken } from '@/utils/auth'
 import {loadStaffPermissions,can,permissionFor} from '@/utils/staff-permissions'
 import { beginNavigation, finishNavigation, failNavigation } from '@/utils/loading-feedback'
 import { buildH5Routes, canonicalAdminPath, h5Path, h5RedirectTarget, isH5Path } from '@/utils/h5-route'
+import { navigationMotion } from '@/utils/navigation-motion'
 import { legacyConfigTabs } from '@/utils/config-sections'
 
 const Layout = () => import('@/layout/index.vue')
@@ -162,6 +163,7 @@ const desktopRoutes = [
       { path: 'coupons', name: 'MarketingCoupons', component: () => import('@/views/marketing/Coupons.vue'), meta: { title: '优惠券管理', roles: ['admin'], permission: 'system.manage' } },
       { path: 'invites', name: 'MarketingInvites', component: () => import('@/views/marketing/Invites.vue'), meta: { title: '邀请奖励', roles: ['admin'], permission: 'system.manage' } },
       { path: 'membership', name: 'MarketingMembership', component: () => import('@/views/marketing/MembershipLevels.vue'), meta: { title: '会员等级', roles: ['admin'], permission: 'system.manage' } }
+      ,{ path: 'flash-sales', name: 'MarketingFlashSales', component: () => import('@/views/marketing/FlashSales.vue'), meta: { title: '秒杀活动', roles: ['admin'], permission: 'system.manage' } }
     ]
   },
   {
@@ -313,6 +315,32 @@ const desktopRoutes = [
       { path: 'income-analysis', name: 'IncomeAnalysis', component: () => import('@/views/platform/IncomeAnalysis.vue'), meta: { title: '收益对比分析', roles: ['admin'], permission: 'finance.read', feature: 'advanced_income_reports' } }
     ]
   },
+  {
+    path: '/wechat',
+    component: Layout,
+    redirect: '/wechat/accounts',
+    meta: { title: '公众号与通知', icon: 'ChatDotRound', roles: ['admin'] },
+    children: [
+      {
+        path: 'accounts',
+        name: 'WechatAccounts',
+        component: () => import('@/views/wechat/Accounts.vue'),
+        meta: { title: '公众号与通知', roles: ['admin'], permission: 'system.manage', feature: 'official_wechat_notifications' }
+      },
+      {
+        path: 'tools',
+        name: 'WechatTools',
+        component: () => import('@/views/wechat/Tools.vue'),
+        meta: { title: '运营工具', roles: ['admin'], permission: 'system.manage', feature: 'official_wechat_notifications' }
+      },
+      {
+        path: 'content',
+        name: 'WechatContent',
+        component: () => import('@/views/wechat/Content.vue'),
+        meta: { title: '图文与群发', roles: ['admin'], permission: 'system.manage', feature: 'official_wechat_notifications' }
+      }
+    ]
+  },
   // 系统管理 (仅 admin)
   {
     path: '/system',
@@ -320,7 +348,7 @@ const desktopRoutes = [
     redirect: '/system/admin',
     meta: { title: '系统管理', icon: 'Setting', roles: ['admin'] },
     children: [
-      {path:'wechat-notices',component:()=>import('@/views/system/WechatNotices.vue'),meta:{title:'通知记录',roles:['admin'],permission:'system.manage'}},
+      {path:'wechat-notices',redirect:'/wechat/accounts?tab=records',meta:{hidden:true}},
       {path:'email-notifications',name:'EmailNotifications',component:()=>import('@/views/system/EmailNotifications.vue'),meta:{title:'邮件通知',roles:['admin'],permission:'system.manage',feature:'email_notifications'}},
       {path:'roles',component:()=>import('@/views/system/StaffRoles.vue'),meta:{title:'角色与权限',roles:['admin'],permission:'system.manage'}},
       {
@@ -420,6 +448,7 @@ const router = createRouter({
 // 路由守卫
 const whiteList = ['/login', '/h5/login']
 router.beforeEach(async (to, from, next) => {
+  navigationMotion.start(to, from)
   beginNavigation(to)
   const token = getToken()
   const h5 = isH5Path(to.path)
@@ -479,7 +508,13 @@ router.beforeEach(async (to, from, next) => {
   }
 })
 
-router.afterEach(to => finishNavigation(to))
-router.onError(failNavigation)
+router.afterEach((to, from, failure) => {
+  navigationMotion.settle(to, from, router.options.history.state.position, Boolean(failure))
+  finishNavigation(to)
+})
+router.onError((error, to, from) => {
+  navigationMotion.settle(to, from, null, true)
+  failNavigation(error, to)
+})
 
 export default router

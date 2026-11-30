@@ -120,6 +120,39 @@ class DepositH5IntegrationTest {
         verifyNoInteractions(users, transactions);
     }
 
+    @Test void miniProgramUsesTheLocalAmountMerchantAndSdkSignedParameters() throws Exception {
+        var jsapi = mock(com.wechat.pay.java.service.payments.jsapi.JsapiServiceExtension.class);
+        when(clients.getJsapiService()).thenReturn(jsapi);
+        var payment = new Payment();
+        payment.setId(91L); payment.setPaymentNo("fixture-order"); payment.setAmount(new java.math.BigDecimal("40.25"));
+        when(payments.createWxPayment(9L,7L,WechatPayScene.MINIAPP,"test-app")).thenReturn(payment);
+        var user = new com.delta.user.entity.User(); user.setOpenid("fixture-payer");
+        when(users.getById(7L)).thenReturn(user);
+        var sdk = new com.wechat.pay.java.service.payments.jsapi.model.PrepayWithRequestPaymentResponse();
+        sdk.setTimeStamp("42"); sdk.setNonceStr("fixture-nonce"); sdk.setSignType("RSA");
+        sdk.setPackageVal("prepay_id=fixture-prepay"); sdk.setPaySign("fixture-sdk-result");
+        when(jsapi.prepayWithRequestPayment(any())).thenReturn(sdk);
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(new org.apache.ibatis.builder.MapperBuilderAssistant(
+                new com.baomidou.mybatisplus.core.MybatisConfiguration(), ""), Payment.class);
+        mvc.perform(post("/pay/wx/9").with(role("USER",7)))
+                .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.timeStamp").value("42"))
+                .andExpect(jsonPath("$.data.nonceStr").value("fixture-nonce"))
+                .andExpect(jsonPath("$.data.package").value("prepay_id=fixture-prepay"))
+                .andExpect(jsonPath("$.data.signType").value("RSA")).andExpect(jsonPath("$.data.paySign").value("fixture-sdk-result"))
+                .andExpect(jsonPath("$.data.paymentNo").doesNotExist());
+        var sent = ArgumentCaptor.forClass(com.wechat.pay.java.service.payments.jsapi.model.PrepayRequest.class);
+        verify(jsapi).prepayWithRequestPayment(sent.capture());
+        var request = sent.getValue();
+        assertThat(request.getMchid()).isEqualTo("test-merchant");
+        assertThat(request.getAppid()).isEqualTo("test-app");
+        assertThat(request.getOutTradeNo()).isEqualTo("fixture-order");
+        assertThat(request.getPayer().getOpenid()).isEqualTo("fixture-payer");
+        assertThat(request.getNotifyUrl()).isEqualTo("https://shop.example/pay/wx/notify");
+        assertThat(request.getAmount().getCurrency()).isEqualTo("CNY");
+        assertThat(request.getAmount().getTotal()).isEqualTo(4025);
+        assertThat(payment.getWxPrepayId()).isEqualTo("fixture-prepay");
+    }
+
     @Test void playerTokenPaysOnlyForTheLinkedUser() throws Exception {
         mvc.perform(post("/pay/player-deposit/h5").with(role("PLAYER", 2)))
                 .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.paymentNo").value("deposit-h5-test"));
@@ -173,6 +206,33 @@ class DepositH5IntegrationTest {
         verify(identities).selectUserIdByPlayerId(2L);
         verify(payments).createPlayerDepositPayment(7L, WechatPayScene.OFFICIAL_ACCOUNT, "wx-official");
         verifyNoInteractions(h5);
+    }
+
+    @Test void officialEnrollmentCarriesOnlyTheScopedInvitationInTheFixedReturnPath() throws Exception {
+        when(officialPay.runtime()).thenReturn(new WechatOfficialPayService.RuntimeConfig(
+                true, "wx-official", "test", "https://shop.example"));
+        String invitation = "test-invite_2026";
+        when(officialPay.authorizationUrl("deposit-h5-test", 7L, "PLAYER_DEPOSIT",
+                "/pages-player/apply/index?depositReturn=1&invite=" + invitation))
+                .thenReturn("https://open.weixin.qq.com/test-only");
+        mvc.perform(post("/pay/player-deposit/official").with(role("USER", 7)).contentType("application/json")
+                        .content("{\"scene\":\"APPLY\",\"invitationToken\":\"" + invitation + "\",\"amount\":\"0.01\"}"))
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.authorizeUrl").value("https://open.weixin.qq.com/test-only"));
+        verify(payments).createPlayerDepositPayment(7L, WechatPayScene.OFFICIAL_ACCOUNT, "wx-official");
+        verifyNoInteractions(h5);
+    }
+
+    @Test void officialDepositRejectsAnUnexpectedInvitationBeforeCreatingAnyPayment() throws Exception {
+        when(officialPay.runtime()).thenReturn(new WechatOfficialPayService.RuntimeConfig(
+                true, "wx-official", "test", "https://shop.example"));
+        mvc.perform(post("/pay/player-deposit/official").with(role("USER", 7)).contentType("application/json")
+                        .content("{\"scene\":\"APPLY\",\"invitationToken\":\"broken&more=1\"}"))
+                .andExpect(jsonPath("$.code").value(400));
+        mvc.perform(post("/pay/player-deposit/official").with(role("PLAYER", 2)).contentType("application/json")
+                        .content("{\"scene\":\"WITHDRAW\",\"invitationToken\":\"test-invite_2026\"}"))
+                .andExpect(jsonPath("$.code").value(400));
+        verifyNoInteractions(payments, h5);
     }
 
     @Test void serverRejectsMiniProgramPaymentsWhenTheChannelIsDisabled() throws Exception {

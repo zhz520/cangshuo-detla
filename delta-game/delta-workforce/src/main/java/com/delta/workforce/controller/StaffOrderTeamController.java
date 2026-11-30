@@ -38,6 +38,29 @@ public class StaffOrderTeamController {
         return R.ok(teams.candidates(id, actor(), page.getPageNum(), page.getPageSize(), keyword));
     }
 
+    @GetMapping("/primary/candidates")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
+    public R<OrderTeamService.Candidates> primaryCandidates(@PathVariable Long id, PageQuery page,
+                                                            @RequestParam(required = false) String keyword) {
+        return R.ok(teams.candidates(id, actor(), page.getPageNum(), page.getPageSize(), keyword, true));
+    }
+
+    @PostMapping("/primary")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
+    @OpLog(module = "order", operation = "直接调整主打手")
+    public R<Void> primary(@PathVariable Long id, @RequestBody OrderTeamService.Primary request) {
+        teams.primary(id, actor(), request);
+        return R.ok();
+    }
+
+    @PostMapping("/direct")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
+    @OpLog(module = "order", operation = "直接调整协同打手")
+    public R<Void> direct(@PathVariable Long id, @RequestBody OrderTeamService.Invite request) {
+        teams.directMember(id, actor(), request);
+        return R.ok();
+    }
+
     @PostMapping("/invite")
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
     @OpLog(module = "order", operation = "发出协同邀请")

@@ -1,6 +1,7 @@
 package com.delta.admin.pay;
 
 import com.delta.pay.service.impl.PaymentServiceImpl;
+import com.delta.pay.service.impl.PaymentTestServices;
 import com.delta.system.service.SysConfigService;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,7 +22,7 @@ class PlayerDepositPolicyTest {
         when(configs.getConfigValue(eq("player.deposit_mode"),anyString())).thenReturn(mode);
         when(configs.getConfigValue(eq("player.deposit_amount"),eq("100"))).thenReturn("100");
         when(jdbc.queryForList(anyString(),eq(7L))).thenReturn(levels);
-        return new PaymentServiceImpl(null,null,null,null,null,configs,null,null,null,jdbc);
+        return new PaymentTestServices(null,null,null,null,null,configs,null,null,null,jdbc).payments;
     }
 
     @Test void originalRequiredModeKeepsTheGlobalDepositAmount() {
@@ -40,7 +41,7 @@ class PlayerDepositPolicyTest {
         var configs=mock(SysConfigService.class);var jdbc=mock(JdbcTemplate.class);
         when(configs.getConfigValue(eq("player.deposit_mode"),anyString())).thenReturn("NONE");
         when(jdbc.query(anyString(),any(ResultSetExtractor.class),eq(7L))).thenReturn(new BigDecimal("66.00"));
-        var service=new PaymentServiceImpl(null,null,null,null,null,configs,null,null,null,jdbc);
+        var service=new PaymentTestServices(null,null,null,null,null,configs,null,null,null,jdbc).payments;
         assertThat(service.playerDepositRequiredAmount(7L)).isEqualByComparingTo("66.00");
     }
 }

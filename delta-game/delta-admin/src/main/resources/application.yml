@@ -3,6 +3,28 @@ spring:
     active: ${SPRING_PROFILES_ACTIVE:dev}
 
 
+# Docker enables a separate loopback listener. A probe must not resolve a tenant,
+# use credentials, or perform business queries in the shared-service process.
+management:
+  server:
+    address: 127.0.0.1
+    port: -1
+  endpoints:
+    access:
+      default: none
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      access: read-only
+      show-details: never
+      probes:
+        enabled: true
+  health:
+    defaults:
+      enabled: false
+
 app:
   bootstrap-admin:
     enabled: ${BOOTSTRAP_ADMIN_ENABLED:false}

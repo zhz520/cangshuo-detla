@@ -10,6 +10,7 @@ import com.delta.pay.config.WxPayConfiguration;
 import com.delta.pay.entity.Payment;
 import com.delta.pay.entity.Transaction;
 import com.delta.pay.service.PaymentService;
+import com.delta.pay.service.impl.WxPayPrepayService;
 import com.delta.pay.service.TransactionService;
 import com.delta.pay.service.WechatOfficialPayService;
 import com.delta.pay.service.WechatPayScene;
@@ -20,13 +21,8 @@ import com.delta.user.entity.User;
 import com.delta.user.service.UserService;
 import com.wechat.pay.java.core.exception.ServiceException;
 import com.wechat.pay.java.core.exception.ValidationException;
-import com.wechat.pay.java.service.payments.h5.H5Service;
-import com.wechat.pay.java.service.payments.h5.model.H5Info;
 import com.wechat.pay.java.service.payments.h5.model.PrepayResponse;
-import com.wechat.pay.java.service.payments.h5.model.SceneInfo;
-import com.wechat.pay.java.service.payments.jsapi.JsapiServiceExtension;
-import com.wechat.pay.java.service.payments.jsapi.model.*;
-import com.wechat.pay.java.service.payments.model.Transaction.TradeStateEnum;
+import com.wechat.pay.java.service.payments.jsapi.model.PrepayWithRequestPaymentResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -90,21 +86,15 @@ public class PayController {
         String description = (order != null && order.getProductName() != null && !order.getProductName().isEmpty())
                 ? order.getProductName() : "订单支付";
         try {
-            PrepayWithRequestPaymentResponse response = createPrepayOrder(clients.getJsapiService(), clients.getConfig(), clients.getConfig().appId(),
+            PrepayWithRequestPaymentResponse response = WxPayPrepayService.jsapi(clients, clients.getConfig().appId(),
                     payment, user.getOpenid(), description);
 
             payment.setWxPrepayId(response.getPackageVal().replace("prepay_id=", ""));
             paymentService.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Payment>().eq(Payment::getId,payment.getId()).set(Payment::getWxPrepayId,payment.getWxPrepayId()));
 
-            Map<String, String> payParams = new HashMap<>();
-            payParams.put("timeStamp", response.getTimeStamp());
-            payParams.put("nonceStr", response.getNonceStr());
-            payParams.put("package", response.getPackageVal());
-            payParams.put("signType", response.getSignType());
-            payParams.put("paySign", response.getPaySign());
-            return R.ok(payParams);
+            return R.ok(WxPayPrepayService.paymentParams(response));
         } catch (ServiceException e) {
-            log.error("微信支付V3下单失败, orderId={}, code={}", orderId, e.getErrorCode(), e);
+            log.error("微信支付V3下单失败, orderId={}, errorType={}", orderId, e.getClass().getSimpleName());
             if ("ORDERPAID".equals(e.getErrorCode())) {
                 return R.fail(4010, "该订单已支付，请勿重复支付");
             }
@@ -130,20 +120,16 @@ public class PayController {
             return R.fail("用户信息不完整，无法发起支付");
         }
         try {
-            PrepayWithRequestPaymentResponse response = createPrepayOrder(clients.getJsapiService(), clients.getConfig(), clients.getConfig().appId(),
+            PrepayWithRequestPaymentResponse response = WxPayPrepayService.jsapi(clients, clients.getConfig().appId(),
                     payment, user.getOpenid(), "余额充值");
             payment.setWxPrepayId(response.getPackageVal().replace("prepay_id=", ""));
             paymentService.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Payment>().eq(Payment::getId,payment.getId()).set(Payment::getWxPrepayId,payment.getWxPrepayId()));
             Map<String, String> payParams = new HashMap<>();
             payParams.put("paymentNo", payment.getPaymentNo());
-            payParams.put("timeStamp", response.getTimeStamp());
-            payParams.put("nonceStr", response.getNonceStr());
-            payParams.put("package", response.getPackageVal());
-            payParams.put("signType", response.getSignType());
-            payParams.put("paySign", response.getPaySign());
+            payParams.putAll(WxPayPrepayService.paymentParams(response));
             return R.ok(payParams);
         } catch (ServiceException e) {
-            log.error("余额充值微信下单失败, packageId={}, code={}", packageId, e.getErrorCode(), e);
+            log.error("余额充值微信下单失败, packageId={}, errorType={}", packageId, e.getClass().getSimpleName());
             return R.fail("发起余额充值失败，请稍后重试");
         } catch (Exception e) {
             log.error("余额充值微信下单失败, packageId={}", packageId, e);
@@ -161,26 +147,7 @@ public class PayController {
         }
         Payment payment = paymentService.createRechargePayment(packageId, SecurityUtils.getUserId(), WechatPayScene.H5, clients.getConfig().appId());
         try {
-            com.wechat.pay.java.service.payments.h5.model.PrepayRequest request =
-                    new com.wechat.pay.java.service.payments.h5.model.PrepayRequest();
-            request.setAppid(clients.getConfig().appId());
-            request.setMchid(clients.getConfig().mchId());
-            request.setDescription("余额充值");
-            request.setOutTradeNo(payment.getPaymentNo());
-            request.setNotifyUrl(clients.getConfig().notifyUrl());
-            com.wechat.pay.java.service.payments.h5.model.Amount amount =
-                    new com.wechat.pay.java.service.payments.h5.model.Amount();
-            amount.setTotal(com.delta.common.utils.Money.cents(payment.getAmount()));
-            amount.setCurrency("CNY");
-            request.setAmount(amount);
-            SceneInfo sceneInfo = new SceneInfo();
-            sceneInfo.setPayerClientIp(getClientIp(httpRequest));
-            H5Info h5Info = new H5Info();
-            h5Info.setType(clients.getConfig().h5Type());
-            h5Info.setAppName(clients.getConfig().h5AppName());
-            sceneInfo.setH5Info(h5Info);
-            request.setSceneInfo(sceneInfo);
-            PrepayResponse response = clients.getH5Service().prepay(request);
+            PrepayResponse response = WxPayPrepayService.h5(clients, payment, "余额充值", getClientIp(httpRequest));
             Map<String, String> result = new HashMap<>();
             result.put("h5Url", response.getH5Url());
             result.put("paymentNo", payment.getPaymentNo());
@@ -208,36 +175,13 @@ public class PayController {
         String description = order != null && order.getProductName() != null && !order.getProductName().isBlank()
                 ? order.getProductName() : "订单支付";
         try {
-            H5Service h5Service = clients.getH5Service();
-            com.wechat.pay.java.service.payments.h5.model.PrepayRequest request =
-                    new com.wechat.pay.java.service.payments.h5.model.PrepayRequest();
-            request.setAppid(clients.getConfig().appId());
-            request.setMchid(clients.getConfig().mchId());
-            request.setDescription(description);
-            request.setOutTradeNo(payment.getPaymentNo());
-            request.setNotifyUrl(clients.getConfig().notifyUrl());
-
-            com.wechat.pay.java.service.payments.h5.model.Amount amount =
-                    new com.wechat.pay.java.service.payments.h5.model.Amount();
-            amount.setTotal(com.delta.common.utils.Money.cents(payment.getAmount()));
-            amount.setCurrency("CNY");
-            request.setAmount(amount);
-
-            SceneInfo sceneInfo = new SceneInfo();
-            sceneInfo.setPayerClientIp(getClientIp(httpRequest));
-            H5Info h5Info = new H5Info();
-            h5Info.setType(clients.getConfig().h5Type());
-            h5Info.setAppName(clients.getConfig().h5AppName());
-            sceneInfo.setH5Info(h5Info);
-            request.setSceneInfo(sceneInfo);
-
-            PrepayResponse response = h5Service.prepay(request);
+            PrepayResponse response = WxPayPrepayService.h5(clients, payment, description, getClientIp(httpRequest));
             Map<String, String> result = new HashMap<>();
             result.put("h5Url", response.getH5Url());
             result.put("paymentNo", payment.getPaymentNo());
             return R.ok(result);
         } catch (ServiceException e) {
-            log.error("微信 H5 支付下单失败, orderId={}, code={}", orderId, e.getErrorCode(), e);
+            log.error("微信 H5 支付下单失败, orderId={}, errorType={}", orderId, e.getClass().getSimpleName());
             if ("ORDERPAID".equals(e.getErrorCode())) {
                 return R.fail(4010, "该订单已支付，请勿重复支付");
             }
@@ -278,12 +222,19 @@ public class PayController {
         WxPayConfiguration.CachedClients clients = wxPayConfiguration.getClients();
         if (!wxPayConfiguration.isEnabled() || clients == null) return R.fail("微信支付未启用，暂无法支付押金");
         if (!officialPay.runtime().ready()) return R.fail("微信公众号支付尚未启用或配置不完整");
+        String actorType = SecurityUtils.getUserType();
+        String scene = body == null ? "" : String.valueOf(body.getOrDefault("scene", ""));
+        String invitation = body == null ? null : body.get("invitationToken");
+        if (invitation != null && (!"APPLY".equals(scene) || !"USER".equals(actorType)
+                || !invitation.matches("[A-Za-z0-9_-]{8,128}"))) return R.fail(400, "入驻邀请参数无效");
         Long actorId = SecurityUtils.getUserId();
-        Long userId = "PLAYER".equals(SecurityUtils.getUserType()) ? crossModuleMapper.selectUserIdByPlayerId(actorId) : actorId;
+        Long userId = "PLAYER".equals(actorType) ? crossModuleMapper.selectUserIdByPlayerId(actorId) : actorId;
         if (userId == null) return R.fail("未找到押金所属用户");
         Payment payment = paymentService.createPlayerDepositPayment(userId, WechatPayScene.OFFICIAL_ACCOUNT, officialPay.runtime().appId());
-        String scene = body == null ? "" : String.valueOf(body.getOrDefault("scene", ""));
         String returnPath = "WITHDRAW".equals(scene) ? "/pages-player/withdraw/index" : "/pages-player/apply/index?depositReturn=1";
+        // The invitation never determines the payment actor or amount. The signed-in enrollment
+        // endpoint validates the invitation again before it is associated with an application.
+        if (invitation != null) returnPath += "&invite=" + invitation;
         return R.ok(Map.of(
                 "authorizeUrl", officialPay.authorizationUrl(payment.getPaymentNo(), userId, "PLAYER_DEPOSIT", returnPath),
                 "paymentNo", payment.getPaymentNo()));
@@ -319,17 +270,16 @@ public class PayController {
                 case "PLAYER_DEPOSIT" -> "打手押金";
                 default -> throw new RuntimeException("unsupported payment type");
             };
-            PrepayWithRequestPaymentResponse response = createPrepayOrder(clients.getJsapiService(), clients.getConfig(),
+            PrepayWithRequestPaymentResponse response = WxPayPrepayService.jsapi(clients,
                     official.appId(), payment, identity.openid(), description);
-            Map<String, String> params = paymentParams(response);
+            Map<String, String> params = WxPayPrepayService.paymentParams(response);
             paymentService.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Payment>()
                     .eq(Payment::getId, payment.getId()).set(Payment::getWxPrepayId,
                             response.getPackageVal().replace("prepay_id=", "")));
             String returnUrl = returnUrl(identity.state());
             return html(officialPay.paymentPage(official.appId(), params, returnUrl));
         } catch (ValidationException error) {
-            log.error("微信支付应答验签失败，请从商户 {} 的商户平台重新下载微信支付公钥和公钥 ID",
-                    wxPayConfiguration.getRuntimeConfig().mchId(), error);
+            log.error("微信支付应答验签失败，请检查商户平台配置的微信支付公钥和公钥 ID");
             String returnUrl = identity == null ? "" : returnUrl(identity.state());
             return ResponseEntity.status(503).contentType(MediaType.parseMediaType("text/html;charset=UTF-8"))
                     .cacheControl(CacheControl.noStore())
@@ -371,20 +321,16 @@ public class PayController {
             return R.fail("用户信息不完整，无法发起支付");
         }
         try {
-            PrepayWithRequestPaymentResponse response = createPrepayOrder(clients.getJsapiService(), clients.getConfig(), clients.getConfig().appId(),
+            PrepayWithRequestPaymentResponse response = WxPayPrepayService.jsapi(clients, clients.getConfig().appId(),
                     payment, user.getOpenid(), "打手入驻押金");
             payment.setWxPrepayId(response.getPackageVal().replace("prepay_id=", ""));
             paymentService.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Payment>().eq(Payment::getId,payment.getId()).set(Payment::getWxPrepayId,payment.getWxPrepayId()));
             Map<String, Object> result = new HashMap<>();
             result.put("paymentNo", payment.getPaymentNo());
-            result.put("timeStamp", response.getTimeStamp());
-            result.put("nonceStr", response.getNonceStr());
-            result.put("package", response.getPackageVal());
-            result.put("signType", response.getSignType());
-            result.put("paySign", response.getPaySign());
+            result.putAll(WxPayPrepayService.paymentParams(response));
             return R.ok(result);
         } catch (ServiceException e) {
-            log.error("打手押金微信支付下单失败, userId={}, code={}", userId, e.getErrorCode(), e);
+            log.error("打手押金微信支付下单失败, userId={}, errorType={}", userId, e.getClass().getSimpleName());
             return R.fail("发起微信支付失败，请稍后重试");
         } catch (Exception e) {
             log.error("打手押金微信支付下单失败, userId={}", userId, e);
@@ -406,26 +352,7 @@ public class PayController {
         if (userId == null) return R.fail("未找到押金所属用户");
         Payment payment = paymentService.createPlayerDepositPayment(userId, WechatPayScene.H5, clients.getConfig().appId());
         try {
-            com.wechat.pay.java.service.payments.h5.model.PrepayRequest request =
-                    new com.wechat.pay.java.service.payments.h5.model.PrepayRequest();
-            request.setAppid(clients.getConfig().appId());
-            request.setMchid(clients.getConfig().mchId());
-            request.setDescription("打手押金");
-            request.setOutTradeNo(payment.getPaymentNo());
-            request.setNotifyUrl(clients.getConfig().notifyUrl());
-            com.wechat.pay.java.service.payments.h5.model.Amount amount =
-                    new com.wechat.pay.java.service.payments.h5.model.Amount();
-            amount.setTotal(com.delta.common.utils.Money.cents(payment.getAmount()));
-            amount.setCurrency("CNY");
-            request.setAmount(amount);
-            SceneInfo scene = new SceneInfo();
-            scene.setPayerClientIp(getClientIp(httpRequest));
-            H5Info info = new H5Info();
-            info.setType(clients.getConfig().h5Type());
-            info.setAppName(clients.getConfig().h5AppName());
-            scene.setH5Info(info);
-            request.setSceneInfo(scene);
-            PrepayResponse response = clients.getH5Service().prepay(request);
+            PrepayResponse response = WxPayPrepayService.h5(clients, payment, "打手押金", getClientIp(httpRequest));
             return R.ok(Map.of("h5Url", response.getH5Url(), "paymentNo", payment.getPaymentNo()));
         } catch (Exception e) {
             log.error("打手押金 H5 下单失败, userId={}", userId, e);
@@ -442,7 +369,7 @@ public class PayController {
             String timestamp = httpRequest.getHeader("Wechatpay-Timestamp");
             String signature = httpRequest.getHeader("Wechatpay-Signature");
 
-            log.info("收到微信支付V3回调, serial={}", serial);
+            log.info("收到微信支付V3回调");
 
             paymentService.handleWxPayV3Notify(jsonData, serial, nonce, timestamp, signature);
 
@@ -462,7 +389,7 @@ public class PayController {
         try {
             paymentService.handleWxRefundV3Notify(body,request.getHeader("Wechatpay-Serial"),request.getHeader("Wechatpay-Nonce"),request.getHeader("Wechatpay-Timestamp"),request.getHeader("Wechatpay-Signature"));
             return org.springframework.http.ResponseEntity.ok(Map.of("code","SUCCESS"));
-        } catch(Exception e){log.error("微信退款通知处理失败: errorType={}, reason={}",e.getClass().getSimpleName(),e.getMessage(),e);return org.springframework.http.ResponseEntity.status(500).body(Map.of("code","FAIL","message","处理失败"));}
+        } catch(Exception e){log.error("微信退款通知处理失败: errorType={}",e.getClass().getSimpleName());return org.springframework.http.ResponseEntity.status(500).body(Map.of("code","FAIL","message","处理失败"));}
     }
 
     @GetMapping("/transactions")
@@ -472,41 +399,6 @@ public class PayController {
                 new LambdaQueryWrapper<Transaction>().eq(Transaction::getUserId, userId)
                         .eq(Transaction::getUserType, SecurityUtils.getUserType())
                         .orderByDesc(Transaction::getCreatedAt)));
-    }
-
-    private PrepayWithRequestPaymentResponse createPrepayOrder(JsapiServiceExtension jsapiServiceExtension,
-                                                               WxPayConfiguration.RuntimeConfig wxPayConfiguration,
-                                                               String appId,
-                                                               Payment payment,
-                                                               String openid,
-                                                               String description) {
-        PrepayRequest request = new PrepayRequest();
-        request.setAppid(appId);
-        request.setMchid(wxPayConfiguration.mchId());
-        request.setDescription(description);
-        request.setOutTradeNo(payment.getPaymentNo());
-        request.setNotifyUrl(wxPayConfiguration.notifyUrl());
-
-        Amount amount = new Amount();
-        amount.setTotal(com.delta.common.utils.Money.cents(payment.getAmount()));
-        amount.setCurrency("CNY");
-        request.setAmount(amount);
-
-        Payer payer = new Payer();
-        payer.setOpenid(openid);
-        request.setPayer(payer);
-
-        return jsapiServiceExtension.prepayWithRequestPayment(request);
-    }
-
-    private Map<String, String> paymentParams(PrepayWithRequestPaymentResponse response) {
-        Map<String, String> params = new HashMap<>();
-        params.put("timeStamp", response.getTimeStamp());
-        params.put("nonceStr", response.getNonceStr());
-        params.put("package", response.getPackageVal());
-        params.put("signType", response.getSignType());
-        params.put("paySign", response.getPaySign());
-        return params;
     }
 
     private String returnUrl(WechatOfficialPayService.CallbackState state) {

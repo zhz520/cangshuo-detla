@@ -1,40 +1,9 @@
 <template>
   <div class="chat-service">
     <!-- 左侧会话列表 -->
-    <div v-show="!isCompact || !mobileChatOpen" class="session-panel">
-      <div class="panel-header">
-        <span>客服会话</span>
-        <el-button link type="primary" @click="fetchSessions">刷新</el-button>
-      </div>
-      <div class="session-list">
-        <div
-          v-for="s in sessions"
-          :key="s.id"
-          class="session-item"
-          :class="{ active: isSessionActive(s) }"
-          role="button"
-          tabindex="0"
-          @click="selectSession(s)"
-          @keydown.enter.prevent="selectSession(s)"
-          @keydown.space.prevent="selectSession(s)"
-        >
-          <div class="session-row">
-            <el-avatar :src="thumbnailUrl(s.avatar || '/static/images/delta-default-avatar.png',160)" :size="38" class="session-avatar">{{ (s.targetName || '')[0] || '用' }}</el-avatar>
-            <div class="session-body">
-              <div class="session-top">
-                <span class="session-name">{{ s.targetName || '用户 #' + s.id }}</span>
-                <span class="session-time">{{ formatTime(s.lastMessageAt) }}</span>
-              </div>
-              <div class="session-bottom">
-                <span class="session-last-msg">{{ s.lastMessage || '暂无消息' }}</span>
-                <span v-if="s.unreadCount > 0 && !isSessionActive(s)" class="unread-badge">{{ s.unreadCount > 99 ? '99+' : s.unreadCount }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div v-if="sessions.length === 0" class="empty-tip">暂无会话</div>
-      </div>
-    </div>
+    <ChatSessionPanel v-show="!isCompact || !mobileChatOpen" :sessions="sessions"
+      :active-id="(!isCompact || mobileChatOpen) ? currentSession?.id : null"
+      :loading="sessionsLoading" :error="sessionsError" @select="selectSession" @refresh="fetchSessions" />
 
     <!-- 右侧聊天区 -->
     <div v-show="!isCompact || mobileChatOpen" class="chat-panel">
@@ -46,9 +15,7 @@
           <el-tag v-if="currentSession.status === 'CLOSED'" size="small" type="info">
             已结束{{ currentSession.rating ? ' · ' + currentSession.rating + ' 星' : '' }}
           </el-tag>
-          <span v-if="currentSession.orderId && currentSession.orderId !== 0" class="order-link">
-            关联订单: {{ currentSession.orderId }}
-          </span>
+          <el-button v-if="isStaffChat(currentSession)" plain @click="transferId=currentSession.id">转接聊天</el-button>
           <el-button
             v-if="currentSession.status !== 'CLOSED'"
             class="close-session-button"
@@ -59,44 +26,13 @@
           >结束会话</el-button>
         </div>
 
-        <div class="chat-messages" ref="msgContainer">
-          <div v-for="m in messages" :key="m.id" class="msg-row" :class="{ self: isSelf(m) }">
-            <div class="msg-bubble" :class="{ self: isSelf(m) }">
-              <!-- 文本 -->
-              <template v-if="m.type === 'TEXT'">{{ m.content }}</template>
-              <!-- 图片 -->
-              <el-image lazy v-else-if="m.type === 'IMAGE'" :src="thumbnailUrl(m.content,640)" style="max-width:200px;border-radius:4px" fit="cover" :preview-src-list="[m.content]" />
-              <!-- 商品卡片 -->
-              <div v-else-if="m.type === 'PRODUCT'" class="card-msg" @click="showProductDetail(parseJSON(m.content))">
-                <el-image lazy v-if="parseJSON(m.content).coverImage" :src="thumbnailUrl(parseJSON(m.content).coverImage,320)" class="card-cover" fit="cover" />
-                <div class="card-info">
-                  <div class="card-name">{{ parseJSON(m.content).name }}</div>
-                  <div class="card-price">¥{{ Number(parseJSON(m.content).price || 0).toFixed(2) }}</div>
-                </div>
-                <el-tag size="small" type="success" class="card-tag">商品</el-tag>
-              </div>
-              <!-- 订单卡片 -->
-              <div v-else-if="m.type === 'ORDER'" class="card-msg">
-                <div class="card-info" style="flex:1" @click="showOrderDetail(parseJSON(m.content))">
-                  <div class="card-name">{{ parseJSON(m.content).productName || parseJSON(m.content).orderNo }}</div>
-                  <div class="card-meta">
-                    <span class="card-price">¥{{ Number(parseJSON(m.content).amount || 0).toFixed(2) }}</span>
-                    <el-tag size="small">{{ orderStatusMap[parseJSON(m.content).status] || parseJSON(m.content).status }}</el-tag>
-                  </div>
-                  <div class="card-sub">{{ parseJSON(m.content).orderNo }}</div>
-                </div>
-                <div class="card-actions">
-                  <el-tag size="small" type="warning" class="card-tag">订单</el-tag>
-                  <el-button v-if="!isSelf(m)" size="small" type="danger" plain class="card-complaint-btn" @click.stop="openComplaintFromOrder(parseJSON(m.content))">创建投诉</el-button>
-                </div>
-              </div>
-              <!-- 系统消息 -->
-              <template v-else>{{ m.content }}</template>
-            </div>
-            <div class="msg-time">{{ formatTime(m.createdAt) }}</div>
-          </div>
-          <div v-if="messages.length === 0" class="empty-tip" style="padding:40px 0">暂无消息</div>
+        <div v-if="handoff.orderIds.length || handoff.note || handoffError" class="handoff-context">
+          <el-button v-for="id in handoff.orderIds" :key="id" link type="primary" @click="showOrderDetail({id})">关联订单 #{{ id }}</el-button>
+          <span v-if="handoff.note">交接备注：{{ handoff.note }}</span>
+          <el-button v-if="handoffError" link @click="loadContext">交接信息加载失败，重试</el-button>
         </div>
+        <MessageStream ref="messageStream" :messages="messages" :busy="historyBusy" :error="historyError"
+          @retry="chat.load" @product="showProductDetail" @order="showOrderDetail" @complaint="openComplaintFromOrder" />
 
         <!-- 快捷回复栏 -->
         <div v-if="showQuickReply" class="quick-reply-bar">
@@ -135,7 +71,7 @@
         <!-- 商品选择弹窗 -->
         <el-dialog v-model="productPickerVisible" title="选择商品发送" width="560px" destroy-on-close>
           <div class="picker-search">
-            <el-input v-model="pickerKeyword" placeholder="搜索商品名称..." clearable prefix-icon="Search" />
+            <el-input v-model="pickerKeyword" placeholder="搜索商品名称..." clearable :prefix-icon="Search" />
           </div>
           <div class="picker-grid" v-loading="pickerLoading">
             <div
@@ -166,6 +102,9 @@
         <el-empty description="选择一个会话开始回复" />
       </div>
     </div>
+
+    <ChatTransferDialog v-if="transferId" :key="transferId" :session-id="transferId"
+      @close="transferId=null" @transferred="transferDone" />
 
     <!-- 商品详情弹窗（完整版） -->
     <el-dialog v-model="productDialogVisible" title="商品详情" width="560px" destroy-on-close>
@@ -249,105 +188,34 @@
       </template>
     </el-dialog>
 
-    <!-- 订单详情弹窗（含进度时间线 + 打手/用户信息） -->
-    <el-dialog v-model="orderDialogVisible" title="订单详情" width="720px" destroy-on-close>
-      <div v-loading="orderDetailLoading">
-        <template v-if="orderDetail">
-          <!-- 用户 & 打手信息卡片 -->
-          <div class="order-people">
-            <div class="person-card">
-              <el-avatar :src="thumbnailUrl(orderDetail.userAvatar,160)" :size="42">用户</el-avatar>
-              <div class="person-info">
-                <div class="person-label">下单用户</div>
-                <div class="person-name">{{ orderDetail.userNickname || ('ID: ' + orderDetail.userId) }}</div>
-              </div>
-            </div>
-            <div class="person-arrow">→</div>
-            <div class="person-card">
-              <el-avatar :src="thumbnailUrl(orderDetail.playerAvatar,160)" :size="42">打手</el-avatar>
-              <div class="person-info">
-                <div class="person-label">服务打手</div>
-                <div class="person-name">{{ orderDetail.playerName || (orderDetail.playerId ? 'ID: ' + orderDetail.playerId : '未指派') }}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 订单基本信息 -->
-          <el-descriptions :column="isNarrow ? 1 : 2" border size="small" style="margin-top:16px">
-            <el-descriptions-item label="订单号">{{ orderDetail.orderNo }}</el-descriptions-item>
-            <el-descriptions-item label="状态">
-              <el-tag :type="orderTagType(orderDetail.status)" size="small">{{ orderStatusMap[orderDetail.status] || orderDetail.status }}</el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="商品">{{ orderDetail.productName }}</el-descriptions-item>
-            <el-descriptions-item label="规格">{{ orderDetail.specInfo || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="金额"><span style="color:#e6a23c;font-weight:bold">¥{{ orderDetail.amount }}</span></el-descriptions-item>
-            <el-descriptions-item label="结算状态">{{ orderDetail.settled === 1 ? '已结算' : '未结算' }}</el-descriptions-item>
-            <el-descriptions-item label="游戏账号">{{ orderDetail.gameAccount || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="联系方式">{{ orderDetail.contact || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="备注" :span="2">{{ orderDetail.remark || '-' }}</el-descriptions-item>
-          </el-descriptions>
-
-          <!-- 操作按钮 -->
-          <div style="margin-top:16px;text-align:right">
-            <el-button
-              v-if="orderDetail.status === 'COMPLETED'"
-              type="primary"
-              :loading="orderConfirmLoading"
-              @click="handleOrderConfirm"
-            >
-              结单
-            </el-button>
-            <el-button type="danger" plain @click="openComplaintFromOrderDetail">创建投诉工单</el-button>
-          </div>
-
-          <!-- 订单进度时间线 -->
-          <div class="order-progress-section">
-            <div class="section-title">订单进度</div>
-            <el-timeline v-if="orderProgressList.length > 0">
-              <el-timeline-item
-                v-for="p in orderProgressList"
-                :key="p.id"
-                :timestamp="formatTime(p.createdAt)"
-                :type="progressNodeType(p)"
-                placement="top"
-              >
-                <div class="progress-content">{{ p.content }}</div>
-                <div v-if="p.remark" class="progress-remark">{{ p.remark }}</div>
-                <div v-if="p.images" class="progress-images">
-                  <el-image lazy
-                    v-for="(img, imgIdx) in p.images.split(',')"
-                    :key="img + imgIdx"
-                    :src="thumbnailUrl(img,640)"
-                    :preview-src-list="p.images.split(',')"
-                    :initial-index="imgIdx"
-                    fit="cover"
-                    class="progress-image"
-                  />
-                </div>
-              </el-timeline-item>
-            </el-timeline>
-            <div v-else class="empty-progress">暂无进度记录</div>
-          </div>
-        </template>
-      </div>
-    </el-dialog>
+    <OrderContextDrawer v-model="orderDialogVisible" :order-detail="orderDetail" :order-detail-loading="orderDetailLoading"
+      :order-progress-list="orderProgressList" :order-confirm-loading="orderConfirmLoading" :is-narrow="isNarrow"
+      @confirm="handleOrderConfirm" @complaint="openComplaintFromOrderDetail" />
   </div>
 </template>
 
 <script setup>
+import ChatTransferDialog from './ChatTransferDialog.vue'
+import { handoffContext } from '@/api/chat-handoff'
+import ChatSessionPanel from './ChatSessionPanel.vue'
+import MessageStream from './MessageStream.vue'
+import OrderContextDrawer from './OrderContextDrawer.vue'
+import { useChatWebSocket } from './useChatWebSocket'
+import { orderStatusMap } from './chatPresentation'
+import { useLoadTask } from '@/composables/useLoadTask'
 import { useRoute } from 'vue-router'
 import { useWorkbenchStore } from '@/stores/workbench'
 import request from '@/utils/request'
 const workbench = useWorkbenchStore()
 const route = useRoute()
 import { useResponsive } from '@/utils/responsive'
-import { ref, reactive, computed, nextTick, watch, onMounted, onUnmounted } from 'vue'
-import { csChatSessionList, chatMessageList, chatMarkRead, adminOrderDetail, adminOrderConfirm, csOrderDetail, csOrderConfirm, csOrderProgress, getActiveQuickReplies, uploadFile, csComplaintCreate, csOrderList } from '@/api/business'
+import { ref, reactive, computed, nextTick, watch, onMounted } from 'vue'
+import { csChatSessionList, adminOrderDetail, adminOrderConfirm, csOrderDetail, csOrderConfirm, csOrderProgress, getActiveQuickReplies, uploadFile, csComplaintCreate, csOrderList } from '@/api/business'
 import { getProductDetail, getProductList } from '@/api/product'
 import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
-import { sendWsMessage } from '@/utils/websocket'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { Search } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import {thumbnailUrl} from '@/utils/image'
 
 const { isCompact, isNarrow } = useResponsive()
@@ -357,29 +225,15 @@ const chatStore = useChatStore()
 
 const isAdmin = userStore.role === 'admin'
 const typeMap = { USER_PLAYER: '订单', USER_CS: '客服', PLAYER_CS: '打手客服', PLAYER_PLAYER: '组队' }
-const orderStatusMap = {
-  PENDING_PAYMENT: '待支付', PAID: '待接单', ASSIGNED: '已指派', ACCEPTED: '已接单',
-  WAITING_TEAMMATE: '组队中', IN_PROGRESS: '进行中', COMPLETED: '待确认',
-  CONFIRMED: '已完成', REVIEWED: '已评价', CANCELLED: '已取消',
-  REFUNDING: '退款中', REFUNDED: '已退款', DISPUTED: '争议中', ARBITRATED: '已仲裁'
-}
-const orderTagTypeMap = {
-  PENDING_PAYMENT: 'info', PAID: '', IN_PROGRESS: 'warning', COMPLETED: 'success',
-  CONFIRMED: 'success', CANCELLED: 'info', REFUNDING: 'danger', DISPUTED: 'danger'
-}
-function orderTagType(s) { return orderTagTypeMap[s] || '' }
-
 // ===== 会话列表 =====
-const sessions = ref([])
-async function fetchSessions() {
-  try {
-    const res = await csChatSessionList({ pageNum: 1, pageSize: 100, type: 'USER_CS' })
-    sessions.value = res.data?.records || res.data || []
-  } catch { sessions.value = [] }
-}
+const { data: sessions, loading: sessionsLoading, error: sessionsError, run: fetchSessions } = useLoadTask(async () => {
+  const { data } = await csChatSessionList({ pageNum: 1, pageSize: 100, type: 'USER_CS' }, { silent: true })
+  return data?.records || data || []
+}, [])
 
 async function closeCurrentSession() {
   if (!currentSession.value || currentSession.value.status === 'CLOSED') return
+  const target=chat.ticket(), sid=currentSession.value.id
   try {
     await ElMessageBox.confirm('结束后用户仍可查看历史消息，并可对本次客服服务评分。确定结束当前会话？', '结束客服会话', {
       type: 'warning',
@@ -390,11 +244,13 @@ async function closeCurrentSession() {
     return
   }
   try {
+    if (!chat.current(target)) return
     await request({
-      url: '/common/chat/session/' + currentSession.value.id + '/close',
+      url: '/common/chat/session/' + sid + '/close',
       method: 'post',
       params: { chatRole: 'CS' }
     })
+    if (!chat.current(target)) { fetchSessions(); return }
     currentSession.value.status = 'CLOSED'
     ElMessage.success('会话已结束，用户可进行评分')
     fetchSessions()
@@ -404,57 +260,79 @@ async function closeCurrentSession() {
 }
 
 // ===== 聊天消息 =====
-const currentSession = ref(null)
+const messageStream=ref(null)
+const chat=useChatWebSocket({store:chatStore,user:userStore,senderType:isAdmin?'ADMIN':'CS',
+  onListChange:fetchSessions,onRead:()=>workbench.changed(),scroll:scrollToBottom})
+const {currentSession,messages,historyBusy,historyError,send:sendViaWs}=chat
 const mobileChatOpen = ref(false)
-const messages = ref([])
 const inputText = ref('')
+const drafts = new Map() // memory only; discarded on leaving the workbench
 const sending = ref(false)
-const msgContainer = ref(null)
-
-function isSessionActive(session) {
-  return currentSession.value?.id === session.id && (!isCompact.value || mobileChatOpen.value)
+const transferId=ref(null), handoff=ref({orderIds:[],note:''}), handoffError=ref(false)
+let contextRequest=0, refreshRequest=0
+const isStaffChat = s => s?.status==='ACTIVE' && Number(s.id2)>=3000000000 && Number(s.id2)<4000000000 && Number(s.id1)<3000000000
+function clearSelection() {
+  const id=currentSession.value?.id
+  if(id!=null) drafts.delete(String(id))
+  chat.select(null); chatStore.currentSessionId=null; mobileChatOpen.value=false
+  inputText.value=''; transferId.value=null; handoff.value={orderIds:[],note:''}; handoffError.value=false
+  orderDialogVisible.value=false; complaintVisible.value=false; productDialogVisible.value=false; productPickerVisible.value=false
 }
+async function loadContext() {
+  const s=currentSession.value, t=chat.ticket(), serial=++contextRequest
+  if (!isStaffChat(s)) return
+  handoffError.value=false
+  try {
+    const {data}=await handoffContext(s.id)
+    if (serial===contextRequest && chat.current(t)) handoff.value=data
+  } catch (e) {
+    if (serial!==contextRequest || !chat.current(t)) return
+    handoff.value={orderIds:[],note:''}
+    if ([403,404,409].includes(e.code || e.response?.status)) clearSelection()
+    else handoffError.value=true
+  }
+}
+async function transferDone(id) {
+  transferId.value=null
+  if (String(id)===String(currentSession.value?.id)) clearSelection()
+  ElMessage.success('会话已转接'); await fetchSessions()
+}
+async function refreshHandoffs() {
+  const serial=++refreshRequest
+  const previous=new Set(sessions.value.map(s=>String(s.id)))
+  await Promise.all([fetchSessions(),loadContext()])
+  if (serial!==refreshRequest || sessionsError.value) return
+  const received=sessions.value.find(s=>Number(s.transferVersion)>0 && !previous.has(String(s.id)))
+  if (received && !currentSession.value) await selectSession(received)
+  else if (received) ElMessage.info('已接手转接会话，可在会话列表查看')
+}
+watch(()=>chatStore.badgeSignal,refreshHandoffs)
+watch(()=>chatStore.connected,connected=>{ if(connected) refreshHandoffs() })
+
 watch([isCompact, mobileChatOpen], () => {
   chatStore.currentSessionId = currentSession.value && (!isCompact.value || mobileChatOpen.value) ? currentSession.value.id : null
   scrollToBottom()
 })
 
-function isSelf(m) {
-  return m.senderType === 'CS' || m.senderType === 'ADMIN'
-}
-
-function scrollToBottom() {
-  nextTick(() => {
-    nextTick(() => {
-      if (msgContainer.value) {
-        msgContainer.value.scrollTop = msgContainer.value.scrollHeight
-      }
-    })
-  })
-}
-
+function scrollToBottom() { nextTick(()=>messageStream.value?.scrollToEnd()) }
 async function selectSession(s) {
-  currentSession.value = s
-  mobileChatOpen.value = true
-  chatStore.currentSessionId = s.id
-  messages.value = []
-  await fetchMessages()
-  // 标记消息已读
-  await chatMarkRead(s.id).catch(() => {})
-  workbench.changed()
-  fetchSessions()
+  const previous = currentSession.value?.id
+  if(previous!=null && String(previous)!==String(s.id)){
+    if(inputText.value)drafts.set(String(previous),inputText.value)
+    else drafts.delete(String(previous))
+    inputText.value=drafts.get(String(s.id))||''
+    drafts.delete(String(s.id))
+    productPickerVisible.value=false;showQuickReply.value=false
+    orderDialogVisible.value=false;productDialogVisible.value=false;complaintVisible.value=false
+  }
+  transferId.value=null; handoff.value={orderIds:[],note:''}; handoffError.value=false
+  chat.select(s)
+  void loadContext()
+  mobileChatOpen.value=true
+  chatStore.currentSessionId=s.id
+  await chat.load()
 }
 
-async function fetchMessages() {
-  if (!currentSession.value) return
-  try {
-    const res = await chatMessageList({ sessionId: currentSession.value.id, pageNum: 1, pageSize: 100 })
-    messages.value = (res.data?.records || []).reverse()
-    scrollToBottom()
-  } catch { /* ignore */ }
-}
-
-const senderType = isAdmin ? 'ADMIN' : 'CS'
 const fileInput = ref(null)
 const productPickerVisible = ref(false)
 const pickerProducts = ref([])
@@ -465,38 +343,6 @@ const filteredPickerProducts = computed(() => {
   if (!kw) return pickerProducts.value
   return pickerProducts.value.filter(p => (p.name || '').toLowerCase().includes(kw))
 })
-
-/** 通用发送 */
-function sendViaWs(type, content) {
-  if (!currentSession.value) return false
-  const sent = sendWsMessage({
-    action: 'send',
-    sessionId: currentSession.value.id,
-    senderType,
-    senderId: userStore.adminId,
-    chatRole: senderType,
-    type,
-    content
-  })
-  if (!sent) {
-    ElMessage.error('WebSocket未连接，请稍后重试')
-    return false
-  }
-  const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  const createdAt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-  messages.value.push({
-    id: Date.now(),
-    sessionId: currentSession.value.id,
-    senderId: userStore.adminId,
-    senderType,
-    type,
-    content,
-    createdAt
-  })
-  scrollToBottom()
-  return true
-}
 
 async function sendText() {
   if (!inputText.value.trim() || !currentSession.value) return
@@ -520,14 +366,15 @@ function pickImage() {
 async function onFileChange(e) {
   const file = e.target.files?.[0]
   if (!file) return
+  const target=chat.ticket(), input=e.target
   try {
     const res = await uploadFile(file)
     const url = res.data
-    if (url) sendViaWs('IMAGE', url)
+    if (url) sendViaWs('IMAGE', url, target)
   } catch {
     ElMessage.error('图片上传失败')
   } finally {
-    fileInput.value.value = ''
+    input.value = ''
   }
 }
 async function openProductPicker() {
@@ -563,34 +410,6 @@ function useQuickReply(qr) {
   inputText.value = qr.content
   showQuickReply.value = false
 }
-
-function parseJSON(str) {
-  try { return JSON.parse(str) } catch { return {} }
-}
-
-function formatTime(t) {
-  if (!t) return ''
-  return t.replace('T', ' ').substring(0, 19)
-}
-
-// 监听全局 store 的新消息
-watch(() => chatStore.newMessage, (msg) => {
-  if (!msg) return
-  if (currentSession.value && String(msg.sessionId) === String(currentSession.value.id)) {
-    // 防重复：ID匹配 或 相同内容+类型且时间差<5s
-    const exists = messages.value.some(m =>
-      String(m.id) === String(msg.id) ||
-      (m.type === msg.type && m.content === msg.content &&
-        Math.abs(new Date(m.createdAt || 0).getTime() - new Date(msg.createdAt || 0).getTime()) < 5000)
-    )
-    if (!exists) {
-      messages.value.push(msg)
-      scrollToBottom()
-    }
-  }
-  // 刷新会话列表（更新最后消息/未读数）
-  fetchSessions()
-})
 
 // ===== 商品详情弹窗 =====
 const productDialogVisible = ref(false)
@@ -676,20 +495,13 @@ async function handleAssignPlayer(player) {
   await showOrderDetail({ id: orderDetail.value.id })
 }
 
-function progressNodeType(p) {
-  const s = (p.toStatus || '').toUpperCase()
-  if (s === 'CONFIRMED' || s === 'COMPLETED') return 'success'
-  if (s === 'CANCELLED' || s === 'REFUNDED' || s === 'DISPUTED') return 'danger'
-  if (s === 'IN_PROGRESS') return 'warning'
-  return 'primary'
-}
-
 async function showOrderDetail(data) {
   if (!data?.id) return
   orderDialogVisible.value = true
   orderDetailLoading.value = true
   orderDetail.value = null
   orderProgressList.value = []
+  const t=chat.ticket()
   try {
     // admin 用 admin 接口，cs 用 cs 接口（避免 403）
     const detailFn = isAdmin ? adminOrderDetail : csOrderDetail
@@ -697,12 +509,13 @@ async function showOrderDetail(data) {
       detailFn(data.id),
       csOrderProgress(data.id)
     ])
+    if (!chat.current(t)) return
     orderDetail.value = detailRes.data
     orderProgressList.value = progressRes.data || []
   } catch {
-    orderDetail.value = data
+    if (chat.current(t)) { orderDialogVisible.value=false; ElMessage.error('无法读取此订单，请刷新会话') }
   } finally {
-    orderDetailLoading.value = false
+    if (chat.current(t)) orderDetailLoading.value = false
   }
 }
 
@@ -829,10 +642,6 @@ watch(() => route.query.sessionId, async id => {
     if (route.query.sessionId === id && data) await selectSession(data)
   } catch { /* The inbox remains available if this session is no longer accessible. */ }
 }, { immediate: true })
-onUnmounted(() => {
-  // 离开聊天页时清除当前会话标记
-  chatStore.currentSessionId = null
-})
 </script>
 
 <style scoped>
@@ -844,50 +653,6 @@ onUnmounted(() => {
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid #e6e7e9;
-}
-
-/* 左侧会话列表 */
-.session-panel {
-  width: 280px;
-  border-right: 1px solid #e6e7e9;
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-}
-.panel-header {
-  padding: 12px 16px;
-  border-bottom: 1px solid #e6e7e9;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-weight: 600;
-  font-size: 15px;
-}
-.session-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-.session-item {
-  padding: 12px 16px;
-  cursor: pointer;
-  border-bottom: 1px solid #f0f0f0;
-  transition: background 0.2s;
-}
-.session-item:hover { background: #f5f6f7; }
-.session-item.active { background: #f3f4f5; border-left: 3px solid #17191c; }
-.session-row { display: flex; align-items: center; gap: 10px; width: 100%; }
-.session-avatar { flex-shrink: 0; }
-.session-body { flex: 1; overflow: hidden; }
-.session-top { display: flex; justify-content: space-between; align-items: center; }
-.session-name { font-size: 14px; font-weight: 500; color: #17191c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.session-time { font-size: 11px; color: #b9bdc4; flex-shrink: 0; margin-left: 8px; }
-.session-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
-.session-last-msg { font-size: 12px; color: #73777e; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.unread-badge {
-  min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px;
-  font-size: 11px; color: #fff; background: #c94f59; border-radius: 10px;
-  text-align: center; flex-shrink: 0; margin-left: 6px;
 }
 
 /* 右侧聊天区 */
@@ -906,62 +671,11 @@ onUnmounted(() => {
   gap: 12px;
   font-weight: 500;
 }
-.order-link { font-size: 13px; color: #73777e; }
+.handoff-context { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:4px 16px; max-height:20%; overflow:auto; overflow-wrap:anywhere }
+.chat-header { flex-wrap:wrap }
+@media (max-width:768px) { .chat-header .el-button { min-height:44px } }
 .close-session-button { margin-left: auto; }
-.chat-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 16px 20px;
-  background: #f5f5f5;
-}
-.msg-row {
-  margin-bottom: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-.msg-row.self { align-items: flex-end; }
-.msg-bubble {
-  max-width: 60%;
-  padding: 10px 14px;
-  background: #fff;
-  border-radius: 8px;
-  font-size: 14px;
-  color: #17191c;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
-  word-break: break-all;
-}
-.msg-bubble.self {
-  background: #17191c;
-  color: #fff;
-}
-.msg-time { font-size: 11px; color: #b9bdc4; margin-top: 4px; }
-
-/* 卡片消息 */
-.card-msg {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  cursor: pointer;
-  min-width: 240px;
-  padding: 0;
-  position: relative;
-}
-.card-msg:hover { opacity: 0.85; }
-.card-cover { width: 60px; height: 60px; border-radius: 4px; flex-shrink: 0; }
-.card-info { flex: 1; overflow: hidden; }
-.card-name { font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-price { font-size: 14px; color: #996b30; font-weight: bold; margin-top: 2px; }
-.card-meta { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
-.card-sub { font-size: 11px; color: #73777e; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.card-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
-.card-actions .card-tag { position: static; }
-.card-complaint-btn { font-size: 11px !important; padding: 2px 6px !important; }
 .selected-info { display: flex; align-items: center; gap: 8px; }
-.msg-bubble.self .card-name { color: #fff; }
-.msg-bubble.self .card-price { color: #ffd; }
-.msg-bubble.self .card-sub { color: rgba(255,255,255,0.7); }
 
 /* 快捷回复栏 */
 .quick-reply-bar {
@@ -1030,38 +744,7 @@ onUnmounted(() => {
 .product-desc-table { margin-top: 4px; }
 .product-description { white-space: pre-wrap; line-height: 1.6; color: #555b63; max-height: 160px; overflow-y: auto; }
 
-/* 订单弹窗 - 人员卡片 */
-.order-people {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 24px;
-  padding: 16px;
-  background: #f5f6f7;
-  border-radius: 8px;
-}
-.person-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.person-info {}
-.person-label { font-size: 12px; color: #73777e; }
-.person-name { font-size: 14px; font-weight: 500; color: #17191c; margin-top: 2px; }
-.person-arrow { font-size: 20px; color: #b9bdc4; }
-
-/* 订单弹窗 - 进度时间线 */
-.order-progress-section { margin-top: 20px; }
-.section-title { font-size: 15px; font-weight: 600; color: #17191c; margin-bottom: 12px; padding-left: 8px; border-left: 3px solid #17191c; }
-.progress-content { font-size: 14px; color: #17191c; }
-.progress-remark { font-size: 12px; color: #73777e; margin-top: 2px; }
-.progress-images { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.progress-image { width: 72px; height: 72px; border-radius: 6px; overflow: hidden; }
-.empty-progress { text-align: center; padding: 20px; color: #b9bdc4; font-size: 13px; }
-
 .empty-chat { flex: 1; display: flex; align-items: center; justify-content: center; }
-.empty-tip { text-align: center; padding: 20px; color: #b9bdc4; font-size: 13px; }
-
 /* 商品选择弹窗 */
 .picker-search { margin-bottom: 16px; }
 .picker-grid {
@@ -1125,17 +808,10 @@ onUnmounted(() => {
 }
 @media (max-width: 1024px) {
   .chat-service { height: 100%; }
-  .session-panel { width: 100%; border-right: 0; min-height: 0; }
   .chat-header { padding: 8px; gap: 8px; flex-wrap: wrap; max-height: 30%; overflow-y: auto; }
   .chat-title { min-width: 0; overflow-wrap: anywhere; word-break: break-word; flex: 1; }
   .order-link { font-size: 12px; overflow-wrap: anywhere; }
-  .chat-messages { padding: 12px 10px; }
-  .msg-bubble { max-width: 92%; padding: 10px; white-space: pre-wrap; }
-  .msg-bubble :deep(.el-image) { max-width: 100% !important; }
-  .card-msg { width: 260px; min-width: 0; max-width: 100%; flex-wrap: wrap; }
-  .card-info { min-width: 0; }
-  .card-name, .card-sub { white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-  .card-meta, .selected-info, .product-price-row { flex-wrap: wrap; }
+  .selected-info, .product-price-row { flex-wrap: wrap; }
   .chat-input { flex-direction: column; align-items: stretch; padding: 8px; gap: 6px; }
   .chat-tools { gap: 6px; }
   .chat-tools .el-button { min-height: 32px; padding: 5px 8px; }
@@ -1145,10 +821,6 @@ onUnmounted(() => {
   .qr-header { padding: 4px 10px; flex-shrink: 0; }
   .qr-list { min-height: 0; padding: 6px 10px; }
   .qr-item { max-width: 100%; white-space: normal; word-break: break-word; }
-  .order-people { flex-wrap: wrap; justify-content: flex-start; gap: 12px; padding: 12px; }
-  .person-card, .person-info { min-width: 0; }
-  .person-name { overflow-wrap: anywhere; word-break: break-word; }
-  .person-card { flex: 1 1 180px; }
   .picker-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: none; }
   .picker-card-cover { height: 110px; }
   .picker-card-name { white-space: normal; overflow-wrap: anywhere; }

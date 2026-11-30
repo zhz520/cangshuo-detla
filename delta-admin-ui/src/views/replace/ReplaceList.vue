@@ -111,7 +111,7 @@ import { watch } from 'vue'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted } from 'vue'
 import { csReplaceList, csReplaceApprove, csReplaceReject, csPlayerList, csOrderAssign } from '@/api/business'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 
 const { isCompact } = useResponsive()

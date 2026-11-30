@@ -48,23 +48,30 @@
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
                 <ImageUpload v-model="form.coverImage" />
-                <span class="form-tip">推荐 3:2（如 1200×800），主体居中，最小 600×400。商品卡、列表和详情统一按 3:2 展示，原图保留。</span>
+                <span class="form-tip">最佳比例 16:9（建议 1600×900，最低 960×540）。请把人物、商品和文字放在中间安全区；商品卡、列表缩略图和详情页统一按 16:9 居中裁切，原图仍保留。</span>
               </div>
             </el-form-item>
             <el-form-item label="商品图片" class="image-form-item">
               <div class="multi-images">
                 <div v-for="(img, idx) in imageList" :key="idx" class="img-item">
-                  <el-image lazy :src="thumbnailUrl(img,640)" fit="contain" class="product-image" :preview-src-list="imageList" :initial-index="idx" preview-teleported />
+                  <el-image lazy :src="thumbnailUrl(img,640)" fit="cover" class="product-image" :preview-src-list="imageList" :initial-index="idx" preview-teleported />
                   <el-button circle type="danger" size="small" class="img-del" @click="imageList.splice(idx, 1)">×</el-button>
                 </div>
                 <ImageUpload v-model="newImage" @update:model-value="onImageAdd" />
-                <div class="form-tip" style="flex-basis:100%">商品详情轮播建议统一 3:2，最多 9 张；四边预留约 5% 安全区，避免圆角裁切主体。</div>
+                <div class="form-tip" style="flex-basis:100%">详情轮播最佳比例 16:9（建议 1600×900），最多 9 张；四边预留约 5% 安全区，避免圆角裁切主体。</div>
               </div>
             </el-form-item>
-            <el-form-item label="描述">
+            <el-form-item label="服务内容">
+              <el-input v-model="form.serviceContent" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="例如：全程陪玩、指定段位、语音沟通" />
+              <span class="form-tip">详情页「服务内容」一栏使用这段短说明，纯文本，最多 120 字。</span>
+            </el-form-item>
+            <el-form-item label="预计时长"><el-input v-model="form.serviceDuration" maxlength="80" clearable /></el-form-item>
+            <el-form-item label="服务方式"><el-input v-model="form.serviceMethod" maxlength="160" clearable /></el-form-item>
+            <el-form-item label="注意事项"><el-input v-model="form.serviceNotice" maxlength="300" clearable /></el-form-item>
+            <el-form-item label="详情与须知">
               <div class="description-editor">
-                <RichTextEditor v-model="form.description" :rows="8" />
-                <span class="form-tip">支持字号、颜色、对齐、列表、图片和链接，用户端会按此样式展示</span>
+                <RichTextEditor v-model="form.detail" :rows="8" />
+                <span class="form-tip">支持字号、颜色、对齐、列表、图片和链接；详情页「详情与须知」按此展示。</span>
               </div>
             </el-form-item>
           </div>
@@ -142,6 +149,8 @@
           <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
         </div>
       </el-form>
+      <ProductSkuEditor v-if="isEdit" :key="route.params.id" :product-id="String(route.params.id)" />
+      <p v-else class="inline-tip">保存商品后，可在编辑页设置规格、价格和库存。</p>
     </el-card>
   </div>
 </template>
@@ -152,6 +161,7 @@ import { getProductDetail, addProduct, updateProduct, getCategoryTree, getRecomm
 import { ElMessage } from 'element-plus'
 import ImageUpload from '@/components/ImageUpload.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
+import ProductSkuEditor from './ProductSkuEditor.vue'
 import { thumbnailUrl } from '@/utils/image'
 const route = useRoute(), router = useRouter()
 const isEdit = computed(() => !!route.params.id)
@@ -164,7 +174,7 @@ const limitTypeOptions = [
   { label: '一月限购一次', value: 3 }
 ]
 const form = reactive({
-  name: '', subtitle: '', categoryId: null, coverImage: '', description: '',
+  name: '', subtitle: '', categoryId: null, coverImage: '', serviceContent: '', serviceDuration: '', serviceMethod: '', serviceNotice: '', detail: '',
   price: null, status: 1, sortOrder: 0, isRecommend: 0, recommendCategoryId: null, commissionRate: null,
   perUserLimitType: 0
 })
@@ -193,7 +203,7 @@ async function loadDetail() {
     const p = data.product || data
     Object.assign(form, {
       name: p.name, subtitle: p.subtitle || '', categoryId: p.categoryId, coverImage: p.coverImage || '',
-      description: p.description || '', price: p.price ?? null,
+      serviceContent: p.serviceContent || '', serviceDuration: p.serviceDuration || '', serviceMethod: p.serviceMethod || '', serviceNotice: p.serviceNotice || '', detail: p.detail || p.description || '', price: p.price ?? null,
       status: p.status ?? 1, sortOrder: p.sortOrder || 0, isRecommend: p.isRecommend || 0,
       recommendCategoryId: p.recommendCategoryId ?? null, commissionRate: p.commissionRate ?? null,
       perUserLimitType: normalizePerUserLimitType(p)
@@ -216,7 +226,7 @@ async function handleSubmit() {
   if (!valid) return
   submitting.value = true
   try {
-    const product = { ...form, perUserLimitType: Number(form.perUserLimitType ?? 0), images: imageList.value.join(',') }
+    const product = { ...form, description: form.detail, perUserLimitType: Number(form.perUserLimitType ?? 0), images: imageList.value.join(',') }
     if (isEdit.value) product.id = Number(route.params.id)
     isEdit.value ? await updateProduct(product) : await addProduct(product)
     ElMessage.success('操作成功')
@@ -330,8 +340,8 @@ onMounted(async () => {
 
 .img-item {
   position: relative;
-  width: 92px;
-  height: 92px;
+  width: 144px;
+  height: 81px;
   border-radius: 8px;
   overflow: hidden;
   border: 1px solid #e6e7e9;
@@ -341,6 +351,7 @@ onMounted(async () => {
 .product-image {
   width: 100%;
   height: 100%;
+  object-fit: cover;
 }
 
 .img-del {

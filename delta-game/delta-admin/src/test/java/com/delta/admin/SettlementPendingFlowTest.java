@@ -80,10 +80,11 @@ class SettlementPendingFlowTest {
         TransactionService transactions = mock(TransactionService.class);
         SettlementRecoveryService recovery = mock(SettlementRecoveryService.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-        var task = new PendingIncomeReleaseTask(jdbc, wallets, transactions, recovery,
-                mock(SettlementEventListener.class), events, new DataSourceTransactionManager(dataSource));
-
-        task.run();
+        try (var jobs = com.delta.admin.tenant.LocalScheduledFixture.single()) {
+            var task = new PendingIncomeReleaseTask(jdbc, wallets, transactions, recovery,
+                mock(SettlementEventListener.class), events, new DataSourceTransactionManager(dataSource), jobs);
+            task.run();
+        }
 
         assertThat(wallet.getBalance()).isEqualByComparingTo("80.00");
         assertThat(wallet.getPendingIncome()).isEqualByComparingTo("0.00");

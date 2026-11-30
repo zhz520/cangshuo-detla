@@ -178,4 +178,7 @@ export function getSmsNotifications() {
 export function retryNotification(channel, id) {
   return request({ url: '/admin/' + channel + '/notifications/' + id + '/retry', method: 'post' })
 }
+export function retryFailedWechatNotifications() {
+  return request({ url: '/admin/wechat/notifications/retry-failed', method: 'post' })
+}
 

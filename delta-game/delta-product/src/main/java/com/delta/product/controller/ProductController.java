@@ -15,6 +15,7 @@ import com.delta.product.entity.RecommendCategory;
 import com.delta.product.service.CategoryService;
 import com.delta.product.service.ProductService;
 import com.delta.product.service.ProductSort;
+import com.delta.product.service.RecommendationQuery;
 import com.delta.product.service.RecommendCategoryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +30,7 @@ public class ProductController {
     private final ProductService productService;
     private final RecommendCategoryService recommendCategoryService;
     private final CategoryService categoryService;
+    private final com.delta.product.service.ProductSkuService skus;
 
     public record BatchStatusRequest(List<Long> ids, Integer status) {}
     public record BatchCategoryRequest(List<Long> ids, Long categoryId) {}
@@ -70,7 +72,9 @@ public class ProductController {
         }
         // 支持多排序
         ProductSort.apply(wrapper, orderBy, orderDir);
-        return R.ok(productService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper));
+        var result=productService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
+        skus.applyPublishedPrices(result.getRecords());
+        return R.ok(result);
     }
 
     /** 热门推荐分类列表（用于首页 Tab：全部、护航专区推荐、热门推荐等） */
@@ -85,13 +89,10 @@ public class ProductController {
             @RequestParam(value = "categoryId", required = false) Long categoryId,
             @RequestParam(value = "orderBy", defaultValue = "sort") String orderBy,
             @RequestParam(value = "orderDir", defaultValue = "asc") String orderDir) {
-        LambdaQueryWrapper<Product> w = new LambdaQueryWrapper<Product>()
-                .eq(Product::getStatus, 1).eq(Product::getIsRecommend, 1).last("LIMIT 20");
-        ProductSort.apply(w, orderBy, orderDir);
-        if (categoryId != null) {
-            w.eq(Product::getRecommendCategoryId, categoryId);
-        }
-        return R.ok(productService.list(w));
+        var result = productService.list(RecommendationQuery.published(categoryId, orderBy, orderDir,
+                RecommendationQuery.MAX_RESULTS));
+        skus.applyPublishedPrices(result);
+        return R.ok(result);
     }
 
     @GetMapping("/{id}")

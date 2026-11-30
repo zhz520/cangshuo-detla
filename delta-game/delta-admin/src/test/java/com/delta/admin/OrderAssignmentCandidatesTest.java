@@ -59,6 +59,9 @@ class OrderAssignmentCandidatesTest {
     @MockBean com.delta.product.service.ProductService products;
     @MockBean com.delta.common.security.service.TokenService tokens;
     @MockBean com.delta.common.security.service.VerificationService verification;
+    // Assignment uses real order eligibility; SKU quoting/stock is covered in ProductSkuIntegrationTest.
+    @MockBean com.delta.product.service.ProductSkuService skus;
+    @MockBean com.delta.common.order.SkuStock skuStock;
     @MockBean com.delta.common.security.service.RateLimitService rateLimits;
     @MockBean com.delta.common.redis.service.RedisService redis;
     @MockBean org.springframework.data.redis.core.StringRedisTemplate strings;
@@ -195,6 +198,20 @@ class OrderAssignmentCandidatesTest {
                 .contentType("application/json").content(inviteBody(4))).andExpect(jsonPath("$.code").value(200));
         mvc.perform(post("/player/order/200/accept-invite").with(role("PLAYER", 4)))
                 .andExpect(jsonPath("$.code").value(200));
+    }
+
+    @Test
+    void disabledCooperationSwitchBlocksTeamCandidatesAndInvitations() throws Exception {
+        teamOrder();
+        jdbc.update("INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group) VALUES(?,?,?,?,?)",
+                "order.cooperation.enabled", "启用协同打单", "false", "boolean", "订单配置");
+        mvc.perform(get("/player/order/teammate/available").param("orderId", "200").with(role("PLAYER", 2)))
+                .andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/cs/order/200/teammates/candidates").with(role("CS", 81)))
+                .andExpect(jsonPath("$.code").value(403));
+        mvc.perform(post("/player/order/200/invite-teammate").with(role("PLAYER", 2))
+                .contentType("application/json").content(inviteBody(4)))
+                .andExpect(jsonPath("$.code").value(403));
     }
 
     private void teamOrder() {

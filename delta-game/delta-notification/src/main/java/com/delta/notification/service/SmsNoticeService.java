@@ -1,16 +1,15 @@
 package com.delta.notification.service;
 
+import com.delta.common.tenant.LeasedTenantJobs;
+
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.delta.common.sms.service.SmsGatewayClient;
 import com.delta.system.service.SysConfigService;
-import com.delta.common.tenant.TenantRegistry;
-import com.delta.common.tenant.TenantScheduler;
 import org.springframework.beans.factory.annotation.Autowired;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
@@ -28,7 +27,6 @@ public class SmsNoticeService {
     private final JdbcTemplate jdbc;
     private final SmsGatewayClient smsGateway;
     private final NotificationTemplateDataService templateData;
-    @Autowired(required=false) private TenantRegistry tenantRegistry;
     @Autowired private SysConfigService configs;
 
     public String phoneFor(String userType,Long userId){
@@ -65,26 +63,24 @@ public class SmsNoticeService {
         }
     }
 
-    @Scheduled(fixedDelay=15_000,initialDelay=45_000)
-    public void deliver(){
-        TenantScheduler.run(tenantRegistry,this::deliverForTenant);
-    }
-
-    private synchronized void deliverForTenant(){
+    synchronized boolean deliver(){
         try{
             jdbc.update("UPDATE sms_notice_queue SET status='EXPIRED',last_error='SMS_EXPIRED' WHERE status IN ('PENDING','RETRY') AND created_at<?",
                     LocalDateTime.now().minusDays(1));
             jdbc.update("DELETE FROM sms_notice_queue WHERE status IN ('SENT','FAILED','EXPIRED') AND created_at<?",
                     LocalDateTime.now().minusDays(30));
         }catch(Exception error){
+            LeasedTenantJobs.itemFailed();
             log.warn("业务短信队列清理失败",error);
         }
-        if(smsGateway==null||!smsGateway.enabled())return;
+        if(smsGateway==null||!smsGateway.enabled())return false;
         jdbc.update("UPDATE sms_notice_queue SET status='DELIVERY_UNKNOWN',last_error='SMS_DELIVERY_UNKNOWN' WHERE status='SENDING' AND next_at<CURRENT_TIMESTAMP");
         for(Map<String,Object> row:jdbc.queryForList(
                 "SELECT * FROM sms_notice_queue WHERE status IN ('PENDING','RETRY') AND next_at<=CURRENT_TIMESTAMP ORDER BY created_at LIMIT 20")){
+            LeasedTenantJobs.checkpoint();
             deliverOne(row);
         }
+        return true;
     }
 
     void deliverOne(Map<String,Object> row){
@@ -124,6 +120,7 @@ public class SmsNoticeService {
                     String.valueOf(row.get("phone")),params,"notice:"+deliveryKey+":"+attempts);
             jdbc.update("UPDATE sms_notice_queue SET status='SENT',last_error=NULL,sent_at=CURRENT_TIMESTAMP WHERE id=?",id);
         }catch(Exception error){
+            LeasedTenantJobs.itemFailed();
             boolean definitive=error instanceof DeliveryError||error instanceof SmsGatewayClient.SmsGatewayRejectedException;
             String code=error instanceof DeliveryError?error.getMessage():definitive?"SMS_PROVIDER_REJECTED":"SMS_SEND_FAILED";
             String status=!definitive?"DELIVERY_UNKNOWN":attempts>=5?"FAILED":"RETRY";
@@ -167,7 +164,7 @@ public class SmsNoticeService {
             case "WITHDRAW_REJECTED"->"提现已驳回";
             case "NEW_COMPLAINT"->"新投诉待处理";
             case "COMPLAINT_APPEALED"->"投诉申诉待处理";
-            case "COMPLAINT_REFUND_PENDING"->"投诉退款等待管理员终审";
+            case "COMPLAINT_REFUND_PENDING"->"投诉退款待审批";
             case "COMPLAINT_RESOLVED"->"投诉已处理";
             case "PLAYER_APPLICATION_SUBMITTED"->"新入驻申请待审核";
             case "PLAYER_APPROVED"->"入驻审核通过";

@@ -31,6 +31,24 @@ public class CsRoutingAdminService {
                         "WHERE a.status=1 AND a.deleted=0 AND UPPER(a.role) IN ('CS','BOTH') ORDER BY a.id");
     }
 
+    public List<Map<String,Object>> shiftWindows() {
+        return jdbc.queryForList("SELECT admin_id AS staffId, start_time AS startTime, end_time AS endTime FROM staff_shift_window ORDER BY admin_id");
+    }
+
+    @Transactional
+    public void setShift(long staffId, String start, String end) {
+        if (!routing.isActiveCs(staffId)) throw new BusinessException(400,"请选择启用中的客服账号");
+        if (start == null && end == null) {
+            jdbc.update("DELETE FROM staff_shift_window WHERE admin_id=?",staffId);
+            return;
+        }
+        String time = "(?:[01][0-9]|2[0-3]):[0-5][0-9]";
+        if (start == null || end == null || !start.matches(time) || !end.matches(time) || start.equals(end))
+            throw new BusinessException(400,"请填写两个不同的起止时间");
+        jdbc.update("INSERT INTO staff_shift_window(admin_id,start_time,end_time) VALUES (?,?,?) " +
+                "ON DUPLICATE KEY UPDATE start_time=VALUES(start_time), end_time=VALUES(end_time)",staffId,start,end);
+    }
+
     public List<Map<String, Object>> rules() {
         return jdbc.queryForList(
                 "SELECT r.id,r.match_type AS matchType,r.target_id AS targetId," +

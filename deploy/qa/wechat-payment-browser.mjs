@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
   ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright')
-const root = resolve('delta-mp/dist/build/h5')
+const root = resolve('delta-h5/dist')
 const output = process.env.QA_OUTPUT
 if (output) await mkdir(output, { recursive: true })
 const oauth = 'https://open.weixin.qq.com/connect/oauth2/authorize?state=' + '6'.repeat(64) + '#wechat_redirect'

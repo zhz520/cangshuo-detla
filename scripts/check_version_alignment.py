@@ -18,17 +18,15 @@ def main() -> int:
     catalog = load_json("delta-game/delta-admin/src/main/resources/platform/catalog.json")
     admin_package = load_json("delta-admin-ui/package.json")
     admin_lock = load_json("delta-admin-ui/package-lock.json")
-    h5_package = load_json("delta-mp/package.json")
-    h5_lock = load_json("delta-mp/package-lock.json")
-    manifest = load_json("delta-mp/manifest.json")
+    h5_package = load_json("delta-h5/package.json")
+    h5_lock = load_json("delta-h5/package-lock.json")
 
     versions = {
         "catalog.json": catalog.get("version"),
         "delta-admin-ui/package.json": admin_package.get("version"),
         "delta-admin-ui/package-lock.json": (admin_lock.get("packages") or {}).get("", {}).get("version"),
-        "delta-mp/package.json": h5_package.get("version"),
-        "delta-mp/package-lock.json": (h5_lock.get("packages") or {}).get("", {}).get("version"),
-        "delta-mp/manifest.json": manifest.get("versionName"),
+        "delta-h5/package.json": h5_package.get("version"),
+        "delta-h5/package-lock.json": (h5_lock.get("packages") or {}).get("", {}).get("version"),
     }
     unique = {value for value in versions.values() if value}
     if None in versions.values() or "" in versions.values():

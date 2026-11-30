@@ -18,13 +18,11 @@
       <LoadFeedback :error="platformFeatureError" label="功能菜单" @retry="loadPlatformFeatureVisibility(true)" />
       <LoadFeedback v-if="loadingFeedback.readError?.path === route.fullPath" :error="loadingFeedback.readError.message" label="页面数据" retry-label="重新加载页面" @retry="reloadPage" />
       <router-view v-slot="{ Component, route: pageRoute }">
-        <transition name="page-fade" mode="out-in">
-          <div :key="`${pageRoute.path}:${pageVersion}`" class="layout-page-frame h5-page-frame">
-            <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :is="Component" read-only />
-            <DemoReadOnlyPage v-else-if="demoMode" />
-            <component v-else :is="Component" />
-          </div>
-        </transition>
+        <PageViewport v-if="Component" :page="pageRoute" class="h5-page-frame">
+          <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="`config:${pageVersion}`" :is="Component" read-only />
+          <DemoReadOnlyPage :key="`demo:${pageVersion}`" v-else-if="demoMode" />
+          <component v-else :key="pageVersion" :is="Component" />
+        </PageViewport>
       </router-view>
     </main>
 
@@ -35,10 +33,10 @@
       </button>
     </nav>
 
-    <el-drawer v-if="demoMode" v-model="demoMenu" direction="ltr" size="min(86vw, 330px)" :with-header="false" append-to-body>
+    <DeferredDrawer v-if="demoMode" v-model="demoMenu" direction="ltr" size="min(86vw, 330px)" :with-header="false" append-to-body>
       <SidebarNavigation :active="currentAdminPath" :groups="demoGroups" :title="siteStore.adminTitle" :logo="siteStore.logo" initial="演" @select="demoMenu = false" />
-    </el-drawer>
-    <el-drawer v-model="mobileAccountOpen" direction="rtl" size="min(86vw, 360px)" :with-header="false" append-to-body>
+    </DeferredDrawer>
+    <DeferredDrawer v-model="mobileAccountOpen" direction="rtl" size="min(86vw, 360px)" :with-header="false" append-to-body>
       <div class="mobile-account">
         <div class="mobile-account-head">
           <StaffAvatar :size="52" :thumbnail-width="160" />
@@ -55,7 +53,7 @@
         </div>
         <p class="mobile-account-foot">H5 工作台 · {{ siteStore.siteName || siteStore.adminTitle || 'Delta' }}</p>
       </div>
-    </el-drawer>
+    </DeferredDrawer>
 
     <ProfileEditDialog v-model="profileDialogVisible" @saved="onProfileSaved" />
     <WorkbenchCenter v-model="centerOpen" :mode="centerMode" />
@@ -64,13 +62,15 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onMounted, onUnmounted, nextTick, onErrorCaptured } from 'vue'
+import { deferredOverlay, DeferredDrawer } from '@/utils/deferred-overlay'
+import { useRouteSurface } from '@/composables/useRouteSurface'
+import { defineAsyncComponent, ref, computed, watch, onMounted, onUnmounted, nextTick, onErrorCaptured } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Bell, ChatDotRound, HomeFilled, Menu, Tickets, UserFilled } from '@element-plus/icons-vue'
 import { can, isDemoSession } from '@/utils/staff-permissions'
 import { buildNavigation } from '@/utils/navigation'
-import SidebarNavigation from './SidebarNavigation.vue'
-import DemoReadOnlyPage from '@/components/DemoReadOnlyPage.vue'
+const SidebarNavigation = defineAsyncComponent(() => import('./SidebarNavigation.vue'))
+const DemoReadOnlyPage = defineAsyncComponent(() => import('@/components/DemoReadOnlyPage.vue'))
 import { loadPlatformFeatureVisibility, platformFeatureError } from '@/utils/platform-feature-visibility'
 import { loadingFeedback } from '@/utils/loading-feedback'
 import { installMobileTableCards } from '@/utils/mobile-table-cards'
@@ -79,10 +79,11 @@ import { useUserStore } from '@/stores/user'
 import { useChatStore } from '@/stores/chat'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { useSiteStore } from '@/stores/site'
+import PageViewport from '@/components/PageViewport.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
-import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
-import PasswordChangeDialog from '@/components/PasswordChangeDialog.vue'
-import WorkbenchCenter from '@/components/WorkbenchCenter.vue'
+const ProfileEditDialog = deferredOverlay(() => import('@/components/ProfileEditDialog.vue'))
+const PasswordChangeDialog = deferredOverlay(() => import('@/components/PasswordChangeDialog.vue'))
+const WorkbenchCenter = deferredOverlay(() => import('@/components/WorkbenchCenter.vue'))
 import StaffAvatar from '@/components/StaffAvatar.vue'
 
 const route = useRoute()
@@ -177,10 +178,7 @@ function onProfileSaved(data) { userStore.updateProfile(data) }
 
 watch(() => route.fullPath, () => { if (!demoMode.value) workbench.changed() })
 watch(() => [chatStore.newMessage, chatStore.connected, chatStore.badgeSignal], () => { if (!demoMode.value) workbench.changed() })
-watch(() => route.path, async () => {
-  await nextTick()
-  if (main.value) { main.value.scrollTop = 0; main.value.scrollLeft = 0; main.value.focus({ preventScroll: true }) }
-})
+useRouteSurface(route, () => main.value)
 
 let stopMobileTables = () => {}
 onMounted(() => {

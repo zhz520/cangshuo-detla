@@ -7,8 +7,10 @@ import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.system.entity.SensitiveWord;
+import com.delta.system.service.SensitiveWordModerationService;
 import com.delta.system.service.SensitiveWordService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Locale;
@@ -20,6 +22,8 @@ import java.util.Set;
 public class SensitiveWordController {
     private static final Set<String> CATEGORIES = Set.of("DIRTY", "AD", "POLITICAL", "OTHER");
     private final SensitiveWordService sensitiveWordService;
+    @Autowired(required = false)
+    private SensitiveWordModerationService moderationService;
 
     @GetMapping("/list")
     public R<Page<SensitiveWord>> list(PageQuery query,
@@ -38,6 +42,7 @@ public class SensitiveWordController {
     @PostMapping
     public R<Void> add(@RequestBody SensitiveWord word) {
         sensitiveWordService.save(normalize(word, false));
+        if (moderationService != null) moderationService.evictCurrentTenant();
         return R.ok();
     }
 
@@ -49,6 +54,7 @@ public class SensitiveWordController {
             throw new BusinessException(404, "敏感词不存在");
         normalized.setCreatedAt(null);
         sensitiveWordService.updateById(normalized);
+        if (moderationService != null) moderationService.evictCurrentTenant();
         return R.ok();
     }
 
@@ -56,6 +62,7 @@ public class SensitiveWordController {
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
         if (!sensitiveWordService.removeById(id)) throw new BusinessException(404, "敏感词不存在");
+        if (moderationService != null) moderationService.evictCurrentTenant();
         return R.ok();
     }
 

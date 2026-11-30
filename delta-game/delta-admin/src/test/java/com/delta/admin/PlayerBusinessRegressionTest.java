@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(classes = PlayerBusinessRegressionTest.Config.class, properties = {
         "spring.profiles.active=test",
@@ -62,8 +62,11 @@ class PlayerBusinessRegressionTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired OrderService orders;
     @MockBean TokenService tokens;
+    @MockBean com.delta.player.service.WithdrawProofReader proofReader;
     @MockBean VerificationService verification;
     @MockBean ProductService products;
+    @MockBean com.delta.product.service.ProductSkuService skus;
+    @MockBean com.delta.common.order.SkuStock skuStock;
     @MockBean com.delta.order.service.PlayerReplaceRequestService replacements;
     @MockBean RedisService redis;
     @MockBean org.springframework.data.redis.core.StringRedisTemplate strings;
@@ -96,6 +99,28 @@ class PlayerBusinessRegressionTest {
     RequestPostProcessor player(long id) {
         return authentication(new UsernamePasswordAuthenticationToken(Map.of("userId", id, "userType", "PLAYER"), null,
                 List.of(new SimpleGrantedAuthority("ROLE_PLAYER"))));
+    }
+
+    @Test void payoutProofOnlyReturnsImageToOwningPlayer() throws Exception {
+        String reference = "/file/2026/11/25/0123456789abcdef0123456789abcdef.png";
+        jdbc.update("INSERT INTO withdraw(id,player_id,amount,status,proof_image) VALUES(810,1,10,'COMPLETED',?)", reference);
+        byte[] image = new byte[]{1, 2, 3, 4};
+        when(proofReader.open(eq(reference), anyString())).thenReturn(java.util.Optional.of(
+                new com.delta.player.service.WithdrawProofReader.Picture(org.springframework.http.MediaType.IMAGE_PNG, image)));
+
+        mvc.perform(get("/player/withdraw/810/proof").accept("image/png").with(player(1)))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(content().contentType("image/png")).andExpect(content().bytes(image));
+        mvc.perform(get("/player/withdraw/810/proof").accept("image/png").with(player(2)))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/player/withdraw/999/proof").accept("image/png").with(player(1)))
+                .andExpect(status().isNotFound());
+        var user = authentication(new UsernamePasswordAuthenticationToken(Map.of("userId", 1, "userType", "USER"), null,
+                List.of(new SimpleGrantedAuthority("ROLE_USER"))));
+        mvc.perform(get("/player/withdraw/810/proof").accept("image/png").with(user))
+                .andExpect(status().isForbidden());
+        verify(proofReader, times(1)).open(eq(reference), anyString());
     }
 
     void invitation(String status) {

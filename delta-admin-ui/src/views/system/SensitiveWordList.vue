@@ -52,7 +52,7 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 import { addSensitiveWord, deleteSensitiveWord, getSensitiveWordList, updateSensitiveWord } from '@/api/system'
 

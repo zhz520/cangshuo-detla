@@ -3,9 +3,7 @@ package com.delta.admin.job;
 import com.delta.finance.service.SettlementRecoveryService;
 import com.delta.admin.listener.SettlementEventListener;
 import com.delta.common.event.BusinessEvent;
-import com.delta.common.tenant.TenantRegistry;
-import com.delta.common.tenant.TenantScheduler;
-import org.springframework.beans.factory.annotation.Autowired;
+import com.delta.common.tenant.LeasedTenantJobs;
 import com.delta.common.exception.BusinessException;
 import com.delta.pay.service.TransactionService;
 import com.delta.player.entity.PlayerWallet;
@@ -36,11 +34,11 @@ public class PendingIncomeReleaseTask {
     private final SettlementEventListener settlement;
     private final ApplicationEventPublisher events;
     private final PlatformTransactionManager transactionManager;
-    @Autowired(required=false) private TenantRegistry tenantRegistry;
+    private final LeasedTenantJobs jobs;
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void run() {
-        TenantScheduler.run(tenantRegistry,this::runForTenant);
+        jobs.run("pending-income-release", this::runForTenant);
     }
 
     private void runForTenant() {
@@ -49,25 +47,31 @@ public class PendingIncomeReleaseTask {
             List<Long> unsettled = jdbc.queryForList("SELECT id FROM `order` WHERE status IN ('CONFIRMED','REVIEWED') " +
                     "AND settled=0 ORDER BY id LIMIT 50", Long.class);
             for (Long orderId : unsettled) {
+                LeasedTenantJobs.checkpoint();
                 try { settlement.settleOrder(orderId); }
-                catch (Exception error) { log.error("补结算订单失败 orderId={}", orderId, error); }
+                catch (Exception error) { LeasedTenantJobs.itemFailed(); log.error("补结算订单失败 orderId={}", orderId, error); }
             }
         } catch (Exception error) {
+            LeasedTenantJobs.itemFailed();
             log.error("扫描未结算订单失败", error);
         }
+        LeasedTenantJobs.checkpoint();
         List<Long> ids;
         try {
             ids = jdbc.queryForList("SELECT id FROM player_income_settlement WHERE status='PENDING' " +
                     "AND next_attempt_at<=CURRENT_TIMESTAMP ORDER BY id LIMIT 100", Long.class);
         } catch (Exception error) {
+            LeasedTenantJobs.itemFailed();
             log.error("读取待结算收益任务失败", error);
             return;
         }
         TransactionTemplate transaction = retryTransaction;
         for (Long id : ids) {
+            LeasedTenantJobs.checkpoint();
             try {
                 transaction.executeWithoutResult(status -> releaseOne(id));
             } catch (Exception error) {
+                LeasedTenantJobs.itemFailed();
                 log.error("释放待结算收益失败 settlementId={}", id, error);
                 postpone(id, error);
             }

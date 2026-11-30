@@ -65,7 +65,10 @@ class IdentityVerificationIntegrationTest {
     @Import({SecurityConfig.class, JwtAuthenticationFilter.class, AuthenticationEntryPointImpl.class,
             AccessDeniedHandlerImpl.class, GlobalExceptionHandler.class, StaffPermissions.class,
             IdentityVerificationController.class, IdentityVerificationStore.class, IdentityVerificationCleanup.class, IdentityAttemptLimitService.class})
-    static class Config {}
+    static class Config {
+        @org.springframework.context.annotation.Bean
+        com.delta.common.tenant.LeasedTenantJobs scheduledJobs() { return com.delta.admin.tenant.LocalScheduledFixture.single(); }
+    }
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;

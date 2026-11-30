@@ -1,7 +1,6 @@
 package com.delta.system.aspect;
 
 import com.delta.common.annotation.OpLog;
-import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.system.entity.OperationLog;
 import com.delta.system.service.OperationLogService;
@@ -31,7 +30,6 @@ import java.time.LocalDateTime;
 public class OpLogAspect {
 
     private final OperationLogService operationLogService;
-    private final CrossModuleMapper crossModuleMapper;
 
     @AfterReturning(pointcut = "@annotation(opLog)", returning = "result")
     public void afterReturning(JoinPoint joinPoint, OpLog opLog, Object result) {
@@ -39,7 +37,7 @@ public class OpLogAspect {
             int code=result instanceof com.delta.common.domain.R<?> r?r.getCode():200;
             recordLog(joinPoint, opLog,code==200||code==0?"成功":"未成功（"+code+"）");
         } catch (Exception e) {
-            log.warn("记录操作日志失败: {}", e.getMessage());
+            log.warn("记录操作日志失败: errorType={}", e.getClass().getSimpleName());
         }
     }
 
@@ -57,8 +55,7 @@ public class OpLogAspect {
             String userType = SecurityUtils.getUserType();
             record.setOperatorId(userId);
             record.setOperatorType(userType);
-            String nickname = java.util.Set.of("ADMIN","CS").contains(userType)?crossModuleMapper.selectAdminNickname(userId):null;
-            record.setOperatorName(nickname != null ? nickname : "ID:" + userId);
+            record.setOperatorName("ID:" + userId);
         } catch (Exception e) {
             record.setOperatorType("UNKNOWN");
         }

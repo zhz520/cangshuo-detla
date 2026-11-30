@@ -44,7 +44,7 @@ watch(visible, async (v) => {
       form.avatar = d?.avatar || ''
     } catch (_) {}
   }
-})
+}, { immediate: true })
 
 function handleClose() {
   emit('update:modelValue', false)

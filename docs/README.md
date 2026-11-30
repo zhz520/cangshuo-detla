@@ -2,7 +2,7 @@
 
 已读取 VIBE_CODING.md v2026-11-21.2。
 
-本目录只保留当前有效文档。历史发布说明、客户迁移记录和旧专项方案已归档到 `D:\CodexData\archive\cangshuo-detla-docs-before-consolidation-2026-11-21`，不得作为当前版本或生产状态依据。
+本目录只保留当前有效文档。历史发布说明、客户迁移记录和旧专项方案已存入受控归档，不得作为当前版本或生产状态依据。
 
 归档完整性清单：`archive-manifest.sha256`；含客户域名、实例、数据库、备份和资金证据的材料另存于同目录 `restricted\`，已限制访问权限。
 
@@ -11,6 +11,7 @@
 | 你的任务 | 先读 |
 | --- | --- |
 | 任意代码改动 | `docs/ai/CONTEXT.md`，再运行 `python scripts/ai_context.py brief --task "<任务>"` |
+| Vue H5 用户/打手端产品界面 | [设计系统](ui/UI_DESIGN_SYSTEM.md)、[组件与路由](ui/UI_COMPONENTS.md)、[动效与验收](ui/UI_MOTION.md)、[回归](ui/UI_REGRESSION_CHECKLIST.md)、[逐页审计](ui/UI_PAGE_AUDIT.md)、[本轮进度](ui/UI_REFACTOR_PROGRESS.md)、[前后台联动](ui/BUSINESS_MAPPING.md) |
 | 版本、分支、完成标准 | [VIBE_CODING.md](VIBE_CODING.md) |
 | 当前生产版本和最近发布 | [CURRENT_STATE.md](CURRENT_STATE.md) |
 | 系统拓扑、模块、数据边界 | [ARCHITECTURE.md](ARCHITECTURE.md) |
@@ -27,6 +28,7 @@
 - [BUSINESS_RULES.md](BUSINESS_RULES.md)：账号、订单、协同、支付、资金、客服、实名、短信、营销、权限规则。
 - [OPERATIONS.md](OPERATIONS.md)：本地构建、打包、Release、服务组发布、备份、回退和生产验收。
 - [CONFIGURATION.md](CONFIGURATION.md)：系统配置、微信、支付、短信、实名、邮件、主题与功能商城。
+- [plans/OPTIMIZATION_PLAN.md](plans/OPTIMIZATION_PLAN.md)：全量工程与性能优化方案（P0–P3 阶段拆分与验收标准）。
 - [CHANGELOG.md](CHANGELOG.md)：最近发布证据与历史里程碑摘要。
 - [ai/CONTEXT.md](ai/CONTEXT.md)：AI 唯一常读操作上下文。
 - [ai/routing.json](ai/routing.json)：路径、任务和风险路由。

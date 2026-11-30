@@ -1,0 +1,132 @@
+import importlib.util
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import canonical_schema as schema
+from fresh_catalog import public_catalog, tuples
+
+
+class CanonicalSchemaTest(unittest.TestCase):
+    def test_exact_inventory_is_packaged_and_covers_every_historical_create(self):
+        schema.check()
+        rows = [line.split("\t") for line in schema.contract().splitlines()]
+        tables = {t for k, t, _, _, _ in rows if k == "T"}
+        historic = set()
+        for path in schema.archive_paths(schema.ROOT):
+            historic.update(re.findall(r"(?im)^\s*CREATE TABLE\s+(?:IF NOT EXISTS\s+)?[\x60]?(\w+)",
+                                       path.read_text("utf-8-sig")))
+        self.assertFalse(historic - tables)
+        self.assertIn(["I", "chat_session", "uk_chat_session_active_pair", "unique|id1,id2,active_pair_slot",
+                       schema.DIR + schema.STEPS[1]], rows)
+        self.assertIn(["C", "wechat_notice_queue", "approval_epoch_ms", "bigint|yes|-",
+                       schema.DIR + schema.STEPS[1]], rows)
+        self.assertEqual(sum(r[0] == "R" for r in rows), len(schema.STEPS))
+
+    def test_all_public_paths_including_distinct_same_date_scripts_have_pinned_dispositions(self):
+        rows = schema.check_history()
+        self.assertEqual(len(rows), len({r["file"] for r in rows}))
+        for fragment, count in [("/db/migration/", 13), ("/baota/migrations/", 33)]:
+            self.assertEqual(sum(fragment in r["file"] for r in rows), count)
+        variants = [r for r in rows if "coupon_multi_claim" in r["file"] or "coupon-multi-claim" in r["file"]]
+        self.assertEqual(len({r["sha256LF"] for r in variants}), 2)
+        self.assertTrue(all(r["adoption"] and r["successors"] for r in variants))
+
+    def test_render_is_ordered_receipted_and_never_replays_a_dump_or_historical_data_rewrite(self):
+        sql = schema.render()
+        self.assertEqual(sql, schema.render())
+        self.assertLess(sql.index("delta_guard_review_legacy"), sql.index("CREATE TABLE IF NOT EXISTS \x60admin\x60"))
+        for step in schema.plan():
+            self.assertIn(step["sha256"], sql)
+        self.assertNotRegex(sql, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
+        self.assertNotIn("ON DUPLICATE KEY UPDATE", sql)
+        self.assertNotIn("delta_guard_adoption_scope", sql)
+        self.assertIn("delta_guard_adoption_scope", schema.render(adopt=True))
+        with self.assertRaises(ValueError):
+            schema.render(adopt=True, fresh_catalog="SELECT 1;")
+
+    def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
+        fresh = schema.render()
+        adoption = schema.render(adopt=True)
+        self.assertEqual(fresh.count("INSERT INTO player_level("), 1)
+        self.assertNotIn("INSERT INTO player_level(", adoption)
+        self.assertNotIn("CONCAT('Lv.',p.level)", fresh + adoption)
+        self.assertLess(fresh.index("SET @delta_empty_on_entry="), fresh.index("CREATE TABLE IF NOT EXISTS `admin`"))
+        self.assertIn("WHERE @delta_empty_on_entry=1", fresh)
+
+    def test_ops_upgrade_declares_the_columns_and_keys_checked_at_startup(self):
+        rows = {tuple(line.split("\t")[:4]) for line in schema.contract().splitlines()}
+        self.assertLessEqual({
+            ("C", "chat_session", "transfer_version", "bigint|no|-"),
+            ("I", "chat_session_handoff", "PRIMARY", "unique|session_id,transfer_version"),
+            ("I", "chat_session_order", "PRIMARY", "unique|session_id,order_id"),
+            ("I", "staff_shift_window", "PRIMARY", "unique|admin_id"),
+            ("C", "admin", "auth_version", "bigint|no|-"),
+        }, rows)
+
+    def test_fresh_install_does_not_import_the_archived_single_order_limit(self):
+        self.assertNotIn("'order.max_active_per_player'", public_catalog(schema.ROOT))
+        self.assertIn("WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key='order.max_active_per_player')",
+                      schema.render())
+
+    def test_unregistered_sql_or_changed_archive_is_not_silently_accepted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / schema.DIR
+            folder.mkdir(parents=True)
+            for n in (*schema.STEPS, "unexpected.sql"):
+                (folder / n).write_text("SELECT 1;", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "unregistered"):
+                schema.plan(root)
+            legacy = root / "old.sql"
+            legacy.write_text("SELECT 2;", encoding="utf-8")
+            (root / schema.HISTORY).write_text(json.dumps({"canonicalOrder": list(schema.STEPS), "artifacts": [
+                {"file": "old.sql", "sha256LF": "wrong", "adoption": "review", "successors": [schema.STEPS[0]]}
+            ]}), encoding="utf-8")
+            with patch.object(schema, "archive_paths", return_value=[legacy]):
+                with self.assertRaisesRegex(ValueError, "missing, changed"):
+                    schema.check_history(root)
+
+    def test_public_fixture_parser_preserves_quoted_data_separators(self):
+        self.assertEqual(list(tuples("(1,'a),(b'),(2,'x''y;z')")), ["(1,'a),(b')", "(2,'x''y;z')"])
+        with self.assertRaises(ValueError):
+            list(tuples("(1,'unfinished"))
+
+    def test_db_helper_refuses_remote_daemon_and_unverified_container_before_writes(self):
+        path = schema.ROOT / "deploy/qa/check_mysql84_schema.py"
+        spec = importlib.util.spec_from_file_location("mysql84_gate", path)
+        helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(helper)
+        with patch.object(helper, "checked") as lookup:
+            for image in ("mysql:latest", "mysql:8.4", "mysql:9.1.0", "example.invalid/mysql:8.4.11"):
+                with self.assertRaisesRegex(ValueError, "explicit"):
+                    helper.local_image_id(["docker"], image)
+            lookup.assert_not_called()
+            lookup.return_value = "sha256:" + "1" * 64
+            self.assertEqual(helper.local_image_id(["docker"], "mysql:8.4.11"), lookup.return_value)
+            lookup.assert_called_once_with(["docker", "image", "inspect", "--format", "{{.Id}}", "mysql:8.4.11"])
+            lookup.return_value = "not-an-image-id"
+            with self.assertRaisesRegex(RuntimeError, "identity"):
+                helper.local_image_id(["docker"], "mysql:8.4.11")
+        with patch.dict(helper.os.environ, {"DOCKER_HOST": "tcp://untrusted.invalid:2375"}), patch.object(helper, "run") as run:
+            with self.assertRaisesRegex(RuntimeError, "local"):
+                helper.docker_cli()
+            run.assert_not_called()
+        with self.assertRaisesRegex(RuntimeError, "unproven"):
+            helper.Fixture(["docker"], "existing-container", "a"*32)
+        f = helper.Fixture(["docker"], "a"*64, "b"*32)
+        with patch.object(helper, "checked", return_value="wrong owner"), patch.object(helper, "run") as run:
+            with self.assertRaisesRegex(RuntimeError, "ownership"):
+                f.sql("SELECT 1")
+            run.assert_not_called()
+        with patch.object(f, "prove"), patch.object(helper, "run") as run:
+            with self.assertRaisesRegex(RuntimeError, "not created"):
+                f.sql("SELECT 1", "foreign")
+            run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

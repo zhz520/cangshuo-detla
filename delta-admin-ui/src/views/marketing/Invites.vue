@@ -41,7 +41,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { getInviteOperations, markInviteDebtRecovered } from '@/api/marketing'
 const loading = ref(false), tab = ref('relations')
 const relations = ref([]), rewards = ref([]), debts = ref([])

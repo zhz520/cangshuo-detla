@@ -1,5 +1,6 @@
 package com.delta.common.security.filter;
 
+import com.delta.common.observability.LogContext;
 import com.delta.common.security.service.TokenService;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantProperties;
@@ -52,6 +53,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             userContext, null, authorities);
                     SecurityContextHolder.getContext().setAuthentication(auth);
+                    try (var diagnostics = LogContext.capture().withPrincipal(userContext).open()) {
+                        chain.doFilter(request, response);
+                    }
+                    return;
                 }
             }
         }

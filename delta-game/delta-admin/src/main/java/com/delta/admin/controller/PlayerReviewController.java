@@ -35,6 +35,7 @@ public class PlayerReviewController {
     @GetMapping("/reviewable-orders")
     @PreAuthorize("hasRole('USER')")
     public R<List<ReviewableOrder>> reviewableOrders(@PathVariable Long playerId) {
+        directory.requireEnabled();
         if (!"USER".equals(SecurityUtils.getUserType())) return R.fail(403, "仅下单用户可以评价");
         List<Order> orders = orderService.list(new LambdaQueryWrapper<Order>()
                 .select(Order::getId,Order::getOrderNo,Order::getProductName)

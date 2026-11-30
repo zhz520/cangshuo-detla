@@ -221,8 +221,7 @@ public class SmsGatewayClient {
         }
         String status = result == null ? "" : result.getString("status");
         if ("ACCEPTED".equalsIgnoreCase(status) || "DELIVERED".equalsIgnoreCase(status)) {
-            log.info("authority sms accepted, template={}, instance={}, request={}", templateKey, instanceId,
-                    result.getString("requestId"));
+            log.info("authority sms accepted");
             return;
         }
         if ("UNKNOWN".equalsIgnoreCase(status) || "RESERVED".equalsIgnoreCase(status)) {

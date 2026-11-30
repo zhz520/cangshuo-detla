@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 
 const playwright = process.env.PLAYWRIGHT_MODULE
   ? await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href) : await import('playwright')
-const root = resolve(process.env.AUTH_UI_BUILD_DIR || 'delta-mp/dist/build/h5')
+const root = resolve(process.env.AUTH_UI_BUILD_DIR || 'delta-h5/dist')
 const image = 'data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%22120%22%20height=%2240%22%3E%3Ctext%20x=%2220%22%20y=%2224%22%3E123456%3C/text%3E%3C/svg%3E'
 let policy = { primaryMethod:'WECHAT', wechatEnabled:true, passwordEnabled:true, phoneEnabled:true }
 let sms = 0, logins = 0, merge = 0

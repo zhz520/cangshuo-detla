@@ -4,6 +4,7 @@ from pathlib import Path
 import secrets
 import shutil
 import string
+import sys
 import zipfile
 
 import bcrypt
@@ -38,7 +39,12 @@ def main():
     initdb.mkdir(parents=True)
     for name in ("docker-compose.yml", "nginx.conf"):
         shutil.copyfile(template / name, bundle / name)
-    shutil.copyfile(project / "delta_game.sql", initdb / "01-schema.sql")
+    # The first-install catalogue is data only; archived dump DDL must not select the new schema.
+    sys.path.insert(0, str(project / "deploy" / "migration"))
+    from canonical_schema import render
+    from fresh_catalog import public_catalog
+    (initdb / "01-schema.sql").write_text(render(project, fresh_catalog=public_catalog(project)),
+                                          encoding="utf-8", newline="\n")
 
     env = (template / ".env.example").read_text(encoding="utf-8")
     replacements = {

@@ -1,11 +1,15 @@
 package com.delta.player.service;
 
+import com.delta.common.domain.OrderCapacity;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.exception.BusinessException;
-import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.player.dto.PublicPlayerVO;
 import com.delta.player.entity.Player;
+import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -14,14 +18,22 @@ import org.springframework.stereotype.Service;
 public class PlayerDirectoryService {
     private final PlayerService players;
     private final PlayerLevelService levels;
-    private final CrossModuleMapper crossModuleMapper;
+    private final com.delta.common.mapper.OrderCapacityMapper capacityMapper;
     private final JdbcTemplate jdbc;
+    private final SysConfigService configs;
+
+    public void requireEnabled() {
+        if ("false".equalsIgnoreCase(configs.getConfigValue("player.directory.enabled", "true"))) {
+            throw new BusinessException(403, "打手目录暂未开放");
+        }
+    }
 
     public LambdaQueryWrapper<Player> visibleQuery() {
         return new LambdaQueryWrapper<Player>().eq(Player::getStatus,"ACTIVE")
                 .inSql(Player::getLevel,"SELECT id FROM player_level WHERE status=1 AND deleted=0");
     }
     public Player requireVisible(Long id) {
+        requireEnabled();
         Player player=players.getOne(new LambdaQueryWrapper<Player>().eq(Player::getStatus,"ACTIVE").inSql(Player::getLevel,"SELECT id FROM player_level WHERE status=1 AND deleted=0").eq(Player::getId,id));
         if(player==null) throw new BusinessException(404,"打手不存在或暂未开放展示");
         return player;
@@ -35,15 +47,26 @@ public class PlayerDirectoryService {
                 level!=null&&level.getPriceIncreaseRate()!=null?level.getPriceIncreaseRate():java.math.BigDecimal.ZERO);
         return vo;
     }
+    /** Resolve capacity once for the visible online players; listing never reserves capacity. */
+    public List<PublicPlayerVO> visiblePage(List<Player> page) {
+        var ids=page.stream().filter(p->Integer.valueOf(1).equals(p.getIsOnline())).map(Player::getId).toList();
+        Set<Long> full=Set.of();
+        if(!ids.isEmpty()) {
+            int capacity=OrderCapacity.limit(configs.getConfigValue(OrderCapacity.KEY, OrderCapacity.DEFAULT));
+            full=new HashSet<>(capacityMapper.full(ids,capacity));
+        }
+        var busy=full;
+        return page.stream().map(player->{
+            PublicPlayerVO vo=view(player);
+            boolean online=Integer.valueOf(1).equals(player.getIsOnline());
+            boolean available=online&&!busy.contains(player.getId());
+            vo.setCanOrder(available);
+            vo.setOrderUnavailableReason(!online?"打手暂未上线接单":available?"":"打手当前订单已满，请稍后再来");
+            return vo;
+        }).toList();
+    }
     public PublicPlayerVO detail(Long id) {
-        Player player=requireVisible(id);
-        PublicPlayerVO vo=view(player);
-        int max=1;
-        try { max=Math.max(1,Integer.parseInt(crossModuleMapper.selectConfigValue("order.max_active_per_player"))); } catch(Exception ignored) {}
-        boolean online=Integer.valueOf(1).equals(player.getIsOnline());
-        boolean full=crossModuleMapper.selectPlayerActiveOrders(id)>=max;
-        vo.setCanOrder(online&&!full);
-        vo.setOrderUnavailableReason(!online?"打手暂未上线接单":full?"打手当前订单已满，请稍后再来":"");
+        PublicPlayerVO vo=visiblePage(List.of(requireVisible(id))).get(0);
         long followers=0;boolean following=false;
         try {
             Long count=jdbc.queryForObject("SELECT COUNT(*) FROM player_follow WHERE player_id=?",Long.class,id);

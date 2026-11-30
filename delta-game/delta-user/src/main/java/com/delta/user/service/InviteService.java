@@ -1,6 +1,7 @@
 package com.delta.user.service;
 
 import com.delta.common.exception.BusinessException;
+import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,19 +18,25 @@ import java.util.Map;
 public class InviteService {
     private static final char[] ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789".toCharArray();
     private final JdbcTemplate jdbc;
+    private final SysConfigService configs;
     private final SecureRandom random = new SecureRandom();
+
+    public boolean enabled() {
+        return "true".equalsIgnoreCase(configs.getConfigValue("marketing.invite.enabled", "false"));
+    }
 
     public Map<String, Object> info(Long userId) {
         String code = codeFor(userId);
         Integer invited = jdbc.queryForObject("SELECT COUNT(*) FROM invite_relation WHERE inviter_id=?", Integer.class, userId);
         BigDecimal rewardTotal = jdbc.queryForObject("SELECT COALESCE(SUM(amount),0) FROM invite_reward WHERE inviter_id=?", BigDecimal.class, userId);
-        return Map.of("code", code, "invitedCount", invited == null ? 0 : invited,
+        return Map.of("enabled", enabled(), "code", code, "invitedCount", invited == null ? 0 : invited,
                 "rewardTotal", rewardTotal == null ? BigDecimal.ZERO : rewardTotal,
                 "relations", jdbc.queryForList("SELECT status,created_at FROM invite_relation WHERE inviter_id=? ORDER BY id DESC LIMIT 50", userId));
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void bind(Long userId, String rawCode) {
+        if (!enabled()) throw new BusinessException(403, "邀请奖励活动暂未开启");
         String code = rawCode == null ? "" : rawCode.trim().toUpperCase();
         if (!code.matches("[A-Z2-9]{8}")) throw new BusinessException(400, "邀请码格式不正确");
         var owners = jdbc.queryForList("SELECT user_id FROM invite_code WHERE code=?", code);

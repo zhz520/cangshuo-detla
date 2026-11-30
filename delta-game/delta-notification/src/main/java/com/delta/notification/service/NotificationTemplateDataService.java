@@ -41,6 +41,11 @@ public class NotificationTemplateDataService {
         values.put("status", SmsNoticeService.statusText(event));
         values.put("time", eventTime);
         values.put("eventType", event.isBlank() ? "-" : event);
+        if (hasApprovalSnapshot(row)) {
+            values.put("approvalOperator", ((String)row.get("approval_operator")).strip());
+            values.put("approvalTime", java.time.Instant.ofEpochMilli(((Number)row.get("approval_epoch_ms")).longValue())
+                    .atZone(java.time.ZoneId.of("Asia/Shanghai")).format(TIME));
+        }
 
         Long contextId = number(row.get("order_id"));
         boolean withdraw = WITHDRAW_EVENTS.contains(event);
@@ -80,6 +85,11 @@ public class NotificationTemplateDataService {
 
     public static boolean moneySource(Object source) {
         return MONEY_SOURCES.contains(Objects.toString(source, ""));
+    }
+    static boolean hasApprovalSnapshot(Map<String,Object> row) {
+        return "PLAYER_APPROVED".equals(row.get("event_type"))
+                && row.get("approval_operator") instanceof String operator && !operator.isBlank()
+                && row.get("approval_epoch_ms") instanceof Number time && time.longValue() > 0;
     }
 
     private static Map<String, String> blankValues() {
@@ -306,8 +316,8 @@ public class NotificationTemplateDataService {
             case "REQUESTED" -> "退款申请待处理";
             case "CS_REVIEWING" -> "客服核验中";
             case "CS_REVIEWED" -> "客服已初审";
-            case "ADMIN_APPROVED" -> "管理员已批准";
-            case "ADMIN_REJECTED" -> "管理员已驳回";
+            case "ADMIN_APPROVED" -> "退款申请已批准";
+            case "ADMIN_REJECTED" -> "退款申请已驳回";
             case "PROCESSING" -> "退款处理中";
             case "REFUNDED" -> "退款成功";
             case "FAILED" -> "退款失败";

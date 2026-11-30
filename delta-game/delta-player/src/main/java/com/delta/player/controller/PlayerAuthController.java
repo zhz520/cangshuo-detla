@@ -70,7 +70,7 @@ public class PlayerAuthController {
             resp.setAvatar(player.getAvatar());
             return R.ok(resp);
         } catch (Exception e) {
-            log.error("打手微信登录失败", e);
+            log.error("打手微信登录失败: errorType={}", e.getClass().getSimpleName());
             return R.fail("登录失败，请重试");
         }
     }

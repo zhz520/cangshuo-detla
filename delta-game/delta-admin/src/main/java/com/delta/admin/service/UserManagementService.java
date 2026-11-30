@@ -50,7 +50,8 @@ public class UserManagementService {
         if(user==null) throw new BusinessException(404,"用户不存在");return user;
     }
     private Map<String,Object> snapshot(User user) {
-        return Map.of("id",user.getId(),"phone",Objects.toString(user.getPhone(),""),"nickname",Objects.toString(user.getNickname(),""),"status",user.getStatus(),"passwordSet",user.isPasswordSet());
+        return Map.of("id",user.getId(),"phoneBound",user.getPhone()!=null && !user.getPhone().isBlank(),
+                "status",user.getStatus(),"passwordSet",user.isPasswordSet());
     }
     private void audit(String action,Long id,Object before,Object after) {
         OperationLog log=new OperationLog();log.setModule("user");log.setOperation(action);log.setOperatorType("ADMIN");log.setOperatorId(SecurityUtils.getUserId());
@@ -66,6 +67,8 @@ public class UserManagementService {
         boolean passwordChanged=body.password()!=null&&!body.password().isEmpty();
         if(passwordChanged) PasswordPolicy.validateUser(body.password());
         User user=id==null?new User():locked(id);Object before=id==null?null:snapshot(user);
+        boolean phoneChanged=!Objects.equals(user.getPhone(),body.phone());
+        boolean nicknameChanged=!Objects.equals(user.getNickname(),body.nickname().trim());
         String oldOpenid=user.getOpenid();user.setPhone(body.phone());user.setNickname(body.nickname().trim());user.setAvatar(avatar);user.setStatus(body.status());
         if(passwordChanged) user.setPassword(encoder.encode(body.password()));
         if(id==null) {user.setOpenid("h5:"+body.phone());user.setAuthVersion(0L);user.setIsGuest(0);users.save(user);wallets.initWallet(user.getId());}
@@ -74,7 +77,8 @@ public class UserManagementService {
             user.setAuthVersion((user.getAuthVersion()==null?0:user.getAuthVersion())+1);users.updateById(user);
             identities.syncVerifiedIdentity(oldOpenid,user.getOpenid(),body.phone());users.syncUserProfileToPlayerIfSameOpenid(id);
         }
-        audit(id==null?"新增用户":"编辑用户",user.getId(),before,Map.of("user",snapshot(user),"passwordChanged",passwordChanged));return user;
+        audit(id==null?"新增用户":"编辑用户",user.getId(),before,Map.of("user",snapshot(user),"phoneChanged",phoneChanged,
+                "nicknameChanged",nicknameChanged,"passwordChanged",passwordChanged));return user;
     }
     @Transactional(rollbackFor=Exception.class)
     public void setStatus(Long id,Integer status) {

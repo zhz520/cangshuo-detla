@@ -9,6 +9,13 @@ import java.util.List;
 public interface SysConfigService extends IService<SysConfig> {
     String RECHARGE_PACKAGES_KEY = "wallet.recharge.packages";
 
+    List<SysConfig> listAdminSettings();
+    List<RechargePackage> listAdminRechargePackages();
+    void updateAdminSetting(SysConfig setting);
+
+    /** Applies all edits atomically. Invalid batch size returns false; value/ownership errors propagate. */
+    boolean applyAdminBatch(List<SysConfig> settings);
+
     /** 根据 key 获取配置值（带 Redis 缓存） */
     String getConfigValue(String key);
 

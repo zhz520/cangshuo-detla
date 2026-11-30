@@ -46,7 +46,12 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   function _handleMessage(data) {
-    if (data.type === 'workbench_changed') { badgeSignal.value++; return }
+    if (data.type === 'workbench_changed') {
+      badgeSignal.value++
+      if (data.handoff === 'received')
+        ElNotification({ title: '已接手会话', message: '可在在线回复中查看交接记录。', type: 'info', duration: 4000 })
+      return
+    }
     if (!data.sessionId) return
     // 更新最新消息（触发 watch）
     newMessage.value = data

@@ -53,6 +53,9 @@ identity:
 jwt:
   secret: ${JWT_SECRET:change_me_jwt_secret_at_least_256_bits}
   expiration: 259200000
+  staff-session:
+    max-seconds: ${STAFF_SESSION_MAX_SECONDS:1209600}
+    idle-seconds: ${STAFF_SESSION_IDLE_SECONDS:604800}
 
 auth:
   h5:

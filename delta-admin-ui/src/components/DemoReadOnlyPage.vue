@@ -13,16 +13,13 @@
         <div v-if="data.masked" class="demo-line"><span>内部资料</span><span aria-label="已脱敏">******</span></div>
         <template v-if="data.products">
           <h3>已上架商品 · {{ data.productCount }}</h3>
-          <el-table :data="data.products" empty-text="暂无商品">
-            <el-table-column prop="name" label="商品名称" min-width="130" />
-          </el-table>
+          <ReadOnlyReport label="已上架商品" :columns="productColumns" :rows="data.products" empty-text="暂无商品" />
         </template>
         <template v-if="data.orderSummary">
           <h3>订单状态汇总</h3>
-          <el-table :data="data.orderSummary" empty-text="暂无订单">
-            <el-table-column label="状态" min-width="120"><template #default="{ row }">{{ statuses[row.status] || '其他' }}</template></el-table-column>
-            <el-table-column prop="total" label="数量" width="80" />
-          </el-table>
+          <ReadOnlyReport label="订单状态汇总" :columns="orderColumns" :rows="data.orderSummary" row-key="status" empty-text="暂无订单">
+            <template #status="{ row }">{{ statuses[row.status] || '其他' }}</template>
+          </ReadOnlyReport>
         </template>
       </template>
     </el-card>
@@ -31,6 +28,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
+import ReadOnlyReport from './ReadOnlyReport.vue'
 import { useRoute } from 'vue-router'
 import request from '@/utils/request'
 import { canonicalAdminPath } from '@/utils/h5-route'
@@ -39,6 +37,8 @@ const page = canonicalAdminPath(route.meta.activeMenu || route.path).replace(/\/
 const data = ref({})
 const loading = ref(true)
 const error = ref(false)
+const productColumns = [{ key: 'name', label: '商品名称', wide: true }]
+const orderColumns = [{ key: 'status', label: '状态' }, { key: 'total', label: '数量', width: '80px' }]
 const statuses = { PENDING_PAYMENT: '待支付', PAID: '待接单', ASSIGNED: '已指派', ACCEPTED: '已接单', WAITING_TEAMMATE: '待组队', IN_PROGRESS: '进行中', COMPLETED: '待确认', CONFIRMED: '已完成', REVIEWED: '已评价', SETTLED: '已结算', DISPUTED: '售后中', ARBITRATED: '已仲裁', REFUNDED: '已退款', CANCELLED: '已取消' }
 async function load() {
   loading.value = true; error.value = false

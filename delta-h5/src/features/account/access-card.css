@@ -1,0 +1,59 @@
+/* Login owns the presentation. SMS binding elsewhere keeps its existing form layout. */
+.access-card {
+  inline-size: 100%; max-inline-size: 28rem; margin-inline: auto; margin-block: var(--ui-space-4);
+  display: grid; gap: var(--ui-space-5); border-radius: var(--ui-radius-lg);
+  padding: clamp(var(--ui-space-5), 5.5vw, var(--ui-space-8)); color: var(--text);
+}
+.access-heading { display: grid; gap: var(--ui-space-2); }
+.access-heading h2 { font-size: clamp(1.25rem,5.4vw,1.5rem); font-weight: 700; line-height: 1.25; }
+.access-heading h2:focus:not(:focus-visible) { outline: none }
+.access-heading p,.consent { color: var(--muted); font-size: var(--ui-font-caption) }
+.access-body,.access-body :deep(form) { display: grid; gap: var(--ui-space-3); min-width: 0 }
+.access-body :deep(.control) { position: relative; gap: 0; }
+.access-body :deep(.control > span) {
+  position: absolute; z-index: 1; inset-inline-start: var(--ui-space-4); inset-block-start: 50%;
+  transform: translateY(-50%); color: var(--muted); pointer-events: none; line-height: 1.15;
+}
+.access-body :deep(.control:focus-within > span),
+.access-body :deep(.control:has(input:not(:placeholder-shown)) > span) {
+  inset-block-start: var(--ui-space-2); transform: none; font-size: var(--ui-font-caption);
+}
+.access-body :deep(input) {
+  block-size: 3.5rem; background: var(--ui-subtle); border: 0;
+  padding: 1.45rem var(--ui-space-4) var(--ui-space-1); border-radius: var(--ui-radius-sm);
+}
+.access-body :deep(.challenge-row) {
+  grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 0;
+  background: var(--ui-subtle); border-radius: var(--ui-radius-sm); padding-inline-end: var(--ui-space-2);
+}
+.access-body :deep(.challenge-row .button) {
+  min-inline-size: var(--ui-touch); max-inline-size: 7rem; padding-inline: var(--ui-space-2);
+  background: transparent; font-weight: 600; border: 0; line-height: 1.25;
+}
+.access-body :deep(.challenge-row img) { inline-size: clamp(4.75rem,24vw,6.75rem); }
+.access-body :deep(.captcha-button:has(img) .captcha-caption) { display:none }
+.access-body :deep(.primary) { min-height: 3rem; margin-block-start: var(--ui-space-2); font-weight: 700; }
+.wechat-start { inline-size: 100% }
+.access-card[data-method="WECHAT"] { min-block-size: min(27rem,75svh); display: flex; flex-direction: column; }
+.access-card[data-method="WECHAT"] .access-body { flex: 1; align-content: center; }
+.access-link {
+  min-block-size: var(--ui-touch); padding-inline: var(--ui-space-2); font: inherit;
+  background: transparent; color: var(--text); border: 0;
+}
+.forgot { justify-self: end; font-size: var(--ui-font-caption); margin-block-end: calc(-1 * var(--ui-space-2)); }
+.access-footer { display: grid; gap: var(--ui-space-3); }
+.access-alternatives { padding-block-start: var(--ui-space-3); border-block-start: 1px solid var(--line); text-align: center; }
+.alternatives-title { color: var(--muted); font-size: var(--ui-font-caption); }
+.method-options { display: flex; justify-content: center; flex-wrap: wrap; }
+.method-options button { position: relative; flex: 1 1 auto; font-size: .9375rem; }
+.method-options button + button::before {
+  content: ''; position: absolute; inset-inline-start: 0; inset-block-start: 35%; block-size: 30%;
+  border-inline-start: 1px solid var(--line);
+}
+.consent { min-block-size: var(--ui-touch); align-items: center; }
+.consent input { width: 1rem; height: 1rem; flex: none; margin: 0; }
+.consent a { color: var(--text); text-underline-offset: .2em; }
+@media (prefers-reduced-motion: no-preference) {
+  .access-body { animation: access-reveal var(--ui-motion-normal) var(--ease) }
+  @keyframes access-reveal { from { opacity: .65 } to { opacity: 1 } }
+}

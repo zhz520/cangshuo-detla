@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Inventory the repository's SQL files without executing SQL or writing files.
 
-delta_game.sql is the fresh-install baseline, not an upgrade input. The two
-upgrade directories are independent naming schemes, not a combined apply order.
+The legacy inventory/table views describe historical artifacts, not an apply order.
+The canonical command lists the only active baseline + delta plan and its inventory.
 The scan is non-recursive. Versions come from filenames, not release metadata;
 SHA-256 hashes the working-tree bytes without newline or BOM normalization.
 Same-source version/date repeats, exact copies and cross-source name matches
@@ -234,6 +234,7 @@ def main(argv=None):
     commands.add_parser(
         "inventory", help="list direct SQL files, date/version repeats and exact-byte duplicates"
     )
+    commands.add_parser("canonical", help="show the active schema plan and expected object inventory")
     table = commands.add_parser(
         "table", help="find files with literal CREATE/ALTER TABLE statements for one table",
         description=(
@@ -245,7 +246,13 @@ def main(argv=None):
     table.add_argument("name", help="unqualified table name, without quoting")
     args = parser.parse_args(argv)
     try:
-        result = inventory(args.root) if args.command == "inventory" else table_inventory(args.root, args.name)
+        if args.command == "canonical":
+            import canonical_schema
+            canonical_schema.check(args.root)
+            result = {"steps": canonical_schema.plan(args.root), "expected": canonical_schema.INVENTORY,
+                      "history": canonical_schema.HISTORY}
+        else:
+            result = inventory(args.root) if args.command == "inventory" else table_inventory(args.root, args.name)
     except InventoryError as error:
         print(f"schema inventory: {error}", file=sys.stderr)
         return 1

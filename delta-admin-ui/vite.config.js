@@ -1,27 +1,17 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import path from 'path'
+import path from 'node:path'
+import { elementOnDemand } from './build-tools/element-on-demand.mjs'
+import { precompress } from './build-tools/precompress.mjs'
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [elementOnDemand(), vue(), precompress()],
   build: {
     target: 'es2018',
-    cssTarget: ['chrome79', 'safari13'],
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes('node_modules')) return
-          if (id.includes('element-plus') || id.includes('@element-plus')) return 'element-plus'
-          if (id.includes('/vue/') || id.includes('pinia') || id.includes('vue-router')) return 'vue-vendor'
-          return 'vendor'
-        }
-      }
-    }
+    cssTarget: ['chrome79', 'safari13']
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src')
-    }
+    alias: { '@': path.resolve(__dirname, 'src') }
   },
   server: {
     port: 3000,

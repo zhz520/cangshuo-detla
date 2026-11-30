@@ -107,23 +107,23 @@ public class RefundController {
         return R.ok(refunds.getRequired(id));
     }
 
-    @OpLog(module = "refund", operation = "管理员终审通过退款")
-    @PostMapping("/admin/refunds/{id}/approve")
-    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('order.refund')")
+    @OpLog(module = "refund", operation = "同意退款")
+    @PostMapping({"/cs/refunds/{id}/approve", "/admin/refunds/{id}/approve"})
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> approve(@PathVariable Long id, @RequestBody(required = false) RefundDecisionRequest decision) {
         return R.ok(refunds.approve(id, SecurityUtils.getUserId(), SecurityUtils.getUserType(), decision));
     }
 
-    @OpLog(module = "refund", operation = "管理员驳回退款")
-    @PostMapping("/admin/refunds/{id}/reject")
-    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('order.refund')")
+    @OpLog(module = "refund", operation = "驳回退款")
+    @PostMapping({"/cs/refunds/{id}/reject", "/admin/refunds/{id}/reject"})
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> reject(@PathVariable Long id, @RequestBody RefundDecisionRequest decision) {
         return R.ok(refunds.reject(id, SecurityUtils.getUserId(), SecurityUtils.getUserType(), decision));
     }
 
-    @OpLog(module = "refund", operation = "管理员重试退款")
-    @PostMapping("/admin/refunds/{id}/retry")
-    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('order.refund')")
+    @OpLog(module = "refund", operation = "重试退款")
+    @PostMapping({"/cs/refunds/{id}/retry", "/admin/refunds/{id}/retry"})
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> retry(@PathVariable Long id) {
         return R.ok(refunds.retry(id, SecurityUtils.getUserId(), SecurityUtils.getUserType()));
     }

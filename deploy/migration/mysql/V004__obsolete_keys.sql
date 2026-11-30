@@ -1,0 +1,25 @@
+-- Explicit operator migration only. No row UPDATE/DELETE and no arbitrary index names.
+
+CREATE TEMPORARY TABLE IF NOT EXISTS delta_guard_index_shape (ok TINYINT NOT NULL PRIMARY KEY);
+
+INSERT IGNORE INTO delta_guard_index_shape VALUES(0);
+
+INSERT INTO delta_guard_index_shape SELECT 0 WHERE EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_coupon' AND index_name='uk_coupon_user_template') AND NOT (EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_coupon' AND index_name='uk_coupon_user_template' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('template_id,user_id','user_id,template_id')) AND EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_coupon' AND index_name='idx_user_coupon_user_template' GROUP BY index_name HAVING MAX(non_unique)=1 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('user_id,template_id')) AND EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_coupon' AND index_name='idx_user_coupon_user_status' GROUP BY index_name HAVING MAX(non_unique)=1 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('user_id,status')));
+
+SET @delta_ddl=IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='user_coupon' AND index_name='uk_coupon_user_template'),'ALTER TABLE `user_coupon` DROP INDEX `uk_coupon_user_template`','DO 0');
+PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
+
+INSERT INTO delta_guard_index_shape SELECT 0 WHERE EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2') AND NOT (EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2')) AND EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_chat_session_active_pair' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2,active_pair_slot')));
+
+SET @delta_ddl=IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2'),'ALTER TABLE `chat_session` DROP INDEX `uk_id1_id2`','DO 0');
+PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
+
+INSERT INTO delta_guard_index_shape SELECT 0 WHERE EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_status') AND NOT (EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_status' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2,status')) AND EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_chat_session_active_pair' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2,active_pair_slot')));
+
+SET @delta_ddl=IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_status'),'ALTER TABLE `chat_session` DROP INDEX `uk_id1_id2_status`','DO 0');
+PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
+
+INSERT INTO delta_guard_index_shape SELECT 0 WHERE EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_active') AND NOT (EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_active' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2,active_pair_slot','id1,id2,status','id1,id2')) AND EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_chat_session_active_pair' GROUP BY index_name HAVING MAX(non_unique)=0 AND COUNT(sub_part)=0 AND GROUP_CONCAT(column_name ORDER BY seq_in_index) IN ('id1,id2,active_pair_slot')));
+
+SET @delta_ddl=IF(EXISTS(SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='chat_session' AND index_name='uk_id1_id2_active'),'ALTER TABLE `chat_session` DROP INDEX `uk_id1_id2_active`','DO 0');
+PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;

@@ -71,7 +71,7 @@ watch([open, () => props.mode, () => props.initialKind], ([shown]) => {
   filter.value = 'ALL'
   kind.value = props.initialKind || ''
   reset()
-})
+}, { immediate: true })
 
 watch(() => store.summary, () => {
   if (open.value && !saving.value && !loading.value) load()

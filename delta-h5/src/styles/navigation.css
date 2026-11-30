@@ -1,0 +1,64 @@
+/* On long subpages the return action stays reachable without scrolling to the top.
+   Keep the header in flow and out of the animated outlet; no extra scroll surface. */
+.shell:not(.has-tabs) > .topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--shell-chrome);
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+.shell:not(.has-tabs) > .view-stack :focus-visible {
+  scroll-margin-block-start: calc(var(--ui-topbar-height) + env(safe-area-inset-top) + var(--ui-space-2));
+}
+.navigation-status:not(.visually-hidden) {
+  position: fixed;
+  inset-block-start: calc(var(--ui-topbar-height) + env(safe-area-inset-top));
+  inset-inline: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: 90%;
+  z-index: var(--shell-notice);
+  pointer-events: none;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .8125rem;
+  font-weight: 550;
+  padding: 6px var(--ui-space-3);
+  border-radius: var(--ui-radius-pill);
+}
+.tabbar a[aria-busy=true] { text-decoration: underline; text-underline-offset: .2em; }
+
+/* Keep the document interactive underneath transient, non-modal navigation notices. */
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-status:not(.visually-hidden) { animation: ui-notice-in var(--ui-motion-normal) var(--ease); }
+}
+@keyframes ui-notice-in { from { opacity: 0; transform: translateY(-4px); } }
+/* Enter only. Previous content is detached/unmounted without waiting. The tab bar never moves with it. */
+@media (prefers-reduced-motion: no-preference) {
+  .navigation-screen[data-motion="next"],
+  .navigation-screen[data-motion="previous"] {
+    animation: navigation-tab-in var(--nav-tab) var(--nav-ease);
+  }
+  .navigation-screen[data-motion="next"] { --navigation-offset: 4px; }
+  .navigation-screen[data-motion="previous"] { --navigation-offset: -4px; }
+  /* Relative offsets preserve document flow and do not make an ancestor of a fixed CTA
+     into its containing block. Only the short detail enter uses positional animation. */
+  .navigation-screen[data-motion="detail"], .navigation-screen[data-motion="back"] { position: relative; }
+  .navigation-screen[data-motion="detail"] {
+    --navigation-offset: var(--nav-distance);
+    animation: navigation-detail-in var(--nav-enter) var(--nav-ease);
+  }
+  .navigation-screen[data-motion="back"] {
+    --navigation-offset: calc(-1 * var(--nav-distance));
+    animation: navigation-detail-in var(--nav-back) var(--nav-ease);
+  }
+}
+@keyframes navigation-tab-in {
+  from { opacity: .94; transform: translateX(var(--navigation-offset)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes navigation-detail-in {
+  from { opacity: .84; left: var(--navigation-offset); }
+  to { opacity: 1; left: 0; }
+}

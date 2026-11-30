@@ -1,5 +1,5 @@
 <template>
-  <section class="analytics-panel" aria-labelledby="analytics-title" :aria-busy="loading || playerLoading">
+  <section class="analytics-panel" aria-labelledby="analytics-title" :aria-busy="loading">
     <div class="analytics-heading">
       <div>
         <p class="eyebrow">OPERATIONS ANALYTICS</p>
@@ -31,27 +31,21 @@
         <template #header>
           <div class="card-heading">
             <div><strong>访问与订单趋势</strong><span>按北京时间自然日汇总</span></div>
-            <el-radio-group v-model="trendDays" size="small">
-              <el-radio-button :value="7">近 7 天</el-radio-button>
-              <el-radio-button :value="30">近 30 天</el-radio-button>
-            </el-radio-group>
+            <fieldset class="trend-range">
+              <legend class="sr-only">趋势统计周期</legend>
+              <label v-for="days in [7, 30]" :key="days">
+                <input v-model="trendDays" class="sr-only" type="radio" :name="rangeName" :value="days">
+                <span>近 {{ days }} 天</span>
+              </label>
+            </fieldset>
           </div>
         </template>
-        <el-table :data="trendRows" size="small" stripe max-height="420">
-          <el-table-column prop="date" label="日期" width="112" />
-          <el-table-column prop="uniqueVisitors" label="访客" width="72" />
-          <el-table-column prop="activeUsers" label="日活" width="72" />
-          <el-table-column prop="orders" label="订单" width="72" />
-          <el-table-column prop="effectiveOrders" label="有效" width="72" />
-          <el-table-column label="成交额" min-width="110">
-            <template #default="{ row }">{{ formatMoney(row.revenue) }}</template>
-          </el-table-column>
-          <el-table-column label="订单趋势" min-width="110">
-            <template #default="{ row }">
-              <div class="bar-track"><i :style="{ width: metricBar(row.orders, maxTrendOrders) }" /></div>
-            </template>
-          </el-table-column>
-        </el-table>
+        <ReadOnlyReport label="访问与订单趋势" :columns="trendColumns" :rows="trendRows" row-key="date" max-height="420px" min-width="620px">
+          <template #revenue="{ row }">{{ formatMoney(row.revenue) }}</template>
+          <template #trend="{ row }">
+            <div class="bar-track"><i :style="{ width: metricBar(row.orders, maxTrendOrders) }" /></div>
+          </template>
+        </ReadOnlyReport>
       </el-card>
 
       <el-card shadow="never" class="analytics-card funnel-card">
@@ -71,51 +65,28 @@
       </el-card>
     </div>
 
-    <el-drawer v-model="drawerOpen" :size="drawerSize" :title="scopeTitle + '打手'">
-      <div class="drawer-toolbar">
-        <el-input v-model="keyword" clearable placeholder="搜索昵称或打手 ID" @keyup.enter="searchPlayers" @clear="searchPlayers" />
-        <el-button type="primary" @click="searchPlayers">查询</el-button>
-      </div>
-      <LoadFeedback :loading="playerLoading" :error="playerError" label="打手列表" @retry="loadPlayers" />
-      <el-table :data="playerRows" size="small" stripe>
-        <el-table-column label="打手" min-width="180">
-          <template #default="{ row }">
-            <div class="player-cell">
-              <el-avatar :size="34" :src="row.avatar">{{ String(row.nickname || '打').slice(0, 1) }}</el-avatar>
-              <div><strong>{{ row.nickname || ('打手 ' + row.id) }}</strong><span>ID {{ row.id }}</span></div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="levelName" label="等级" min-width="90" />
-        <el-table-column prop="activeOrderCount" label="进行中订单" width="105" />
-        <el-table-column label="最后在线" min-width="155">
-          <template #default="{ row }">{{ row.lastOnlineAt || '—' }}</template>
-        </el-table-column>
-      </el-table>
-      <el-pagination
-        v-if="playerTotal > playerPageSize"
-        class="player-pagination"
-        layout="prev, pager, next"
-        :total="playerTotal"
-        :page-size="playerPageSize"
-        :current-page="playerPage"
-        @current-change="changePage"
-      />
-    </el-drawer>
+    <DashboardPlayersDrawer v-model="drawerOpen" :scope="drawerScope" />
   </section>
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, useId } from 'vue'
+import ReadOnlyReport from '@/components/ReadOnlyReport.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useLoadTask } from '@/composables/useLoadTask'
-import { getDashboardAnalytics, getDashboardPlayers } from '@/api/dashboard'
-import { useResponsive } from '@/utils/responsive'
+import { getDashboardAnalytics } from '@/api/dashboard'
+import { deferredOverlay } from '@/utils/deferred-overlay'
 import {
   compareMetric, comparisonText, formatMoney, funnelRows, maxMetric, metricBar, selectedTrend
 } from '@/utils/dashboard-analytics'
 
-const { isNarrow } = useResponsive()
+const DashboardPlayersDrawer = deferredOverlay(() => import('./DashboardPlayersDrawer.vue'))
+const trendColumns = [
+  { key: 'date', label: '日期', width: '112px' }, { key: 'uniqueVisitors', label: '访客' },
+  { key: 'activeUsers', label: '日活' }, { key: 'orders', label: '订单' }, { key: 'effectiveOrders', label: '有效' },
+  { key: 'revenue', label: '成交额' }, { key: 'trend', label: '订单趋势' }
+]
+const rangeName = useId()
 const trendDays = ref(7)
 const { data: analytics, loading, error, run: fetchAnalytics } = useLoadTask(
   async () => (await getDashboardAnalytics({ silent: true, loading: false })).data || null,
@@ -157,17 +128,6 @@ const metricCards = computed(() => {
 
 const drawerOpen = ref(false)
 const drawerScope = ref('ONLINE')
-const keyword = ref('')
-const playerLoading = ref(false)
-const playerError = ref('')
-const playerRows = ref([])
-const playerTotal = ref(0)
-const playerPage = ref(1)
-const playerPageSize = 20
-let playerRequestVersion = 0
-const drawerSize = computed(() => isNarrow.value ? '100%' : '660px')
-const scopeTitle = computed(() => ({ ONLINE: '在线', OFFLINE: '离线', FROZEN: '冻结' }[drawerScope.value] || '全部'))
-
 function comparisonClass(item) {
   return item?.direction === 'UP' ? 'up' : item?.direction === 'DOWN' ? 'down' : 'flat'
 }
@@ -178,41 +138,7 @@ function refresh() {
 
 function openPlayers(scope) {
   drawerScope.value = scope
-  keyword.value = ''
-  playerPage.value = 1
   drawerOpen.value = true
-  loadPlayers()
-}
-
-async function loadPlayers() {
-  const version = ++playerRequestVersion
-  playerLoading.value = true
-  playerError.value = ''
-  try {
-    const response = await getDashboardPlayers({
-      scope: drawerScope.value,
-      page: playerPage.value,
-      pageSize: playerPageSize,
-      keyword: keyword.value.trim()
-    }, { silent: true, loading: false })
-    if (version !== playerRequestVersion) return
-    playerRows.value = response.data?.rows || []
-    playerTotal.value = response.data?.total || 0
-  } catch (error) {
-    if (version === playerRequestVersion) playerError.value = error?.message || '加载失败，请稍后重试'
-  } finally {
-    if (version === playerRequestVersion) playerLoading.value = false
-  }
-}
-
-function searchPlayers() {
-  playerPage.value = 1
-  loadPlayers()
-}
-
-function changePage(page) {
-  playerPage.value = page
-  loadPlayers()
 }
 
 onMounted(refresh)
@@ -248,6 +174,15 @@ onMounted(refresh)
 .card-heading > div { display: grid; gap: 3px; }
 .card-heading strong { color: #17191c; font-size: 15px; }
 .card-heading span { color: #858c95; font-size: 11px; font-weight: 400; }
+.trend-range { display: inline-flex; min-width: 0; margin: 0; padding: 0; border: 0; }
+.trend-range label { position: relative; cursor: pointer; }
+.trend-range span { display: block; padding: 4px 10px; white-space: nowrap; border: 1px solid var(--app-border);
+  color: var(--app-text-regular); background: var(--app-surface); }
+.trend-range label:first-of-type span { border-radius: 4px 0 0 4px; }
+.trend-range label:last-child span { border-radius: 0 4px 4px 0; border-left: 0; }
+.trend-range input:checked + span { color: var(--app-surface); background: var(--app-text); }
+.trend-range input:focus-visible + span { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+@media (max-width: 768px) { .trend-range span { display: grid; align-items: center; min-height: 44px; } }
 .bar-track { height: 7px; border-radius: 999px; background: #edf0f2; overflow: hidden; }
 .bar-track i { display: block; height: 100%; border-radius: inherit; background: #272b30; }
 .funnel-list { display: grid; gap: 15px; }
@@ -257,12 +192,6 @@ onMounted(refresh)
 .funnel-track { height: 10px; margin: 7px 0 5px; border-radius: 999px; background: #eef0f2; overflow: hidden; }
 .funnel-track i { display: block; height: 100%; min-width: 3px; border-radius: inherit; background: linear-gradient(90deg, #727982, #202429); }
 .funnel-stage small { color: #858c95; font-size: 11px; }
-.drawer-toolbar { display: flex; gap: 8px; margin-bottom: 12px; }
-.player-cell { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.player-cell > div { min-width: 0; display: grid; }
-.player-cell strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #24272b; }
-.player-cell span { color: #858c95; font-size: 11px; }
-.player-pagination { justify-content: center; margin-top: 16px; }
 @media (max-width: 1100px) {
   .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .analytics-columns { grid-template-columns: 1fr; }

@@ -76,6 +76,8 @@ class RewardGrabIntegrationTest {
     @MockBean TokenService tokens;
     @MockBean VerificationService verification;
     @MockBean ProductService products;
+    @MockBean com.delta.product.service.ProductSkuService skus;
+    @MockBean com.delta.common.order.SkuStock skuStock;
     @Autowired com.delta.order.service.OrderPricingService pricing;
     @MockBean com.delta.order.service.PlayerReplaceRequestService replaceRequests;
     @MockBean RedisService redis;

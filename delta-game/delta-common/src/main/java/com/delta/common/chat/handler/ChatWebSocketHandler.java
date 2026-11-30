@@ -5,6 +5,8 @@ import com.delta.common.chat.domain.entity.ChatMessage;
 import com.delta.common.chat.domain.entity.ChatSession;
 import com.delta.common.chat.service.ChatServiceImpl;
 import com.delta.common.chat.util.ChatParticipantId;
+import com.delta.common.observability.LogContext;
+import com.delta.common.websocket.ChatHandshakeInterceptor;
 import com.delta.common.security.service.TokenService;
 import com.delta.common.security.service.RateLimitService;
 import com.delta.common.websocket.manager.WebSocketSessionManager;
@@ -25,12 +27,15 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 @RequiredArgsConstructor
 public class ChatWebSocketHandler extends TextWebSocketHandler {
+    @Autowired private org.springframework.context.ApplicationEventPublisher scheduleOutcomes;
     private final WebSocketSessionManager sessionManager;
     private final ChatServiceImpl chatService;
     private final TokenService tokenService;
     private final RateLimitService limits;
     @Autowired(required = false)
     private TenantProperties tenantProperties;
+    @Autowired(required = false)
+    private com.delta.common.moderation.TextModerationService moderation;
 
     /** session -> userKey 映射，用于断开时清理 */
     private final ConcurrentHashMap<String, String> sessionUserMap = new ConcurrentHashMap<>();
@@ -40,19 +45,19 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
         if(sharedMode() && tenantId(session)==null){closeQuietly(session);return;}
-        session.setTextMessageSizeLimit(16384);
-        activeSessions.put(session.getId(),session);
-        unauthenticated.put(session.getId(),System.currentTimeMillis());
+        try (var tenant = openTenant(session); var diagnostics = sessionContext(session).open()) {
+            session.setTextMessageSizeLimit(16384);
+            activeSessions.put(session.getId(),session);
+            unauthenticated.put(session.getId(),System.currentTimeMillis());
+        }
     }
 
     @Override
     protected void handleTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         String tenantId=tenantId(session);
         if(sharedMode()&&tenantId==null){closeQuietly(session);return;}
-        if(tenantId==null){
-            processTextMessage(session,message);
-        }else{
-            TenantContext.callAs(tenantId,()->{processTextMessage(session,message);return null;});
+        try (var tenant = openTenant(session)) {
+            handleFrameAs(session, sessionContext(session).withPrincipal(null), () -> processTextMessage(session, message));
         }
     }
 
@@ -68,20 +73,46 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             String userType;
             try {userType=com.delta.common.chat.util.ChatIdentity.role((String)principal.get("userType"),chatRole);}
             catch(com.delta.common.exception.BusinessException e){closeQuietly(session);return;}
-            Long userId=((Number)principal.get("userId")).longValue();
-            String userKey=WebSocketSessionManager.buildKey(tenantId(session),userType,userId);
-            WebSocketSession replaced=sessionManager.add(userKey,session);
-            if(replaced!=null&&replaced!=session)closeQuietly(replaced);
-            sessionUserMap.put(session.getId(),userKey);
-            session.getAttributes().put("authenticatedToken",token);
-            session.getAttributes().put("authenticatedUserType",userType);
-            session.getAttributes().put("authenticatedUserId",userId);
-            unauthenticated.remove(session.getId());
-            session.sendMessage(new TextMessage("{\"type\":\"auth\",\"success\":true}"));
-            log.info("WebSocket authenticated: {} -> {}",session.getId(),userKey);return;
+            LogContext verified = LogContext.capture().withPrincipal(principal);
+            handleFrameAs(session, verified, () -> {
+                Long userId=((Number)principal.get("userId")).longValue();
+                String userKey=WebSocketSessionManager.buildKey(tenantId(session),userType,userId);
+                WebSocketSession replaced=sessionManager.add(userKey,session);
+                if(replaced!=null&&replaced!=session)closeQuietly(replaced);
+                sessionUserMap.put(session.getId(),userKey);
+                session.getAttributes().put("authenticatedToken",token);
+                session.getAttributes().put("authenticatedUserType",userType);
+                session.getAttributes().put("authenticatedUserId",userId);
+                session.getAttributes().put(ChatHandshakeInterceptor.LOG_CONTEXT, verified);
+                unauthenticated.remove(session.getId());
+                session.sendMessage(new TextMessage("{\"type\":\"auth\",\"success\":true}"));
+                log.info("WebSocket authenticated");
+            });
+            return;
         }
         Object authenticatedToken=session.getAttributes().get("authenticatedToken");
-        if(!(authenticatedToken instanceof String token) || tokenService.authenticate(token)==null){closeQuietly(session);return;}
+        var principal = authenticatedToken instanceof String token ? tokenService.authenticate(token) : null;
+        if(principal == null){
+            session.getAttributes().put(ChatHandshakeInterceptor.LOG_CONTEXT, LogContext.capture().withPrincipal(null));
+            closeQuietly(session);
+            return;
+        }
+        handleFrameAs(session, LogContext.capture().withPrincipal(principal), () -> processAuthenticatedMessage(session, data));
+    }
+
+    private void handleFrameAs(WebSocketSession session, LogContext context, SessionTask task) throws IOException {
+        try (var diagnostics = context.open()) {
+            try {
+                task.run();
+            } catch (Exception failure) {
+                // Same close status as Spring's exception decorator, without logging its session URI or frame.
+                log.warn("WebSocket message failed: errorType={}", failure.getClass().getSimpleName());
+                if (session.isOpen()) session.close(CloseStatus.SERVER_ERROR);
+            }
+        }
+    }
+
+    private void processAuthenticatedMessage(WebSocketSession session, Map<String, Object> data) throws Exception {
         String msgType = (String) data.get("type");
 
         // 心跳消息：只做应答，不落库、不推送
@@ -89,7 +120,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
             try {
                 session.sendMessage(new TextMessage("{\"type\":\"pong\"}"));
             } catch (Exception e) {
-                log.warn("发送pong心跳失败", e);
+                log.warn("发送pong心跳失败: {}", e.getClass().getSimpleName());
             }
             return;
         }
@@ -106,7 +137,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
                 if(!(id instanceof Number number)){closeQuietly(session);return;}
                 com.delta.common.chat.util.ChatIdentity.requireMember(chatService.getById(sessionId),
                         com.delta.common.chat.util.ChatIdentity.encoded(userType,number.longValue()));
-                chatService.markRead(sessionId, userKey);
+                chatService.markRead(sessionId, userType + ":" + number.longValue());
             }
             return;
         }
@@ -140,7 +171,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         String chatRole = (String) data.get("chatRole");
         senderType=com.delta.common.chat.util.ChatIdentity.role(senderType,chatRole);
         long encodedSenderId = ChatParticipantId.encode(senderType, rawSenderId);
-        if (!isSessionMember(chatSession, encodedSenderId)) {
+        if (!"ACTIVE".equals(chatSession.getStatus()) || !isSessionMember(chatSession, encodedSenderId)) {
             log.warn("WebSocket发送: 非会话成员禁止发消息, encodedId={}, sessionId={}", encodedSenderId, sid);
             return;
         }
@@ -153,7 +184,11 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
 
         String content = (String) data.get("content");
         com.delta.common.chat.util.ChatIdentity.validateMessage(msg.getType(),content);
-        msg.setContent(filterSensitiveWords(content));
+        String moderated = !"IMAGE".equals(msg.getType()) && moderation != null
+                ? moderation.mask(content)
+                : com.delta.common.chat.util.ChatIdentity.moderate(msg.getType(), content);
+        msg.setContent(moderated);
+        msg.setCreatedAt(java.time.LocalDateTime.now());
         msg.setIsRead(0);
         chatService.saveMessage(msg);
 
@@ -166,18 +201,29 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     @Override
-    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
-        activeSessions.remove(session.getId());
-        unauthenticated.remove(session.getId());
-        String userKey = sessionUserMap.remove(session.getId());
-        if (userKey != null) {
-            sessionManager.remove(userKey, session);
+    public void handleTransportError(WebSocketSession session, Throwable error) {
+        try (var tenant = openTenant(session); var diagnostics = sessionContext(session).open()) {
+            log.warn("WebSocket transport failed: errorType={}", error.getClass().getSimpleName());
         }
-        log.info("WebSocket disconnected: {} -> {}", session.getId(), userKey);
+    }
+
+    @Override
+    public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
+        try (var tenant = openTenant(session); var diagnostics = sessionContext(session).open()) {
+            activeSessions.remove(session.getId());
+            unauthenticated.remove(session.getId());
+            String userKey = sessionUserMap.remove(session.getId());
+            if (userKey != null) sessionManager.remove(userKey, session);
+            log.info("WebSocket disconnected");
+        }
     }
 
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay=30000)
     public void closeStaleUnauthenticated() {
+        com.delta.common.tenant.TenantScheduler.runSystem("websocket-session-sweep", scheduleOutcomes, this::sweepLocalSessions);
+    }
+
+    private void sweepLocalSessions() {
         long cutoff=System.currentTimeMillis()-30000;
         activeSessions.forEach((id,session)->{
             if(!session.isOpen()){afterConnectionClosed(session,CloseStatus.SESSION_NOT_RELIABLE);return;}
@@ -191,11 +237,12 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
     }
 
     /** 推送消息给会话中另一参与者（排除发送者） */
-    private void pushToSessionMembers(ChatMessage msg) {
+    public void pushToSessionMembers(ChatMessage msg) {
         ChatSession s = chatService.getById(msg.getSessionId());
         if (s == null || s.getId1() == null || s.getId2() == null) return;
         String senderKey = WebSocketSessionManager.buildKey(TenantContext.currentIdOrNull(),msg.getSenderType(), msg.getSenderId());
         long senderEncoded = ChatParticipantId.encode(msg.getSenderType(), msg.getSenderId());
+        if (!isSessionMember(s,senderEncoded)) return; // handoff committed between persistence and fan-out
         String msgJson = JSON.toJSONString(msg);
         // 对方 id1 或 id2（编码ID）→ userType:rawId
         long otherEncoded = s.getId1().equals(senderEncoded) ? s.getId2() : s.getId1();
@@ -204,6 +251,15 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         long rawOther = ChatParticipantId.getRawId(otherEncoded);
         pushToMember(otherType, String.valueOf(rawOther), senderKey, msgJson);
         if ("CS".equals(otherType)) pushToMember("ADMIN", String.valueOf(rawOther), senderKey, msgJson);
+    }
+
+    @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
+    public void notifyHandoff(com.delta.common.chat.service.ChatHandoffService.Transferred event) {
+        if (sharedMode() && TenantContext.currentIdOrNull() == null) return;
+        // Hints have no customer/order/note payload. Both clients reload their authorized projections.
+        signalWorkbench("CS",event.previous());
+        var hint = JSON.toJSONString(Map.of("type","workbench_changed","handoff","received","sessionId",event.sessionId()));
+        pushToMember("CS",Long.toString(event.recipient()),"",hint);
     }
 
     /** A payload-free hint; the authorized HTTP endpoint remains the data source. */
@@ -234,13 +290,6 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
-    private String filterSensitiveWords(String content) {
-        if (content == null) return null;
-        String[] words = {"开挂", "外挂", "代练骗子"};
-        for (String w : words) content = content.replace(w, "***");
-        return content;
-    }
-
     private void closeQuietly(WebSocketSession session) {
         try { session.close(); } catch (IOException ignored) {}
     }
@@ -250,14 +299,25 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         return value instanceof String tenant&&!tenant.isBlank()?tenant:null;
     }
 
+    private TenantContext.Scope openTenant(WebSocketSession session) {
+        String id = tenantId(session);
+        return id == null ? null : TenantContext.open(id);
+    }
+
+    private LogContext sessionContext(WebSocketSession session) {
+        Object context = session.getAttributes().get(ChatHandshakeInterceptor.LOG_CONTEXT);
+        return context instanceof LogContext trusted ? trusted : LogContext.request();
+    }
+
     private boolean sharedMode(){return tenantProperties!=null&&tenantProperties.isEnabled();}
 
     private void runInTenant(WebSocketSession session,SessionTask task){
-        String tenant=tenantId(session);
-        try{
-            if(tenant==null)task.run();
-            else TenantContext.callAs(tenant,()->{task.run();return null;});
-        }catch(Exception error){closeQuietly(session);}
+        try (var tenant = openTenant(session); var diagnostics = LogContext.capture().open()) {
+            task.run();
+        } catch(Exception error){
+            com.delta.common.tenant.BackgroundJobOutcome.record(scheduleOutcomes, "websocket-session-sweep", "session_failed");
+            closeQuietly(session);
+        }
     }
 
     @FunctionalInterface

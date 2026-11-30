@@ -52,7 +52,7 @@
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { getEmailNotificationRecords, getEmailNotificationSettings, retryEmailNotification, saveEmailNotificationSettings, sendEmailNotificationTest } from '@/api/email-notifications'
 

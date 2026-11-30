@@ -22,6 +22,14 @@ public class AdminController {
     private final AdminService adminService;
     private final PasswordEncoder passwordEncoder;
 
+    @PostMapping("/{id}/force-offline")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
+    @OpLog(module = "staff", operation = "强制工作人员下线")
+    public R<Void> forceOffline(@PathVariable long id) {
+        adminService.forceOffline(id);
+        return R.ok();
+    }
+
     @GetMapping("/list")
     public R<Page<Admin>> list(PageQuery query, @RequestParam(value = "username", required = false) String username) {
         LambdaQueryWrapper<Admin> wrapper = new LambdaQueryWrapper<Admin>()

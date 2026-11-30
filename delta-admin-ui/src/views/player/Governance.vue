@@ -13,7 +13,7 @@ import {useRoute,useRouter} from 'vue-router'
 const router=useRouter()
 import request from '@/utils/request'
 import {getUserInfo} from '@/utils/auth'
-import {ElMessage,ElMessageBox} from 'element-plus'
+import {ElMessage,ElMessageBox} from '@/utils/confirmation-service'
 const props=defineProps({fixedKind:String})
 const route=useRoute(),kind=computed(()=>props.fixedKind||route.meta.governance),title=computed(()=>props.fixedKind==='invitations'?'邀请链接':route.meta.title),rows=ref([]),busy=ref(false),saving=ref(false),inviteVisible=ref(false),reviewVisible=ref(false),selected=ref(null),payload=ref({}),me=getUserInfo()||{}
 const invite=reactive({name:'',oneDevice:true,expiresAt:null}),decision=reactive({approved:true,note:'',violation:false})

@@ -1,5 +1,5 @@
 {
-  "version": "1.18.5",
+  "version": "1.26.4",
   "channel": "stable",
   "schemaVersion": 1,
   "features": [
@@ -65,7 +65,7 @@
       "dependencies": [
         "core_platform"
       ],
-      "entryPath": "/system/wechat-notices",
+      "entryPath": "/wechat/accounts",
       "capabilities": [
         "公众号账号绑定与解绑",
         "五类业务模板通知",

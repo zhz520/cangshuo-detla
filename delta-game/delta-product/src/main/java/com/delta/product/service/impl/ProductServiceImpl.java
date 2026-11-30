@@ -107,6 +107,12 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             copy.setName((name.length() + suffix.length() > 128 ? name.substring(0, 128 - suffix.length()) : name) + suffix);
             copy.setSubtitle(source.getSubtitle());
             copy.setDescription(source.getDescription());
+            copy.setServiceContent(source.getServiceContent());
+            copy.setDetail(source.getDetail());
+            copy.setServiceDuration(source.getServiceDuration());
+            copy.setServiceMethod(source.getServiceMethod());
+            copy.setServiceNotice(source.getServiceNotice());
+
             copy.setCoverImage(source.getCoverImage());
             copy.setImages(source.getImages());
             copy.setPrice(source.getPrice());
@@ -142,10 +148,20 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         return products;
     }
 
+    private static String shortText(String value, int max, String label) {
+        if (value == null) return null; // omitted on partial updates
+        String clean = value.strip();
+        if (clean.codePointCount(0, clean.length()) > max) throw new BusinessException(400, label + "超出长度限制");
+        return clean; // empty string explicitly clears a field
+    }
+
     private void normalizeProduct(Product product) {
         if (product == null) {
             return;
         }
+        product.setServiceDuration(shortText(product.getServiceDuration(), 80, "预计时长"));
+        product.setServiceMethod(shortText(product.getServiceMethod(), 160, "服务方式"));
+        product.setServiceNotice(shortText(product.getServiceNotice(), 300, "注意事项"));
         product.setImages(ImageListUtils.normalizeSafe(product.getImages(), 12));
         normalizePerUserLimit(product);
     }

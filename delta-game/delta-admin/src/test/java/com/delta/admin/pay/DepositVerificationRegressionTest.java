@@ -3,6 +3,7 @@ package com.delta.admin.pay;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.delta.pay.entity.Payment;
 import com.delta.pay.service.impl.PaymentServiceImpl;
+import com.delta.pay.service.impl.PaymentTestServices;
 import com.delta.system.service.SysConfigService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ class DepositVerificationRegressionTest {
         configs = mock(SysConfigService.class);
         jdbc = mock(JdbcTemplate.class);
         when(configs.getConfigValue(anyString(), anyString())).thenAnswer(a -> a.getArgument(1));
-        service = spy(new PaymentServiceImpl(null, null, null, null, null, configs, null, null, null, jdbc));
+        service = spy(new PaymentTestServices(null, null, null, null, null, configs, null, null, null, jdbc).payments);
         receipt = new Payment();
         receipt.setPaymentNo("deposit-receipt");
         receipt.setUserId(7L);

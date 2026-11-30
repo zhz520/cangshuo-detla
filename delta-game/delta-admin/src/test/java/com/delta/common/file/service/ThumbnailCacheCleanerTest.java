@@ -1,5 +1,6 @@
 package com.delta.common.file.service;
 
+import com.delta.common.observability.LogContext;
 import com.delta.common.tenant.TenantProperties;
 import com.delta.common.tenant.TenantRegistry;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class ThumbnailCacheCleanerTest {
         Path cache = Files.createDirectories(uploads.resolve(".thumbnails"));
         String recentName = "a".repeat(64) + ".jpg";
         String expiredName = "b".repeat(64) + ".png";
-        String oversizedName = "c".repeat(64) + ".jpg";
+        String oversizedName = "c".repeat(64) + ".webp";
         Path recent = Files.write(cache.resolve(recentName), new byte[3]);
         Path expired = Files.write(cache.resolve(expiredName), new byte[5]);
         Path oversized = Files.write(cache.resolve(oversizedName), new byte[9]);
@@ -77,6 +78,51 @@ class ThumbnailCacheCleanerTest {
     }
 
     @Test
+    void bindsEachTenantAndContinuesItsTraceWithoutTrustingAmbientMetadata() throws Exception {
+        oldDerivative(uploads.resolve("first/.thumbnails"), 'd');
+        oldDerivative(uploads.resolve("second/.thumbnails"), 'e');
+        var spoof = java.util.Map.of("tenantId", "forged", "role", "ADMIN", "traceId", "a".repeat(32));
+        var before = org.slf4j.MDC.getCopyOfContextMap();
+        List<CleanupEvent> events;
+        var caller = LogContext.request();
+        try (var outer = caller.open()) {
+            org.slf4j.MDC.setContextMap(spoof);
+            events = observe(sharedCleaner()::scheduledCleanup);
+            assertThat(org.slf4j.MDC.getCopyOfContextMap()).isEqualTo(spoof);
+            assertThat(LogContext.capture().traceId()).isEqualTo(caller.traceId());
+            assertThat(com.delta.common.tenant.TenantContext.currentIdOrNull()).isNull();
+        }
+        assertThat(org.slf4j.MDC.getCopyOfContextMap()).isEqualTo(before);
+        assertThat(events).extracting(CleanupEvent::tenant).containsExactly("first", "second");
+        assertThat(events).allSatisfy(e -> {
+            assertThat(e.mdc()).containsEntry("tenantId", e.tenant()).containsEntry("role", "SYSTEM");
+            assertThat(e.mdc().get("traceId")).matches("[0-9a-f]{32}").isNotIn(spoof.get("traceId"), caller.traceId());
+            assertThat(e.continuation()).isEqualTo(e.mdc());
+        });
+        assertThat(events).extracting(e -> e.mdc().get("traceId")).doesNotHaveDuplicates();
+    }
+
+    private record CleanupEvent(String tenant, java.util.Map<String,String> mdc,
+                                java.util.Map<String,String> continuation, String message, boolean hasThrowable) {}
+
+    private List<CleanupEvent> observe(Runnable work) {
+        var seen = new ArrayList<CleanupEvent>();
+        var logger = (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(ThumbnailCacheCleaner.class);
+        var appender = new ch.qos.logback.core.AppenderBase<ch.qos.logback.classic.spi.ILoggingEvent>() {
+            @Override protected void append(ch.qos.logback.classic.spi.ILoggingEvent event) {
+                var copy = new java.util.concurrent.atomic.AtomicReference<java.util.Map<String,String>>();
+                new com.delta.common.tenant.TenantTaskDecorator().decorate(() -> copy.set(org.slf4j.MDC.getCopyOfContextMap())).run();
+                seen.add(new CleanupEvent(com.delta.common.tenant.TenantContext.currentIdOrNull(),
+                        event.getMDCPropertyMap(), copy.get(), event.getFormattedMessage(), event.getThrowableProxy() != null));
+            }
+        };
+        appender.start();
+        logger.addAppender(appender);
+        try { work.run(); } finally { logger.detachAppender(appender); appender.stop(); }
+        return seen;
+    }
+
+    @Test
     void continuesAfterFirstTenantCacheReadFails() throws Exception {
         Path blocked = oldDerivative(uploads.resolve("first/.thumbnails"), 'a');
         Path healthy = oldDerivative(uploads.resolve("second/.thumbnails"), 'b');
@@ -84,7 +130,15 @@ class ThumbnailCacheCleanerTest {
         Path blockedCache = blocked.getParent().toRealPath();
         var cleaner = sharedCleaner();
 
-        withUnreadableDirectory(blockedCache, cleaner::scheduledCleanup);
+        withUnreadableDirectory(blockedCache, () -> {
+            var events = observe(cleaner::scheduledCleanup);
+            assertThat(events).extracting(CleanupEvent::tenant).containsExactly("first", "second");
+            var failed = events.get(0);
+            assertThat(failed.mdc()).containsEntry("tenantId", "first").containsEntry("role", "SYSTEM");
+            assertThat(failed.continuation()).isEqualTo(failed.mdc());
+            assertThat(failed.message()).contains("失败").doesNotContain(blockedCache.toString());
+            assertThat(failed.hasThrowable()).isFalse();
+        });
 
         assertThat(blocked).exists();
         assertThat(healthy).doesNotExist();
@@ -211,6 +265,7 @@ class ThumbnailCacheCleanerTest {
         }
         var registry = new TenantRegistry(properties);
         var orderedRegistry = mock(TenantRegistry.class);
+        when(orderedRegistry.isSharedEnabled()).thenReturn(true);
         when(orderedRegistry.activeTenants()).thenReturn(
                 Arrays.stream(ids).map(id -> registry.findById(id).orElseThrow()).toList());
         var cleaner = new ThumbnailCacheCleaner();

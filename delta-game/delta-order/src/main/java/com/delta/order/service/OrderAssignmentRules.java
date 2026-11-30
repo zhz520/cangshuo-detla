@@ -1,10 +1,13 @@
 package com.delta.order.service;
 
+import com.delta.common.domain.OrderCapacity;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.support.SFunction;
 import com.delta.common.enums.OrderStatusEnum;
 import com.delta.common.exception.BusinessException;
+import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.order.entity.Order;
+import com.delta.order.entity.OrderPlayer;
 import com.delta.system.service.SysConfigService;
 
 import java.util.function.Supplier;
@@ -19,8 +22,31 @@ public final class OrderAssignmentRules {
             throw new BusinessException("当前状态不允许指派, 实际:" + status);
     }
 
+    public static void requireStaffAssignmentScope(Order locked, String role, Long actor) {
+        if ("CS".equalsIgnoreCase(role) && (actor==null || locked.getCsId()!=null && !locked.getCsId().equals(actor)))
+            throw new BusinessException(403,"订单已转交其他客服");
+    }
+
     public static int maxConcurrent(SysConfigService config) {
-        return Integer.parseInt(config.getConfigValue("order.max_active_per_player", "5"));
+        return OrderCapacity.limit(config.getConfigValue(OrderCapacity.KEY, OrderCapacity.DEFAULT));
+    }
+
+    // Used under the order lock before either reserving or accepting the primary slot.
+    public static void requireNotParticipating(OrderPlayerService members, Long orderId, Long playerId) {
+        var query=new LambdaQueryWrapper<OrderPlayer>()
+                .eq(OrderPlayer::getOrderId,orderId)
+                .eq(OrderPlayer::getPlayerId,playerId)
+                .apply("(status='ACCEPTED' OR (status='INVITED' AND (invite_deadline IS NULL OR invite_deadline>CURRENT_TIMESTAMP)))");
+        if (members.count(query)>0) throw new BusinessException(409,"该打手已在队或已有待处理邀请");
+    }
+
+    public static void requireCapacity(CrossModuleMapper orders, SysConfigService config, Long playerId) {
+        int limit=maxConcurrent(config), used=activeOrders(orders,playerId);
+        if (used>=limit) throw new BusinessException("该打手当前已有"+used+"个进行中订单，已达最大接单数"+limit+"，无法指派");
+    }
+
+    public static int activeOrders(CrossModuleMapper orders, Long playerId) {
+        return orders.countActivePlayerOrders(playerId);
     }
 
     // Existing fulfillment rule: exact equality to the saved order ID, with no restriction when absent.

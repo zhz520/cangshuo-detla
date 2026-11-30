@@ -86,7 +86,7 @@
           </div>
         </el-descriptions-item>
       </el-descriptions>
-      <OrderTeamPanel v-if="detail?.playerId || detail?.teammates?.length" :key="detail.id" :order="detail"
+      <OrderTeamPanel v-if="detail && (detail.playerId || detail.teammates?.length || (detail.status === 'PAID' && canManageTeam))" :key="detail.id" :order="detail"
         :admin="isAdmin" :can-manage="canManageTeam" @changed="refreshTeamOrder" />
       <div v-if="detail" class="detail-actions">
         <el-button v-if="can('order.manage') && detail.status === 'COMPLETED'" type="primary" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
@@ -161,11 +161,11 @@ import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useLoadTask } from '@/composables/useLoadTask'
 import LoadFeedback from '@/components/LoadFeedback.vue'
-import { adminOrderList, adminOrderDetail, adminOrderAssign, adminOrderRefund, adminOrderConfirm, adminOrderProgress, adminOrderReassignCs, csOrderList, csOrderDetail, csOrderAssign, csOrderRefund, csOrderConfirm, csOrderProgress } from '@/api/business'
+import { adminOrderList, adminOrderDetail, adminOrderAssign, adminOrderRefund, adminOrderConfirm, adminOrderProgress, adminOrderReassignCs, csOrderList, csOrderDetail, csOrderAssign, csOrderRefund, csOrderConfirm, csOrderProgress } from '@/api/orders'
 import { orderAssignmentCandidates } from '@/api/order-assignment'
 import { csRoutingStaff } from '@/api/cs-routing'
 import { useUserStore } from '@/stores/user'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 const { isCompact, isNarrow } = useResponsive()
 

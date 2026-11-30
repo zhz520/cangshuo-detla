@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#F5F5F6">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <title>Delta 电竞</title>
+    <!-- public-policy-entry -->
+    <link rel="stylesheet" href="/src/styles/tokens.css">
+    <link rel="stylesheet" href="/src/styles/entry-loading.css">
+    <script src="/entry-shell.js" data-home-module=""></script>
+    <script async src="/entry-skeleton.js"></script>
+  </head>
+  <body>
+    <!-- entry-icon-definitions -->
+    <!-- home-ssr-slot -->
+    <div id="app">
+      <!-- No business markup or customer data is painted before the entry policy resolves. -->
+      <div class="boot-frame">
+        <div id="boot-pending" role="status" aria-label="正在打开页面" aria-busy="true"><delta-skeleton scope="entry" aria-hidden="true"></delta-skeleton></div>
+        <section id="boot-error" class="card stack" role="alert" hidden>
+          <h2>页面未能打开</h2>
+          <p>检查网络后重新打开本页，或返回首页。</p>
+          <button type="button" class="button primary" id="boot-retry">重新打开</button>
+          <a class="button" href="/">返回首页</a>
+        </section>
+      </div>
+    </div>
+    <!-- home-ssr-admission -->
+    <noscript>本商城需要启用 JavaScript 才能使用。</noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

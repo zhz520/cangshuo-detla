@@ -24,6 +24,9 @@ public class OrderPricingService {
     private final SysConfigService configs;
     private final JdbcTemplate jdbc;
     private final CouponRedemptionService couponRedemption;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private FlashSaleService flashSale;
+    private final com.delta.product.service.ProductSkuService skus;
 
     public OrderQuote quote(Long productId,Long playerId,Integer levelId) {
         return quote(productId,playerId,levelId,null);
@@ -34,28 +37,47 @@ public class OrderPricingService {
     }
 
     public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId) {
+        return quote(productId,playerId,levelId,userId,couponId,null,false);
+    }
+
+    public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId,Long skuId,boolean lockSku) {
         if(productId==null || productId<=0 || playerId!=null&&playerId<=0 || levelId!=null&&levelId<=0)
             throw new BusinessException(400,"请选择有效的商品和打手");
         if(playerId!=null && levelId!=null) throw new BusinessException(400,"指定打手和指定等级不能同时选择");
         Product product=products.getById(productId);
         if(product==null) throw new BusinessException(404,"商品不存在");
         if(!Integer.valueOf(1).equals(product.getStatus())) throw new BusinessException(400,"商品已下架");
-        BigDecimal base=Money.positive(product.getPrice()).setScale(2,RoundingMode.UNNECESSARY);
+        if(skuId!=null && skuId<=0) throw new BusinessException(400,"请选择有效的商品规格");
+        var sku=skus.purchasable(productId,skuId,lockSku);
+        BigDecimal flashPrice = flashSale == null || sku!=null ? null : flashSale.activePrice(productId, userId);
+        if (flashPrice != null) {
+            if (playerId != null || levelId != null || couponId != null)
+                throw new BusinessException(400, "秒杀商品不支持指定打手、等级或优惠券叠加");
+            OrderQuote quote = new OrderQuote();
+            quote.setProductId(productId);
+            quote.setProductName(product.getName());
+            quote.setBaseAmount(flashPrice);
+            quote.setFlashSale(true);
+            quote.setPriceIncreaseRate(BigDecimal.ZERO);
+            quote.setPriceIncreaseAmount(BigDecimal.ZERO);
+            quote.setMemberTier(null);
+            quote.setMemberDiscountRate(BigDecimal.ONE);
+            quote.setMemberDiscountAmount(BigDecimal.ZERO);
+            quote.setCouponDiscountAmount(BigDecimal.ZERO);
+            quote.setAmount(flashPrice);
+            return quote;
+        }
+        BigDecimal base=Money.positive(sku==null?product.getPrice():sku.price()).setScale(2,RoundingMode.UNNECESSARY);
         PlayerPriceConfig config=null;
         if(playerId!=null) {
-            config=crossModuleMapper.selectOrderablePlayerPrice(playerId);
-            if(config==null) throw new BusinessException(400,"指定打手暂不可接单，请重新选择");
-            int max=Integer.parseInt(configs.getConfigValue("order.max_active_per_player","5"));
-            if(crossModuleMapper.selectPlayerActiveOrders(playerId)>=max)
-                throw new BusinessException(400,"指定打手当前订单已满，请重新选择");
+            config=availablePlayer(playerId);
         } else if(levelId!=null) {
             config=crossModuleMapper.selectEnabledLevelPrice(levelId);
             if(config==null) throw new BusinessException(400,"打手等级已停用，请重新选择");
         }
-        BigDecimal rate=config==null?BigDecimal.ZERO:config.getPriceIncreaseRate();
-        if(rate==null || rate.signum()<0 || rate.compareTo(new BigDecimal("100"))>0 || rate.stripTrailingZeros().scale()>2)
-            throw new BusinessException(400,"打手涨价设置异常，请联系客服");
+        BigDecimal rate = rate(config);
         BigDecimal extra=base.multiply(rate).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
+
         BigDecimal gross=Money.positive(base.add(extra));
         String memberTier=null;
         BigDecimal memberRate=BigDecimal.ONE;
@@ -86,6 +108,7 @@ public class OrderPricingService {
         }
         OrderQuote quote=new OrderQuote();
         quote.setProductId(productId);quote.setProductName(product.getName());
+        if(sku!=null){ quote.setSkuId(sku.id()); quote.setSkuName(sku.name()); }
         quote.setDesignatedPlayerId(playerId);quote.setPlayerLevelId(levelId);
         quote.setPlayerLevelName(config==null?null:config.getLevelName());
         quote.setBaseAmount(base);quote.setPriceIncreaseRate(rate);quote.setPriceIncreaseAmount(extra);
@@ -95,4 +118,26 @@ public class OrderPricingService {
         return quote;
     }
 
+    private PlayerPriceConfig availablePlayer(long id){
+        var config=crossModuleMapper.selectOrderablePlayerPrice(id);
+        if(config==null) throw new BusinessException(400,"指定打手暂不可接单，请重新选择");
+        int max=OrderAssignmentRules.maxConcurrent(configs);
+        if(OrderAssignmentRules.activeOrders(crossModuleMapper, id)>=max)
+            throw new BusinessException(400,"指定打手当前订单已满，请重新选择");
+        return config;
+    }
+
+    public BigDecimal reassignmentRate(long orderId,long playerId){
+        if(playerId<=0) throw new BusinessException(400,"请选择有效的打手");
+        if(flashSale!=null && flashSale.hasClaim(orderId))
+            throw new BusinessException(400,"秒杀订单不支持指定打手");
+        return rate(availablePlayer(playerId));
+    }
+
+    private BigDecimal rate(PlayerPriceConfig config){
+        BigDecimal rate=config==null?BigDecimal.ZERO:config.getPriceIncreaseRate();
+        if(rate==null || rate.signum()<0 || rate.compareTo(new BigDecimal("100"))>0 || rate.stripTrailingZeros().scale()>2)
+            throw new BusinessException(400,"打手涨价设置异常，请联系客服");
+        return rate;
+    }
 }

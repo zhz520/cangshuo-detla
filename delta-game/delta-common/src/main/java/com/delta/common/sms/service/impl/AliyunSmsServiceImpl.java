@@ -43,9 +43,8 @@ public class AliyunSmsServiceImpl implements AliyunSmsService {
 
             SendSmsResponse response = client.sendSms(request);
             String code = response.getBody() != null ? response.getBody().getCode() : null;
-            String message = response.getBody() != null ? response.getBody().getMessage() : null;
             if (!"OK".equalsIgnoreCase(code)) {
-                log.warn("aliyun sms send failed, code={}", code);
+                log.warn("aliyun sms provider rejected the send");
                 throw new BusinessException(503,"短信发送失败，请稍后重试");
             }
         } catch (BusinessException e) {

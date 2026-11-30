@@ -6,6 +6,7 @@ import java.util.Map;
 @RestController @RequiredArgsConstructor
 public class ProjectStatusController {
     private final PlatformRemote remote;
+    private final com.delta.common.maintenance.MaintenanceState maintenance;
     @GetMapping("/system/maintenance/status")
-    public R<Map<String,Boolean>> status(){return R.ok(Map.of("suspended",remote.suspended(),"updating",remote.updating()));}
+    public R<Map<String,Boolean>> status(){return R.ok(Map.of("suspended",!maintenance.isEnabled() || remote.suspended(),"updating",remote.updating()));}
 }

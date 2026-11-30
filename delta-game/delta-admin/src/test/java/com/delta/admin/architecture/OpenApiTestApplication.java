@@ -1,5 +1,6 @@
 package com.delta.admin.architecture;
 
+import com.delta.admin.config.DatabaseCompatibility;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ComponentScan;
@@ -35,6 +36,8 @@ public class OpenApiTestApplication {
             }
             String className = metadataReader.getClassMetadata().getClassName();
             if ("com.delta.admin.DeltaApplication".equals(className)) return false;
+            // This H2 fixture inspects HTTP mappings, not a tenant schema. Production has no opt-out.
+            if (DatabaseCompatibility.class.getName().equals(className)) return false;
             // The expiration listener opens a Redis connection at startup; mappings do not need it.
             if ("com.delta.common.listener.OrderPayTimeoutListener".equals(className)) return false;
             // Mappings do not need background jobs, and scheduled jobs would pollute the test JVM.

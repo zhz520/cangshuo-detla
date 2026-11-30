@@ -31,10 +31,10 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class PlayerDepositOverpaymentTest {
-    private PaymentServiceImpl service(SysConfigService configs, WxPayConfiguration wx, JdbcTemplate jdbc) {
-        return spy(new PaymentServiceImpl(mock(TransactionService.class), mock(OrderService.class),
+    private PaymentTestServices fixtures(SysConfigService configs, WxPayConfiguration wx, JdbcTemplate jdbc) {
+        return new PaymentTestServices(mock(TransactionService.class), mock(OrderService.class),
                 mock(OrderProgressService.class), mock(WalletService.class), mock(ProductService.class), configs, wx,
-                mock(StringRedisTemplate.class), mock(ApplicationEventPublisher.class), jdbc));
+                mock(StringRedisTemplate.class), mock(ApplicationEventPublisher.class), jdbc);
     }
 
     @Test
@@ -42,7 +42,8 @@ class PlayerDepositOverpaymentTest {
         SysConfigService configs = mock(SysConfigService.class);
         WxPayConfiguration wx = mock(WxPayConfiguration.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = service(configs, wx, jdbc);
+        var flows = fixtures(configs, wx, jdbc);
+        PaymentServiceImpl service = spy(flows.payments);
         doReturn(true).when(service).updateById(any(Payment.class));
         JsapiServiceExtension jsapi = mock(JsapiServiceExtension.class);
         WxPayConfiguration.CachedClients clients = mock(WxPayConfiguration.CachedClients.class);
@@ -56,8 +57,8 @@ class PlayerDepositOverpaymentTest {
         remote.setTradeState(Transaction.TradeStateEnum.CLOSED);
         when(jsapi.queryOrderByOutTradeNo(any(QueryOrderByOutTradeNoRequest.class))).thenReturn(remote);
 
-        assertThat(service.resolvePendingPayment(payment, clients, true))
-                .isEqualTo(PaymentServiceImpl.PendingPaymentResolution.CLOSED);
+        assertThat(flows.queries.resolvePendingPayment(service, payment, clients, true))
+                .isEqualTo(WxPayQueryService.PendingPaymentResolution.CLOSED);
         verify(jsapi, never()).closeOrder(any());
         ArgumentCaptor<Payment> update = ArgumentCaptor.forClass(Payment.class);
         verify(service).updateById(update.capture());
@@ -69,7 +70,8 @@ class PlayerDepositOverpaymentTest {
         SysConfigService configs = mock(SysConfigService.class);
         WxPayConfiguration wx = mock(WxPayConfiguration.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = service(configs, wx, jdbc);
+        var flows = fixtures(configs, wx, jdbc);
+        PaymentServiceImpl service = spy(flows.payments);
         JsapiServiceExtension jsapi = mock(JsapiServiceExtension.class);
         WxPayConfiguration.CachedClients clients = mock(WxPayConfiguration.CachedClients.class);
         when(clients.getConfig()).thenReturn(new WxPayConfiguration.RuntimeConfig(true, "test-app", "test-merchant",
@@ -82,8 +84,8 @@ class PlayerDepositOverpaymentTest {
         remote.setTradeState(Transaction.TradeStateEnum.NOTPAY);
         when(jsapi.queryOrderByOutTradeNo(any(QueryOrderByOutTradeNoRequest.class))).thenReturn(remote);
 
-        assertThat(service.resolvePendingPayment(payment, clients, false))
-                .isEqualTo(PaymentServiceImpl.PendingPaymentResolution.PROCESSING);
+        assertThat(flows.queries.resolvePendingPayment(service, payment, clients, false))
+                .isEqualTo(WxPayQueryService.PendingPaymentResolution.PROCESSING);
         verify(jsapi, never()).closeOrder(any());
     }
 
@@ -92,7 +94,8 @@ class PlayerDepositOverpaymentTest {
         SysConfigService configs = mock(SysConfigService.class);
         WxPayConfiguration wx = mock(WxPayConfiguration.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = service(configs, wx, jdbc);
+        var flows = fixtures(configs, wx, jdbc);
+        PaymentServiceImpl service = spy(flows.payments);
         doReturn(true).when(service).updateById(any(Payment.class));
         JsapiServiceExtension jsapi = mock(JsapiServiceExtension.class);
         WxPayConfiguration.CachedClients clients = mock(WxPayConfiguration.CachedClients.class);
@@ -109,8 +112,8 @@ class PlayerDepositOverpaymentTest {
         when(race.getErrorCode()).thenReturn("ORDER_CLOSED");
         doThrow(race).when(jsapi).closeOrder(any(CloseOrderRequest.class));
 
-        assertThat(service.resolvePendingPayment(payment, clients, true))
-                .isEqualTo(PaymentServiceImpl.PendingPaymentResolution.CLOSED);
+        assertThat(flows.queries.resolvePendingPayment(service, payment, clients, true))
+                .isEqualTo(WxPayQueryService.PendingPaymentResolution.CLOSED);
         ArgumentCaptor<Payment> update = ArgumentCaptor.forClass(Payment.class);
         verify(service).updateById(update.capture());
         assertThat(update.getValue().getStatus()).isEqualTo("CLOSED");
@@ -128,8 +131,9 @@ class PlayerDepositOverpaymentTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = spy(new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc));
+        var flows = new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc);
+        PaymentServiceImpl service = spy(flows.payments);
 
         Payment oldPayment = new Payment();
         oldPayment.setId(8L);
@@ -185,8 +189,9 @@ class PlayerDepositOverpaymentTest {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        PaymentServiceImpl service = spy(new PaymentServiceImpl(transactions, orders, progress, wallets, products,
-                configs, wx, redis, events, jdbc));
+        var flows = new PaymentTestServices(transactions, orders, progress, wallets, products,
+                configs, wx, redis, events, jdbc);
+        PaymentServiceImpl service = spy(flows.payments);
 
         Payment payment = new Payment();
         payment.setId(9L);
@@ -224,7 +229,7 @@ class PlayerDepositOverpaymentTest {
         amount.setCurrency("CNY");
         transaction.setAmount(amount);
 
-        service.applyVerifiedTransaction(transaction, clients);
+        flows.callbacks.applyVerifiedTransaction(service, transaction, clients);
 
         assertThat(updateStatuses).containsExactly("PAID", "REFUNDING");
         assertThat(payment.getRefundAmount()).isEqualByComparingTo("100.00");

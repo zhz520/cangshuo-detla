@@ -97,6 +97,16 @@ class PlayerDirectoryIntegrationTest {
     @MockBean com.delta.player.service.PlayerGovernanceService governance;
     @MockBean com.delta.system.service.FeatureAuditService featureAudit;
     @MockBean com.delta.player.service.PlayerDepositService playerDeposits;
+    @MockBean com.delta.system.service.AdminService admins;
+
+    @org.junit.jupiter.api.BeforeEach
+    void authenticatedReviewerFixture() {
+        var actor = new com.delta.system.entity.Admin();
+        actor.setId(1L);
+        actor.setStatus(1);
+        actor.setNickname("审核测试员");
+        when(admins.getById(1L)).thenReturn(actor);
+    }
 
     private RequestPostProcessor role(String role,long id) {
         return authentication(new UsernamePasswordAuthenticationToken(Map.of("userId",id,"userType",role),null,
@@ -334,6 +344,25 @@ class PlayerDirectoryIntegrationTest {
         mvc.perform(post("/app/players/1/chat").with(role("CS",7))).andExpect(jsonPath("$.code").value(403));
     }
 
+    @Test void directoryAndProfileAgreeOnBookableCapacity() throws Exception {
+        jdbc.update("UPDATE player SET is_online=1 WHERE id=1");
+        checkBookable(true);
+        jdbc.update("INSERT INTO `order`(id,order_no,user_id,player_id,product_id,product_name,status) VALUES(151,'sample-active',7,1,11,'测试服务','WAITING_TEAMMATE')");
+        checkBookable(true);
+        jdbc.update("INSERT INTO `order`(id,order_no,user_id,player_id,product_id,product_name,status) VALUES(152,'sample-team',7,3,11,'测试服务','IN_PROGRESS'),(153,'sample-third',7,1,11,'测试服务','ASSIGNED')");
+        checkBookable(true);
+        jdbc.update("INSERT INTO order_player(order_id,player_id,status) VALUES(152,1,'REJECTED'),(152,1,'ACCEPTED')");
+        checkBookable(false);
+        jdbc.update("UPDATE `order` SET status='COMPLETED' WHERE id=151");
+        checkBookable(true);
+        jdbc.update("UPDATE player SET is_online=0 WHERE id=1");
+        checkBookable(false);
+    }
+    private void checkBookable(boolean expected) throws Exception {
+        mvc.perform(get("/app/players").param("level","2")).andExpect(jsonPath("$.data.records[0].id").value(1))
+                .andExpect(jsonPath("$.data.records[0].canOrder").value(expected));
+        mvc.perform(get("/app/players/1")).andExpect(jsonPath("$.data.canOrder").value(expected));
+    }
     @Test void offDutyPlayerRemainsVisibleWithOfflineState()throws Exception{
         jdbc.update("UPDATE player SET is_online=0 WHERE id=1");
         mvc.perform(get("/app/players").param("level","2")).andExpect(jsonPath("$.data.records[0].id").value(1))
@@ -360,6 +389,17 @@ class PlayerDirectoryIntegrationTest {
         mvc.perform(get("/file/wxpay/test.pem")).andExpect(jsonPath("$.code").value(401));
         mvc.perform(multipart("/common/file/upload").file(new org.springframework.mock.web.MockMultipartFile("file","x.png","image/png",new byte[]{1})))
                 .andExpect(jsonPath("$.code").value(401));
+    }
+
+    @Test void disabledPlayerDirectoryBlocksListingProfileChatAndReviewsOnBackend() throws Exception {
+        when(configs.getConfigValue("player.directory.enabled", "true")).thenReturn("false");
+        mvc.perform(get("/app/players")).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/app/players/levels")).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/app/players/categories")).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/app/players/1")).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/app/players/1/reviews")).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/app/players/1/reviewable-orders").with(role("USER",7))).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(post("/app/players/1/chat").with(role("USER",7))).andExpect(jsonPath("$.code").value(403));
     }
 
 }

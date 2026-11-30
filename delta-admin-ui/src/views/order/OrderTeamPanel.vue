@@ -5,7 +5,10 @@
         <h3 id="order-team-title">协同管理</h3>
         <span v-if="order.playerId">主打手：{{ order.playerName || '打手 #' + order.playerId }} · {{ accepted.length + 1 }} 人在队</span>
       </div>
+      <div class="team-actions">
+      <el-button v-if="primaryEditable" size="small" :disabled="busy || loading || !!loadError" @click="openInvite(null,'primary')">{{ order.playerId ? '更换主打手' : '指定主打手' }}</el-button>
       <el-button v-if="editable && occupied < capacity" type="primary" size="small" :disabled="busy || loading || !!loadError" @click="openInvite()">邀请队友</el-button>
+      </div>
     </header>
     <div v-if="loadError" class="team-empty" role="alert">{{ loadError }} <el-button link type="primary" @click="load">重试</el-button></div>
     <div v-else v-loading="loading">
@@ -50,7 +53,13 @@
             {{ candidateInfo.requiredLevelId == null ? '订单未限制打手等级' :
               '订单要求等级：' + (candidateInfo.requiredLevelName || '等级 #' + candidateInfo.requiredLevelId) }}
           </p>
-          <el-form-item :label="target ? '新队友' : '邀请打手'" required>
+          <el-form-item v-if="mode !== 'primary'" label="入队方式">
+            <el-radio-group v-model="mode" :disabled="busy">
+              <el-radio-button value="invite">发送邀请</el-radio-button>
+              <el-radio-button value="direct">直接入队</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item :label="mode === 'primary' ? '主打手' : target ? '新队友' : '协同打手'" required>
             <el-select v-model="inviteeId" remote filterable clearable :remote-method="searchCandidates"
               :loading="searching" :disabled="busy" no-data-text="暂无符合条件的在线打手"
               placeholder="按昵称搜索在线打手" style="width:100%">
@@ -62,19 +71,20 @@
           <p v-if="candidateError" class="team-error" role="alert">
             {{ candidateError }} <el-button link type="primary" :disabled="busy" @click="searchCandidates(lastCandidateKeyword)">重试</el-button>
           </p>
-          <el-form-item label="分成方式" required>
+          <el-form-item v-if="mode !== 'primary'" label="分成方式" required>
             <el-select v-model="splitType" :disabled="busy" style="width:100%">
               <el-option v-for="[key,label] in Object.entries(splitLabels)" :key="key" :value="key" :label="label" />
             </el-select>
           </el-form-item>
-          <el-form-item v-if="splitType === 'CUSTOM'" label="队友分成（元）" required>
+          <el-form-item v-if="mode !== 'primary' && splitType === 'CUSTOM'" label="队友分成（元）" required>
             <el-input-number v-model="customAmount" :min="0.01" :max="1000000" :precision="2" :disabled="busy" />
           </el-form-item>
         </template>
-        <el-form-item v-if="target" label="操作原因" required>
+        <el-form-item v-if="target || (mode === 'primary' && order.playerId)" label="操作原因" required>
           <el-input v-model="reason" type="textarea" :rows="2" maxlength="200" :disabled="busy" />
         </el-form-item>
         <p v-if="mode === 'remove'" class="team-note">确认后 {{ name(target) }} 立即退出本单及分成，其他队友保留。</p>
+        <p v-else-if="target && mode === 'direct'" class="team-note">确认后 {{ name(target) }} 立即退出本单及分成。</p>
         <p v-else-if="target" class="team-note">{{ name(target) }} 在新队友接受前仍在队伍中。</p>
         <p v-if="formError" class="team-error" role="alert">{{ formError }}</p>
       </el-form>
@@ -83,7 +93,7 @@
         <el-button :type="mode === 'remove' ? 'danger' : 'primary'" :loading="busy"
           :disabled="mode !== 'remove' && (searching || !!candidateError || !inviteeId || selectedCandidateFull)"
           @click="submit">
-          {{ mode === 'remove' ? '确认移除' : target ? '确认发送更换邀请' : '发送邀请' }}
+          {{ mode === 'remove' ? '确认移除' : mode === 'primary' ? '确认指定主打手' : mode === 'direct' ? '确认直接入队' : target ? '确认发送更换邀请' : '发送邀请' }}
         </el-button>
       </template>
     </el-dialog>
@@ -92,8 +102,8 @@
 
 <script setup>
 import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { orderTeamRoster, orderTeamCandidates, orderTeamInvite, orderTeamRevoke, orderTeamRemove } from '@/api/order-team'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
+import { orderTeamRoster, orderTeamCandidates, orderTeamInvite, orderTeamDirect, orderTeamPrimary, orderPrimaryCandidates, orderTeamRevoke, orderTeamRemove } from '@/api/order-team'
 
 const props = defineProps({ order: { type: Object, required: true }, admin: Boolean, canManage: Boolean })
 const emit = defineEmits(['changed'])
@@ -102,24 +112,26 @@ const loading = ref(false), loadError = ref(''), busy = ref(false)
 const dialog = ref(false), mode = ref('invite'), target = ref(null), formError = ref('')
 const inviteeId = ref(null), splitType = ref('FIFTY_FIFTY'), customAmount = ref(undefined), reason = ref('')
 const candidateInfo = ref(null), candidates = ref([]), searching = ref(false), candidateError = ref('')
-const maxConcurrent = computed(() => candidateInfo.value?.maxConcurrent ?? 5)
+const maxConcurrent = computed(() => candidateInfo.value?.maxConcurrent ?? 3)
 const selectedCandidateFull = computed(() => candidates.value.find(row => row.id === inviteeId.value)?.activeOrders >= maxConcurrent.value)
 let loadSequence = 0, searchSequence = 0, lastCandidateKeyword = ''
 function candidateLabel(candidate) {
   const level = candidate.levelName || (candidate.levelId == null ? '未分级' : '等级 #' + candidate.levelId)
-  return [candidate.nickname || '打手 #' + candidate.id, level, candidate.activeOrders >= maxConcurrent.value && '订单已满']
+  return [candidate.nickname || '打手 #' + candidate.id, level, candidate.activeOrders + ' / ' + maxConcurrent.value + ' 单', candidate.activeOrders >= maxConcurrent.value && '订单已满']
     .filter(Boolean).join(' · ')
 }
-const statusText = { ACCEPTED:'在队', INVITED:'待接受', REJECTED:'已拒绝', CANCELLED:'已撤回或作废', EXPIRED:'已过期', REPLACED:'已退出', RELEASED:'已退出', SETTLED:'已结算' }
+const statusText = { ACCEPTED:'在队', INVITED:'待接受', REJECTED:'已拒绝', CANCELLED:'已撤回或作废', EXPIRED:'已过期', REPLACED:'已退出', REMOVED:'已移除', REVOKED:'已撤回', RELEASED:'已退出', SETTLED:'已结算' }
 const splitLabels = { FIFTY_FIFTY:'平分可分配收益', FORTY_SIXTY:'队友 40%', THIRTY_SEVENTY:'队友 30%', CUSTOM:'自定义金额' }
 const editable = computed(() => props.canManage && props.order.playerId && !props.order.settleTime
   && Number(props.order.settled || 0) !== 1 && ['ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS'].includes(props.order.status))
+const primaryEditable = computed(() => props.canManage && !props.order.settleTime && Number(props.order.settled || 0)!==1 &&
+  ['PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS'].includes(props.order.status))
 const accepted = computed(() => members.value.filter(row => row.status === 'ACCEPTED'))
 const active = computed(() => members.value.filter(row => ['ACCEPTED','INVITED'].includes(row.status)))
 const history = computed(() => members.value.filter(row => !['ACCEPTED','INVITED'].includes(row.status)))
 const occupied = computed(() => active.value.filter(row => row.status === 'ACCEPTED' || !row.replacesParticipantId).length)
 const capacity = computed(() => Math.max(1, (props.order.requiredPlayerCount || 1) - 1))
-const dialogTitle = computed(() => mode.value === 'remove' ? '立即移除队友' : target.value ? '更换队友' : '邀请队友')
+const dialogTitle = computed(() => mode.value === 'primary' ? (props.order.playerId ? '更换主打手' : '指定主打手') : mode.value === 'remove' ? '立即移除队友' : target.value ? '更换队友' : '添加协同打手')
 const name = row => row?.nickname || (row?.playerId ? '打手 #' + row.playerId : '原队友')
 const former = row => name(members.value.find(m => String(m.id) === String(row.replacesParticipantId)))
 const replacementFor = row => active.value.find(m => m.status === 'INVITED' && String(m.replacesParticipantId) === String(row.id))
@@ -143,7 +155,9 @@ async function searchCandidates(keyword = '') {
   searching.value = true
   candidateError.value = ''
   try {
-    const res = await orderTeamCandidates(props.admin, props.order.id, { keyword, pageNum: 1, pageSize: 20 })
+    const params = { keyword, pageNum: 1, pageSize: 20 }
+    const res = mode.value === 'primary' ? await orderPrimaryCandidates(props.admin, props.order.id, params)
+      : await orderTeamCandidates(props.admin, props.order.id, params)
     if (current === searchSequence) {
       candidateInfo.value = res.data
       candidates.value = res.data?.players?.records || []
@@ -155,9 +169,9 @@ async function searchCandidates(keyword = '') {
     }
   } finally { if (current === searchSequence) searching.value = false }
 }
-function openInvite(row = null) {
+function openInvite(row = null, kind = 'invite') {
   if (busy.value) return
-  mode.value = 'invite'; target.value = row; formError.value = ''; reason.value = ''; inviteeId.value = null
+  mode.value = kind; target.value = row; formError.value = ''; reason.value = ''; inviteeId.value = null
   splitType.value = row?.splitType && Object.hasOwn(splitLabels, row.splitType) ? row.splitType : 'FIFTY_FIFTY'
   customAmount.value = row?.splitAmount ?? undefined
   candidates.value = []
@@ -170,9 +184,9 @@ function openRemove(row) {
   mode.value = 'remove'; target.value = row; reason.value = ''; formError.value = ''; dialog.value = true
 }
 async function submit() {
-  if (busy.value || !editable.value) return
+  if (busy.value || !(mode.value === 'primary' ? primaryEditable.value : editable.value)) return
   formError.value = ''
-  if (target.value && !reason.value.trim()) { formError.value = '请填写操作原因'; return }
+  if ((target.value || (mode.value === 'primary' && props.order.playerId)) && !reason.value.trim()) { formError.value = '请填写操作原因'; return }
   if (mode.value !== 'remove' && (searching.value || candidateError.value || !inviteeId.value || selectedCandidateFull.value)) {
     formError.value = '请选择当前可邀请的打手'; return
   }
@@ -184,13 +198,16 @@ async function submit() {
     if (mode.value === 'remove') {
       await orderTeamRemove(props.admin, props.order.id, target.value.id, reason.value.trim())
       ElMessage.success('队友已移除')
+    } else if (mode.value === 'primary') {
+      await orderTeamPrimary(props.admin, props.order.id, {playerId:inviteeId.value,expectedPrimaryId:props.order.playerId ?? null,reason:reason.value.trim()})
+      ElMessage.success('主打手已更新')
     } else {
-      await orderTeamInvite(props.admin, props.order.id, {
-        inviteePlayerId: inviteeId.value, replacedTeammateId: target.value?.playerId,
+      await (mode.value === 'direct' ? orderTeamDirect : orderTeamInvite)(props.admin, props.order.id, {
+        inviteePlayerId: inviteeId.value, replacedTeammateId: target.value?.playerId, replacedMemberId: target.value?.id,
         splitType: splitType.value, customAmount: splitType.value === 'CUSTOM' ? customAmount.value : undefined,
         reason: reason.value.trim()
       })
-      ElMessage.success('邀请已发送')
+      ElMessage.success(mode.value === 'direct' ? '队伍已更新' : '邀请已发送')
     }
     dialog.value = false
     await load()

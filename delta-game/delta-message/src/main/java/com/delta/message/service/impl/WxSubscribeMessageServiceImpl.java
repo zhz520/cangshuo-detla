@@ -1,8 +1,10 @@
 package com.delta.message.service.impl;
 
+import com.delta.common.tenant.BackgroundJobOutcome;
+import org.springframework.context.ApplicationEventPublisher;
+
 import cn.binarywang.wx.miniapp.api.WxMaService;
 import cn.binarywang.wx.miniapp.bean.WxMaSubscribeMessage;
-import com.alibaba.fastjson2.JSON;
 import com.delta.message.entity.SubscribeMessageLog;
 import com.delta.message.service.SubscribeMessageLogService;
 import com.delta.message.service.WxSubscribeMessageService;
@@ -26,6 +28,7 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class WxSubscribeMessageServiceImpl implements WxSubscribeMessageService {
+    @org.springframework.beans.factory.annotation.Autowired private ApplicationEventPublisher outcomes;
 
     private final ObjectProvider<TenantWxMaServiceProvider> wxMaServiceProvider;
     private final UserService userService;
@@ -37,20 +40,20 @@ public class WxSubscribeMessageServiceImpl implements WxSubscribeMessageService 
     public void sendAsync(String userType, Long userId, String templateId,
                           Map<String, String> data, String page) {
         if (templateId == null || templateId.startsWith("YOUR_TEMPLATE_ID")) {
-            log.debug("模板ID未配置，跳过微信订阅消息: templateId={}", templateId);
+            log.debug("模板ID未配置，跳过微信订阅消息");
             return;
         }
 
         TenantWxMaServiceProvider tenantWxMa = wxMaServiceProvider.getIfAvailable();
         WxMaService wxMaService = tenantWxMa == null ? null : tenantWxMa.get();
         if (wxMaService == null) {
-            log.debug("微信小程序未启用，跳过订阅消息: templateId={}", templateId);
+            log.debug("微信小程序未启用，跳过订阅消息");
             return;
         }
 
         String openid = resolveOpenid(userType, userId);
         if (openid == null || openid.isEmpty()) {
-            log.warn("未找到openid，跳过微信订阅消息: userType={}, userId={}", userType, userId);
+            log.warn("未找到订阅收件人，跳过微信订阅消息: userId={}", userId);
             return;
         }
 
@@ -77,24 +80,27 @@ public class WxSubscribeMessageServiceImpl implements WxSubscribeMessageService 
         logEntity.setUserType(userType);
         logEntity.setUserId(userId);
         logEntity.setTemplateId(templateId);
-        logEntity.setData(JSON.toJSONString(data));
+        // The delivery payload belongs to the outbound message, not the audit record.
+        logEntity.setData("{}");
         logEntity.setCreatedAt(LocalDateTime.now());
 
         try {
             wxMaService.getMsgService().sendSubscribeMsg(message);
             logEntity.setStatus("SUCCESS");
-            log.info("微信订阅消息发送成功: userType={}, userId={}, template={}", userType, userId, templateId);
+            log.info("微信订阅消息发送成功: userType={}, userId={}", userType, userId);
         } catch (Exception e) {
+            BackgroundJobOutcome.record(outcomes, "subscribe-send", "handled_failure");
             logEntity.setStatus("FAIL");
-            logEntity.setErrorMsg(e.getMessage() != null ? e.getMessage().substring(0, Math.min(e.getMessage().length(), 490)) : "unknown");
-            log.error("微信订阅消息发送失败: userType={}, userId={}, template={}, error={}",
-                    userType, userId, templateId, e.getMessage());
+            logEntity.setErrorMsg("SUBSCRIBE_SEND_FAILED");
+            log.error("微信订阅消息发送失败: userType={}, userId={}, errorType={}",
+                    userType, userId, e.getClass().getSimpleName());
         }
 
         try {
             subscribeMessageLogService.save(logEntity);
         } catch (Exception e) {
-            log.error("保存订阅消息日志失败", e);
+            BackgroundJobOutcome.record(outcomes, "subscribe-log", "handled_failure");
+            log.error("保存订阅消息日志失败: errorType={}", e.getClass().getSimpleName());
         }
     }
 

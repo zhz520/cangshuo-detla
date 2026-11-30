@@ -62,10 +62,21 @@ export interface AppProductDetailVO {
   categoryName?: string
 }
 
+export interface Authorization {
+  state?: string
+  authorizationUrl?: string
+  expiresAt?: string
+}
+
 export interface AutoVerifyView {
   matched?: boolean
   status?: string
   message?: string
+}
+
+export interface Availability {
+  ready?: boolean
+  reason?: string
 }
 
 export interface Banner {
@@ -83,6 +94,16 @@ export interface Banner {
   startTime?: string
   endTime?: string
   deleted?: number
+}
+
+export interface BannerCard {
+  id?: number
+  imageUrl?: string
+  title?: string
+  subtitle?: string
+  buttonText?: string
+  linkType?: string
+  linkValue?: string
 }
 
 export interface BatchCategoryRequest {
@@ -139,14 +160,9 @@ export interface BindPhone {
 }
 
 export interface Candidate {
-  id?: number
-  nickname?: string
-  avatar?: string
-  avgRating?: number
-  completedOrders?: number
-  activeOrders?: number
-  levelId?: number
-  levelName?: string
+  id?: string
+  name?: string
+  appId?: string
 }
 
 export interface Candidates {
@@ -154,6 +170,11 @@ export interface Candidates {
   maxConcurrent?: number
   requiredLevelId?: number
   requiredLevelName?: string
+}
+
+export interface Catalog {
+  required?: boolean
+  items?: PublishedSku[]
 }
 
 export interface Category {
@@ -202,6 +223,7 @@ export interface ChatSession {
   id2?: number
   status?: string
   lastMessageAt?: string
+  transferVersion?: number
   rating?: number
   ratingComment?: string
   ratedAt?: string
@@ -215,6 +237,11 @@ export interface ChatSession {
 
 export interface CheckoutRequest {
   moduleId?: string
+}
+
+export interface Choice {
+  mode?: string
+  accountId?: string
 }
 
 export interface Comparison {
@@ -296,8 +323,16 @@ export interface Context {
   history?: RefundView[]
 }
 
+export interface Counts {
+  byStatus?: Record<string, number>
+  other?: number
+  backlog?: number
+  failedEnqueuedInWindow?: number
+}
+
 export interface CreateOrderRequest {
   productId: number
+  skuId?: number
   specInfo?: string
   amount: number
   gameAccount?: string
@@ -339,6 +374,10 @@ export interface Decision {
 
 export interface DepositAmountRequest {
   amount?: number
+}
+
+export interface DisplayFieldChoice {
+  fieldKey?: string
 }
 
 export interface EnableRequest {
@@ -425,6 +464,7 @@ export interface InvitationBody {
 export interface Invite {
   inviteePlayerId?: number
   replacedTeammateId?: number
+  replacedMemberId?: number
   splitType?: string
   customAmount?: number
   reason?: string
@@ -484,6 +524,10 @@ export interface Notice {
   deleted?: number
 }
 
+export interface OpenPlatformCompletion {
+  state?: string
+}
+
 export interface OperationLog {
   id?: number
   module?: string
@@ -496,6 +540,22 @@ export interface OperationLog {
   detail?: string
   ip?: string
   createdAt?: string
+}
+
+export interface OperatorRuntimeSummary {
+  observedAt?: string
+  thresholds?: Thresholds
+  queues?: Record<string, Queue>
+  diskUsablePercent?: number
+  pool?: Pool
+  alerts?: string[]
+  healthy?: boolean
+}
+
+export interface Options {
+  version?: number
+  shortcuts?: Candidate[]
+  online?: Candidate[]
 }
 
 export interface Order {
@@ -599,6 +659,9 @@ export interface OrderProgress {
 export interface OrderQuote {
   productId?: number
   productName?: string
+  skuId?: number
+  skuName?: string
+  flashSale?: boolean
   designatedPlayerId?: number
   playerLevelId?: number
   playerLevelName?: string
@@ -1244,9 +1307,26 @@ export interface PlayerReplaceRequest {
   playerNickname?: string
 }
 
+export interface Poll {
+  outcome?: ("NOT_RUN" | "SUCCEEDED" | "SKIPPED" | "FAILED")
+  lastSuccessfulPollAt?: string
+}
+
+export interface Pool {
+  active?: number
+  idle?: number
+  maximum?: number
+}
+
 export interface PreferenceRequest {
   enabled: boolean
   choices?: string[]
+}
+
+export interface Primary {
+  playerId?: number
+  expectedPrimaryId?: number
+  reason?: string
 }
 
 export interface Product {
@@ -1257,9 +1337,16 @@ export interface Product {
   name?: string
   subtitle?: string
   description?: string
+  serviceContent?: string
+  serviceDuration?: string
+  serviceMethod?: string
+  serviceNotice?: string
+  detail?: string
   coverImage?: string
   images?: string
   price?: number
+  skuRequired?: boolean
+  skuStartingPrice?: number
   status?: number
   sortOrder?: number
   salesCount?: number
@@ -1274,9 +1361,40 @@ export interface Product {
   deleted?: number
 }
 
+export interface ProductCard {
+  id?: number
+  name?: string
+  subtitle?: string
+  coverImage?: string
+  price?: number
+  skuRequired?: boolean
+  skuStartingPrice?: number
+}
+
+export interface Progress {
+  status?: string
+  account?: Record<string, unknown>
+  opened?: boolean
+}
+
 export interface ProgressRequest {
   content?: string
   images?: string
+}
+
+export interface PublicBootstrap {
+  site?: Record<string, string>
+  banners?: BannerCard[]
+  categories?: PublicCategorySummary[]
+  products?: ProductCard[]
+}
+
+export interface PublicCategorySummary {
+  id?: number
+  name?: string
+  icon?: string
+  iconSize?: number
+  hasChildren?: boolean
 }
 
 export interface PublicPlayerVO {
@@ -1303,6 +1421,18 @@ export interface PublicPlayerVO {
   isOnline?: number
   followerCount?: number
   following?: boolean
+}
+
+export interface PublishedSku {
+  id?: number
+  name?: string
+  price?: number
+  stock?: number
+}
+
+export interface Queue {
+  counts?: Counts
+  poll?: Poll
 }
 
 export interface QuickReply {
@@ -1334,10 +1464,22 @@ export interface RAppProductDetailVO {
   data?: AppProductDetailVO
 }
 
+export interface RAuthorization {
+  code?: number
+  msg?: string
+  data?: Authorization
+}
+
 export interface RAutoVerifyView {
   code?: number
   msg?: string
   data?: AutoVerifyView
+}
+
+export interface RAvailability {
+  code?: number
+  msg?: string
+  data?: Availability
 }
 
 export interface RBatchResult {
@@ -1350,6 +1492,12 @@ export interface RCandidates {
   code?: number
   msg?: string
   data?: Candidates
+}
+
+export interface RCatalog {
+  code?: number
+  msg?: string
+  data?: Catalog
 }
 
 export interface RChatSession {
@@ -1550,6 +1698,12 @@ export interface RListReviewableOrder {
   data?: ReviewableOrder[]
 }
 
+export interface RListSku {
+  code?: number
+  msg?: string
+  data?: Sku[]
+}
+
 export interface RListStatisticsDaily {
   code?: number
   msg?: string
@@ -1620,6 +1774,18 @@ export interface RObject {
   code?: number
   msg?: string
   data?: unknown
+}
+
+export interface ROperatorRuntimeSummary {
+  code?: number
+  msg?: string
+  data?: OperatorRuntimeSummary
+}
+
+export interface ROptions {
+  code?: number
+  msg?: string
+  data?: Options
 }
 
 export interface ROrder {
@@ -1826,6 +1992,18 @@ export interface RProduct {
   data?: Product
 }
 
+export interface RProgress {
+  code?: number
+  msg?: string
+  data?: Progress
+}
+
+export interface RPublicBootstrap {
+  code?: number
+  msg?: string
+  data?: PublicBootstrap
+}
+
 export interface RPublicPlayerVO {
   code?: number
   msg?: string
@@ -1872,6 +2050,12 @@ export interface RSecurityStatus {
   code?: number
   msg?: string
   data?: SecurityStatus
+}
+
+export interface RSelection {
+  code?: number
+  msg?: string
+  data?: Selection
 }
 
 export interface RSettings {
@@ -2002,6 +2186,7 @@ export interface RefundDecisionRequest {
 
 export interface RefundRequest {
   id?: number
+  decisionInScope?: boolean
   refundNo?: string
   orderId?: number
   orderNo?: string
@@ -2201,6 +2386,15 @@ export interface SaveGameInfoRequest {
   remark?: string
 }
 
+export interface SaveSku {
+  id?: number
+  revision?: number
+  name: string
+  price: number
+  stock: number
+  enabled: boolean
+}
+
 export interface SecurityBinding {
   bindTicket?: string
   maskedPhone?: string
@@ -2213,6 +2407,14 @@ export interface SecurityStatus {
   wechatAvailable?: boolean
   passwordSet?: boolean
   passwordLoginEnabled?: boolean
+}
+
+export interface Selection {
+  mode?: string
+  status?: string
+  accountId?: string
+  appId?: string
+  candidates?: Candidate[]
 }
 
 export interface SendCode {
@@ -2249,6 +2451,20 @@ export interface SettingsRequest {
   playerFinishTemplateCode?: string
   csMessageTemplateCode?: string
   teammateInvitedTemplateCode?: string
+}
+
+export interface ShiftWindow {
+  start?: string
+  end?: string
+}
+
+export interface Sku {
+  id?: number
+  name?: string
+  price?: number
+  stock?: number
+  enabled?: boolean
+  revision?: number
 }
 
 export interface SmsReminderRequest {
@@ -2387,6 +2603,13 @@ export interface TaskRef {
   version?: string
 }
 
+export interface TemplateRepair {
+  action?: string
+  role?: string
+  scenario?: string
+  revision?: string
+}
+
 export interface TestRequest {
   recipients?: unknown
 }
@@ -2406,6 +2629,16 @@ export interface ThemeState {
   themes?: ThemeOption[]
   userSwitchEnabled?: boolean
   userThemeOptions?: string[]
+}
+
+export interface Thresholds {
+  backlog?: number
+  retries?: number
+  recentFailures?: number
+  failureWindowHours?: number
+  stalePollSeconds?: number
+  diskWarnBelowPercent?: number
+  diskCriticalBelowPercent?: number
 }
 
 export interface Ticket {
@@ -2433,6 +2666,12 @@ export interface Transaction {
   relatedWithdrawId?: number
   remark?: string
   createdAt?: string
+}
+
+export interface TransferRequest {
+  targetCsId: number
+  version: number
+  note?: string
 }
 
 export interface UpdateInfo {

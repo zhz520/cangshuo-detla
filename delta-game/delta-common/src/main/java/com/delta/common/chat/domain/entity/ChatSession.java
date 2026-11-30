@@ -20,6 +20,7 @@ public class ChatSession extends BaseEntity {
     private Long id2;        // 参与者2编码ID(较大)
     private String status;   // ACTIVE/CLOSED
     private LocalDateTime lastMessageAt;
+    private Long transferVersion;
     private Integer rating;
     private String ratingComment;
     private LocalDateTime ratedAt;

@@ -1,5 +1,6 @@
 package com.delta.cs.controller;
 
+import com.delta.order.service.OrderAssignmentRules;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.annotation.OpLog;
@@ -52,7 +53,7 @@ public class CsPlayerController {
         Page<Player> page = playerService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
         for (Player p : page.getRecords()) {
             p.setCompletedOrders(crossModuleMapper.selectPlayerCompletedOrders(p.getId()));
-            p.setActiveOrders(crossModuleMapper.selectPlayerActiveOrders(p.getId()));
+            p.setActiveOrders(OrderAssignmentRules.activeOrders(crossModuleMapper, p.getId()));
             fillDeposit(p);
         }
         return R.ok(page);
@@ -74,10 +75,10 @@ public class CsPlayerController {
         Page<Player> page = playerService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
         for (Player p : page.getRecords()) {
             p.setCompletedOrders(crossModuleMapper.selectPlayerCompletedOrders(p.getId()));
-            p.setActiveOrders(crossModuleMapper.selectPlayerActiveOrders(p.getId()));
+            p.setActiveOrders(OrderAssignmentRules.activeOrders(crossModuleMapper, p.getId()));
             fillDeposit(p);
         }
-        int maxConcurrent = Integer.parseInt(sysConfigService.getConfigValue("order.max_active_per_player", "1"));
+        int maxConcurrent = OrderAssignmentRules.maxConcurrent(sysConfigService);
         Map<String, Object> result = new HashMap<>();
         result.put("players", page);
         result.put("maxConcurrent", maxConcurrent);
@@ -89,7 +90,7 @@ public class CsPlayerController {
         Player p = playerService.getById(id);
         if (p != null) {
             p.setCompletedOrders(crossModuleMapper.selectPlayerCompletedOrders(id));
-            p.setActiveOrders(crossModuleMapper.selectPlayerActiveOrders(id));
+            p.setActiveOrders(OrderAssignmentRules.activeOrders(crossModuleMapper, id));
             PlayerWallet wallet = playerWalletService.getByPlayerId(id);
             p.setBalance(wallet != null ? wallet.getBalance() : BigDecimal.ZERO);
             fillDeposit(p);

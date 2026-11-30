@@ -8,6 +8,8 @@ import java.time.LocalDateTime;
 @Data
 public class RefundRequest {
     private Long id;
+    /** Staff list projection only. Mutations recheck the locked order owner. */
+    private boolean decisionInScope;
     private String refundNo;
     private Long orderId;
     private String orderNo;

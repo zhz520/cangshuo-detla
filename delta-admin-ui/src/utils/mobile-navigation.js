@@ -37,7 +37,6 @@ const pathIcons = Object.freeze({
   '/system/sms-account': 'Setting',
   '/system/admin': 'User',
   '/system/roles': 'Lock',
-  '/system/wechat-notices': 'ChatDotRound',
   '/system/email-notifications': 'Box',
   '/system/operation-log': 'DataAnalysis',
   '/platform/features': 'Box',

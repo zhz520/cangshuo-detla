@@ -13,7 +13,15 @@ const dedicatedConfigKeys = new Set([
   'wechat.official.template.order_accepted',
   'wechat.official.template.order_completed',
   'wechat.official.template.material_reviewed',
-  'wechat.official.template.withdraw_reviewed'
+  'wechat.official.template.withdraw_reviewed',
+  'wechat.official.templates.user',
+  'wechat.official.templates.player',
+  'wechat.official.templates.admin',
+  'wechat.official.templates.cs',
+  'wechat.official.enabled',
+  'wechat.official.redirect_url',
+  'wechat.official.staff_redirect_url',
+  'wechat.notice.custom_copy'
 ])
 
 export const SYSTEM_CONFIG_GROUP_ORDER = [

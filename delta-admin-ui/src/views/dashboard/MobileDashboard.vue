@@ -12,7 +12,7 @@
             <small>今天也把每一单稳稳接住</small>
           </div>
         </div>
-        <button type="button" class="hero-refresh" :class="{ spinning: loading || analyticsLoading || shiftLoading }" :disabled="loading || analyticsLoading || shiftLoading" aria-label="刷新工作台" @click="refreshAll">↻</button>
+        <button type="button" class="hero-refresh" :class="{ 'feedback-spin': loading || analyticsLoading || shiftLoading }" :disabled="loading || analyticsLoading || shiftLoading" aria-label="刷新工作台" @click="refreshAll">↻</button>
       </div>
       <div class="hero-shift" :class="{ online: shift.online }">
         <div class="hero-shift-copy">
@@ -64,7 +64,7 @@
       <div class="card-heading"><div><h2>我的商品</h2><p>商品内容统一在此维护</p></div></div>
       <div class="icon-grid product-grid">
         <button v-for="action in productActions" :key="action.key" type="button" @click="go(action.route)">
-          <span class="tool-icon"><el-icon :size="23"><component :is="action.icon" /></el-icon></span>
+          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon></span>
           <strong>{{ action.label }}</strong>
         </button>
       </div>
@@ -74,7 +74,7 @@
       <div class="card-heading"><div><h2>{{ group.title }}</h2><p>{{ group.caption }}</p></div></div>
       <div class="icon-grid">
         <button v-for="action in group.items" :key="action.key" type="button" @click="go(action.route)">
-          <span class="tool-icon"><el-icon :size="23"><component :is="action.icon" /></el-icon><i v-if="action.badge" class="tool-badge">{{ action.badge }}</i></span>
+          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon><i v-if="action.badge" class="tool-badge">{{ action.badge }}</i></span>
           <strong>{{ action.label }}</strong>
           <small v-if="action.hint">{{ action.hint }}</small>
         </button>
@@ -88,7 +88,7 @@
 
     <WorkbenchCenter v-model="centerOpen" :initial-kind="centerKind" />
 
-    <el-drawer v-model="playersOpen" size="100%" :title="scopeTitle + '打手'" append-to-body>
+    <DeferredDrawer v-model="playersOpen" size="100%" :title="scopeTitle + '打手'" append-to-body>
       <div class="player-search">
         <el-input v-model="playerKeyword" clearable placeholder="搜索昵称或打手 ID" @keyup.enter="searchPlayers" @clear="searchPlayers" />
         <el-button type="primary" @click="searchPlayers">查询</el-button>
@@ -106,19 +106,21 @@
         <span>{{ playerPage }} / {{ Math.ceil(playerTotal / playerPageSize) }}</span>
         <el-button :disabled="playerPage * playerPageSize >= playerTotal || playersLoading" @click="changePlayerPage(playerPage + 1)">下一页</el-button>
       </div>
-    </el-drawer>
+    </DeferredDrawer>
   </section>
 </template>
 
 <script setup>
+import { deferredOverlay, DeferredDrawer } from '@/utils/deferred-overlay'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getDashboardAnalytics, getDashboardPlayers } from '@/api/dashboard'
 import LoadFeedback from '@/components/LoadFeedback.vue'
-import WorkbenchCenter from '@/components/WorkbenchCenter.vue'
+const WorkbenchCenter = deferredOverlay(() => import('@/components/WorkbenchCenter.vue'))
 import StaffAvatar from '@/components/StaffAvatar.vue'
 import { can } from '@/utils/staff-permissions'
 import { platformFeatureAllowed } from '@/utils/platform-feature-visibility'
+import { navigationIcon } from '@/utils/navigation-icons'
 import { buildNavigation } from '@/utils/navigation'
 import { buildMobileNavigationSections } from '@/utils/mobile-navigation'
 import { useWorkbenchStore } from '@/stores/workbench'
@@ -347,8 +349,7 @@ onMounted(() => { loadAnalytics(); loadShift() })
 .hero-person strong { overflow:hidden; color:#fff; font-size:21px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
 .hero-person small { color:#aab3bf; font-size:10px; }
 .hero-refresh { width:34px; height:34px; flex:none; border:1px solid rgba(255,255,255,.16); border-radius:50%; background:rgba(255,255,255,.06); color:#fff; font-size:19px; cursor:pointer; }
-.hero-refresh.spinning { animation:hero-spin .9s linear infinite; }
-@keyframes hero-spin { to { transform:rotate(360deg); } }
+
 .hero-shift { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:17px; padding-top:14px; border-top:1px solid rgba(255,255,255,.1); }
 .hero-shift-copy { min-width:0; }
 .hero-shift-copy > div { display:flex; align-items:center; gap:7px; }

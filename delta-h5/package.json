@@ -1,0 +1,39 @@
+{
+  "name": "delta-h5",
+  "description": "Static browser app. npm packages are build inputs; only the verified dist/ tree is deployed.",
+  "version": "1.26.4",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^26.0.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "preview": "vite preview --host 127.0.0.1",
+    "build": "vue-tsc --noEmit && vite build",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run --exclude \"scripts/ssr-lab/**/*.test.mjs\" --exclude \"server/**/*.test.mjs\" && node --test \"scripts/ssr-lab/*.test.mjs\" \"server/*.test.mjs\"",
+    "test:browser": "playwright test",
+    "check:routes": "node scripts/route-inventory.mjs",
+    "check:bundle": "node scripts/check-production-bundle.mjs",
+    "check:ui-parity": "node scripts/legacy-ui-audit.mjs",
+    "check:cutover": "node scripts/route-inventory.mjs --cutover && node scripts/legacy-ui-audit.mjs --release",
+    "test:ssr-home": "node scripts/test-ssr-home.mjs",
+    "build:ssr-home": "npm run build && vite build --config vite.ssr-home.config.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.0.0",
+    "@types/qrcode": "1.5.6",
+    "@vitejs/plugin-vue": "6.0.11",
+    "dompurify": "3.4.17",
+    "pinia": "4.1.0",
+    "qrcode": "1.5.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.8",
+    "vitest": "5.1.1",
+    "vue": "3.5.46",
+    "vue-router": "5.5.1",
+    "vue-tsc": "3.3.14"
+  }
+}

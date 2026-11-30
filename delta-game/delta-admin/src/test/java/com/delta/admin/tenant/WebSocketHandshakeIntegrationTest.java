@@ -6,6 +6,7 @@ import com.delta.common.tenant.TenantRegistry;
 import com.delta.common.websocket.ChatHandshakeInterceptor;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringBootConfiguration;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.ManagementWebSecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration;
 import org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration;
@@ -60,7 +61,10 @@ class WebSocketHandshakeIntegrationTest {
     }
 
     @SpringBootConfiguration
-    @EnableAutoConfiguration(exclude = {SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class})
+    // This socket-only fixture deliberately has no HttpSecurity. Keep the new
+    // actuator web-security auto-configuration paired with the excluded HTTP stack.
+    @EnableAutoConfiguration(exclude = {SecurityAutoConfiguration.class, UserDetailsServiceAutoConfiguration.class,
+            ManagementWebSecurityAutoConfiguration.class})
     @EnableWebSocket
     static class App {
         @Bean

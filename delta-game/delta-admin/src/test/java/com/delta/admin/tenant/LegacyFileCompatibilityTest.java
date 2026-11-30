@@ -10,6 +10,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.context.support.StaticApplicationContext;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -53,7 +54,7 @@ class LegacyFileCompatibilityTest {
         writePng(source);
 
         try (var ignored = TenantContext.open("tenant-a")) {
-            var response = controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME);
+            var response = controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME, HttpHeaders.EMPTY);
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             assertThat(response.getBody().exists()).isTrue();
             assertThat(staticResolver(properties, registry, uploads)
@@ -71,7 +72,7 @@ class LegacyFileCompatibilityTest {
         writePng(source);
 
         try (var ignored = TenantContext.open("tenant-a")) {
-            assertThat(controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME)
+            assertThat(controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME, HttpHeaders.EMPTY)
                     .getStatusCode().value()).isEqualTo(200);
             assertThat(staticResolver(properties, registry, uploads)
                     .resolveResource(new MockHttpServletRequest("GET", "/file/" + DATE + "/" + NAME),
@@ -83,7 +84,7 @@ class LegacyFileCompatibilityTest {
             // must resolve inside tenant-b and return 404, not fall back to
             // the shared upload root.
             Files.createDirectories(uploads.resolve("tenant-b"));
-            assertThatThrownBy(() -> controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME))
+            assertThatThrownBy(() -> controller(properties, registry).thumbnail(320, "2026", "11", "10", NAME, HttpHeaders.EMPTY))
                     .isInstanceOfSatisfying(ResponseStatusException.class,
                             error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
             assertThat(staticResolver(properties, registry, uploads)
@@ -101,14 +102,14 @@ class LegacyFileCompatibilityTest {
         writePng(source);
 
         try (var ignored = TenantContext.open("tenant-a")) {
-            var response = controller(properties, registry).tenantThumbnail(320, "tenant-a", "2026", "11", "10", NAME);
+            var response = controller(properties, registry).tenantThumbnail(320, "tenant-a", "2026", "11", "10", NAME, HttpHeaders.EMPTY);
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             assertThat(response.getBody().exists()).isTrue();
             assertThat(staticResolver(properties, registry, uploads)
                     .resolveResource(new MockHttpServletRequest("GET", "/file/tenant-a/" + DATE + "/" + NAME),
                             "tenant-a/" + DATE + "/" + NAME, List.of(uploadLocation()), NO_CHAIN))
                     .isNotNull();
-            assertThatThrownBy(() -> controller(properties, registry).tenantThumbnail(320, "tenant-b", "2026", "11", "10", NAME))
+            assertThatThrownBy(() -> controller(properties, registry).tenantThumbnail(320, "tenant-b", "2026", "11", "10", NAME, HttpHeaders.EMPTY))
                     .isInstanceOfSatisfying(ResponseStatusException.class,
                             error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
             assertThat(staticResolver(properties, registry, uploads)
@@ -127,7 +128,7 @@ class LegacyFileCompatibilityTest {
 
         try (var ignored = TenantContext.open("tenant-b")) {
             assertThatThrownBy(() -> controller(properties, registry)
-                    .tenantThumbnail(320, "tenant-b", "2026", "11", "10", NAME))
+                    .tenantThumbnail(320, "tenant-b", "2026", "11", "10", NAME, HttpHeaders.EMPTY))
                     .isInstanceOfSatisfying(ResponseStatusException.class,
                             error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
             assertThat(staticResolver(properties, registry, uploads)
@@ -144,7 +145,7 @@ class LegacyFileCompatibilityTest {
 
         try (var ignored = TenantContext.open("tenant-a")) {
             assertThatThrownBy(() -> controller(properties, registry)
-                    .thumbnail(320, "2026", "11", "10", NAME))
+                    .thumbnail(320, "2026", "11", "10", NAME, HttpHeaders.EMPTY))
                     .isInstanceOfSatisfying(ResponseStatusException.class,
                             error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
         }

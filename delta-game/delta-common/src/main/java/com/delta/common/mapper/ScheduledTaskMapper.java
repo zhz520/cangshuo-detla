@@ -40,10 +40,7 @@ public interface ScheduledTaskMapper {
     @Select("SELECT id FROM `order` WHERE status = 'PENDING_PAYMENT' AND pay_deadline < NOW()")
     List<Long> selectExpiredPendingOrderIds();
 
-    @Update("UPDATE `order` SET status = 'CANCELLED', updated_at = NOW() WHERE status = 'PENDING_PAYMENT' AND pay_deadline < NOW()")
-    int cancelExpiredOrders();
-
-    @Update("UPDATE `order` SET status = 'CANCELLED', updated_at = NOW() WHERE id = #{orderId} AND status = 'PENDING_PAYMENT'")
+    @Update("UPDATE `order` SET status = 'CANCELLED', updated_at = NOW() WHERE id = #{orderId} AND status = 'PENDING_PAYMENT' AND pay_deadline <= NOW()")
     int cancelSingleExpiredOrder(@Param("orderId") Long orderId);
 
     @Update("UPDATE user_coupon SET status='AVAILABLE',used_order_id=NULL WHERE used_order_id=#{orderId} AND status='LOCKED'")

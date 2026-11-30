@@ -1,5 +1,6 @@
 package com.delta.common.tenant;
 
+import com.delta.common.observability.LogContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -25,6 +26,15 @@ public class TenantRequestFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain chain) throws ServletException, IOException {
+        LogContext context = LogContext.request();
+        response.setHeader("X-Trace-Id", context.traceId());
+        try (var diagnostics = context.open()) {
+            filterByTenant(request, response, chain, context);
+        }
+    }
+
+    private void filterByTenant(HttpServletRequest request, HttpServletResponse response,
+                                FilterChain chain, LogContext context) throws ServletException, IOException {
         if (!registry.isSharedEnabled()) {
             chain.doFilter(request, response);
             return;
@@ -38,7 +48,7 @@ public class TenantRequestFilter extends OncePerRequestFilter {
             reject(response, 503, "当前租户暂不可用，请联系维护人员");
             return;
         }
-        try (TenantContext.Scope ignored = TenantContext.open(tenant.id())) {
+        try (var tenantScope = TenantContext.open(tenant.id()); var diagnostics = context.open()) {
             chain.doFilter(request, response);
         }
     }

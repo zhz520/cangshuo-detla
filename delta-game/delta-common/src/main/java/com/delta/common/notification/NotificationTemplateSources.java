@@ -10,6 +10,7 @@ public final class NotificationTemplateSources {
 
     public static final Set<String> KEYS = Collections.unmodifiableSet(new LinkedHashSet<>(java.util.List.of(
             "message", "status", "time", "eventType",
+            "approvalOperator", "approvalTime",
             "customerId", "customerName", "customerPhone", "customerType", "customerStatus",
             "orderId", "orderNo", "amount", "orderAmount", "baseAmount", "priceIncreaseAmount",
             "productId", "productName", "productSpec", "orderStatus", "gameAccount", "orderContact",

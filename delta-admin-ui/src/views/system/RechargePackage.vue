@@ -45,7 +45,7 @@
 <script setup>
 import { useResponsive } from '@/utils/responsive'
 import { onMounted, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { getRechargePackages, updateRechargePackages } from '@/api/system'
 
 const { isCompact } = useResponsive()

@@ -3,6 +3,9 @@
  * 心跳保活 + 断线自动重连
  */
 
+import { getToken } from './auth'
+import { sameStaffSession } from './staff-session'
+
 const HEARTBEAT_INTERVAL = 30000
 const MAX_RECONNECT = 5
 
@@ -45,6 +48,10 @@ function _doConnect() {
   ws = new WebSocket(url)
 
   ws.onopen = () => {
+    // A reconnect may follow rotation; never attach this socket to a different login.
+    const latest = getToken()
+    if (!sameStaffSession(currentToken, latest)) { closeWebSocket(); return }
+    currentToken = latest
     ws.send(JSON.stringify({ type: 'auth', token: currentToken, chatRole: currentChatRole }))
   }
 
@@ -81,7 +88,9 @@ function _doConnect() {
     if (!manualClose && reconnectCount < MAX_RECONNECT) {
       reconnectCount++
       console.log(`[WS] reconnecting (${reconnectCount}/${MAX_RECONNECT})...`)
-      setTimeout(() => _doConnect(), 3000 * reconnectCount)
+      const latest = getToken()
+      const rotated = latest !== currentToken && sameStaffSession(currentToken, latest)
+      setTimeout(() => { if (!manualClose && !ws) _doConnect() }, rotated ? 0 : 3000 * reconnectCount)
     }
   }
 }

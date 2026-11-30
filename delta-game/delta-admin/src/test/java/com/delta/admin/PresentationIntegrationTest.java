@@ -36,6 +36,7 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(classes=PresentationIntegrationTest.Config.class, properties={
@@ -53,6 +54,7 @@ class PresentationIntegrationTest {
         @Bean MybatisPlusInterceptor pagination() { var plugin=new MybatisPlusInterceptor(); plugin.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL)); return plugin; }
     }
     @Autowired MockMvc mvc;
+    @org.springframework.boot.test.mock.mockito.MockBean com.delta.product.service.ProductSkuService skus;
     @Autowired JdbcTemplate jdbc;
     @Autowired CrossModuleMapper crossModuleMapper;
     @Autowired ImageThumbnailController thumbnails;
@@ -64,7 +66,7 @@ class PresentationIntegrationTest {
     @BeforeEach void setup() {
         ReflectionTestUtils.setField(thumbnails,"uploadPath",directory.toString());
         jdbc.execute("DROP TABLE IF EXISTS product");
-        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, cover_image VARCHAR(512), images CLOB, price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, service_content VARCHAR(512),service_duration VARCHAR(80),service_method VARCHAR(160),service_notice VARCHAR(300), detail CLOB, cover_image VARCHAR(512), images CLOB, price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
         jdbc.execute("INSERT INTO product(id,category_id,name,price,status,sort_order,sales_count,is_recommend,recommend_category_id,created_at) VALUES (1,7,'first',50,1,2,20,1,3,'2026-10-01'),(2,7,'second',10,1,1,80,1,3,'2026-10-02'),(3,8,'third',100,1,1,80,1,4,'2026-10-03'),(4,7,'hidden',1,0,0,999,1,3,'2026-10-04')");
         jdbc.execute("DROP TABLE IF EXISTS `order`");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_id BIGINT,status VARCHAR(32),created_at TIMESTAMP)");
@@ -77,6 +79,22 @@ class PresentationIntegrationTest {
             assertThat(ids).isEqualTo(item[2]);
         }
     }
+    @Test void editableServiceFactsRoundTripIndependentlyAndCopyToDraft() throws Exception {
+        String fields = """
+                {"id":1,"serviceDuration":"30–60 分钟","serviceMethod":"游戏内组队","serviceNotice":"按时上线","serviceContent":"协同护航","detail":"<p>图文详情</p>"}
+                """;
+        mvc.perform(put("/product").contentType("application/json").content(fields)).andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.product.serviceDuration").value("30–60 分钟"))
+            .andExpect(jsonPath("$.data.product.serviceMethod").value("游戏内组队"))
+            .andExpect(jsonPath("$.data.product.serviceNotice").value("按时上线"));
+        mvc.perform(post("/product/batch/copy").contentType("application/json").content("{\"ids\":[1]}")).andExpect(jsonPath("$.code").value(200));
+        org.junit.jupiter.api.Assertions.assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM product WHERE status=0 AND service_content='协同护航' AND service_notice='按时上线' AND service_duration='30–60 分钟' AND service_method='游戏内组队'", Integer.class));
+        mvc.perform(put("/product").contentType("application/json").content("{\"id\":1,\"serviceDuration\":\"  \"}")).andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.product.serviceDuration").value(""))
+            .andExpect(jsonPath("$.data.product.serviceNotice").value("按时上线"));
+        mvc.perform(put("/product").contentType("application/json").content("{\"id\":1,\"serviceNotice\":\""+ "长".repeat(301) +"\"}")).andExpect(jsonPath("$.code").value(400));
+    }
+
     @Test void sortFiltersPaginationAndPublicStatusComposeCorrectly() throws Exception {
         mvc.perform(get("/product/list").param("categoryId","7").param("orderBy","price").param("orderDir","desc").param("pageSize","1").param("pageNum","2").param("status","0"))
             .andExpect(jsonPath("$.data.total").value(2)).andExpect(jsonPath("$.data.records[0].id").value(2));

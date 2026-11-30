@@ -36,6 +36,9 @@
         <el-table-column label="操作" width="180" :fixed="isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
+            <el-popconfirm v-if="row.id !== userStore.adminId && can('system.manage')" title="让该工作人员在所有设备上退出登录？" @confirm="disconnect(row.id)">
+              <template #reference><el-button link type="warning" :loading="disconnecting.has(row.id)">强制下线</el-button></template>
+            </el-popconfirm>
             <el-popconfirm v-if="row.id !== userStore.adminId" title="确认删除该管理员？" @confirm="handleDelete(row.id)">
               <template #reference><el-button link type="danger">删除</el-button></template>
             </el-popconfirm>
@@ -79,6 +82,8 @@
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted } from 'vue'
 import { getAdminList, addAdmin, updateAdmin, deleteAdmin } from '@/api/system'
+import { can } from '@/utils/staff-permissions'
+import { forceOffline } from '@/api/staff-session'
 import { useUserStore } from '@/stores/user'
 const userStore = useUserStore()
 import { formatDateTime } from '@/utils'
@@ -99,6 +104,14 @@ async function fetchData() {
     list.value = res.data.records
     total.value = Number(res.data.total)
   } finally { loading.value = false }
+}
+
+const disconnecting = reactive(new Set())
+async function disconnect(id) {
+  if (disconnecting.has(id)) return
+  disconnecting.add(id)
+  try { await forceOffline(id); ElMessage.success('已撤销全部登录会话') }
+  finally { disconnecting.delete(id) }
 }
 
 const dialogVisible = ref(false)

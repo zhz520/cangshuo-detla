@@ -1,5 +1,8 @@
 package com.delta.admin.controller;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
+import com.delta.admin.service.AdminPlayerProfileCommands;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -10,6 +13,8 @@ import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.exception.BusinessException;
+import com.delta.common.security.utils.SecurityUtils;
+import com.delta.system.service.AdminService;
 import com.delta.player.service.PlayerDepositService;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderService;
@@ -27,14 +32,18 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
 @RestController
+@Import(AdminPlayerProfileCommands.class)
 @RequestMapping("/admin/player")
 @RequiredArgsConstructor
 public class AdminPlayerController {
+    @Autowired
+    private AdminPlayerProfileCommands commands;
+
     private final PlayerService playerService;
     private final com.delta.player.service.PlayerGovernanceService governance;
     private final PlayerLevelService levelService;
@@ -44,6 +53,7 @@ public class AdminPlayerController {
     private final ApplicationEventPublisher eventPublisher;
     private final com.delta.system.service.FeatureAuditService featureAudit;
     private final PlayerDepositService playerDeposits;
+    private final AdminService admins;
 
     public record BatchIdsRequest(List<Long> ids) {}
     public record BatchRejectRequest(List<Long> ids, String reason) {}
@@ -96,17 +106,9 @@ public class AdminPlayerController {
 
     @OpLog(module = "player", operation = "设置打手单独押金")
     @PutMapping("/{id}/deposit-amount")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public R<PlayerDepositService.Summary> setDepositAmount(@PathVariable Long id,
                                                              @RequestBody(required = false) DepositAmountRequest body) {
-        if (playerService.getById(id) == null) return R.fail(404, "打手不存在");
-        BigDecimal amount = body == null ? null : body.amount();
-        if (amount != null) {
-            if (amount.signum() < 0 || amount.compareTo(new BigDecimal("1000000")) > 0)
-                return R.fail(400, "单独押金须在 0 至 1000000 元之间");
-            amount = amount.setScale(2, RoundingMode.HALF_UP);
-        }
-        return R.ok(playerDeposits.setOverrideAmount(id, amount));
+        return commands.setDepositAmount(id, body == null ? null : body.amount());
     }
 
     @GetMapping("/deposits")
@@ -142,6 +144,13 @@ public class AdminPlayerController {
                 throw new BusinessException(409, "请选择有效且启用的打手等级");
             }
         }
+        var operator = admins.getById(SecurityUtils.getUserId());
+        if (operator == null || !Integer.valueOf(1).equals(operator.getStatus()))
+            throw new BusinessException(403, "审核账号不可用");
+        String approver = operator.getNickname() == null ? "" : operator.getNickname().strip();
+        if (approver.isBlank()) approver = operator.getUsername();
+        if (approver == null || approver.isBlank())
+            throw new BusinessException(409, "请先完善审核账号名称");
         boolean updated = playerService.update(new LambdaUpdateWrapper<Player>()
                 .eq(Player::getId, id)
                 .eq(Player::getStatus, "PENDING")
@@ -150,7 +159,7 @@ public class AdminPlayerController {
                 .set(levelId != null, Player::getLevel, levelId));
         if (!updated) throw new BusinessException(409, "申请状态已变更，请刷新后重试");
         eventPublisher.publishEvent(new BusinessEvent(this, "PLAYER_APPROVED",
-                "PLAYER", id, null, "您的入驻申请已通过审核"));
+                "PLAYER", id, null, "您的入驻申请已通过审核", new BusinessEvent.Approval(approver, Instant.now())));
     }
 
     @OpLog(module = "player", operation = "审核驳回")
@@ -338,26 +347,7 @@ public class AdminPlayerController {
 
     @OpLog(module = "player", operation = "更新打手信息")
     @PutMapping("/{id}")
-    @org.springframework.transaction.annotation.Transactional(rollbackFor=Exception.class)
     public R<Void> updatePlayer(@PathVariable Long id, @Valid @RequestBody PlayerAdminUpdateRequest body) {
-        if(playerService.getById(id)==null) return R.fail(404,"打手不存在");
-        if(body.getNickname()!=null && body.getNickname().trim().isEmpty()) return R.fail(400,"昵称不能为空");
-        if(body.getLevel()!=null&&levelService.getById(body.getLevel())==null) return R.fail(400,"等级分类不存在");
-        Player p = new Player();
-        p.setId(id);
-        body.applyTo(p);
-        p.setRealName(body.getRealName());
-        p.setLevel(body.getLevel());
-        p.setGrabCaptchaOverride(body.getGrabCaptchaOverride());
-        p.setPriceIncreaseRate(body.getPriceIncreaseRate());
-        Player before=playerService.getById(id);
-        playerService.updateById(p);
-        featureAudit.record("修改打手涨价比例",id,
-                before.getPriceIncreaseRate()==null?new java.math.BigDecimal("-1"):before.getPriceIncreaseRate(),
-                p.getPriceIncreaseRate()==null?before.getPriceIncreaseRate():p.getPriceIncreaseRate());
-        featureAudit.record("修改打手等级及验证覆盖",id,
-                java.util.Map.of("level",before.getLevel()==null?1:before.getLevel(),"grabCaptchaOverride",before.getGrabCaptchaOverride()==null?-1:before.getGrabCaptchaOverride()),
-                java.util.Map.of("level",p.getLevel()==null?(before.getLevel()==null?1:before.getLevel()):p.getLevel(),"grabCaptchaOverride",p.getGrabCaptchaOverride()==null?(before.getGrabCaptchaOverride()==null?-1:before.getGrabCaptchaOverride()):p.getGrabCaptchaOverride()));
-        return R.ok();
+        return commands.updatePlayer(id, body);
     }
 }

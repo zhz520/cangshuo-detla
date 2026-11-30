@@ -60,7 +60,7 @@ DOC_LIMITS = {
 MANAGED_ROOTS = (
     "delta-game/",
     "delta-admin-ui/",
-    "delta-mp/",
+    "delta-h5/",
     "deploy/",
     "contracts/",
     "scripts/",
@@ -168,16 +168,14 @@ def admin_rows() -> dict:
 
 
 def h5_rows() -> dict:
-    data = read_json(ROOT / "delta-mp/pages.json")
-    pages = [item["path"] for item in data.get("pages", [])]
-    subpackages = []
-    for package in data.get("subPackages", []):
-        subpackages.append({
-            "root": package.get("root", ""),
-            "pages": sorted(item["path"] for item in package.get("pages", [])),
-        })
-    tests = sorted(rel(path) for path in (ROOT / "delta-mp/test").glob("*.mjs"))
-    return {"pages": sorted(pages), "subPackages": subpackages, "tests": tests}
+    routes_file = ROOT / "delta-h5/src/app/routes.ts"
+    text = routes_file.read_text(encoding="utf-8", errors="ignore")
+    pages = sorted(set(re.findall(r"path\s*:\s*['\"]([^'\"]+)['\"]", text)))
+    tests = sorted(
+        [rel(path) for path in (ROOT / "delta-h5/test").glob("*.ts")]
+        + [rel(path) for path in (ROOT / "delta-h5/e2e").glob("*.pw.ts")]
+    )
+    return {"pages": pages, "subPackages": [], "tests": tests}
 
 
 def database_rows() -> dict:
@@ -516,7 +514,7 @@ def selftest() -> None:
         "delta-game/delta-common/src/main/java/com/delta/common/config/SecurityConfig.java": "security",
         "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java": "tenant-database",
         "delta-admin-ui/src/views/system/SystemConfig.vue": "admin-ui",
-        "delta-mp/pages/login/index.vue": "h5",
+        "delta-h5/src/features/account/LoginView.vue": "h5",
         "deploy/updater/shared_worker.py": "release",
         "docs/ai/CONTEXT.md": "ai-context",
     }

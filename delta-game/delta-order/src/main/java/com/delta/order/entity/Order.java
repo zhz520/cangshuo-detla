@@ -16,6 +16,15 @@ public class Order {
     private Long productId;
     private String productName;
     private String specInfo;
+
+    @com.fasterxml.jackson.annotation.JsonGetter("specInfo")
+    public String specInfoForDisplay(){
+        if(specInfo!=null && specInfo.startsWith("\"")){
+            try { return com.alibaba.fastjson2.JSON.parseObject(specInfo,String.class); }
+            catch(RuntimeException ignored){ /* Existing unstructured order note. */ }
+        }
+        return specInfo;
+    }
     private BigDecimal amount;
     private BigDecimal baseAmount;
     private BigDecimal priceIncreaseRate;

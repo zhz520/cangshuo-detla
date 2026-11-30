@@ -23,6 +23,20 @@ public class CsRoutingController {
         return R.ok(csRoutingAdminService.staff());
     }
 
+    @GetMapping("/shift-windows")
+    public R<List<Map<String,Object>>> shiftWindows() {
+        return R.ok(csRoutingAdminService.shiftWindows());
+    }
+
+    public record ShiftWindow(String start, String end) {}
+
+    @OpLog(module = "cs-routing", operation = "设置交接班次")
+    @PutMapping("/shift-windows/{staffId}")
+    public R<Void> setShift(@PathVariable long staffId, @RequestBody ShiftWindow body) {
+        csRoutingAdminService.setShift(staffId,body.start(),body.end());
+        return R.ok();
+    }
+
     @GetMapping("/rules")
     public R<List<Map<String, Object>>> rules() {
         return R.ok(csRoutingAdminService.rules());

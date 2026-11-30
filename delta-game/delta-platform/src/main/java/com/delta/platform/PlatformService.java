@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
@@ -71,21 +72,13 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
 
     public UpdateInfo updates() {
         var selected = store().load().updateComponents();
-        var components = List.of(
-                option("core_platform", "基础业务与安全", "后端、数据库迁移和基础安全修复", selected),
-                option("admin_console", "管理后台", "管理员页面与运营配置界面", selected),
-                option("mobile_client", "移动端/H5", "用户端、接单员端和客服端页面", selected),
-                option("image_rendering", "多比例图片显示", "商品、分类、轮播和聊天图片完整显示", selected),
-                option("advanced_income_reports", "收益对比分析", "付费扩展模块与每日汇总导出", selected));
+        var components = PlatformUpdateComponents.options(selected);
         return new UpdateInfo(catalog.version(), catalog.channel(), catalog.schemaVersion(), catalog.releaseNotes(),
                 false, "VERSION_REPORTED", "客户端版本由实例自动上报；更新安装仍由维护人员执行。",
                 "https://github.com/zhz520/cangshuo-detla/releases/tag/v" + catalog.version(), components);
     }
     public synchronized UpdateInfo setUpdateComponents(List<String> requested) {
-        if (requested == null || requested.size() > 20) throw new BusinessException(400, "更新内容选择不正确");
-        var allowed = Set.of("core_platform","admin_console","mobile_client","image_rendering","advanced_income_reports");
-        if (!allowed.containsAll(requested) || new HashSet<>(requested).size() != requested.size())
-            throw new BusinessException(400, "更新内容包含未知项目");
+        PlatformUpdateComponents.validate(requested);
         var state = store().load();
         store().save(new PlatformStateStore.State(1, state.instanceId(), state.license(), state.enabledFeatures(),
                 state.remoteFeatureEnabled(), state.remoteFeatureStartsAt(), state.remoteFeatureExpiresAt(),
@@ -208,6 +201,9 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
     }
 
     synchronized JsonNode remoteProject() { return store().load().remoteProject(); }
+
+    /** Verified project snapshot exposed for tenant-local notification configuration. */
+    public synchronized JsonNode projectSnapshot() { return remoteProject(); }
 
     public synchronized void requireFeature(String id) {
         requireFeature(id, null);
@@ -366,9 +362,6 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
         if (!value.isTextual()) throw new IllegalArgumentException("invalid project licenseId");
         try { return UUID.fromString(value.asText()).toString(); }
         catch (IllegalArgumentException error) { throw new IllegalArgumentException("invalid project licenseId", error); }
-    }
-    private UpdateOption option(String id, String name, String description, Set<String> selected) {
-        return new UpdateOption(id, name, description, selected == null || selected.contains(id));
     }
     private boolean domainAllowed(PlatformLicense.Claims claims, String requestDomain) {
         if (claims == null || claims.allowedDomains() == null || claims.allowedDomains().isEmpty()) return true;

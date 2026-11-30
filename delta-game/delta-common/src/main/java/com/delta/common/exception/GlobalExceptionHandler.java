@@ -45,13 +45,13 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BusinessException.class)
     public R<?> handleBusiness(BusinessException e, HttpServletRequest req) {
-        log.error("业务异常: {} URI: {}", e.getMessage(), req.getRequestURI());
+        log.warn("业务异常: code={}", e.getCode());
         return R.fail(e.getCode(), e.getMessage());
     }
 
     @ExceptionHandler(DuplicateKeyException.class)
     public R<?> handleDuplicateKey(DuplicateKeyException e, HttpServletRequest req) {
-        log.warn("数据唯一性冲突 URI: {}", req.getRequestURI());
+        log.warn("数据唯一性冲突");
         return R.fail(409, "数据已存在或发生冲突，请刷新后重试");
     }
 
@@ -75,7 +75,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public R<?> handleException(Exception e, HttpServletRequest req) {
-        log.error("系统异常: {} URI: {}", e.getMessage(), req.getRequestURI(), e);
+        var stack = e.getStackTrace();
+        log.error("系统异常: errorType={} at={}", e.getClass().getName(), stack.length == 0 ? "-" : stack[0]);
         return R.fail(500, "服务暂时不可用，请稍后重试");
     }
 }

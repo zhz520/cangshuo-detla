@@ -20,7 +20,7 @@
 </template>
 <script setup>
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue'
-import {ElMessage,ElMessageBox} from 'element-plus'
+import {ElMessage,ElMessageBox} from '@/utils/confirmation-service'
 import {useResponsive} from '@/utils/responsive'
 import {getRemoteUpdates,checkRemoteUpdates,installRemoteUpdates} from '@/api/platform'
 import {applicableUpdateReleases,defaultUpdateSelection,toggleUpdateSelection,publicReleaseNotesUrl,isUpdateItemInstalled,updateItemKey} from '@/utils/update-selection'

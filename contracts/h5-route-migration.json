@@ -1,0 +1,422 @@
+[
+  {
+    "legacy": "/pages/index/index",
+    "title": "首页",
+    "group": "client",
+    "target": "/",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/privacy-center",
+    "title": "隐私与账号",
+    "group": "client",
+    "target": "/account/privacy",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/identity",
+    "title": "实名认证",
+    "group": "client",
+    "target": "/account/identity",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/library",
+    "title": "收藏与关注",
+    "group": "client",
+    "target": "/account/library",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/wechat/binding",
+    "title": "公众号通知",
+    "group": "client",
+    "target": "/account/wechat-notifications",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/maintenance/index",
+    "title": "服务维护",
+    "group": "client",
+    "target": "/maintenance",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/players/index",
+    "title": "打手",
+    "group": "client",
+    "target": "/players",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/players/detail",
+    "title": "打手主页",
+    "group": "client",
+    "target": "/players/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/category/index",
+    "title": "分类",
+    "group": "client",
+    "target": "/catalog",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/product/list",
+    "title": "商品列表",
+    "group": "client",
+    "target": "/catalog",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/product/detail",
+    "title": "服务详情",
+    "group": "client",
+    "target": "/products/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/order/create",
+    "title": "确认订单",
+    "group": "client",
+    "target": "/checkout/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/order/lookup",
+    "title": "游客订单查询",
+    "group": "client",
+    "target": "/orders/lookup",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/order/pay",
+    "title": "订单支付",
+    "group": "client",
+    "target": "/orders/:id/pay",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/order/list",
+    "title": "我的订单",
+    "group": "client",
+    "target": "/orders",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/order/detail",
+    "title": "订单详情",
+    "group": "client",
+    "target": "/orders/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/review/create",
+    "title": "评价",
+    "group": "client",
+    "target": "/reviews/new",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/complaint/create",
+    "title": "发起投诉",
+    "group": "client",
+    "target": "/complaints/new",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/complaint/detail",
+    "title": "投诉详情",
+    "group": "client",
+    "target": "/complaints/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/complaint/list",
+    "title": "我的投诉工单",
+    "group": "client",
+    "target": "/complaints",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/wallet/index",
+    "title": "我的钱包",
+    "group": "client",
+    "target": "/wallet",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/wallet/recharge",
+    "title": "余额充值",
+    "group": "client",
+    "target": "/wallet/recharge",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/index",
+    "title": "我的",
+    "group": "client",
+    "target": "/account",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/profile",
+    "title": "编辑资料",
+    "group": "client",
+    "target": "/account/profile",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/security",
+    "title": "账号安全",
+    "group": "client",
+    "target": "/account/security",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/mine/services",
+    "title": "设置",
+    "group": "client",
+    "target": "/account/services",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/chat/list",
+    "title": "消息",
+    "group": "client",
+    "target": "/messages",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/chat/room",
+    "title": "聊天",
+    "group": "client",
+    "target": "/messages/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/workbench/index",
+    "title": "待办中心",
+    "group": "client",
+    "target": "/work/tasks",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/message/index",
+    "title": "系统通知",
+    "group": "client",
+    "target": "/inbox",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/agreement/user",
+    "title": "用户协议",
+    "group": "client",
+    "target": "/legal/terms",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/agreement/privacy",
+    "title": "隐私政策",
+    "group": "client",
+    "target": "/legal/privacy",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/agreement/about",
+    "title": "关于我们",
+    "group": "client",
+    "target": "/legal/about",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/login/index",
+    "title": "登录",
+    "group": "client",
+    "target": "/login",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/login/bind-phone",
+    "title": "绑定手机号",
+    "group": "client",
+    "target": "/login/bind-phone",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/display/index",
+    "title": "消费排行",
+    "group": "client",
+    "target": "/display",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/membership/index",
+    "title": "会员中心",
+    "group": "client",
+    "target": "/account/membership",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/coupons/index",
+    "title": "优惠券",
+    "group": "client",
+    "target": "/account/coupons",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages/invites/index",
+    "title": "邀请好友",
+    "group": "client",
+    "target": "/account/invites",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/profile/introduction",
+    "title": "我的主页管理",
+    "group": "player",
+    "target": "/work/player/homepage",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/apply/index",
+    "title": "申请入驻",
+    "group": "player",
+    "target": "/work/player/apply",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/hall/index",
+    "title": "接单大厅",
+    "group": "player",
+    "target": "/work/player/hall",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/order/list",
+    "title": "我的订单",
+    "group": "player",
+    "target": "/work/player/orders",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/order/detail",
+    "title": "订单详情",
+    "group": "player",
+    "target": "/work/player/orders/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/order/progress",
+    "title": "提交进度",
+    "group": "player",
+    "target": "/work/player/orders/:id/progress",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/invite/list",
+    "title": "邀请列表",
+    "group": "player",
+    "target": "/work/player/invites",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/invite/teammate",
+    "title": "邀请队友",
+    "group": "player",
+    "target": "/work/player/orders/:id/invite",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/chat/list",
+    "title": "消息",
+    "group": "player",
+    "target": "/work/player/messages",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/chat/room",
+    "title": "聊天",
+    "group": "player",
+    "target": "/work/player/messages/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/earnings/index",
+    "title": "我的收益",
+    "group": "player",
+    "target": "/work/player/earnings",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/earnings/detail",
+    "title": "收益明细",
+    "group": "player",
+    "target": "/work/player/earnings/detail",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/withdraw/index",
+    "title": "提现",
+    "group": "player",
+    "target": "/work/player/withdraw",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/withdraw/list",
+    "title": "提现记录",
+    "group": "player",
+    "target": "/work/player/withdraw/history",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/withdraw/detail",
+    "title": "提现详情",
+    "group": "player",
+    "target": "/work/player/withdraw/history/:id",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/deposit/refund",
+    "title": "押金退款",
+    "group": "player",
+    "target": "/work/player/deposit/refund",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/account/list",
+    "title": "提现账户",
+    "group": "player",
+    "target": "/work/player/accounts",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/account/edit",
+    "title": "编辑账户",
+    "group": "player",
+    "target": "/work/player/accounts/edit",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/review/list",
+    "title": "我的评价",
+    "group": "player",
+    "target": "/work/player/reviews",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-player/mine/index",
+    "title": "接单员中心",
+    "group": "player",
+    "target": "/work/player",
+    "status": "local"
+  },
+  {
+    "legacy": "/pages-cs/login/index",
+    "title": "工作人员入口",
+    "group": "staff",
+    "target": "/work/staff",
+    "status": "local"
+  }
+]

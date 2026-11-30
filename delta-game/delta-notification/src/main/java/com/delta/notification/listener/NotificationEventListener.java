@@ -1,5 +1,8 @@
 package com.delta.notification.listener;
 
+import com.delta.common.tenant.BackgroundJobOutcome;
+import org.springframework.context.ApplicationEventPublisher;
+
 import com.delta.notification.service.BusinessSmsNotificationService;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.event.OrderConfirmedEvent;
@@ -27,6 +30,7 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class NotificationEventListener {
+    @org.springframework.beans.factory.annotation.Autowired private ApplicationEventPublisher outcomes;
     private final SystemNotificationService systemNotificationService;
     private final OrderService orderService;
     private final WxSubscribeMessageService wxSubscribeMessageService;
@@ -55,6 +59,7 @@ public class NotificationEventListener {
             if (event.getUserId() != null) socket.signalWorkbench(event.getUserType(), event.getUserId());
             log.debug("发送站内通知: {} -> {}:{}", event.getEventType(), event.getUserType(), event.getUserId());
         } catch (Exception e) {
+            BackgroundJobOutcome.record(outcomes, "notice-inbox", "handled_failure");
             log.error("发送站内通知失败: {}", event.getEventType(), e);
         }
 
@@ -65,6 +70,7 @@ public class NotificationEventListener {
         try {
             businessSmsNotificationService.sendIfNeeded(event);
         } catch (Exception e) {
+            BackgroundJobOutcome.record(outcomes, "notice-sms", "handled_failure");
             log.error("发送业务短信失败: {}", event.getEventType(), e);
         }
     }
@@ -93,6 +99,7 @@ public class NotificationEventListener {
                     wxTemplate.getOrderStatus(), data,
                     "pages-player/order/detail?id=" + order.getId());
         } catch (Exception e) {
+            BackgroundJobOutcome.record(outcomes, "notice-order-confirmed", "handled_failure");
             log.error("订单确认通知失败", e);
         }
     }
@@ -247,6 +254,7 @@ public class NotificationEventListener {
                 default -> log.debug("事件类型{}无需微信通知", type);
             }
         } catch (Exception e) {
+            BackgroundJobOutcome.record(outcomes, "notice-subscribe", "handled_failure");
             log.error("微信订阅消息分发失败: type={}, userType={}, userId={}", type, userType, userId, e);
         }
     }

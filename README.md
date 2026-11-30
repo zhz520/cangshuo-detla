@@ -2,7 +2,7 @@
 
 已读取 VIBE_CODING.md v2026-11-21.2。
 
-Delta 是覆盖用户、打手、客服和平台管理员的电竞陪玩/代练/护航业务系统，包含 Spring Boot 后端、Vue 3 管理后台和 UniApp 客户/打手 H5/小程序。
+Delta 是覆盖用户、打手、客服和平台管理员的电竞陪玩/代练/护航业务系统，包含 Spring Boot 后端、Vue 3 管理后台和纯 Vue 3 `delta-h5` 客户/打手端。
 
 当前版本和生产状态只以 [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) 为准；历史情况见 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 
@@ -10,7 +10,7 @@ Delta 是覆盖用户、打手、客服和平台管理员的电竞陪玩/代练/
 
 - 后端：Java 17、Spring Boot、MyBatis-Plus/JdbcTemplate、MySQL 8、Redis 7。
 - 管理后台：Vue 3、Vite、Element Plus、Pinia。
-- 移动端：UniApp、Vue 3、H5、微信小程序。
+- 移动端：纯 Vue 3、Vite 8、TypeScript、Vue Router、Pinia（`delta-h5`）。
 - 部署：Docker Compose、Nginx、共享服务组签名发布。
 
 ## 业务范围
@@ -28,7 +28,7 @@ Delta 是覆盖用户、打手、客服和平台管理员的电竞陪玩/代练/
 ```text
 delta-game/          Spring Boot 多模块后端，入口 delta-admin
 delta-admin-ui/      Vue 3 管理后台（PC / 与工作人员 /h5）
-delta-mp/            客户 H5、打手 H5、小程序
+delta-h5/            纯 Vue 3 客户 H5 与打手 H5
 deploy/              Compose、Nginx、更新器、迁移和 QA 工具
 contracts/           endpoint / OpenAPI / TypeScript 契约基线
 docs/                当前规则、架构、业务、运维和发布文档
@@ -50,7 +50,7 @@ scripts/             AI 上下文、模块边界、版本和契约检查
 | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | 登录、支付、短信、实名、通知配置 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 版本摘要和最近发布证据 |
 
-历史材料已归档到 `D:\CodexData\archive\cangshuo-detla-docs-before-consolidation-2026-11-21`，不能作为当前版本依据。
+历史材料已存入受控归档，不能作为当前版本依据。
 
 ## 本地开发
 
@@ -79,10 +79,11 @@ npm run build
 ### H5
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-mp
+cd D:\codeStudy\code\cangshuo-detla\delta-h5
 npm ci
+npm run typecheck
 npm test
-npm run build:h5
+npm run build
 ```
 
 ### AI / 维护入口

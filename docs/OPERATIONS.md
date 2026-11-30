@@ -1,8 +1,42 @@
 # 构建、发布与运维
 
-所有生产变更先确认部署形态。当前 JAX、742、747 使用共享服务组，不得使用实例更新页或旧 `worker.py`。
+新版本的微信模板和收件人功能依赖授权中心的对应接口。先验证授权中心版本，再备份目标实例，并独立执行 `20261123-wechat-notice-sender.sql` 和 `20261123-wechat-template-setup.sql`。数据库升级不由更新执行器代办。切换三端必须使用同一批已验摘要的制品。
+
+520 的入驻审批通过模板升级须先备份，单独执行 `20261125-wechat-staff-approval.sql`，确认两个可空快照列后切换三端。授权中心只向 520 实例配置管理员、客服、打手的 `staff_approved`，绝不能配置到 `staff_review`。验收对照实际公众号目录的标题、关键词和模板 ID，不用真实业务审批制造测试消息。程序回退保留新增可空列；回退 520 专属方案时只移除这三个覆盖，保留其余覆盖。
 
 ## 1. 本地构建
+
+验收独立 Web 镜像要从 HTTP 响应核对交付，而非只查宿主机 dist：检查 `/cangshuo-version.json` 身份，再用 `Accept-Encoding: gzip` 与 `identity` 读取同一 `/index.html`、大于 1 KiB 的 JS/CSS。两者解码后必须相同；支持 gzip 的请求应有 `Content-Encoding: gzip`、`Vary: Accept-Encoding`。H5 没有旁文件时由静态资源位置压缩，不要为此打开 API、鉴权或 WebSocket 的响应压缩。若 Docker 产物的树摘要与本地浏览器验收对象不同，必须检查实际镜像产物，不能沿用本机通过数。
+
+两个前端和 CI 使用仓库根目录 `.nvmrc` 的 Node 版本；后端使用 JDK 17。管理端预压缩是同一制品的不同 HTTP 表示：构建**结束后**运行 `node deploy/qa/check_precompressed.mjs delta-admin-ui/dist`，逐文件解压比对 JS/CSS，不能只检查扩展名或压缩率。内置 Nginx 使用 `gzip_static`；生成 `.br` 并不代表线上已启用 Brotli，要以实际响应的 `Content-Encoding` 为准。
+
+独立 520 的宿主机发布、备份及回退流程仅在其受控运维手册维护，不在公共仓库分发。共享组只走授权中心签名计划。
+
+### 候选后端：调度租约与回退
+
+- 同一业务数据库的所有调度节点使用**同一 Redis 库和同一 `delta.scheduler.namespace`**；独立数据域若共用 Redis 库，应给各域不同的 namespace。不同任务或不同租户不应相互阻塞。
+- `delta.scheduler.lease-ms` 默认 30000，`delta.scheduler.max-run-ms` 默认 900000。Redis 获取失败不执行轮询；丢失租约后不再开始下一项，已在处理的事务或外部发送不强行中断。用 `delta.background.jobs` 的 `job`/`outcome` 排查竞争、丢租或执行失败；不要仅凭轮询成功认定通知已送达。
+- 上一版不认识租约。切换前确认同一数据域没有新旧调度器并跑；回退也先让在途任务正常结束，再恢复已核验的旧制品。不要通过清空 Redis、手工删除租约或重发状态未知的通知来加速。此说明不代表已操作 520。
+
+### 候选版本的只读运行摘要
+
+应用内 `GET /admin/operations/runtime`（网关按既有 API 前缀转发）只允许具有 `system.manage` 的管理员，返回 `Cache-Control: no-store`。不要开放为公共探活接口。先核对租户，再看队列的分类计数、最近成功轮询时间、连接池与磁盘；成功轮询不等于单条通知到达。没有权限、探针不可用、状态未知，均不能解释为队列为空。
+
+巡检间隔 60 秒。默认积压（待发 + 重试）≥100、重试≥5、最近 24 小时入队且当前失败≥5 时告警；轮询超过 180 秒未成功、连接池饱和也需排查。磁盘默认检查进程当前目录所在文件系统；低于 15% 剩余空间告警，低于 10% 为严重。容器要观察宿主目标盘，必须让 `ops.runtime.disk-path` 指向该盘的实际挂载目录。摘要不列消息正文、账号标识或本地路径；巡检不进行删除、重投或资金操作。
+
+在后端日志中筛选 `runtime_operator scope=`：首次发现异常或异常码集合变化时记录 `signal=ALERT`；集合不变不重复刷屏，恢复至无告警才记录 `signal=RECOVERED`。因此没有新日志不代表没有积压；需要当前计数时读取上述受保护摘要。
+
+`*_DELIVERY_UNKNOWN` 表示发送结果待核实，不要自动补发；`*_COUNTS_UNAVAILABLE` 表示本次没能读取该队列，不是零条。恢复信号不意味着每条消息都投递成功。
+
+数据库迁移登记：
+
+```powershell
+python -B scripts/migration_registry.py
+python -B scripts/migration_registry.py --check
+python -B scripts/migration_registry.py --check --strict
+```
+
+`--check` 校验 `deploy/migration/migration-registry.json` 中的文件、大小和 SHA-256；`--strict` 会把重复校验和作为失败。当前两对重复项是启动脚本与部署副本的已知镜像，审计时不能静默合并或删除。
 
 ### 后端
 
@@ -26,13 +60,13 @@ npm run build
 ### 客户/打手 H5
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-mp
+cd D:\codeStudy\code\cangshuo-detla\delta-h5
 npm ci
+npm run check:routes
+npm run typecheck
 npm test
-npm run build:h5
+npm run build
 ```
-
-小程序构建需另跑对应命令；H5 构建成功不能证明小程序可用。
 
 ### 契约与结构检查
 
@@ -52,7 +86,7 @@ python deploy/qa/check_collaboration_rules.py
 - 功能分支：`codex/<功能简述>`。
 - 紧急修复：`codex/hotfix-<问题简述>`。
 - 正式版本号：`MAJOR.MINOR.PATCH`。
-- 版本文件必须同时更新：后端 `catalog.json`、`delta-admin-ui/package.json`、`delta-mp/package.json`、锁文件和 `delta-mp/manifest.json`。
+- 版本文件必须同时更新：后端 `catalog.json`、`delta-admin-ui/package.json`、`delta-admin-ui/package-lock.json`、`delta-h5/package.json`、`delta-h5/package-lock.json`。
 - 正式标签不可移动、复用或重打；修复必须发布新 PATCH。
 - 发布说明在 `docs/CHANGELOG.md` 的当前版本区域维护，完整历史在外部归档。
 
@@ -76,139 +110,32 @@ python deploy/updater/package_release.py D:\CodexData\outputs\<version>-release
 ```powershell
 git tag vX.Y.Z <commit>
 git push origin vX.Y.Z
-gh release create vX.Y.Z <assets...> --verify-tag --title "Delta X.Y.Z" --notes-file <notes.md>
+gh release create vX.Y.Z <assets...> --verify-tag --title "Delta X.Y.Z" --latest=false --notes-file <notes.md>
 ```
+
+生产解压 ZIP 必须保留 UTF-8 文件名。禁止直接使用会按宿主 locale 改写文件名的 `unzip`；使用 Python `zipfile.extractall`（或确认支持 UTF-8 的解压器），并在解压后检查中文静态文件名与原 ZIP 条目一致。否则浏览器按编码后的 URL 请求图片或代码块时会出现 404。
 
 `gh` 使用本机 Git Credential Manager 中已有凭据或受控 `GH_TOKEN`。禁止把 Token 写入脚本、仓库、日志或对话。
 
-### 520 验证与制品晋级
+**520 制品摘要：** 以同批 CI 回执核验三个完整镜像 ID，再核对镜像内 JAR / 静态树的 SHA-256 和公网上的 buildId。不以标签或收到文件后就地计算的摘要作为来源证明。若已设置定时回退，仍须在数据容器状态、财务审计及公网业务验收通过后才解除。
 
-1. 从同一个干净提交构建一次三端并保留三个 ZIP、manifest。520 使用这批 ZIP，同时记录实际装入的制品清单；禁止拿热修容器或重新构建的 ZIP 代替正式候选。
-2. 用等价的管理员、客服、打手等测试角色在 520 验证受影响的功能，记录该测试对应的提交和三份制品摘要。共享组仍使用签名计划；生成计划前，核对正式资产的可信 digest 与 520 实装清单。
-3. 用 `python deploy/qa/release_parity.py promotion <520实装清单> <正式制品清单>` 检查版本、提交、三组件大小和 SHA-256。清单应来自可信部署记录及经摘要核验的正式资产；输出仅比较清单，不证明清单来源或正在运行的镜像真实。
-4. 上线后每租户逐角色检查授权、开关、界面可见及后端实际权限。`python deploy/qa/release_parity.py features <该租户预期> <同角色实测>` 输入只包含 `role` 和 `features`；每项按 `{"entitled":true,"enabled":true,"visible":true,"allowed":true}` 记录。未测填 `null`，不能按通过；授权差异按该客户套餐判断，不以 520 的套餐覆盖生产客户。禁止传入完整 API 响应、Token 或生产业务数据。
-5. 代码同一性单独核对，不把个性化开关或套餐差异算作代码差异。
+### 制品晋级
 
-```powershell
-python deploy/qa/runtime_identity.py probe `
-  --site '742=https://chuanapi742.idcgov.cn,https://chuan742.idcgov.cn' `
-  --site '747=https://youciapi747.idcgov.cn,https://youci747.idcgov.cn' `
-  --site 'jax=https://jaxapi738.idcgov.cn,https://jax738.idcgov.cn' `
-  --output D:\CodexData\outputs\runtime-identity.json
-python deploy/qa/runtime_identity.py compare D:\CodexData\outputs\runtime-identity.json
-```
+先在获授权的测试环境验证版本和三端 buildId，再用同一批制品晋级，禁止在生产现场重新编译。使用 `deploy/qa/release_parity.py promotion` 比较提交、ZIP 大小和摘要；公开 Release 不等于部署授权。实例权限、套餐和功能验收应逐租户进行，不得跨租户复制配置和数据。
 
-后端 `/api/system/config/runtime-identity` 返回 `version` 和对自身 JAR 计算的 `buildId`（SHA-256）；工具兼容旧接口字段名。`cangshuo-admin.zip` / `cangshuo-h5.zip` 内的 `cangshuo-version.json` 还会写入 `buildId`，由打包器对除该文件外的完整前端构建树做稳定 SHA-256；它覆盖入口 JS 之外的异步 chunk 和样式。旧版本没有这些字段时显示未知，不能用“版本号相同”替代。`sameKnownCode=true, complete=false` 表示已知制品一致、仍有构建标识未证实；出现 `differences` 才是已证实代码不一致。对比结果只读取公开版本、入口文件和构建标识，不包含客户配置或业务数据。
+## 4. 发布与回退检查
 
-## 4. 授权中心登记
+- 内置图片如果由租户数据中的固定地址引用，更换画面需使用内容摘要地址，并在真实浏览器检查实际请求和图片摘要。容器内正确、加随机参数能取到新图，都不能证明普通访问已更新。容器健康后仍须等待前台与后台公网入口稳定，再签收；首次失败也保留结论。
+- 520 纯 Vue H5 切换及退役旧端前，先运行 `npm run check:ui-parity` 查残项、`npm run test:browser` 实际操控、`npm run check:cutover` 核对全组签收。60 个旧路由能打开，不代表菜单、角色功能、支付或通知验收。
+- 打款凭证回归：验证所属测试打手能预览和缩放，另一测试打手不能读，凭证缺失可辨别；不下载或截图生产凭证。新预览接口不走外链，不改变原上传位置、审核和退款规则，也不迁移旧端的文件链接。微信 WebView 上分别检查商品图和打手头像进退动效，失败、慢网和减少动态效果不阻断导航。
+- 商城服务信息版（未发布）：三端只在目标租户完成备份并独立执行 `20261126-product-service-facts.sql` 后切换。重跑迁移应无新增，原商品行不变；检查在后台保存、H5 读取及清空三项说明。回退到旧制品时保留新增可空列，不回滚或删除客户数据。
+- Vue H5 的 SKU 切换仅授权 520。备份并核实实例后，单独重复运行 `20261125-product-sku.sql`，检查 `product_sku` 与 `order_sku_hold`，切换同一提交的后台、后端和 `delta-h5`。
+- `delta-h5` 使用独立打包及部署，真实公众号登录、测试名单通知送达、支付金额/回执/资金对账通过前，不扩大灰度范围。
+- 若必须回到不识别 SKU 的旧后端，先下架已经启用 SKU 的测试商品，禁止新单；在新后端完成或取消在途 SKU 订单，核对库存占用后再回退入口与制品。不删除新表、不恢复整库覆盖新增业务数据。
 
-1. 授权中心从 GitHub Release 同步正式版本，忽略草稿和预览版。
-2. 确认三个组件资产都有 GitHub 提供的 SHA-256 digest。
-3. 为共享组版本登记必要的 backend/admin/h5 更新项。
-4. 确认公开说明页 `/public/release-notes/detla/X.Y.Z` 可访问。
-5. 客户实例上报版本后，确认授权中心显示新版本。
-
-## 5. 共享服务组发布
-
-唯一入口：授权中心 `delta-shared-prod` 服务组计划 + `cangshuo-shared-release-v1` + `cangshuo-shared-worker.service`。
-
-固定步骤：
-
-1. 资产 immutable：三个 ZIP 大小、SHA-256 与 manifest 一致。
-2. 只读核对服务组成员恰好是 `742`、`747`、`jax`，且项目有效、维护期未到期。
-3. 生成维护窗口内、最多 15 分钟有效签名的计划。
-4. 上传计划到私有状态目录，执行 `shared_worker.py validate`。
-5. 确认 `allow_execute=true`、worker active、inbox/processing 为空、无 `journal.json` 和维护门禁。
-6. 执行签名计划；执行器逐租户备份 MySQL、uploads 和 platform 状态。
-7. 五个共享容器健康后，检查六个域名、版本文件、API 和静态资源 MIME。
-8. 三库表数、财务 12 项、三实例上报版本和最近错误日志。
-9. 记录计划 ID、发布目录、备份目录、审计结果和未验证项。
-
-发版耗时分开记录构建、上传、下载解包、备份、切换与健康检查，区别总耗时和业务不可用时间。先准备并校验证物，再拍逐租户备份并切换；制品准备失败不得改变运行版本。不要为提速跳过备份、签名、三组件检查或回退。
-
-### 1.18.5 实测流程基线（2026-11-22）
-
-本次从已验证的 `1.18.5` 候选到生产验收的实际参考：
-
-- 520 独立演示线：上传三件 ZIP 约 70 秒，复用服务器已有基础镜像后重建 backend/admin/h5 镜像约 10 秒；后端健康约 15 秒；三端切换和版本/buildId 检查约 2 分钟。
-- 共享组：授权中心创建计划后，`shared_worker.py validate` 约 8 秒；从提交 inbox 到 `current.json` 写入 `1.18.5` 约 2 分 26 秒，其中包含逐租户 MySQL 备份、约 600MB 客户文件归档、三件资产下载解包、按 backend → admin → h5 切换和健康检查。审计结果 `SUCCEEDED`。
-- 后续发版应优先复用已缓存的 Docker 基础镜像、一次构建一套三端制品、一次上传 Release，避免重复 `npm ci`、重复全量测试和逐组件手工重启。
-
-稳态流程：
-
-1. 先从干净提交构建一次，锁定 manifest、三件摘要和 buildId；不要在 520 或共享组重新构建源码。
-2. 先验证 GitHub Release 的 digest，再让授权中心同步；共享计划必须显式通过 `shared_worker.py validate`，维护窗口至少留 30 分钟。
-3. 上线前确认磁盘可用空间大于客户文件备份大小的 2 倍；执行器保留最近 3 个备份，不能等到磁盘满才清理。
-4. 520 只切换候选的三端镜像，验证版本、buildId、登录页、站点配置、短信服务页、H5 首页和财务对账；通过后再提交共享组计划。
-5. 共享组的 `docker ps` 会继续显示基础镜像名，因为发布通过只读 volume 挂载 release 资产；不能据此判断旧版本。必须检查 `current.json`、`cangshuo-version.json` 和 `/api/system/config/runtime-identity` 的 buildId。
-6. 三个租户上报目标版本后，再打开故障处理；任何一步失败都保留计划、备份和审计证据，不用手工覆盖单个容器。
-
-禁止：
-
-- 使用 `/api/client/update-plan` 或旧 `worker.py` 处理共享组。
-- 只替换一个租户的后端或静态文件。
-- 在脏工作区、无备份、无维护窗口或未验签时部署。
-- 让执行器执行任意迁移、任意命令、任意路径。
-
-## 6. 回退
-
-- 执行器失败时恢复原 Compose 覆盖、current 指针和上一个发布目录；回退健康检查失败会保留维护门禁。
-- 回退前先确认数据库是否发生写入；程序回退不等于数据库回退。
-- 需要恢复业务数据库时，先停止新写入，核对备份时间点和期间资金/订单增量。
-- 恢复后重新验证容器、域名、版本文件、授权和财务。
-
-## 7. 备份
-
-共享组每个计划必须同时备份：
-
-- 三租户 MySQL；
-- 三租户 upload；
-- platform 状态；
-- 必要时 `.env`、Compose 和 current 指针。
-
-服务端备份位于 `/var/lib/delta-shared/updater/backups/<plan-id>`。需要下载时保存到 `D:\CodexData\backups\`，并记录文件大小和 SHA-256；本地备份不能替代服务端原备份。
-
-### 磁盘与备份保留规则
-
-每次发版前和清理后都要用 `df -h /`、`docker system df`、`du -sh` 核对。低于 15% 可用空间先清理再发版，低于 10% 禁止继续执行生产发布。
-
-- 共享组发布备份保留最近 3 个计划（由 `shared-worker.json` 的 `backup_retention=3` 控制）；当前保留 `edad2f69`、`94a97608`、`9c5ba71c`。
-- 520 保留当前 1.18.5 备份、上一版 `arch-20261120`、最近两次押金备份，以及被当前 Compose `env_file` 引用的 `pre-usage-afe8aa9`。引用中的配置文件不得作为旧备份删除。
-- 授权中心保留最近成功版本备份和上一版本备份；只保留最近 3 份，不保留同版本的多个半成品目录。
-- `/www/delta/shared/backups` 和 `/www/delta/backups` 是历史备份根，各保留最近 3 个目录；新发布只写 `/var/lib/delta-shared/updater/backups`。
-- Docker 只清理超过 7 天且未被容器使用的镜像、停止容器和旧构建缓存；保留当前镜像、最近回滚镜像和最近构建缓存，清理后必须重新验证当前 5 个共享容器和 520 三容器 healthy。
-- `/tmp` 只清理可重建的构建包、临时 JAR 和旧 staging；不删除当前 Compose 引用的文件或正在被进程打开的文件。
-- 每次清理记录删除清单、释放字节数、清理前后 `df -h /` 和健康检查结果；不删除数据库、当前 release、worker journal、审计或授权私钥。
-- 服务器已启用 `cangshuo-disk-guard.timer`：每天 04:20 检查根分区，只有使用率达到 85% 才清理超过 7 天且未被容器使用的容器、镜像和构建缓存；85% 以下正常运行时不删除任何当前 release 或备份。
-
-## 8. 生产验收
-
-至少检查：
-
-- 五个共享容器 healthy；
-- 六个域名根路径、版本文件和入口 JS MIME；
-- 后台/H5 登录页、站点配置 API；
-- 三库表数；
-- 财务 12 项 0 违规；
-- 三个实例上报目标版本；
-- 发布后错误日志；
-- worker、metrics timer、inbox、journal、maintenance。
-
-业务验收必须单独执行：登录、商品、下单、支付入口、订单详情、退款、提现、协同、消息、系统配置。真实微信支付/退款、短信、实名和真机验证不能由模拟或单测替代。
-
-## 9. 故障处理
-
-- HTTP 超时先区分 DNS、代理、IPv4/IPv6、CDN、源站和本地工具；源站 `--resolve` 成功不等于公网正常。
-- 长任务使用可轮询会话，不重复执行变更命令。
-- 发现跨租户文件、资金或权限异常时，先停止相关写入口并保留日志、备份和审计证据。
-- 任何生产凭据、Token、证书和完整客户数据不得复制到本地仓库、报告或对话。
-
-## 10. 当前发布工具位置
-
-- 打包：`deploy/updater/package_release.py`
-- 签名计划校验：`deploy/updater/shared_release.py`
-- 共享执行器：`deploy/updater/shared_worker.py`
-- 财务对账：`deploy/migration/financial_reconciliation.py`
-- 更新器说明：`deploy/updater/README.md`
-- 迁移说明：`deploy/migration/README.md`
-
+- 备份数据库、上传文件和平台状态，核实磁盘空间、目标成员、维护窗口和制品摘要。保留上一版不可变制品和经过演练的回退路径。
+- 共享服务组只接受授权中心下发的签名计划；不得改用单实例更新或允许任意迁移命令。
+- 逐端检查版本、buildId、健康检查、数据库结构和静态资源引用。健康检查不能代替登录、权限和业务验证。
+- 微信授权验收须用真实浏览器验证打开、刷新、返回、重试和超时。真实模板通知仅向已同意的受控接收人发送，不能用群发替代。
+- 回退代码不删除新增表；不重投结果未知的消息，不自动删除已加入公众号模板库的模板。涉及数据恢复时先停止新写入并评估增量。
+- 私有部署清单、备份位置、维保记录、实例配置与密钥应保存在授权环境，不纳入公开发布资产。

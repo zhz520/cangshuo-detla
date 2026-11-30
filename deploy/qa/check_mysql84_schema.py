@@ -1,0 +1,267 @@
+"""Own a new local MySQL 8.4 container; never attach to a service, published tenant or existing schema.
+Needs an already cached Docker image, JDK 17 and the repository's cached Connector/J. No pulls or Maven downloads.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from contextlib import contextmanager
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "deploy/migration"))
+import canonical_schema as schema
+
+IMAGE = "mysql:8.4.4"
+LABEL = "delta.qa.p2a-owner"
+JAVA = ROOT / "delta-game/delta-admin/src"
+PACKAGE = "com/delta/admin/config"
+
+
+def run(argv, *, data=None, env=None, timeout=90):
+    return subprocess.run(argv, input=data, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                          env=env, timeout=timeout)
+
+
+def checked(argv, **kwargs):
+    result = run(argv, **kwargs)
+    if result.returncode:
+        # No environment, SQL text, CLI credentials or data rows in diagnostics.
+        raise RuntimeError(f"failed {Path(str(argv[0])).name} (exit {result.returncode})")
+    return result.stdout.strip()
+
+
+def docker_cli():
+    host = os.environ.get("DOCKER_HOST")
+    if not host:
+        context = checked(["docker", "context", "show"])
+        host = checked(["docker", "context", "inspect", context, "--format", '{{(index .Endpoints "docker").Host}}'])
+    if not (host.startswith("unix:///") or re.fullmatch(r"npipe:////\./pipe/[\w.-]+", host)):
+        raise RuntimeError("only a local Unix socket / Windows named pipe is allowed")
+    return ["docker", "--host", host]
+
+
+def local_image_id(docker, image):
+    # The CI default matches its existing image cache. A local developer may have a different patch.
+    if not re.fullmatch(r"mysql:8\.4\.(0|[1-9][0-9]*)", image):
+        raise ValueError("expected an explicit mysql:8.4.<patch> tag in the local cache")
+    ident = checked(docker + ["image", "inspect", "--format", "{{.Id}}", image])
+    if not re.fullmatch("sha256:[a-f0-9]{64}", ident):
+        raise RuntimeError("unproven local image identity")
+    return ident
+
+
+class Fixture:
+    def __init__(self, docker, cid, owner):
+        if not re.fullmatch("[a-f0-9]{64}", cid) or not re.fullmatch("[a-f0-9]{32}", owner):
+            raise RuntimeError("unproven fixture identity; no cleanup attempted")
+        self.docker, self.cid, self.owner = docker, cid, owner
+        self.names = set()
+
+    def prove(self):
+        output = checked(self.docker + ["inspect", "--type", "container", "--format",
+                         '{{.Id}} {{index .Config.Labels "' + LABEL + '"}}', self.cid])
+        if output != f"{self.cid} {self.owner}":
+            raise RuntimeError("ownership changed; refusing access/cleanup")
+
+    def sql(self, sql, db=None, *, reject=None, stage="fixture SQL"):
+        self.prove()
+        if db is not None and db not in self.names:
+            raise RuntimeError("schema not created by this run")
+        cmd = self.docker + ["exec", "-i", self.cid, "mysql", "--no-defaults", "--protocol=SOCKET",
+                            "-uroot", "--default-character-set=utf8mb4", "-BN"] + ([db] if db else [])
+        result = run(cmd, data=sql)
+        if reject:
+            if result.returncode == 0 or reject not in result.stderr:
+                raise RuntimeError("expected rejection not observed: " + stage)
+        elif result.returncode:
+            err = re.search(r"ERROR (\d+).*?at line (\d+)", result.stderr)
+            raise RuntimeError(f"{stage}: mysql failed (code/line {err.groups() if err else 'unavailable'})")
+        return result.stdout.strip()
+
+    def create_schema(self, suffix=""):
+        if suffix not in ("", "_legacy"):
+            raise ValueError("invalid fixture suffix")
+        name = "delta_p2a_" + self.owner + suffix
+        self.sql(f"CREATE DATABASE {name} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci")
+        self.names.add(name)  # CREATE without IF NOT EXISTS authoritatively proved a new schema.
+        return name
+
+
+@contextmanager
+def new_fixture(image):
+    docker = docker_cli()
+    ident = local_image_id(docker, image)
+    owner = uuid.uuid4().hex
+    cid = checked(docker + ["create", "--pull=never", "--label", f"{LABEL}={owner}", "--cpus=1",
+                            "--memory=768m", "--memory-swap=768m", "--pids-limit=128",
+                            "--publish", "127.0.0.1::3306", "--tmpfs", "/var/lib/mysql:rw,nosuid,nodev,size=384m",
+                            "--tmpfs", "/tmp:rw,nosuid,nodev,size=32m",
+                            "-e", "MYSQL_ALLOW_EMPTY_PASSWORD=yes", "-e", "MYSQL_ROOT_HOST=localhost", ident, "mysqld",
+                            "--innodb-buffer-pool-size=64M", "--innodb-redo-log-capacity=32M", "--max-connections=12",
+                            "--performance-schema=OFF", "--mysqlx=OFF", "--skip-log-bin"])
+    f = Fixture(docker, cid, owner)
+    try:
+        f.prove()
+        limits = checked(docker + ["inspect", "--type", "container", "--format",
+                         "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.HostConfig.MemorySwap}} {{.HostConfig.PidsLimit}}", cid])
+        if limits != "1000000000 805306368 805306368 128":
+            raise RuntimeError("fixture resource limits not applied; refusing to start")
+        print(f"owned container: id={cid} {LABEL}={owner} image={image} {ident}; "
+              "1 CPU, 768 MiB, no additional swap, 128 PIDs", flush=True)
+        checked(docker + ["start", cid])
+        # A MySQL entrypoint initially runs a socket-only bootstrap server. Wait for the final TCP server.
+        for _ in range(90):
+            if run(docker + ["exec", cid, "mysqladmin", "--no-defaults", "--protocol=TCP", "-h127.0.0.1", "ping"]).returncode == 0:
+                break
+            time.sleep(1)
+        else:
+            raise RuntimeError("fixture MySQL not ready")
+        version = f.sql("SELECT VERSION()")
+        if version.split("-")[0] != image.split(":")[1]:
+            raise RuntimeError("runtime MySQL version differs from the selected local patch")
+        print("owned ephemeral server:", version, flush=True)
+        yield f
+    finally:
+        f.prove()
+        checked(docker + ["rm", "-f", "-v", cid])  # Only the exact ID and owner nonce created above.
+        if checked(docker + ["ps", "-aq", "--no-trunc", "--filter", f"id={cid}"]):
+            raise RuntimeError("owned container still present after removal")
+        print("removed owned container:", cid, flush=True)
+
+
+def verify(connector, image=IMAGE):
+    schema.check()
+    with tempfile.TemporaryDirectory(prefix="mysql84-schema-classes-") as temp:
+        jhome = Path(os.environ["JAVA_HOME"]) / "bin"
+        ext = ".exe" if os.name == "nt" else ""
+        sources = [JAVA / "main/java" / PACKAGE / "MysqlSchemaValidator.java",
+                   JAVA / "test/java" / PACKAGE / "MysqlSchemaFixture.java"]
+        checked([jhome / ("javac" + ext), "-J-XX:ActiveProcessorCount=1", "-J-Xmx160m", "--release", "17",
+                 "-encoding", "UTF-8", "-d", temp, *sources])
+        with new_fixture(image) as f:
+            db, legacy = f.create_schema(), f.create_schema("_legacy")
+            port = checked(f.docker + ["port", f.cid, "3306/tcp"])
+            m = re.fullmatch(r"127\.0\.0\.1:(\d+)", port)
+            if not m:
+                raise RuntimeError("fixture port is not loopback-only")
+            secret = secrets.token_hex(24)
+            grants = [n.replace("_", "\\_") for n in (db, legacy)]
+            f.sql(f"CREATE USER 'schema_reader'@'%' IDENTIFIED BY '{secret}';"
+                  + "".join(f"GRANT SELECT ON \x60{n}\x60.* TO 'schema_reader'@'%';" for n in grants))
+            def validate(name, *expected_errors, exact=True):
+                f.prove()
+                args = [jhome / ("java" + ext), "-XX:ActiveProcessorCount=1", "-Xmx128m", "-cp", temp + os.pathsep + str(connector),
+                        "com.delta.admin.config.MysqlSchemaFixture", m[1], name, str(ROOT / schema.INVENTORY),
+                        "exact" if exact else "compatible"]
+                res = run(args, env={**os.environ, "P2A_FIXTURE_AUTH": secret})
+                if expected_errors:
+                    if not res.returncode or any(text not in res.stderr for text in expected_errors):
+                        raise RuntimeError("missing-object validator negative test failed: " + ", ".join(expected_errors))
+                elif res.returncode:
+                    mismatch = next((line for line in res.stderr.splitlines() if "schema mismatch" in line), "")
+                    raise RuntimeError("JDBC validator failed: " + (mismatch[:1900] or "connection/metadata error"))
+            batch = schema.render()
+            f.sql(batch, db, stage="empty baseline + all deltas")
+            levels = ("SELECT id,HEX(name),sort_order,status,deleted,created_at,updated_at "
+                      "FROM player_level ORDER BY id")
+            assert_equal(f.sql("SELECT GROUP_CONCAT(id ORDER BY id) FROM player_level", db), "1,2,3")
+            f.sql("DELETE FROM player_level WHERE id=2; UPDATE player_level SET status=0, name='fixture' WHERE id=3", db)
+            customized = f.sql(levels, db)
+            validate(db)
+            validate(db, exact=False)  # Also exercise the less strict legacy-name policy used at startup.
+            counts = f.sql("SELECT (SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() "
+                           "AND table_type='BASE TABLE'),(SELECT COUNT(*) FROM information_schema.columns "
+                           "WHERE table_schema=DATABASE()),(SELECT COUNT(DISTINCT table_name,index_name) "
+                           "FROM information_schema.statistics WHERE table_schema=DATABASE()),"
+                           "(SELECT COUNT(*) FROM schema_migrations WHERE source='CANONICAL' AND id LIKE 'mysql/%')", db)
+            expected = Counter(row.split("\t", 1)[0] for row in schema.contract().splitlines())
+            assert_equal(counts, "\t".join(str(expected[k]) for k in "TCIR"))
+            print("PASS: exact inventory and production-mode SELECT-only JDBC; tables/columns/indexes/receipts:",
+                  "/".join(counts.split("\t")), flush=True)
+            f.sql("UPDATE staff_role SET name='fixture custom' WHERE code='CS'; "
+                  "UPDATE schema_migrations SET applied_at='2002-01-02' WHERE source='CANONICAL'; "
+                  "INSERT INTO schema_migrations(id,checksum,source) VALUES ('old-record',REPEAT('a',64),'STARTUP');", db)
+            f.sql(batch, db, stage="idempotent replay")
+            assert_equal(f.sql(levels, db), customized)
+            validate(db)
+            assert_equal(f.sql("SELECT COUNT(*) FROM staff_role WHERE name='fixture custom'", db), "1")
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE applied_at='2002-01-02' AND source='CANONICAL'", db), str(len(schema.STEPS)))
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='old-record'", db), "1")
+            print("PASS: replay preserves synthetic custom data, receipt timestamps and historical receipt", flush=True)
+            f.sql("ALTER TABLE product DROP COLUMN service_notice", db)
+            validate(db, "C:product.service_notice", "V002__additions.sql", exact=False)
+            assert_equal(f.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "
+                               "AND table_name='product' AND column_name='service_notice'", db), "0")
+            f.sql(batch, db, stage="explicit additive repair")
+            f.sql("ALTER TABLE order_sku_hold DROP INDEX idx_order_sku_hold_sku, ADD INDEX idx_order_sku_hold_sku(released_at)", db)
+            validate(db, "I:order_sku_hold.idx_order_sku_hold_sku", "V002__additions.sql", exact=False)
+            f.sql("RENAME TABLE workbench_receipt TO fixture_saved_receipt", db)
+            validate(db, "workbench_receipt", "V001__baseline.sql", exact=False)
+            f.sql("UPDATE schema_migrations SET checksum=REPEAT('0',64) WHERE id='mysql/V002'", db)
+            f.sql(batch, db, reject="delta_guard_receipts", stage="reject altered receipt before writes")
+            print("PASS: missing column/table, wrong index and altered receipt detected without startup repair", flush=True)
+            # An existing, unreceipted catalog may never be initialized implicitly.
+            f.sql((ROOT / schema.DIR / schema.STEPS[0]).read_text("utf-8"), legacy)
+            f.sql(batch, legacy, reject="delta_guard_review_legacy", stage="require reviewed adoption")
+            f.sql("CREATE UNIQUE INDEX uk_coupon_user_template ON user_coupon(template_id,user_id); "
+                  "CREATE UNIQUE INDEX uk_id1_id2 ON chat_session(id1,id2); "
+                  "INSERT INTO wechat_official_binding VALUES('USER',1,'fixture-a'),('ADMIN',2,'fixture-a'); "
+                  "INSERT INTO wechat_official_binding_conflict_backup(user_type,user_id,openid,archived_at) "
+                  "VALUES('USER',1,'fixture-a','2002-01-02')", legacy)
+            for _ in range(2):
+                f.sql(schema.render(adopt=True), legacy, reject="delta_guard_binding_conflicts",
+                      stage="archive conflicts across collations without choosing an owner")
+                for table in ("wechat_official_binding", "wechat_official_binding_conflict_backup"):
+                    assert_equal(f.sql("SELECT COUNT(*) FROM " + table + " WHERE openid='fixture-a' AND "
+                                       "((user_type='USER' AND user_id=1) OR (user_type='ADMIN' AND user_id=2))", legacy), "2")
+                assert_equal(f.sql("SELECT COUNT(*) FROM wechat_official_binding_conflict_backup "
+                                   "WHERE user_type='USER' AND user_id=1 AND archived_at='2002-01-02'", legacy), "1")
+            print("PASS: repeated conflict rejection preserves both bindings and the original archive timestamp", flush=True)
+            # Simulate a reviewed correction on OUR synthetic rows only. A migration must never choose an owner.
+            f.sql("UPDATE wechat_official_binding SET openid='fixture-b' WHERE user_type='ADMIN' AND user_id=2", legacy)
+            f.sql("INSERT INTO player_level(id,name,sort_order,status,deleted) "
+                  "VALUES(6,'custom',80,0,0),(17,'retired',5,0,1)", legacy)
+            prior_levels = f.sql(levels, legacy)
+            f.sql(schema.render(adopt=True), legacy)
+            assert_equal(f.sql(levels, legacy), prior_levels)
+            f.sql("DELETE FROM player_level", legacy)  # Deliberately empty tenant dictionary (fixture only).
+            for mode in (schema.render(adopt=True), batch):
+                f.sql(mode, legacy)
+                assert_equal(f.sql("SELECT COUNT(*) FROM player_level", legacy), "0")
+            print("PASS: new install levels 1,2,3; edited, disabled, deleted and empty dictionaries preserved", flush=True)
+            validate(legacy)
+            f.sql("CREATE UNIQUE INDEX uk_coupon_user_template ON user_coupon(template_id,user_id)", legacy)
+            validate(legacy, "F:user_coupon.uk_coupon_user_template", "V004__obsolete_keys.sql", exact=False)
+            f.sql((ROOT / schema.FORBIDDEN["user_coupon", "uk_coupon_user_template"]).read_text("utf-8"), legacy)
+            validate(legacy)
+            f.sql("CREATE UNIQUE INDEX uk_coupon_user_template ON user_coupon(status,template_id)", legacy)
+            f.sql(schema.render(adopt=True), legacy, reject="delta_guard_index_shape", stage="do not drop repurposed index")
+            assert_equal(f.sql("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() "
+                               "AND table_name='user_coupon' AND index_name='uk_coupon_user_template'", legacy), "2")
+            print("PASS: exact fresh inventory, SELECT-only JDBC validator, repeat/repair, missing/wrong objects, "
+                  "protected receipts, reviewed legacy adoption and original coupon path", flush=True)
+
+
+def assert_equal(value, expected):
+    if value != expected:
+        raise AssertionError("fixture invariant failed")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--connector", type=Path, required=True, help="already cached mysql-connector-j JAR")
+    p.add_argument("--image", default=IMAGE, help=f"cached official mysql:8.4.<patch> only (CI default {IMAGE}); never pulled")
+    args = p.parse_args()
+    if not args.connector.is_file():
+        p.error("connector not found (no downloads are performed)")
+    verify(args.connector.resolve(), args.image)

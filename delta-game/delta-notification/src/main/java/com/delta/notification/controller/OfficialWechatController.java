@@ -38,7 +38,7 @@ public class OfficialWechatController {
     @DeleteMapping("/common/wechat/binding")
     @OpLog(module = "wechat", operation = "解除公众号通知绑定")
     public R<Void> remove() {
-        service.removeBinding(SecurityUtils.getUserType(), SecurityUtils.getUserId());
+        service.removeNotificationBinding(SecurityUtils.getUserType(), SecurityUtils.getUserId());
         return R.ok();
     }
 
@@ -56,6 +56,36 @@ public class OfficialWechatController {
         platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
         service.retryNotification(id);
         return R.ok();
+    }
+
+    @PostMapping("/admin/wechat/notifications/retry-failed")
+    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
+    @OpLog(module = "wechat", operation = "批量重试失败公众号通知")
+    public R<Map<String, Object>> retryFailed(HttpServletRequest request) {
+        platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
+        return R.ok(Map.of("retried", service.retryFailedNotifications()));
+    }
+
+    @GetMapping("/admin/wechat/custom-copy")
+    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
+    public R<Map<String, Object>> customCopy(HttpServletRequest request) {
+        platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
+        return R.ok(service.customCopySettings());
+    }
+
+    @PutMapping("/admin/wechat/custom-copy")
+    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
+    @OpLog(module = "wechat", operation = "配置公众号个性化通知文案")
+    public R<Map<String, Object>> saveCustomCopy(@RequestBody Map<String, Object> body, HttpServletRequest request) {
+        platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
+        return R.ok(service.saveCustomCopySettings(body));
+    }
+
+    @GetMapping("/admin/wechat/recipients")
+    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
+    public R<Map<String, Object>> recipients(HttpServletRequest request) {
+        platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
+        return R.ok(service.recipients());
     }
 
     @GetMapping("/admin/sms/notifications")

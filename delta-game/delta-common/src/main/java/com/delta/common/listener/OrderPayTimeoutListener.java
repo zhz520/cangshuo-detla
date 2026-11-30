@@ -1,48 +1,47 @@
 package com.delta.common.listener;
 
-import com.delta.common.mapper.ScheduledTaskMapper;
+import com.delta.common.order.ExpiredOrderCancellation;
+import com.delta.common.tenant.TenantContext;
+import com.delta.common.tenant.TenantRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.listener.KeyExpirationEventMessageListener;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.stereotype.Component;
 
-/**
- * 监听Redis key过期事件，实现订单超时自动取消
- * 当 order:pay_timeout:{orderId} 过期时，自动将订单状态改为CANCELLED
- */
+import java.util.regex.Pattern;
+
 @Slf4j
 @Component
 public class OrderPayTimeoutListener extends KeyExpirationEventMessageListener {
+    private static final Pattern SOLO = Pattern.compile("order:pay_timeout:([1-9][0-9]{0,18})");
+    private static final Pattern SHARED = Pattern.compile("delta:([^:]+):order:pay_timeout:([1-9][0-9]{0,18})");
+    private final ExpiredOrderCancellation cancellation;
+    private final TenantRegistry tenants;
 
-    private static final String KEY_PREFIX = "order:pay_timeout:";
-
-    private final ScheduledTaskMapper scheduledTaskMapper;
-
-    public OrderPayTimeoutListener(RedisMessageListenerContainer listenerContainer,
-                                   ScheduledTaskMapper scheduledTaskMapper) {
-        super(listenerContainer);
-        this.scheduledTaskMapper = scheduledTaskMapper;
+    public OrderPayTimeoutListener(RedisMessageListenerContainer container, ExpiredOrderCancellation cancellation, TenantRegistry tenants) {
+        super(container);
+        this.cancellation=cancellation;
+        this.tenants=tenants;
     }
 
     @Override
-    public void onMessage(Message message, byte[] pattern) {
-        String expiredKey = message.toString();
-        int prefixIndex = expiredKey.indexOf(KEY_PREFIX);
-        if (prefixIndex < 0) {
-            return;
-        }
-        String orderIdStr = expiredKey.substring(prefixIndex + KEY_PREFIX.length());
+    public void onMessage(Message message,byte[] pattern) {
         try {
-            Long orderId = Long.parseLong(orderIdStr);
-            int updated = scheduledTaskMapper.cancelSingleExpiredOrder(orderId);
-            if (updated > 0) {
-                scheduledTaskMapper.insertOrderProgress(orderId, "PENDING_PAYMENT", "CANCELLED", "超时未支付，系统自动取消");
-                scheduledTaskMapper.releaseCouponForCancelledOrder(orderId);
-                log.info("Redis过期自动取消订单: orderId={}", orderId);
+            String key=message.toString();
+            if(tenants.isSharedEnabled()){
+                var match=SHARED.matcher(key);
+                if(!match.matches()) return;
+                String tenant=match.group(1);
+                long orderId=Long.parseLong(match.group(2));
+                tenants.findById(tenant).filter(t->t.active()).ifPresent(t->
+                        TenantContext.runAs(tenant,()->cancellation.cancel(orderId)));
+            }else{
+                var match=SOLO.matcher(key);
+                if(match.matches()) cancellation.cancel(Long.parseLong(match.group(1)));
             }
-        } catch (Exception e) {
-            log.error("Redis过期取消订单失败: key={}", expiredKey, e);
+        }catch(Exception error){
+            log.warn("Redis 订单超时处理失败，等待数据库定时扫描重试",error);
         }
     }
 }

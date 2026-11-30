@@ -35,6 +35,8 @@ public class OrderAssignmentCandidateService {
                 .select(Player::getId, Player::getNickname, Player::getLevel)
                 .eq(Player::getStatus, "ACTIVE").eq(Player::getIsOnline, 1)
                 .ne(reassign && order.getPlayerId() != null, Player::getId, order.getPlayerId())
+                .apply("NOT EXISTS (SELECT 1 FROM order_player m WHERE m.order_id={0} AND m.player_id=player.id " +
+                        "AND (m.status='ACCEPTED' OR (m.status='INVITED' AND (m.invite_deadline IS NULL OR m.invite_deadline>CURRENT_TIMESTAMP))))", orderId)
                 .like(!search.isEmpty(), Player::getNickname, search)
                 .orderByAsc(Player::getId);
         OrderAssignmentRules.restrictToRequestedLevel(order, filter, Player::getLevel);
