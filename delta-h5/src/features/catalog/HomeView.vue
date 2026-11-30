@@ -10,7 +10,7 @@ import HomeBannerContent from './HomeBannerContent.vue'
 import HomeNotices from './HomeNotices.vue'
 import { saveTerm } from './searchHistory'
 import { contactURL } from '../order/checkout'
-import MediaImage from '../../shared/MediaImage.vue'
+import CategoryIcon from './CategoryIcon.vue'
 import type GalleryPreview from '../../shared/GalleryPreview.vue'
 import { lazyPanel } from '../../shared/lazyPanel'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
@@ -217,7 +217,10 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
     </div>
     <div v-if="categories?.length" class="cards">
       <template v-for="(category,i) in categories.slice(0, 8)" :key="category.id">
-        <RouterLink v-if="category.id" class="button" :to="{ name: 'catalog', query: category.hasChildren ? {parent:category.id} : {category:category.id} }"><span v-if="category.icon" class="category-glyph"><MediaImage :src="category.icon" class="category-icon" /></span><UiIcon v-else :name="['category-escort','category-companion','category-training','category-challenge'][i%4]!"/><span>{{ category.name }}</span></RouterLink>
+        <RouterLink v-if="category.id" class="button" :to="{ name: 'catalog', query: category.hasChildren ? {parent:category.id} : {category:category.id} }">
+          <CategoryIcon :src="category.icon" :size="category.iconSize" :fallback="['category-escort','category-companion','category-training','category-challenge'][i%4]!"/>
+          <span>{{ category.name }}</span>
+        </RouterLink>
       </template>
     </div>
     <LoadFeedback :pending="home.pending.value && !categories" :error="!initialWindow?home.error.value:''" @retry="home.reload" />
@@ -296,13 +299,13 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
 .home-categories { min-width: 0; gap: var(--ui-space-2); padding: var(--ui-space-3); margin: 0; border-radius: var(--ui-radius-lg); background: var(--surface); box-shadow: var(--theme-elevation,var(--store-shadow)); }
 .home-categories h2, .featured-head h2 { font-size: .9375rem; font-weight: 650; line-height: 1.4; }
 
-.home-categories .cards { grid-template-columns: repeat(4,minmax(0,1fr)); gap: var(--ui-space-1); }
+.home-categories .cards {
+  /* Keep four columns where they fit, reflow instead of shrinking an 80px icon. */
+  grid-template-columns: repeat(auto-fill,minmax(max(80px,calc((100% - 3 * var(--ui-space-1)) / 4)),1fr));
+  gap: var(--ui-space-1);
+}
 .home-categories .feedback-error { box-shadow: none; border-radius: 0; }
 .home-categories .button { background: transparent; flex-direction: column; justify-content: start; gap: var(--ui-space-1); padding: var(--ui-space-1) 0; border: 0; color: var(--text); font-size: .8125rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
-.home-categories .ui-icon, .category-glyph { width: 44px; height: 44px; color: var(--text); }
-.home-categories .ui-icon { padding: 5px; }
-.category-glyph { display: grid; place-items: center; }
-.category-icon { width: 30px; aspect-ratio: 1; background: none; }
 .featured-head { gap: var(--ui-space-2); }
 .head-topics { flex: 1; padding: var(--ui-space-1) 0; }
 .head-topics button, .featured-head > button { flex: none; min-height: 38px; border-radius: var(--ui-radius-pill); background: var(--surface); color: var(--text); font-size: .8125rem; padding-inline: var(--ui-space-3); }

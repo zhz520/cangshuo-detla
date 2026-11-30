@@ -6,7 +6,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 export const repoRoot = path.resolve(fileURLToPath(new URL('../../', import.meta.url)))
-export const inventoryRelativePath = 'D:/CodexData/outputs/theme-route-audit/theme-route-inventory.json'
+export const inventoryRelativePath = 'theme-route-inventory.json'
 export const profiles = [
   { id: 'customer-mobile', app: 'customer', viewport: { width: 390, height: 844 }, mobile: true },
   { id: 'customer-small', app: 'customer', viewport: { width: 320, height: 568 }, mobile: true },
@@ -17,8 +17,9 @@ export const profiles = [
 ]
 
 export function dDrivePath(value) {
+  if (!value?.trim()) throw new Error('Specify an output or QA_TEMP path on D:')
   const absolute = path.resolve(value)
-  if (!/^D:[\\/]/i.test(absolute)) throw new Error(`Output must be an absolute D: path: ${absolute}`)
+  if (!/^D:[\\/]/i.test(absolute)) throw new Error('Output must be on D:')
   return absolute
 }
 export function localOrigin(value) {
@@ -173,14 +174,18 @@ export async function buildInventory() {
     redirects: [...redirectInventory(desktop, 'pc'), ...redirectInventory(h5, 'h5')],
     limitations: ['Inventory presence never constitutes rendering or business acceptance.', 'Fixtures use generated identities and records; list-empty states and seeded details are explicitly recorded per request.', 'No real login, payment, SMS, upload, settlement, authorization, upgrade, or production operation is exercised.', 'Closed dialogs, every status/data combination, actual iOS/Android/WeChat/QQ, mini-program builds, and subjective visual acceptance need separate validation.', 'Staff transfer fixture leaves staff_web_url empty; staff business pages are audited through the separate admin router.'] }
 }
-export async function writeInventory() {
+function inventoryOutput(file) {
+  return dDrivePath(file || path.join(dDrivePath(process.env.QA_OUTPUT), inventoryRelativePath))
+}
+export async function writeInventory(file) {
   const inventory = await buildInventory()
-  const output = dDrivePath(inventoryRelativePath)
+  const output = inventoryOutput(file)
   await mkdir(path.dirname(output), { recursive: true })
   await writeFile(output, JSON.stringify(inventory, null, 2) + '\n')
   return inventory
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const inventory = await writeInventory()
-  console.log(JSON.stringify({ output: inventoryRelativePath, counts: inventory.counts }, null, 2))
+  const output = inventoryOutput(process.argv[2])
+  const inventory = await writeInventory(output)
+  console.log(JSON.stringify({ output, counts: inventory.counts }, null, 2))
 }

@@ -17,7 +17,7 @@ public class WorkbenchController {
     private final WorkbenchService workbench;
 
     @GetMapping({"/summary", "/badges"})
-    public R<WorkbenchService.Summary> summary(HttpServletRequest request) {
+    public R<WorkbenchSummary> summary(HttpServletRequest request) {
         return R.ok(workbench.summary(scope(request)));
     }
 

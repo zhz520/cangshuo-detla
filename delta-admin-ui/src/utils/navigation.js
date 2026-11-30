@@ -13,7 +13,7 @@ const sections = [
     { id: 'marketing', title: '营销活动', icon: 'Present', paths: ['/marketing/coupons', '/marketing/invites', '/marketing/membership', '/marketing/flash-sales'] }
   ] },
   { id: 'people', title: '人员管理', items: [
-    { id: 'users', title: '用户与隐私', icon: 'User', paths: ['/user/list', '/user/spending-rank', '/privacy-requests'] },
+    { id: 'users', title: '用户与隐私', icon: 'User', paths: ['/user/list', '/user/identity-review', '/user/spending-rank', '/privacy-requests'] },
     { id: 'players', title: '打手与审核', icon: 'Avatar', paths: ['/player', '/player/deposits', '/player-level', '/invitations', '/material-review', '/staff-shifts'] }
   ] },
   { id: 'finance', title: '财务结算', items: [

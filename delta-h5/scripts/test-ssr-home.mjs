@@ -111,6 +111,35 @@ try{
    }finally{await r.close()}
  }
  documentSSR=true;photo='/static/images/home-hero-operator.jpg'
+ // Notices arrive after SSR. The constrained content column must already match the
+ // adopted page; a clipped documentElement alone cannot detect an oversized grid track.
+ {const r=await rig({width:360});try{
+   const title='合成公告与项目说明'.repeat(8),wide='/static/home-geometry.svg',b=boot(title)
+   b.banners=[1,2].map(id=>({id,imageUrl:wide,title}))
+   b.products=[3,4].map(id=>({id,name:title,price:71,coverImage:wide}))
+   await r.page.route(origin+'/',async route=>route.fulfill({contentType:'text/html; charset=utf-8',body:await render(b,origin)}))
+   await r.page.route(origin+wide,route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="960"/>'}))
+   await r.page.route(origin+'/api/public/bootstrap',route=>route.fulfill({json:{code:200,data:b}}))
+   await r.page.route(origin+'/api/system/notice/active',route=>route.fulfill({json:{code:200,data:[{id:1,title,popupDisplay:0}]}}))
+   const measure=()=>r.page.evaluate(()=>{
+     const screen=document.querySelector('.screen'),css=getComputedStyle(screen),rect=screen.getBoundingClientRect()
+     const bounds=[rect.left+parseFloat(css.paddingLeft),rect.right-parseFloat(css.paddingRight)]
+     const edges=q=>{const r=document.querySelector(q).getBoundingClientRect();return [r.left,r.right]}
+     return {bounds,track:parseFloat(css.gridTemplateColumns),banner:edges('.banner-strip'),categories:edges('.home-categories'),
+       rightCard:edges('[data-product-presentation][href="/products/4"]'),nav:edges('.tabbar')}
+   })
+   await before(r);await expect(r.page.locator('.notice-entry')).toHaveCount(0)
+   const pre=await measure()
+   assert.equal(pre.track,pre.bounds[1]-pre.bounds[0]);assert.deepEqual(pre.banner,pre.bounds)
+   assert.deepEqual(pre.categories,pre.bounds);assert.equal(pre.rightCard[1],pre.bounds[1])
+   assert(pre.bounds[0]>0 && pre.bounds[1]<360 && pre.nav[0]>=0 && pre.nav[1]<=360)
+   r.main.release();await expect(r.page.locator('#app')).not.toHaveAttribute('data-ssr-showing','')
+   const notice=r.page.locator('a.notice-entry');await expect(notice).toBeVisible()
+   const post=await measure(),noticeEdges=await notice.evaluate(e=>{const b=e.getBoundingClientRect();return [b.left,b.right]})
+   assert.deepEqual(post,pre);assert.deepEqual(noticeEdges,post.bounds)
+   assert.deepEqual(r.warnings,[]);assert.deepEqual(r.denied,[])
+   pass('360px SSR grid remains fitted when hydration adds a long notice',{viewport:360,pre,post,noticeEdges})
+ }finally{await r.close()}}
  for(const [width,color] of [[390,'default'],[320,'dark'],[414,'neumorphism']]){
   theme=color;price=71;sku=width===414;const r=await rig({width,color})
   try{

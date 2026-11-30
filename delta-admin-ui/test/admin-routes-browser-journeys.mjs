@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runSkuEdit } from './admin-routes-browser-sku.mjs'
+import { runIdentityReview } from './admin-routes-browser-identity.mjs'
 import { runChatContext } from './admin-routes-browser-chat.mjs'
 import { origin, session, ok } from './admin-routes-browser-fixture.mjs'
 
@@ -39,6 +40,7 @@ export async function runJourneys(browser) {
     }
 
     await runChatContext({visit,h5,at})
+    await runIdentityReview({visit,h5,at})
     let submits = 0
     await visit('anonymous → login validation → authenticated return to bookmarked query', {
       auth: 'anonymous', theme: 'dark', reduced: true,

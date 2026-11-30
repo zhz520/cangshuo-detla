@@ -8,6 +8,7 @@ import { usePublicResource } from '../../shared/useResource'
 import { usePagedList } from '../../shared/usePagedList'
 import { getCategories } from '../catalog/api'
 import { orderStatusLabel } from '../order/order-tabs'
+import UiIcon from '../../shared/UiIcon.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import PlayerAcceptControl from './PlayerAcceptControl.vue'
 import { workList } from './api'
@@ -30,7 +31,7 @@ const ids=computed(()=>{
   const item=categories.data.value?.find(c=>String(c.id)===category.value)
   return item?categoryIds(item).join(','):category.value||undefined
 })
-const {rows,pending,error,more,load,reload}=usePagedList(
+const {rows,pending,error,more,load,reload,refresh}=usePagedList(
   ()=>active()?JSON.stringify([active(),hall,hall?ids.value:status.value]):'',
   (page,signal)=>workList(active(),hall,page,signal,{categoryIds:ids.value,status:status.value}),20
 )
@@ -51,6 +52,11 @@ function estimate(amount:unknown,rate:unknown){
 <template>
   <AccessEntry v-if="!session.tokens.player" to="/work/player" workspace>进入打手工作台</AccessEntry>
   <template v-else>
+    <Teleport defer v-if="hall && active()" to="#store-header-actions">
+      <button type="button" class="header-action hall-refresh" aria-label="刷新大厅" :aria-busy="pending" :disabled="pending" @click="refresh">
+        <UiIcon name="ui-refresh" :size="18"/><span>刷新</span>
+      </button>
+    </Teleport>
     <nav v-if="hall" class="filter-rail" aria-label="大厅分类">
       <RouterLink class="button" :class="{primary:!category}" :aria-current="!category?'true':undefined" :to="{name:'player-hall'}">全部</RouterLink>
       <RouterLink v-for="c in categories.data.value" :key="c.id" class="button" :class="{primary:String(c.id)===category}"
@@ -84,6 +90,11 @@ function estimate(amount:unknown,rate:unknown){
   </template>
 </template>
 <style scoped>
+.hall-refresh { display:inline-flex; align-items:center; justify-content:center; gap:var(--ui-space-1); padding-inline:var(--ui-space-2); white-space:nowrap; }
+@media (prefers-reduced-motion:no-preference) {
+  .hall-refresh[aria-busy=true] .ui-icon { animation: hall-refresh-turn 1s linear infinite; }
+  @keyframes hall-refresh-turn { to { transform:rotate(1turn); } }
+}
 .orders{display:grid;gap:var(--ui-space-2);padding-block:var(--ui-space-2)}.orders article{padding-block:var(--ui-space-3);overflow-wrap:anywhere}
 .filter-rail{display:flex;min-inline-size:0;gap:var(--ui-space-2);overflow-x:auto;padding:var(--ui-space-1)}
 .filter-rail a{white-space:nowrap;flex-shrink:0;border-radius:var(--ui-radius-pill)}

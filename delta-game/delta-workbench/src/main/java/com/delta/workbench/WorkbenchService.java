@@ -1,5 +1,6 @@
 package com.delta.workbench;
 
+import com.delta.workbench.WorkbenchSummary.WorkbenchCategory;
 import com.delta.platform.PlatformRemote;
 import com.delta.platform.PlatformService;
 import com.delta.common.exception.BusinessException;
@@ -63,9 +64,6 @@ public class WorkbenchService {
     public record TaskRef(String kind, String id, String version) {}
     public record Task(String kind, String id, String version, String title, String reference, String state,
                        LocalDateTime since, boolean urgent, boolean unread, boolean acknowledged) {}
-    public record Category(String kind, String label, long pending, long urgent, long unread) {}
-    public record Summary(List<Category> categories, long pending, long urgent, long unread, long handledToday,
-                          int systemUnread, long chatUnread) {}
     public record TaskPage(List<Task> tasks, boolean hasMore) {}
     record Query(String sql, List<Object> args) {}
 
@@ -192,19 +190,18 @@ public class WorkbenchService {
         return granted.contains(code) || (!"order.refund".equals(code) && granted.contains("*"));
     }
 
-    public Summary summary(Scope scope) {
+    public WorkbenchSummary summary(Scope scope) {
         var query = joined(scope, "");
-        var counts = new EnumMap<Kind, Category>(Kind.class);
+        var counts = new EnumMap<Kind, WorkbenchCategory>(Kind.class);
         jdbc.query("SELECT q.kind, COUNT(*) pending, SUM(q.urgent) urgent, SUM(CASE WHEN r.read_at IS NULL THEN 1 ELSE 0 END) unread "
                         + query.sql + " GROUP BY q.kind", rs -> {
             var kind = Kind.valueOf(rs.getString("kind"));
-            counts.put(kind, new Category(kind.name(), kind.label, rs.getLong("pending"), rs.getLong("urgent"), rs.getLong("unread")));
+            counts.put(kind, new WorkbenchCategory(kind.name(), kind.label, rs.getLong("pending"), rs.getLong("urgent"), rs.getLong("unread")));
         }, query.args.toArray());
         var categories = scope.kinds.stream()
-                .map(kind -> counts.getOrDefault(kind, new Category(kind.name(), kind.label, 0, 0, 0))).toList();
-        return new Summary(categories, categories.stream().mapToLong(Category::pending).sum(),
-                categories.stream().mapToLong(Category::urgent).sum(), categories.stream().mapToLong(Category::unread).sum(),
-                handledToday(scope), notices.unreadCount(scope.type, scope.id), chatUnread(scope));
+                .map(kind -> counts.getOrDefault(kind, new WorkbenchCategory(kind.name(), kind.label, 0, 0, 0))).toList();
+        return WorkbenchSummary.fromCategories(categories, handledToday(scope),
+                notices.unreadCount(scope.type, scope.id), chatUnread(scope));
     }
 
     private long chatUnread(Scope scope) {

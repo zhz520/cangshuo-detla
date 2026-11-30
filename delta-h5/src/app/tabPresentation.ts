@@ -1,3 +1,4 @@
+import { observeScrollArea } from './observeScrollArea'
 import { installSheetGesture } from './sheetGesture'
 import contract from '../../../contracts/ui-motion.json'
 import { nextTick, onScopeDispose, ref, shallowReactive } from 'vue'
@@ -85,7 +86,7 @@ export function useTabPresentation(router:Router, playerSession:()=>boolean) {
   // Only an explicit tab click restores scroll. Browser back/forward and deep links remain router-owned.
   function restore(top:number, path:Tab) {
     if(!top)return
-    let frame=0,deadline=0,observer:ResizeObserver|undefined
+    let frame=0,deadline=0,observer:ReturnType<typeof observeScrollArea>|undefined
     function stop() {
       cancelAnimationFrame(frame);clearTimeout(deadline);observer?.disconnect()
       window.removeEventListener('wheel',stop,true);window.removeEventListener('pointerdown',stop,true)
@@ -104,7 +105,7 @@ export function useTabPresentation(router:Router, playerSession:()=>boolean) {
     // Wait for Router's own top reset and, if necessary, for async list content to acquire its height.
     frame=requestAnimationFrame(()=>{
       const stack=document.getElementById('content')
-      if(stack){observer=new ResizeObserver(place);observer.observe(stack)}
+      if(stack)observer=observeScrollArea(stack,place)
       place()
     })
     deadline=window.setTimeout(stop,900)

@@ -30,9 +30,11 @@
 <script setup>
 import { reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { useWorkbenchStore } from '@/stores/workbench'
 import { getIdentityApplication, reviewIdentityApplication } from '@/api/identity'
 
 const props = defineProps({ userId: { type: [Number, String], required: true } })
+const workbench = useWorkbenchStore()
 const emit = defineEmits(['reviewed'])
 const loading = ref(false), saving = ref(false), detail = ref(null)
 const decision = reactive({ approved: true, note: '' })
@@ -40,27 +42,31 @@ const labels = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已驳�
 const tag = value => value === 'APPROVED' ? 'success' : value === 'REJECTED' ? 'danger' : 'warning'
 
 async function load() {
-  if (!props.userId) return
+  const userId = props.userId
+  if (!userId) return
   loading.value = true
   detail.value = null
   decision.approved = true
   decision.note = ''
   try {
-    detail.value = (await getIdentityApplication(props.userId)).data
+    const result = (await getIdentityApplication(userId)).data
+    if (userId === props.userId) detail.value = result
   } catch (error) {
     if (error?.code !== 404) ElMessage.error(error?.message || '实名认证资料加载失败')
-  } finally { loading.value = false }
+  } finally { if (userId === props.userId) loading.value = false }
 }
 
 async function submit() {
-  if (saving.value || !detail.value) return
+  const userId = props.userId
+  if (saving.value || loading.value || detail.value?.status !== 'PENDING' || String(detail.value.user_id) !== String(userId)) return
   if (!decision.approved && !decision.note.trim()) return ElMessage.warning('驳回时必须填写原因')
   saving.value = true
   try {
-    await reviewIdentityApplication(detail.value.user_id, { approved: decision.approved, note: decision.note })
+    await reviewIdentityApplication(userId, { approved: decision.approved, note: decision.note })
     ElMessage.success('审核结果已保存')
-    emit('reviewed', detail.value.user_id)
-    await load()
+    workbench.changed()
+    emit('reviewed', userId)
+    if (props.userId === userId) await load()
   } catch (error) { ElMessage.error(error?.message || '审核失败') }
   finally { saving.value = false }
 }

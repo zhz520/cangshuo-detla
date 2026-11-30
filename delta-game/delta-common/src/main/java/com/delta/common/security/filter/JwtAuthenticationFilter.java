@@ -23,6 +23,9 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+    /** Request-local proof of a signed token backed by this standalone instance's live account/session.
+     * Not a JWT claim, HTTP header, or value deserialized from the principal. */
+    public enum VerifiedSession { STANDALONE }
     private final TokenService tokenService;
     @Autowired(required = false)
     private TenantProperties tenantProperties;
@@ -52,6 +55,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                             (String) userContext.get("userType"));
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             userContext, null, authorities);
+                    if ("ADMIN".equals(userContext.get("userType")) && tenantProperties != null && !tenantProperties.isEnabled()
+                            && requestTenant == null && !claims.containsKey("tenantId") && !userContext.containsKey("tenantId")) {
+                        auth.setDetails(VerifiedSession.STANDALONE);
+                    }
                     SecurityContextHolder.getContext().setAuthentication(auth);
                     try (var diagnostics = LogContext.capture().withPrincipal(userContext).open()) {
                         chain.doFilter(request, response);

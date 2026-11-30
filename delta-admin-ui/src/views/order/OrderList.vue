@@ -1,7 +1,11 @@
 <template>
   <div class="page-container">
     <el-card>
-      <template #header><span>订单管理</span></template>
+      <template #header>
+        <div class="manage-header"><span>订单管理</span>
+          <el-button v-if="canManage" type="primary" @click="manualOpen=true">新增订单</el-button>
+        </div>
+      </template>
       <el-form :inline="true" :model="query" class="search-form">
         <el-form-item><el-input v-model="query.orderNo" placeholder="订单号" aria-label="订单号" clearable @keyup.enter="searchOrders" /></el-form-item>
         <el-form-item>
@@ -18,9 +22,18 @@
         <el-form-item><el-button type="primary" :loading="loading" @click="searchOrders">查询</el-button><el-button @click="resetSearch">重置</el-button></el-form-item>
       </el-form>
       <LoadFeedback :error="loadError" label="订单" @retry="fetchData" />
-      <el-table :data="list" v-loading="loading" stripe>
+      <div v-if="canManage && selected.length" class="bulk-actions">
+        <span aria-live="polite">已选 {{ selected.length }} 单</span>
+        <el-button :disabled="!eligible('ASSIGN_CS')" @click="openCs">指派客服</el-button>
+        <el-button :disabled="!eligible('ASSIGN_PLAYER')" @click="openBatchPlayers">指派打手</el-button>
+        <el-button :disabled="!eligible('CANCEL')" @click="changeOrders('CANCEL', selected)">取消待支付</el-button>
+        <el-button type="danger" plain :disabled="!eligible('DELETE')" @click="changeOrders('DELETE', selected)">删除所选</el-button>
+      </div>
+      <el-table ref="orderTable" row-key="id" :data="list" v-loading="loading || mutating" stripe @selection-change="rows => selected=rows">
+        <el-table-column v-if="canManage" type="selection" width="48" :selectable="row => allowed('DELETE',row) || allowed('ASSIGN_CS',row)" />
         <el-table-column prop="id" label="ID" width="64" />
         <el-table-column prop="orderNo" label="订单号" width="160" show-overflow-tooltip />
+        <el-table-column label="来源" width="70"><template #default="{ row }">{{ row.orderSource === 'MANUAL' ? '手录' : '线上' }}</template></el-table-column>
         <el-table-column prop="productName" label="商品" min-width="130" show-overflow-tooltip />
         <el-table-column prop="userNickname" label="用户" width="90" show-overflow-tooltip>
           <template #default="{ row }">{{ row.userNickname || ('ID: ' + row.userId) }}</template>
@@ -41,9 +54,22 @@
           <template #default="{ row }"><el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag></template>
         </el-table-column>
         <el-table-column prop="createdAt" label="下单时间" width="145" show-overflow-tooltip />
-        <el-table-column label="操作" width="170" :fixed="isCompact ? false : 'right'">
+        <el-table-column v-if="canManage" label="备注" min-width="180">
+          <template #default="{row}">
+            <template v-if="editing?.id===row.id">
+              <el-input v-model="editing.remark" maxlength="500" aria-label="订单备注" :disabled="mutating" @keyup.enter="saveNote" @keyup.esc="editing=null" />
+              <el-button link type="primary" :disabled="mutating" @click="saveNote">保存</el-button>
+              <el-button link :disabled="mutating" @click="editing=null">放弃</el-button>
+            </template>
+            <template v-else>{{ row.remark || '—' }}
+              <el-button v-if="row.status==='PENDING_PAYMENT'" link type="primary" @click="editing={id:row.id, previousRemark:row.remark || '', remark:row.remark || ''}">编辑</el-button>
+            </template>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="180" :fixed="isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
+            <el-button v-if="canManage && allowed('DELETE',row)" link type="danger" @click="changeOrders('DELETE',[row],true)">删除</el-button>
             <el-button v-if="canAssign(row)" link type="warning" @click="openAssignDialog(row)">{{ row.status === 'ASSIGNED' ? '重新指派' : '指派' }}</el-button>
             <el-button v-if="can('order.refund') && ['ASSIGNED','IN_PROGRESS'].includes(row.status)" link type="danger" @click="handleRefund(row)">退款</el-button>
           </template>
@@ -51,6 +77,14 @@
       </el-table>
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
+    <ManualOrderDialog v-if="canManage" v-model="manualOpen" @saved="searchOrders" />
+    <el-dialog v-model="csOpen" :title="'为 '+csIds.length+' 单指派客服'" width="min(410px,calc(100vw - 24px))" :close-on-click-modal="false" :show-close="!mutating" :close-on-press-escape="!mutating">
+      <el-select v-model="csTarget" aria-label="指派客服" placeholder="选择客服或公共池">
+        <el-option label="公共池（未分配）" :value="0" />
+        <el-option v-for="s in csStaff" :key="s.id" :label="s.nickname || s.username" :value="s.id" />
+      </el-select>
+      <template #footer><el-button :disabled="mutating" @click="csOpen=false">返回</el-button><el-button type="primary" :loading="mutating" :disabled="csTarget==null" @click="saveBulkCs">确认指派</el-button></template>
+    </el-dialog>
     <!-- 详情弹窗 -->
     <el-dialog v-model="detailVisible" title="订单详情" width="700px">
       <el-descriptions :column="isNarrow ? 1 : 2" border v-if="detail" v-loading="detailLoading">
@@ -68,7 +102,7 @@
         <el-descriptions-item label="客户手机号">{{ detail.userPhone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="打手">{{ detail.playerName || (detail.playerId ? 'ID: ' + detail.playerId : '未指派') }}</el-descriptions-item>
         <el-descriptions-item label="归属客服">
-          <el-select v-if="isAdmin" v-model="detailCsId" size="small" style="width:150px" @change="saveCsAssignment">
+          <el-select v-if="canManage && allowed('ASSIGN_CS',detail)" v-model="detailCsId" size="small" style="width:150px" @change="saveCsAssignment">
             <el-option label="公共池（未分配）" :value="0" />
             <el-option v-for="s in csStaff" :key="s.id" :label="s.nickname || s.username" :value="s.id" />
           </el-select>
@@ -115,7 +149,7 @@
       </div>
     </el-dialog>
     <!-- 指派弹窗 -->
-    <el-dialog v-model="assignVisible" :title="assignMode === 'reassign' ? '重新指派打手' : '指派打手'"
+    <el-dialog v-model="assignVisible" :title="batchPlayers.length ? '为 '+batchPlayers.length+' 单指派打手' : assignMode === 'reassign' ? '重新指派打手' : '指派打手'"
       width="min(600px, calc(100vw - 32px))" :close-on-click-modal="false"
       :close-on-press-escape="!assigning" :show-close="!assigning">
       <p v-if="assignmentCandidates" class="assignment-note">
@@ -157,6 +191,8 @@
 import { useRoute } from 'vue-router'
 import {can, isDemoSession} from '@/utils/staff-permissions'
 import OrderTeamPanel from './OrderTeamPanel.vue'
+import ManualOrderDialog from './ManualOrderDialog.vue'
+import { adminOrderEditRemark, adminOrderBatch, adminOrderDelete } from '@/api/orders'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useLoadTask } from '@/composables/useLoadTask'
@@ -171,6 +207,7 @@ const { isCompact, isNarrow } = useResponsive()
 
 const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
+const canManage = computed(() => isAdmin && !isDemoSession() && can('order.manage'))
 const canManageTeam = computed(() => !isDemoSession() && can('order.manage')
   && (isAdmin || (detail.value?.csId != null && String(detail.value.csId) === String(userStore.adminId))))
 // 兼容后端大写和前端小写枚举
@@ -204,7 +241,45 @@ const { data: result, loading, error: loadError, run: loadOrders } = useLoadTask
 }, {})
 const list = computed(() => result.value.records || [])
 const total = computed(() => Number(result.value.total || 0))
-function fetchData() { return loadOrders({ ...query }) }
+const manualOpen=ref(false), selected=ref([]), orderTable=ref(null), editing=ref(null), mutating=ref(false)
+const csOpen=ref(false), csIds=ref([]), csTarget=ref(null), batchPlayers=ref([])
+const states={ASSIGN_CS:['PENDING_PAYMENT','PAID','ASSIGNED'], ASSIGN_PLAYER:['PAID','ASSIGNED'],
+  CANCEL:['PENDING_PAYMENT'], DELETE:['PENDING_PAYMENT','CANCELLED','REFUNDED','CONFIRMED','REVIEWED']}
+function allowed(action,row) {
+  return states[action].includes(row.status) && (!['CONFIRMED','REVIEWED'].includes(row.status) || Number(row.settled)===1)
+}
+function eligible(action) {
+  return !loading.value && !mutating.value && selected.value.length>0 && selected.value.length<=50 && selected.value.every(row=>allowed(action,row))
+}
+function fetchData() { selected.value=[]; editing.value=null; orderTable.value?.clearSelection(); return loadOrders({ ...query }) }
+function openCs(){csIds.value=selected.value.map(row=>row.id); csTarget.value=null; csOpen.value=true}
+async function saveBulkCs(){
+  if(mutating.value || csTarget.value==null)return
+  mutating.value=true
+  try {await adminOrderBatch({action:'ASSIGN_CS',ids:csIds.value,targetId:csTarget.value}); csOpen.value=false; ElMessage.success('已指派客服'); await fetchData()}
+  finally {mutating.value=false}
+}
+async function saveNote(){
+  if(!editing.value || mutating.value)return
+  const {id,previousRemark,remark}=editing.value
+  mutating.value=true
+  try {await adminOrderEditRemark(id,{previousRemark,remark}); ElMessage.success('备注已保存'); await fetchData()}
+  finally {mutating.value=false}
+}
+async function changeOrders(action,rows,single=false){
+  if(mutating.value || !rows.length)return
+  const ids=rows.map(r=>r.id), del=action==='DELETE', label=del?'删除':'取消'
+  const what=single?'订单 '+rows[0].orderNo:'选中的 '+ids.length+' 笔订单'
+  try {await ElMessageBox.confirm(del?'从运营列表删除'+what+'？未支付单将取消，已结清订单的账务记录保留。':'取消'+what+'？商品占用将释放。',label+'确认',
+    {type:'warning',confirmButtonText:'确认'+label,cancelButtonText:'返回'})} catch {return}
+  mutating.value=true
+  try {
+    if(single && del)await adminOrderDelete(ids[0]); else await adminOrderBatch({action,ids})
+    ElMessage.success('已'+label+' '+ids.length+' 单')
+    if(del && ids.length>=list.value.length && query.pageNum>1)query.pageNum--
+    await fetchData()
+  } finally {mutating.value=false}
+}
 function searchOrders() { query.pageNum = 1; return fetchData() }
 function resetSearch() { query.orderNo = ''; query.status = ''; query.csId = null; searchOrders() }
 // 详情
@@ -276,9 +351,16 @@ const candidatePageSize = 20
 let candidateRequest = 0
 const playerList = computed(() => playerLoading.value ? [] : assignmentCandidates.value?.players?.records || [])
 function canAssign(row) {
-  return can('order.manage') && ((row.status === 'PAID' && !row.playerId) || row.status === 'ASSIGNED')
+  return !isDemoSession() && can('order.manage') && ((row.status === 'PAID' && !row.playerId) || row.status === 'ASSIGNED')
 }
-function openAssignDialog(row) {
+function openBatchPlayers() {
+  let rows=selected.value.slice()
+  if (new Set(rows.map(r=>r.requestedPlayerLevelId).filter(Boolean)).size>1 ||
+      new Set(rows.map(r=>r.designatedPlayerId).filter(Boolean)).size>1) return ElMessage.warning('所选订单的打手要求不一致，请分批指派')
+  openAssignDialog(rows.find(r=>r.requestedPlayerLevelId) || rows[0],rows)
+}
+function openAssignDialog(row, batch=[]) {
+  batchPlayers.value=batch
   if (assigning.value) return
   assignOrderId.value = row.id
   assignMode.value = row.status === 'ASSIGNED' ? 'reassign' : 'assign'
@@ -311,7 +393,8 @@ async function fetchPlayers() {
   }
 }
 function isFull(row) {
-  return row.activeOrders >= assignmentCandidates.value?.maxConcurrent
+  return Number(row.activeOrders)+Math.max(1,batchPlayers.value.length)>assignmentCandidates.value?.maxConcurrent ||
+    batchPlayers.value.some(o=>String(o.playerId)===String(row.id) || (o.designatedPlayerId && String(o.designatedPlayerId)!==String(row.id)))
 }
 async function handleAssign(row) {
   if (assigning.value || playerLoading.value || candidateError.value || !playerList.value.includes(row) || isFull(row)) return
@@ -319,7 +402,8 @@ async function handleAssign(row) {
   assignError.value = ''
   const orderId = assignOrderId.value
   try {
-    await (isAdmin ? adminOrderAssign : csOrderAssign)(orderId, row.id)
+    if (batchPlayers.value.length) await adminOrderBatch({action:'ASSIGN_PLAYER',ids:batchPlayers.value.map(o=>o.id),targetId:row.id})
+    else await (isAdmin ? adminOrderAssign : csOrderAssign)(orderId, row.id)
     ElMessage.success(assignMode.value === 'reassign' ? '重新指派成功' : '指派成功')
     assignVisible.value = false
     fetchData()
@@ -350,6 +434,10 @@ watch(() => route.query, queryParams => {
 </script>
 <style scoped>
 .search-form { margin-bottom: 16px; }
+.manage-header,.bulk-actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.manage-header {justify-content:space-between}
+.bulk-actions {margin-bottom:12px}
+.bulk-actions .el-button {margin-left:0}
 .assignment-note { color: var(--el-text-color-secondary); }
 .assignment-error { color: var(--el-color-danger); }
 .detail-actions { margin-top: 16px; text-align: right; }

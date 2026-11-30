@@ -33,15 +33,14 @@ try {
         query: tab ? { tab } : {}, title: tab ? '系统配置' : r.title }
     })
     // Leaf inventory deliberately excludes redirect-only records. Exercise the
-    // observable destinations separately, including the dynamic identity query.
+    // observable destinations separately.
     for (const { path: from, target } of redirects) {
-      const dynamic = target === '[dynamic-function]'
-      if (dynamic) assert.equal(from, '/user/identity-review', 'add a browser example for the new dynamic redirect')
-      const destination = new URL(dynamic ? '/user/list' : target, origin)
+      assert.notEqual(target, '[dynamic-function]', 'add a browser example for the new dynamic redirect')
+      const destination = new URL(target, origin)
       const leaf = cases.find(r => r.samplePath === destination.pathname)
       assert.ok(leaf, 'redirect target missing: ' + target)
-      cases.push({ ...leaf, samplePath: from + (dynamic ? '?taskId=900001' : ''),
-        query: dynamic ? { tab: 'identity', userId: '900001' } : { ...leaf.query, ...Object.fromEntries(destination.searchParams) } })
+      cases.push({ ...leaf, samplePath: from,
+        query: { ...leaf.query, ...Object.fromEntries(destination.searchParams) } })
     }
     const selected = process.env.ROUTE_PATH ? cases.filter(c => c.samplePath === process.env.ROUTE_PATH) : cases
     assert.ok(selected.length, 'no matching browser route samples')

@@ -41,7 +41,7 @@ export const ok = data => ({ status: 200, body: { code: 200, data } })
 // Additional admin reads not covered by the shared synthetic QA data.
 const arrays = new Set([
   '/admin/wechat/accounts', '/system/config/list', '/admin/recommend-category/list',
-  '/admin/coupons', '/admin/coupons/records', '/admin/cs-routing/groups', '/admin/cs-routing/rules',
+  '/admin/identity/applications', '/admin/coupons', '/admin/coupons/records', '/admin/cs-routing/groups', '/admin/cs-routing/rules',
   '/admin/cs-routing/staff', '/admin/flash-sales', '/admin/privacy/requests', '/admin/settlements',
   '/admin/wechat/notifications', '/cs/chat/sessions', '/cs/governance/invitations',
   '/cs/governance/revisions', '/cs/governance/shifts', '/system/config/recharge-packages', '/admin/email-notifications/records'

@@ -71,7 +71,8 @@ test('慢 Tab 的局部反馈；连续改选到我的，旧请求结束后不改
   await expect(page.getByTestId('tabbar').locator('[aria-busy=true]')).toHaveCount(0)
   await expect(screen(page)).toHaveCount(1)
 })
-test('长详情：滚动后返回仍可命中；浏览器回退等待列表重排而非丢失位置',async({page},info)=>{
+for(const observer of ['native','unavailable'])test('长详情：滚动后返回仍可命中；浏览器回退等待列表重排而非丢失位置'+(observer==='native'?'':'（无 ResizeObserver）'),async({page},info)=>{
+  if(observer==='unavailable')await page.addInitScript(()=>Reflect.deleteProperty(window,'ResizeObserver'))
   let lists=0
   const requested=gate(),resume=gate()
   await data(page,(r,p)=>p.endsWith('/product/list')&&++lists>1?(async()=>{

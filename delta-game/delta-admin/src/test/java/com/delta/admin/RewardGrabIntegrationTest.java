@@ -25,6 +25,7 @@ import com.delta.system.service.*;
 import com.delta.system.service.impl.*;
 import com.delta.user.service.impl.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
 import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -35,7 +36,11 @@ import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.test.context.jdbc.Sql;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import java.math.BigDecimal;
@@ -54,8 +59,35 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  "spring.datasource.type=com.zaxxer.hikari.HikariDataSource","spring.main.allow-bean-definition-overriding=true"
 })
 @AutoConfigureMockMvc
-@Sql(scripts="/reward-schema.sql",config=@org.springframework.test.context.jdbc.SqlConfig(encoding="UTF-8"))
 class RewardGrabIntegrationTest {
+    private static final String REFUND_MESSAGE = "该订单已进入退款流程，无法接单";
+    private static final boolean MYSQL = MySqlTestSupport.enabled("ORDER_GRAB_REFUND_TEST_MYSQL");
+    @DynamicPropertySource static void localGrabDatabase(DynamicPropertyRegistry properties) {
+        if (!MYSQL) return;
+        String host = System.getenv("TEST_MYSQL_HOST");
+        if (host != null && !Set.of("127.0.0.1", "localhost").contains(host))
+            throw new IllegalStateException("Grab tests require isolated localhost MySQL");
+        properties.add("spring.datasource.url", () -> MySqlTestSupport.jdbcUrl("order_grab_refund_qa"));
+        properties.add("spring.datasource.username", MySqlTestSupport::username);
+        properties.add("spring.datasource.password", MySqlTestSupport::password);
+        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+    }
+
+    @BeforeEach void resetGrabFixture() throws Exception {
+        var fixture = new ClassPathResource("reward-schema.sql");
+        var setup = new ResourceDatabasePopulator();
+        setup.setSqlScriptEncoding("UTF-8");
+        if (MYSQL) {
+            assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("order_grab_refund_qa");
+            var utf8 = java.nio.charset.StandardCharsets.UTF_8;
+            // H2's DROP ALL OBJECTS is not portable. Reset only the fixture's named tables.
+            String sql = fixture.getContentAsString(utf8).replace("DROP ALL OBJECTS;", "")
+                    .replaceAll("(?m)^CREATE TABLE (`?\\w+`?)\\s*\\(", "DROP TABLE IF EXISTS $1;\nCREATE TABLE $1 (");
+            setup.addScript(new ByteArrayResource(sql.getBytes(utf8)));
+        } else setup.addScript(fixture);
+        setup.execute(jdbc.getDataSource());
+    }
+
     @Configuration
     @EnableAutoConfiguration(excludeName="com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure")
     @MapperScan({"com.delta.marketing.mapper","com.delta.player.mapper","com.delta.order.mapper","com.delta.pay.mapper","com.delta.user.mapper","com.delta.common.mapper","com.delta.system.mapper"})
@@ -269,6 +301,76 @@ class RewardGrabIntegrationTest {
         verify(verification,never()).verifyGrab(anyLong(),anyLong(),any(),any(),any(),any(),any());
     }
     private boolean accept(long order,long player){try{orders.acceptOrder(order,player);return true;}catch(com.delta.common.exception.BusinessException e){return false;}}
+
+    @Test void refundHistoryBlocksBeforePaginationChallengeAndAccept() throws Exception {
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'REQUESTED'),(200,'ADMIN_REJECTED')");
+        for (String stage : List.of("REQUESTED","CS_REVIEWING","CS_REVIEWED","ADMIN_APPROVED","PROCESSING","FAILED","REFUNDED")) {
+            jdbc.update("UPDATE refund_request SET status=? WHERE order_id=200 AND status<>'ADMIN_REJECTED'", stage);
+            for (String path : List.of("/player/order/hall", "/player/work/available")) {
+                mvc.perform(get(path).param("pageSize","1").with(role("PLAYER",1)))
+                        .andExpect(jsonPath("$.data.total").value(1))
+                        .andExpect(jsonPath("$.data.records[0].id").value(201));
+            }
+            mvc.perform(get("/player/work/200").with(role("PLAYER",1))).andExpect(jsonPath("$.code").value(404));
+            mvc.perform(get("/player/order/200/accept-challenge").with(role("PLAYER",1)))
+                    .andExpect(jsonPath("$.code").value(409)).andExpect(jsonPath("$.msg").value(REFUND_MESSAGE));
+            mvc.perform(post("/player/order/200/accept").with(role("PLAYER",1)))
+                    .andExpect(jsonPath("$.code").value(409)).andExpect(jsonPath("$.msg").value(REFUND_MESSAGE));
+        }
+        assertThat(number("SELECT COUNT(*) FROM operation_log WHERE operation='ACCEPT_BLOCKED_REFUND' AND operator_type='PLAYER' AND operator_id=1 AND target_id=200")).isEqualTo(7);
+        assertThat(number("SELECT COUNT(*) FROM order_player WHERE order_id=200")).isZero();
+        assertThat(number("SELECT COUNT(*) FROM order_progress WHERE order_id=200")).isZero();
+        verifyNoInteractions(verification, chats);
+    }
+
+    @Test void refundRejectionOnlyRestoresOtherwiseEligibleOrders() throws Exception {
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'REJECTED'),(200,'ADMIN_REJECTED')");
+        for (String status : List.of("REFUNDING","REFUNDED","PENDING_PAYMENT","CANCELLED")) {
+            jdbc.update("UPDATE `order` SET status=? WHERE id=200", status);
+            var result = mvc.perform(post("/player/order/200/accept").with(role("PLAYER",1)))
+                    .andExpect(jsonPath("$.code").value(409));
+            if (status.startsWith("REFUND")) result.andExpect(jsonPath("$.msg").value(REFUND_MESSAGE));
+        }
+        jdbc.update("UPDATE `order` SET status='PAID',deleted=1 WHERE id=200");
+        mvc.perform(get("/player/order/hall").with(role("PLAYER",1))).andExpect(jsonPath("$.data.total").value(1));
+        mvc.perform(post("/player/order/200/accept").with(role("PLAYER",1))).andExpect(jsonPath("$.code").value(404));
+        jdbc.update("UPDATE `order` SET deleted=0 WHERE id=200");
+        mvc.perform(get("/player/order/hall").with(role("PLAYER",1))).andExpect(jsonPath("$.data.total").value(2));
+        jdbc.update("UPDATE `order` SET status='ASSIGNED',player_id=2 WHERE id=200");
+        assertThat(accept(200,1)).isFalse();
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'REQUESTED')");
+        assertThatThrownBy(() -> orders.acceptOrder(200L,2L)).hasMessage(REFUND_MESSAGE);
+        jdbc.update("UPDATE refund_request SET status='ADMIN_REJECTED' WHERE status='REQUESTED'");
+        assertThat(accept(200,2)).isTrue();
+        assertThat(number("SELECT COUNT(*) FROM order_player WHERE order_id=200 AND player_id=2 AND role='PRIMARY'")).isOne();
+    }
+
+    @Test void refundCommittedWhileGrabWaitsOnOrderLockIsSeen() throws Exception {
+        var executor = Executors.newSingleThreadExecutor();
+        var started = new CountDownLatch(1);
+        try (var writer = jdbc.getDataSource().getConnection(); var sql = writer.createStatement()) {
+            writer.setAutoCommit(false);
+            try (var locked = sql.executeQuery("SELECT id FROM `order` WHERE id=200 FOR UPDATE")) {
+                assertThat(locked.next()).isTrue();
+            }
+            var grab = executor.submit(() -> {
+                started.countDown();
+                orders.acceptOrder(200L,2L);
+                return true;
+            });
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThatThrownBy(() -> grab.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+            // Creation holds the order lock but deliberately leaves order.status at PAID.
+            sql.executeUpdate("INSERT INTO refund_request(order_id,status) VALUES(200,'REQUESTED')");
+            writer.commit();
+            assertThatThrownBy(() -> grab.get(5, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+                    .hasRootCauseMessage(REFUND_MESSAGE);
+            assertThat(number("SELECT COUNT(*) FROM `order` WHERE id=200 AND status='PAID' AND player_id IS NULL")).isOne();
+            assertThat(number("SELECT COUNT(*) FROM order_player WHERE order_id=200")).isZero();
+        } finally {
+            executor.shutdownNow();
+        }
+    }
     @Test void parallelGrabHasOneWinnerAndOnePrimaryParticipation() throws Exception {
         jdbc.update("UPDATE player SET grab_captcha_override=0");
         List<Boolean> result=concurrent(()->accept(200,1),()->accept(200,2));

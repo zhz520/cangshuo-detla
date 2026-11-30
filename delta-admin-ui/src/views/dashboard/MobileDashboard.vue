@@ -71,10 +71,10 @@
     </section>
 
     <section v-for="group in operationGroups" :key="group.key" class="mobile-card">
-      <div class="card-heading"><div><h2>{{ group.title }}</h2><p>{{ group.caption }}</p></div></div>
+      <div class="card-heading"><div><h2>{{ group.title }} <i v-if="group.items.some(item => item.badge)" class="group-dot" role="img" aria-label="有待办提醒" /></h2><p>{{ group.caption }}</p></div></div>
       <div class="icon-grid">
         <button v-for="action in group.items" :key="action.key" type="button" @click="go(action.route)">
-          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon><i v-if="action.badge" class="tool-badge">{{ action.badge }}</i></span>
+          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon><i v-if="action.badge" class="tool-badge">{{ action.badge > 99 ? '99+' : action.badge }}</i></span>
           <strong>{{ action.label }}</strong>
           <small v-if="action.hint">{{ action.hint }}</small>
         </button>
@@ -261,7 +261,7 @@ const operationGroups = computed(() => {
   return buildMobileNavigationSections(groups, [
     ...statusTiles.value.map(item => item.route),
     ...productActions.value.map(item => item.route)
-  ])
+  ], workbench.badges.menu)
 })
 
 function formatNumber(value) {
@@ -405,6 +405,7 @@ onMounted(() => { loadAnalytics(); loadShift() })
 .icon-grid button { min-width:0; padding:2px; border:0; background:transparent; color:inherit; text-align:center; cursor:pointer; }
 .icon-grid button:active { opacity:.58; }
 .tool-icon { position:relative; display:flex; align-items:center; justify-content:center; width:48px; height:48px; margin:0 auto 8px; border-radius:15px; background:#f4f5f6; color:#33383f; }
+.group-dot { display:inline-block; width:8px; height:8px; vertical-align:middle; border-radius:50%; background:var(--el-color-danger); }
 .tool-badge { position:absolute; top:-5px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#c85059; color:#fff; font:10px/17px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:center; box-sizing:border-box; }
 .icon-grid strong { display:block; color:#34383e; font-size:12px; line-height:1.35; font-weight:650; }
 .icon-grid small { display:block; margin-top:2px; color:#a2a7ad; font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

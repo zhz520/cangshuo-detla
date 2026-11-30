@@ -16,12 +16,25 @@ public class BusinessEvent extends ApplicationEvent {
     private final Long orderId;
     private final String message;
     private final Approval approval;
+    /** Immutable publisher identity. With no orderId it belongs to the separate deposit workflow. */
+    private final Long refundRequestId;
 
     public BusinessEvent(Object source, String eventType, String userType, Long userId, Long orderId, String message) {
         this(source, eventType, userType, userId, orderId, message, null);
     }
 
     public BusinessEvent(Object source, String eventType, String userType, Long userId, Long orderId, String message, Approval approval) {
+        this(source,eventType,userType,userId,orderId,message,approval,null);
+    }
+
+    public static BusinessEvent refund(Object source, String eventType, String userType, Long userId,
+                                       Long orderId, String message, long refundRequestId) {
+        if (refundRequestId <= 0) throw new IllegalArgumentException("Missing refund request ID");
+        return new BusinessEvent(source,eventType,userType,userId,orderId,message,null,refundRequestId);
+    }
+
+    private BusinessEvent(Object source, String eventType, String userType, Long userId, Long orderId,
+                          String message, Approval approval, Long refundRequestId) {
         super(source);
         this.eventType = eventType;
         this.userType = userType;
@@ -29,5 +42,6 @@ public class BusinessEvent extends ApplicationEvent {
         this.orderId = orderId;
         this.message = message;
         this.approval = approval;
+        this.refundRequestId = refundRequestId;
     }
 }

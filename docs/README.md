@@ -37,7 +37,7 @@
 ## AI 工作流
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla
+Set-Location (git rev-parse --show-toplevel)
 git status --short --branch
 python scripts/ai_context.py brief --task "当前任务描述"
 ```

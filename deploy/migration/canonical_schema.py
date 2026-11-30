@@ -19,7 +19,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DIR = "deploy/migration/mysql/"
 STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V004__obsolete_keys.sql",
          "V005__ops_team.sql", "V006__ops_chat.sql", "V007__ops_staff_session.sql",
-         "V008__legacy_119_alignment.sql")
+         "V008__legacy_119_alignment.sql", "V009__order_operations.sql")
+CHAT_REMIND_DEFAULT = """INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group,remark)
+SELECT 'chat.sms_remind.enabled','启用聊天短信提醒','true','boolean','短信配置','控制会话内的短信提醒，不影响登录验证码及其他短信通知'
+WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key='chat.sms_remind.enabled');"""
 INVENTORY = "delta-game/delta-admin/src/main/resources/db/mysql-schema.tsv"
 HISTORY = DIR + "history.json"
 LEGACY_DB = "delta-game/delta-admin/src/main/resources/db/"
@@ -133,6 +136,10 @@ def contract(root=ROOT):
                 raise ValueError("unreviewed legacy alignment: " + file)
             continue  # All three objects are already declared by V001.
         body = re.sub(r"(?m)^--[^\n]*\n|^SET NAMES utf8mb4;\s*", "", sql).strip()
+        if file.endswith("V009__order_operations.sql"):
+            if not body.endswith(CHAT_REMIND_DEFAULT):
+                raise ValueError("unreviewed SMS reminder default: " + file)
+            body = body.removesuffix(CHAT_REMIND_DEFAULT).strip()
         if file.endswith((STEPS[2], "V005__ops_team.sql")):
             # Data defaults are separate from structure; only explicitly guarded inserts.
             if any(not re.fullmatch(r"INSERT INTO (?:[\x60]?sys_config[\x60]?|player_level|staff_role)\s*\(.*?"
@@ -202,9 +209,9 @@ def check(root=ROOT):
         raise ValueError("stale schema contract: " + INVENTORY)
 
 
-def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False):
+def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False, step_id=None):
     check(root)
-    if latest_only and (adopt or fresh_catalog):
+    if (latest_only or step_id) and (adopt or fresh_catalog):
         raise ValueError("incremental upgrade cannot adopt or seed")
     if fresh_catalog and adopt:
         raise ValueError("catalog seeds are fresh-install only")
@@ -250,11 +257,18 @@ def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False):
                                    + names + f"))={len(columns)}"))
     if fresh_catalog:
         sql.append(guard("empty_catalog", "NOT EXISTS(SELECT 1 FROM information_schema.tables WHERE table_schema=DATABASE())"))
-    if latest_only:
+    if latest_only or step_id is not None:
+        # Select a registered independent upgrade, never a path or a historical installer.
+        if step_id is not None and (latest_only or step_id not in {s["id"] for s in steps[7:]}):
+            raise ValueError("expected one registered incremental step (V008 or later)")
+        index = next(i for i, s in enumerate(steps) if s["id"] == step_id) if step_id else len(steps) - 1
         sql.append(guard("complete_predecessors", "(SELECT COUNT(*) FROM schema_migrations "
-                         "WHERE source='CANONICAL' AND id IN (" + ",".join(repr(s["id"]) for s in steps[:-1])
-                         + f"))={len(steps)-1}"))
-        steps = steps[-1:]
+                         "WHERE source='CANONICAL' AND id IN (" + ",".join(repr(s["id"]) for s in steps[:index])
+                         + f"))={index}"))
+        if steps[index+1:]:
+            sql.append(guard("no_successors", "NOT EXISTS(SELECT 1 FROM schema_migrations WHERE id IN ("
+                             + ",".join(repr(s["id"]) for s in steps[index+1:]) + "))"))
+        steps = steps[index:index+1]
     for step in steps:
         if fresh_catalog and step["file"].endswith(STEPS[2]):
             sql.append(fresh_catalog)
@@ -277,7 +291,11 @@ def main(argv=None):
     p.add_argument("--reviewed-legacy-adoption", action="store_true",
                    help="emit an existing-install batch only AFTER reviewing backups and every applicable history.json route")
     p.add_argument("--latest-only", action="store_true", help="apply only the last step, requiring all predecessor receipts")
+    p.add_argument("--step", choices=["mysql/" + s.split("__")[0] for s in STEPS[7:]],
+                   help="render one registered incremental step; require its exact predecessor receipts")
     a = p.parse_args(argv)
+    if a.step and (a.action != "render" or a.reviewed_legacy_adoption or a.latest_only):
+        p.error("--step requires render without other modes")
     if a.latest_only and (a.action != "render" or a.reviewed_legacy_adoption):
         p.error("--latest-only requires render without adoption")
     if a.reviewed_legacy_adoption and a.action != "render":
@@ -285,7 +303,7 @@ def main(argv=None):
     if a.action == "inventory":
         sys.stdout.write(contract())
     elif a.action == "render":
-        sys.stdout.write(render(adopt=a.reviewed_legacy_adoption, latest_only=a.latest_only))
+        sys.stdout.write(render(adopt=a.reviewed_legacy_adoption, latest_only=a.latest_only, step_id=a.step))
     else:
         check()
         print(json.dumps(plan(), indent=2) if a.action == "plan" else "canonical plan, inventory and archive OK")

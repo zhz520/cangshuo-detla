@@ -6,6 +6,7 @@ import com.delta.common.domain.PageQuery;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Order;
+import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderService;
 import com.delta.player.entity.Player;
 import com.delta.common.mapper.CrossModuleMapper;
@@ -30,6 +31,9 @@ public class PlayerOrderHallService {
         if(p==null || !"ACTIVE".equals(p.getStatus())) throw new BusinessException(403,"打手账号状态不允许接单");
         if(!Integer.valueOf(1).equals(p.getIsOnline())) throw new BusinessException(400,"当前处于休息中，请先开启接单状态后再接单");
         Order o=orderService.getById(orderId);
+        if (o != null && Integer.valueOf(1).equals(o.getArchived())) throw new BusinessException(404,"订单不存在");
+        if (o != null && OrderAcceptanceRefund.blocksPlayer(o, id, orderService))
+            throw new BusinessException(409, OrderAcceptanceRefund.MESSAGE);
         if(o==null || !("PAID".equals(o.getStatus())&&o.getPlayerId()==null || "ASSIGNED".equals(o.getStatus())&&id.equals(o.getPlayerId()))
                 || o.getDesignatedPlayerId()!=null&&!id.equals(o.getDesignatedPlayerId())) throw new BusinessException(409,"订单已被抢或当前不可接单");
         boolean required=!Integer.valueOf(0).equals(crossModuleMapper.selectGrabCaptchaRequired(id));
@@ -45,7 +49,9 @@ public class PlayerOrderHallService {
         Long playerId = SecurityUtils.getUserId();
         LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
                 .eq(Order::getStatus, "PAID")
+                .eq(Order::getArchived, 0)
                 .isNull(Order::getPlayerId)
+                .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST)
                 // 显示未指定打手的订单 + 指定给当前打手的订单
                 .and(aw -> aw.isNull(Order::getDesignatedPlayerId)
                         .or().eq(Order::getDesignatedPlayerId, playerId))

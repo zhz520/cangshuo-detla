@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import request from '@/utils/request'
+import { computed, ref } from 'vue'
+import { workbenchBadges } from '@/utils/workbench-links'
+import { getWorkbenchSummary } from '@/api/workbench'
 import { getToken } from '@/utils/auth'
 
 export const useWorkbenchStore = defineStore('workbench', () => {
@@ -18,7 +19,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     if (pending) return pending
     const currentEpoch = epoch
     loading.value = true
-    pending = request.get('/workbench/summary', { silent: true, loading: false })
+    pending = getWorkbenchSummary()
       .then(res => {
         if (currentEpoch !== epoch || token !== getToken()) return
         summary.value = res.data
@@ -67,5 +68,6 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     loading.value = false
   }
 
-  return { summary, error, loading, refresh, changed, start, stop }
+  const badges = computed(() => workbenchBadges(summary.value))
+  return { summary, badges, error, loading, refresh, changed, start, stop }
 })

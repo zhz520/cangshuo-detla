@@ -3,7 +3,7 @@
     <div class="page-head">
       <h2>{{ label }}服务</h2>
       <div class="head-actions">
-        <el-button v-if="!identity" link type="primary" @click="goSmsConfig">聊天提醒冷却与扣费规则</el-button>
+        <el-button v-if="!identity" link type="primary" @click="goSmsConfig">聊天短信提醒设置</el-button>
         <el-button v-if="!readOnly" :loading="loading || limitsLoading" :disabled="saving || limitSaving" @click="refresh">刷新</el-button>
       </div>
     </div>

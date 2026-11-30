@@ -7,6 +7,7 @@ import { usePagedList } from '../../shared/usePagedList'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ProductCards from './ProductCards.vue'
+import CategoryIcon from './CategoryIcon.vue'
 const route=useRoute(),router=useRouter()
 const cleanId=(value:unknown)=>typeof value==='string' && /^[1-9]\d{0,18}$/.test(value)?value:''
 const parent=computed(()=>cleanId(route.query.parent))
@@ -59,12 +60,14 @@ const {rows:items,pending,error,more,load}=usePagedList(
     </form>
     <LoadFeedback v-if="categoryError || categoryPending" :pending="categoryPending" :error="categoryError" @retry="refreshCategories" />
   </section>
-  <div class="catalog-body" :class="{'has-categories':roots.length}">
+  <div class="catalog-body" :class="{'has-categories':roots.length,'with-icons':roots.some(root=>root.icon)}">
     <nav ref="rootRail" v-if="roots.length" class="category-rail" aria-label="筛选分类">
       <RouterLink :aria-current="!activeParent?'true':undefined" :to="filter({})">全部服务</RouterLink>
       <template v-for="root in roots" :key="root.id">
-        <RouterLink v-if="root.id" :aria-current="String(root.id)===activeParent?'true':undefined"
-          :to="rootLink(root.id,!!root.children?.length)">{{ root.name }}</RouterLink>
+        <RouterLink v-if="root.id" :class="{'with-icon':root.icon}" :aria-current="String(root.id)===activeParent?'true':undefined"
+          :to="rootLink(root.id,!!root.children?.length)">
+          <CategoryIcon v-if="root.icon" :src="root.icon" :size="root.iconSize"/><span>{{ root.name }}</span>
+        </RouterLink>
       </template>
     </nav>
     <section class="section catalog-results" aria-label="商品列表">
@@ -73,7 +76,9 @@ const {rows:items,pending,error,more,load}=usePagedList(
           :to="filter({parent:activeParent})">全部</RouterLink>
         <template v-for="child in children" :key="child.id">
           <RouterLink v-if="child.id" class="button" :class="{primary:category===String(child.id)}"
-            :aria-current="category===String(child.id)?'true':undefined" :to="selectChild(child.id)">{{ child.name }}</RouterLink>
+            :aria-current="category===String(child.id)?'true':undefined" :to="selectChild(child.id)">
+            <CategoryIcon v-if="child.icon" :src="child.icon" :size="child.iconSize"/>{{ child.name }}
+          </RouterLink>
         </template>
       </nav>
       <select v-choice v-model="sort" aria-label="排序" @change="selectSort">
@@ -98,6 +103,8 @@ const {rows:items,pending,error,more,load}=usePagedList(
   display: grid; position: relative; align-content: center; min-height: 48px; padding: var(--ui-space-2) var(--ui-space-3);
   font-size: .875rem; line-height: 1.4; overflow-wrap: anywhere;
 }
+.catalog-body.has-categories.with-icons { grid-template-columns: minmax(108px,21%) minmax(0,1fr); }
+.category-rail .with-icon { justify-items:center; gap:var(--ui-space-1); padding-inline:var(--ui-space-1); text-align:center; }
 .category-rail a::before { content:''; position:absolute; inset: 27% auto 27% 0; width:3px; border-radius:var(--ui-radius-pill); background:var(--accent); transform:scaleY(0); }
 .category-rail a[aria-current=true] { font-weight:700; color:var(--text); }
 .category-rail a[aria-current=true]::before { transform:scaleY(1); }
@@ -108,8 +115,8 @@ const {rows:items,pending,error,more,load}=usePagedList(
 }
 .category-chips { display: flex; gap: var(--ui-space-2); overflow-x: auto; scrollbar-width: none; padding: var(--ui-space-1); scroll-padding-inline: var(--ui-space-1); }
 .category-chips a { min-height: var(--ui-touch); border-radius: var(--ui-radius-pill); padding-inline: var(--ui-space-3); font-size: .8125rem; white-space: nowrap; }
-[data-theme=neumorphism] .catalog-body.has-categories { grid-template-columns: minmax(0,1fr); }
+[data-theme=neumorphism] .catalog-body.has-categories.with-icons, [data-theme=neumorphism] .catalog-body.has-categories { grid-template-columns: minmax(0,1fr); }
 [data-theme=neumorphism] .category-rail { position: static; display: flex; overflow-x: auto; }
-[data-theme=neumorphism] .category-rail a { white-space: nowrap; background: var(--surface); }
+[data-theme=neumorphism] .category-rail a { flex:none; white-space: nowrap; background: var(--surface); }
 [data-theme=neumorphism] .category-rail a[aria-current] { background: var(--tab-active); }
 </style>

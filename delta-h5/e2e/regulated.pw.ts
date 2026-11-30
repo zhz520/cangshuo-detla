@@ -141,7 +141,7 @@ test('refund is an application, sends no frontend amount, and is not offered aga
   await page.getByRole('button',{name:'申请退款',exact:true}).click()
   await page.getByRole('textbox',{name:'原因'}).fill('测试原因')
   await page.getByRole('button',{name:'确认申请退款'}).click()
-  await expect(page.getByText(/待客服初审/)).toBeVisible()
+  await expect(page.getByRole('list',{name:'退款申请记录'}).getByText(/待审批/)).toBeVisible()
   await expect(page.getByRole('button',{name:'申请退款',exact:true})).toHaveCount(0)
   expect(writes).toBe(1)
 })

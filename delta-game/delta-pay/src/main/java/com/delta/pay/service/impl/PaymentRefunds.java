@@ -158,10 +158,11 @@ class PaymentRefunds {
                 status, success ? null : payment.getId(), payment.getRefundNo(), error,
                 success ? LocalDateTime.now() : null, payment.getId(), payment.getRefundNo());
         if (changed > 0 && PaymentAccounts.isWechatPayment(payment)) {
-            Long playerId = jdbc.queryForObject("SELECT player_id FROM player_deposit_refund WHERE payment_id=? " +
-                    "AND channel_refund_no=?", Long.class, payment.getId(), payment.getRefundNo());
-            eventPublisher.publishEvent(new BusinessEvent(payments, success ? "REFUND_SUCCEEDED" : "REFUND_FAILED",
-                    "PLAYER", playerId, null, success ? "押金退款已原路退回" : "押金退款未完成，请查看处理进度"));
+            var deposit = jdbc.queryForMap("SELECT id,player_id FROM player_deposit_refund WHERE payment_id=? " +
+                    "AND channel_refund_no=?", payment.getId(), payment.getRefundNo());
+            eventPublisher.publishEvent(BusinessEvent.refund(payments, success ? "REFUND_SUCCEEDED" : "REFUND_FAILED",
+                    "PLAYER", ((Number)deposit.get("player_id")).longValue(), null,
+                    success ? "押金退款已原路退回" : "押金退款未完成，请查看处理进度", ((Number)deposit.get("id")).longValue()));
         }
     }
 

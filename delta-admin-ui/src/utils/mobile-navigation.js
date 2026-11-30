@@ -16,6 +16,7 @@ const pathIcons = Object.freeze({
   '/product/list': 'Goods',
   '/product/category': 'Goods',
   '/user/list': 'User',
+  '/user/identity-review': 'CircleCheck',
   '/user/spending-rank': 'DataAnalysis',
   '/privacy-requests': 'Lock',
   '/player': 'Avatar',
@@ -43,7 +44,7 @@ const pathIcons = Object.freeze({
   '/platform/updates': 'Box'
 })
 
-export function buildMobileNavigationSections(groups = [], claimedRoutes = []) {
+export function buildMobileNavigationSections(groups = [], claimedRoutes = [], badges = {}) {
   const claimed = new Set(claimedRoutes.filter(Boolean).map(normalizeRoute))
   const sections = []
 
@@ -58,6 +59,7 @@ export function buildMobileNavigationSections(groups = [], claimedRoutes = []) {
       key: item.path,
       label: item.title,
       route: item.path,
+      badge: badges[item.path] || 0,
       icon: pathIcons[item.path] || item.icon || 'Menu'
     }))
   }

@@ -12,6 +12,11 @@ public class Order {
     @TableId(type = IdType.AUTO)
     private Long id;
     private String orderNo;
+    private String orderSource;
+    // Administrative visibility only. Never apply a global logic-delete filter to financial history.
+    @TableField(value = "deleted", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer archived;
     private Long userId;
     private Long productId;
     private String productName;

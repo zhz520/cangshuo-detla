@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import {buildMobileNavigationSections} from '../src/utils/mobile-navigation.js'
+import {buildInventory} from '../../deploy/qa/theme-route-inventory.mjs'
 import {buildNavigation, activeNavigationMenu} from '../src/utils/navigation.js'
 
 const screen = (path, title, roles = ['admin', 'cs'], extra = {}) => ({path,children:[{path:'',meta:{title,roles,...extra}}]})
@@ -49,10 +50,28 @@ test('公众号与通知入口随付费权益显示且保留账号管理子页',
   assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>true)),['/dashboard','/wechat/accounts'])
 })
 
-test('identity review moves into user detail while the feature market entry stays in navigation', () => {
-  const navigation = readFileSync(new URL('../src/utils/navigation.js', import.meta.url), 'utf8')
-  assert.match(navigation, /\/platform\/features/)
-  assert.doesNotMatch(navigation, /\/user\/identity-review/)
+test('PC and staff H5 register the protected review screen and show it under user management', async () => {
+  const path = '/user/identity-review'
+  const { routes } = await buildInventory()
+  for (const prefix of ['', '/h5']) {
+    const entry = routes.admin.find(r => r.path === prefix + path)
+    assert.equal(entry?.component, '@/views/user/IdentityReview.vue')
+    assert.deepEqual(entry.meta.roles, ['admin'])
+    assert.equal(entry.meta.permission, 'user.manage')
+    assert.equal(entry.meta.feature, 'identity_verification')
+  }
+  const meta = routes.admin.find(r => r.path === path).meta
+  const entries = [screen(path, meta.title, meta.roles, meta)]
+  for (const [role, grant, enabled, expected] of [
+    ['admin', 'user.manage', true, true], ['cs', 'user.manage', true, false],
+    ['admin', 'user.read', true, false], ['admin', 'user.manage', false, false]
+  ]) {
+    const groups = buildNavigation(entries, role, p => p === grant, () => enabled)
+    assert.deepEqual(paths(groups), expected ? [path] : [])
+    assert.equal(activeNavigationMenu(path, groups), expected ? 'nav-users' : null)
+    const mobile = buildMobileNavigationSections(groups, [], { [path]: 2 })
+    assert.deepEqual(mobile.flatMap(g => g.items.map(i => [i.route, i.badge])), expected ? [[path, 2]] : [])
+  }
 })
 
 test('settings editors have one administrator entry while customer service retains invitations', () => {

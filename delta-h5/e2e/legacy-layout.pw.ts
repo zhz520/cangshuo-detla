@@ -260,7 +260,8 @@ test('旧首页邀请链接在浏览后登录仍提交邀请码，认证成功�
   await page.getByRole('button',{name:'获取验证码'}).click()
   await page.getByLabel('短信验证码',{exact:true}).fill('123456')
   await page.getByRole('button',{name:'继续',exact:true}).click()
-  await expect(page).toHaveURL(url => url.pathname === '/account/profile')
+  await expect(page).toHaveURL(url => url.pathname === '/account')
+  await expect(page.getByRole('link',{name:'登录账号'})).toHaveCount(0)
   expect(await page.evaluate(()=>sessionStorage.getItem('delta-h5:customer-referral'))).toBeNull()
 })
 

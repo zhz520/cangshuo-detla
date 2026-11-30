@@ -67,13 +67,13 @@ public class OfficialWechatService {
  private static final DefaultRedisScript<Long> RELEASE_BINDING_LOCK=new DefaultRedisScript<>(
    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",Long.class);
  public void enqueue(String event,String type,Long user,Long order,String message,String dedupeKey){
-  if ("PLAYER_APPROVED".equals(event)) return; // A historic or generic event does not carry an approval snapshot.
-  queue.enqueue(event,type,user,order,message,dedupeKey,null);
+  queue.enqueue(event,type,user,order,message,dedupeKey);
+ }
+ public void enqueueRefund(String event,String type,Long user,Long order,String message,long requestId){
+  queue.enqueueRefund(event,type,user,order,message,requestId);
  }
  public void enqueueApproval(String type,Long user,String message,String dedupeKey,com.delta.common.event.BusinessEvent.Approval approval){
-  if(approval==null || approval.operator()==null || approval.operator().isBlank() || approval.approvedAt()==null
-          || !WechatAccountService.approvalRole(type)) return;
-  queue.enqueue("PLAYER_APPROVED",type,user,null,message,dedupeKey,approval);
+  queue.enqueueApproval(type,user,message,dedupeKey,approval);
  }
  synchronized boolean deliver(){
   return queue.deliver(() -> platform.featureEnabled(FEATURE_ID), this::enabled, this::send);

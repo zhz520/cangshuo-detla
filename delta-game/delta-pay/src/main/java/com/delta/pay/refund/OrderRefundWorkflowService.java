@@ -89,10 +89,12 @@ public class OrderRefundWorkflowService {
         if (input == null) throw new BusinessException(400, "退款申请不能为空");
 
         List<Map<String, Object>> orderRows = jdbc.queryForList(
-                "SELECT id,order_no,user_id,amount,status FROM `order` WHERE id=? FOR UPDATE", orderId);
+                "SELECT id,order_no,user_id,cs_id,amount,status FROM `order` WHERE id=? FOR UPDATE", orderId);
         if (orderRows.isEmpty()) throw new BusinessException(404, "订单不存在");
         Map<String, Object> order = orderRows.get(0);
         long userId = number(order.get("user_id"));
+        if ("CS".equals(type) && order.get("cs_id") instanceof Number cs && actorId.longValue()!=cs.longValue())
+            throw new BusinessException(403,"订单已转交其他客服");
         if (requireOwner) requireOrderOwner(userId, actorId, type);
 
         String orderStatus = String.valueOf(order.get("status"));
@@ -547,8 +549,8 @@ public class OrderRefundWorkflowService {
     }
 
     private void publish(RefundRequest request, String eventType, String message) {
-        events.publishEvent(new BusinessEvent(this, eventType, "USER", request.getUserId(), request.getOrderId(),
-                message + "（退款单 " + request.getRefundNo() + "，订单 " + request.getOrderNo() + "）"));
+        events.publishEvent(BusinessEvent.refund(this, eventType, "USER", request.getUserId(), request.getOrderId(),
+                message + "（退款单 " + request.getRefundNo() + "，订单 " + request.getOrderNo() + "）", request.getId()));
     }
 
     private RefundRequest map(ResultSet rs, int rowNum) throws SQLException {

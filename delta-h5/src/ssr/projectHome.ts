@@ -1,3 +1,4 @@
+import {categoryIconSize} from '../features/catalog/categoryIconSize'
 import type {HomeSnapshot} from './initialHome'
 type Row=Record<string,unknown>
 function record(v:unknown):Row{
@@ -23,11 +24,12 @@ function pick(v:unknown,kind:keyof typeof fields,origin?:string){
   const src=record(v),out:Row={}
   for(const k of fields[kind]){
     const x=Object.hasOwn(src,k)?src[k]:undefined
+    if(k==='iconSize'){out[k]=categoryIconSize(x);continue}
     if(x===undefined||x===null)continue
     const text=typeof x==='string'&&x.length<=8192
     if(kind==='site'?!text:k==='id'?!(typeof x==='number'?Number.isSafeInteger(x)&&x>0:text&&/^[1-9]\d{0,18}$/.test(x as string)):
        ['hasChildren','skuRequired'].includes(k)?typeof x!=='boolean':
-       ['price','minPrice','skuStartingPrice','iconSize'].includes(k)?!(Number.isFinite(x)||text&&/^\d+(?:\.\d+)?$/.test(x as string)):!text)
+       ['price','minPrice','skuStartingPrice'].includes(k)?!(Number.isFinite(x)||text&&/^\d+(?:\.\d+)?$/.test(x as string)):!text)
       throw Error('Invalid public home field: '+k)
     // Only public link fields. Do not smuggle credentials/signed queries into the document.
     if(typeof x==='string' && x && ['imageUrl','icon','coverImage','customer_service_external_url','linkValue'].includes(k)){

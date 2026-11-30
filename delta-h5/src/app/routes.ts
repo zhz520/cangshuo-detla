@@ -1,3 +1,4 @@
+import { observeScrollArea } from './observeScrollArea'
 import { homeOutlet, enterHome } from './homeOutlet'
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
@@ -107,11 +108,10 @@ export function createAppRouter(history=createWebHistory()) {
           resolve(restore && router.currentRoute.value===to?position:false)
         }
         const cancel=()=>finish(false)
-        const observer=new ResizeObserver(()=>{if(fits())finish(true)})
+        const observer=observeScrollArea(stack,()=>{if(fits())finish(true)})
         const timer=window.setTimeout(()=>finish(true),1500)
         cancelScroll=cancel
         for(const type of inputs)window.addEventListener(type,cancel,{passive:true,capture:true})
-        observer.observe(stack)
       })
     },
   })

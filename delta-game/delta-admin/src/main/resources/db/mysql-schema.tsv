@@ -272,6 +272,7 @@ C	order	coupon_id	bigint|yes|-	deploy/migration/mysql/V002__additions.sql
 C	order	coupon_name	varchar(80)|yes|-	deploy/migration/mysql/V002__additions.sql
 C	order	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	order	cs_id	bigint|yes|-	deploy/migration/mysql/V002__additions.sql
+C	order	deleted	tinyint|no|-	deploy/migration/mysql/V009__order_operations.sql
 C	order	designated_player_id	bigint|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	order	extra_fields	json|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	order	game_account	varchar(128)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -280,6 +281,7 @@ C	order	member_discount_amount	decimal(10,2)|yes|-	deploy/migration/mysql/V002__
 C	order	member_discount_rate	decimal(5,4)|yes|-	deploy/migration/mysql/V002__additions.sql
 C	order	member_tier	varchar(32)|yes|-	deploy/migration/mysql/V002__additions.sql
 C	order	order_no	varchar(32)|no|-	deploy/migration/mysql/V001__baseline.sql
+C	order	order_source	varchar(24)|no|-	deploy/migration/mysql/V009__order_operations.sql
 C	order	pay_deadline	datetime|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	order	player_id	bigint|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	order	player_level_name	varchar(30)|yes|-	deploy/migration/mysql/V002__additions.sql
@@ -682,6 +684,7 @@ C	sms_notice_queue	message	varchar(1000)|no|-	deploy/migration/mysql/V001__basel
 C	sms_notice_queue	next_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	sms_notice_queue	order_id	bigint|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	sms_notice_queue	phone	varchar(32)|no|-	deploy/migration/mysql/V001__baseline.sql
+C	sms_notice_queue	refund_request_id	bigint|yes|-	deploy/migration/mysql/V009__order_operations.sql
 C	sms_notice_queue	sent_at	timestamp|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	sms_notice_queue	status	varchar(20)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	sms_notice_queue	user_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -922,6 +925,7 @@ C	wechat_notice_queue	last_error	varchar(100)|yes|-	deploy/migration/mysql/V001_
 C	wechat_notice_queue	message	varchar(1000)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_notice_queue	next_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_notice_queue	order_id	bigint|yes|-	deploy/migration/mysql/V001__baseline.sql
+C	wechat_notice_queue	refund_request_id	bigint|yes|-	deploy/migration/mysql/V009__order_operations.sql
 C	wechat_notice_queue	status	varchar(32)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_notice_queue	user_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_notice_queue	user_type	varchar(16)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1154,6 +1158,7 @@ I	sensitive_word	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	sensitive_word	idx_status	key|status	deploy/migration/mysql/V001__baseline.sql
 I	sms_notice_queue	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	sms_notice_queue	idx_sms_notice_delivery	key|status,next_at	deploy/migration/mysql/V001__baseline.sql
+I	sms_notice_queue	idx_sms_notice_refund	key|order_id,refund_request_id	deploy/migration/mysql/V009__order_operations.sql
 I	sms_notice_queue	uk_sms_notice_dedupe	unique|dedupe_key	deploy/migration/mysql/V001__baseline.sql
 I	staff_notification_receipt	PRIMARY	unique|receiver_id,notification_id	deploy/migration/mysql/V001__baseline.sql
 I	staff_role	PRIMARY	unique|code	deploy/migration/mysql/V001__baseline.sql
@@ -1216,6 +1221,7 @@ I	wechat_mp_template	uk_wechat_mp_template	unique|account_id,role,scenario	deplo
 I	wechat_mp_template_catalog	PRIMARY	unique|account_id,template_id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_notice_queue	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_notice_queue	idx_wechat_notice_delivery	key|status,next_at	deploy/migration/mysql/V002__additions.sql
+I	wechat_notice_queue	idx_wechat_notice_refund	key|order_id,refund_request_id	deploy/migration/mysql/V009__order_operations.sql
 I	wechat_notice_queue	uk_wechat_notice_dedupe	unique|dedupe_key	deploy/migration/mysql/V002__additions.sql
 I	wechat_notice_recipient	PRIMARY	unique|app_id,user_type,user_id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_notice_recipient	app_id	unique|app_id,openid	deploy/migration/mysql/V001__baseline.sql
@@ -1239,6 +1245,7 @@ R	schema_migrations	mysql/V005	247721fa9290677b75a04ccc1e37fe13ea04c9435cd2f8c14
 R	schema_migrations	mysql/V006	5f05cabb54bd7e3607d5fa2367aff6506b1b54fc169caea45a4a92a0d8da2a6c	deploy/migration/mysql/V006__ops_chat.sql
 R	schema_migrations	mysql/V007	b216049171825129c95386745aa6677fd4c1eb1cb9ef5629961f53f8df4b60ef	deploy/migration/mysql/V007__ops_staff_session.sql
 R	schema_migrations	mysql/V008	87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e	deploy/migration/mysql/V008__legacy_119_alignment.sql
+R	schema_migrations	mysql/V009	d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b44f3c9c16878a42f	deploy/migration/mysql/V009__order_operations.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

@@ -233,10 +233,17 @@ public class ChatController {
     public R<Void> sendSmsReminder(@RequestBody SmsReminderRequest request, jakarta.servlet.http.HttpServletRequest servletRequest,
                                    @RequestParam(required = false) String chatRole) {
         long myEncodedId = getMyEncodedId(chatRole);
+        chatSmsReminderService.requireEnabled();
         limits.check("chat-sms-sender:"+myEncodedId,5,3600);
         limits.check("chat-sms-ip:"+servletRequest.getRemoteAddr(),20,3600);
         chatSmsReminderService.sendReminder(request.getSessionId(), myEncodedId, request.getReminderCode());
         return R.ok();
+    }
+
+    @ExceptionHandler(ChatSmsReminderService.Disabled.class)
+    @ResponseStatus(org.springframework.http.HttpStatus.FORBIDDEN)
+    public R<Void> smsReminderDisabled(ChatSmsReminderService.Disabled error) {
+        return R.fail(error.getCode(), error.getMessage());
     }
 
     private long getMyEncodedId(String chatRole) {

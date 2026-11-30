@@ -134,6 +134,29 @@ class SysConfigBatchTransactionTest {
         assertThat(value(InstanceWebUrls.STAFF_CALLBACK)).isEqualTo(foreign);
     }
 
+    @Test void chatSmsSwitchDefaultsOnAndRoundTripsThroughAdminAndPublicViews() throws Exception {
+        String key = "chat.sms_remind.enabled";
+        mvc.perform(get(BASE + "/site").contextPath("/api"))
+                .andExpect(jsonPath("$.data.chat_sms_remind_enabled").value("true"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_config", Integer.class)).isZero();
+        String savedRow = "$.data[?(@.configKey == 'chat.sms_remind.enabled')].configValue";
+        mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
+                .andExpect(jsonPath(savedRow, org.hamcrest.Matchers.contains("true")));
+        var id = jdbc.queryForObject("SELECT id FROM sys_config WHERE config_key=?", Long.class, key);
+        for (String value : List.of("false", "invalid", "true")) {
+            boolean invalid = value.equals("invalid");
+            mvc.perform(put(BASE + "/batch").contextPath("/api").with(user("fixture").roles("ADMIN"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(json.writeValueAsBytes(List.of(Map.of("id", id, "configValue", value)))))
+                    .andExpect(jsonPath("$.code").value(invalid ? 400 : 200));
+            String expected = invalid ? "false" : value;
+            mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
+                    .andExpect(jsonPath(savedRow, org.hamcrest.Matchers.contains(expected)));
+            mvc.perform(get(BASE + "/site").contextPath("/api"))
+                    .andExpect(jsonPath("$.data.chat_sms_remind_enabled").value(expected));
+        }
+    }
+
     @Test void publicReadNeverSeedsOrReturnsCredentialsAndAdminViewDoesNotWriteItsMask() throws Exception {
         seed("wechat.official.app_secret", "fixture-private-value");
         seed("sms.gateway.secret", "fixture-retired-value");

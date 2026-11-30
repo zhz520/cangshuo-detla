@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { getWorkbenchSummary } from '@/api/workbench'
 import { getPlatformFeatures } from '@/api/platform'
 import { getToken, getUserInfo } from './auth'
 import { can, loadStaffPermissions } from './staff-permissions'
@@ -30,10 +31,15 @@ export async function loadPlatformFeatureVisibility(force = false) {
   if (!force && loadedAt && Date.now() - loadedAt < 30000) return enabledPlatformFeatures.value
   pendingToken = token
   platformFeatureError.value = ''
-  const task = getPlatformFeatures({ silent: true })
-    .then(response => {
+  // A reviewer need not manage the feature market. IDENTITY is returned even
+  // at zero pending, but only for a reviewer on a licensed tenant/domain.
+  const features = can('user.manage') && !can('system.manage')
+    ? getWorkbenchSummary().then(({ data }) => data.categories.some(c => c.kind === 'IDENTITY')
+      ? [{ id: 'identity_verification', enabled: true }] : [])
+    : getPlatformFeatures({ silent: true }).then(({ data }) => data || [])
+  const task = features.then(items => {
       if (pending !== task || getToken() !== token) return enabledPlatformFeatures.value
-      return applyPlatformFeatureVisibility(response.data || [], token)
+      return applyPlatformFeatureVisibility(items, token)
     })
     .catch(() => {
       if (pending !== task || getToken() !== token) return enabledPlatformFeatures.value

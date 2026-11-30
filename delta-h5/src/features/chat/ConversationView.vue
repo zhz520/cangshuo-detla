@@ -5,6 +5,7 @@ import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed, nextTick, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useStorefrontSite } from '../../app/site'
 import { useSession } from '../../integrations/session'
 import { ApiError, positiveId } from '../../integrations/http'
 import MediaImage from '../../shared/MediaImage.vue'
@@ -28,7 +29,9 @@ const history=ref<HTMLElement>()
 const uncertain=ref(false), reminder=ref('CS_MESSAGE_REMINDER')
 const active=computed(()=>conversation.value?.status==='ACTIVE')
 const target=computed(()=>chatTargetType(conversation.value))
-const canRemind=computed(()=>active.value && ((role==='user' && target.value==='PLAYER') || (role==='player' && target.value==='USER')))
+const site=useStorefrontSite()
+const canRemind=computed(()=>site.data.value?.chat_sms_remind_enabled==='true' && !site.error.value &&
+  active.value && ((role==='user' && target.value==='PLAYER') || (role==='player' && target.value==='USER')))
 type Intent={kind:'close'|'sms';room:string;template:string}
 const intent=shallowRef<Intent>()
 
@@ -172,9 +175,15 @@ function confirmIntent(){
   intent.value=undefined
   if(!command || command.room!==resolvedId || !active.value || busy.value)return
   if(command.kind==='close' && target.value==='CS')void action((r,t,s)=>endConversation(r,t,role,s),'会话已结束',true)
-  if(command.kind==='sms' && canRemind.value)void action((r,t,s)=>remindBySms(r,command.template,t,role,s),'短信提醒已提交')
+  if(command.kind==='sms' && canRemind.value)void action(async (r,t,s)=>{
+    try { await remindBySms(r,command.template,t,role,s) }
+    catch(err) {
+      if (!s.aborted && err instanceof ApiError && err.code===403) void site.refresh()
+      throw err
+    }
+  },'短信提醒已提交')
 }
-watch([active,target],()=>{if(intent.value && (!active.value || (intent.value.kind==='close' ? target.value!=='CS' : !canRemind.value)))intent.value=undefined},{flush:'sync'})
+watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (intent.value.kind==='close' ? target.value!=='CS' : !canRemind.value)))intent.value=undefined},{flush:'sync'})
 </script>
 
 <template>

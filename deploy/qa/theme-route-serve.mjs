@@ -9,7 +9,7 @@ if (!['admin', 'customer'].includes(app)) throw new Error('Usage: node deploy/qa
 const portIndex = process.argv.indexOf('--port')
 const port = portIndex < 0 ? app === 'admin' ? 5317 : 5318 : Number(process.argv[portIndex + 1])
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Invalid local port')
-const temp = dDrivePath(process.env.QA_TEMP || 'D:/CodexData/temp/delta-theme-route-audit')
+const temp = dDrivePath(process.env.QA_TEMP || process.env.TMPDIR || process.env.TEMP || process.env.TMP)
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = temp
 process.env.NODE_COMPILE_CACHE = path.join(temp, 'node-compile-cache')
 process.env.VITE_API_BASE_URL = '/__qa_api__'

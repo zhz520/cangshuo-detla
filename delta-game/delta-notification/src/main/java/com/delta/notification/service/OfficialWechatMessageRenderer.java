@@ -12,7 +12,8 @@ import lombok.RequiredArgsConstructor;
 final class OfficialWechatMessageRenderer {
  private final SysConfigService configs;
  static int maxFieldLength(String field){if(field.startsWith("thing"))return 20;if(field.startsWith("character_string"))return 32;if(field.startsWith("time"))return 64;if(field.startsWith("amount"))return 20;if(field.startsWith("phone_number"))return 17;if(field.startsWith("car_number"))return 8;if(field.startsWith("const"))return 20;if(field.startsWith("phrase"))return 5;return 200;}
- static String fieldValue(String field,String value){String clean=Objects.toString(value,"").replaceAll("[\\r\\n\\t]+"," ").trim();int max=maxFieldLength(field),length=clean.codePointCount(0,clean.length());return length<=max?clean:clean.substring(0,clean.offsetByCodePoints(0,max));}
+ static String cleanText(String value){return Objects.toString(value,"").replaceAll("[\\p{Cc}\\p{Zl}\\p{Zp}]+"," ").replaceAll("[\\u202A-\\u202E\\u2066-\\u2069]","").strip();}
+ static String fieldValue(String field,String value){String clean=cleanText(value);int max=maxFieldLength(field),length=clean.codePointCount(0,clean.length());return length<=max?clean:clean.substring(0,clean.offsetByCodePoints(0,max));}
  static String templateFieldValue(String field,String source,String value){
   if (!WechatProvisioningScheme.validKey(field) && !field.matches("phrase[0-9]*|first|remark|keyword[0-9]+"))
    throw new DeliveryError("TEMPLATE_CONFIG_INVALID");
@@ -29,12 +30,14 @@ final class OfficialWechatMessageRenderer {
    throw new DeliveryError("TEMPLATE_VALUE_INVALID");
   if ("time".equals(type)) {
    try {
-    if(raw.length()==10) java.time.LocalDate.parse(raw);
-    else java.time.LocalDateTime.parse(raw.replace(' ','T'));
+    if(raw.length()==10) return java.time.LocalDate.parse(raw).toString();
+    return java.time.LocalDateTime.parse(raw.replace(' ','T')).format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"));
    } catch(java.time.format.DateTimeParseException invalid) { throw new DeliveryError("TEMPLATE_VALUE_INVALID"); }
   }
   if ("character_string".equals(type) && !raw.matches("[\\x21-\\x7e]+")) throw new DeliveryError("TEMPLATE_VALUE_INVALID");
-  return fieldValue(field,raw);
+  String clean=fieldValue(field,raw);
+  if(clean.isBlank() || "-".equals(clean)) throw new DeliveryError("TEMPLATE_VALUE_INVALID");
+  return clean;
  }
  static String amountText(Object value){String text=Objects.toString(value,"").strip();return text.matches("^[¥￥$€£].*")?text:"￥"+text;}
  static Map<String,Object> messagePayload(String openid,String templateId,Map<String,Object> data,String rawUrl,JSONObject mini,String clientMessageId){

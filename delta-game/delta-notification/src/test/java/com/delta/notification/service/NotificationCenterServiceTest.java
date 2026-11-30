@@ -128,16 +128,13 @@ class NotificationCenterServiceTest {
         order.put("amount","68.00");order.put("status","PAID");
         when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("FROM `order` o")),eq(100L)))
                 .thenReturn(List.of(order));
-        when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("FROM order_player")),eq(100L)))
-                .thenReturn(List.of());
         when(jdbc.queryForList(argThat(sql->sql!=null&&sql.contains("FROM admin a"))))
                 .thenReturn(List.of(Map.of("id",2L,"role","CS","phone","13800000002","shift_online",1)));
         when(permissions.forStaff(2L,"CS")).thenReturn(List.of("*"));
 
-        service.onBusinessEvent(new BusinessEvent(this,"REFUND_REQUESTED","USER",7L,100L,"退款申请已提交"));
+        service.onBusinessEvent(BusinessEvent.refund(this,"REFUND_REQUESTED","USER",7L,100L,"退款申请已提交",1L));
 
-        verify(wechat,never()).enqueue(anyString(),eq("CS"),eq(2L),any(),anyString(),anyString());
-        verify(sms,never()).enqueue(anyString(),anyString(),eq("CS"),eq(2L),any(),anyString(),anyString(),anyString());
+        verifyNoInteractions(wechat,sms);
     }
 
     @Test

@@ -124,7 +124,7 @@ flowchart LR
 | P0-2 | 补齐 `delta-h5` 标准构建文件与前端健康探针 | 新增 `delta-h5/Dockerfile` 与统一 `HEALTHCHECK`（探测 `/cangshuo-version.json`）；对齐 `delta-admin-ui/Dockerfile` 多阶段构建与 Nginx `gzip_static` | `delta-h5/Dockerfile`、`delta-admin-ui/Dockerfile`、`delta-admin-ui/nginx.conf` | 三端均可独立单命令无缓存复现构建且 `docker ps` 均呈 `healthy` |
 | P0-3 | 520 运维与保留脚本标准化 | 沉淀无硬编码密钥的部署模板脚本（MySQL 备份校验 + 三端构建/校验 + 滚动发布 + 自动保留“现役 + 1 份回退镜像 + 2 份备份”） | `deploy/production/`（新增参数化模板） | 520 单次发布全流程自动化，服务器根分区长期保持 **`< 70%`** |
 | P0-4 | Git 主线与运行时版本对齐 | 在 CI 全绿后，将 `codex/wechat-unified-and-clean-mp` 收口合入 `main`；将授权中心 `0.9.10` 收口合入 `main`；同步对齐 `.github/workflows/ci.yml` 与本地 Node 版本，添加 `.nvmrc` | `.github/workflows/ci.yml`、`.nvmrc` | 两个仓库 `main` 领先/落后提交为 `0`；CI 与本地 Node 主次版本一致 |
-| P0-5 | 清理轻量冗余依赖与密钥残留 | 将 `@vue/devtools-api` 移出 `delta-h5/package.json` 生产 `dependencies`；将 `delta-h5/public/static/images/demo-player-*.jpg` 转为 WebP；将 `D:\CodexData\temp` 中历史私钥目录迁至受控 `D:\CodexData\secrets` | `delta-h5/package.json`、`delta-h5/public/static/images/` | `npm ls --omit=dev` 无调试工具包；测试与构建全绿 |
+| P0-5 | 清理轻量冗余依赖与密钥残留 | 将 `@vue/devtools-api` 移出 `delta-h5/package.json` 生产 `dependencies`；将 `delta-h5/public/static/images/demo-player-*.jpg` 转为 WebP；将历史私钥从临时目录迁至工作区外受控存储 | `delta-h5/package.json`、`delta-h5/public/static/images/` | `npm ls --omit=dev` 无调试工具包；测试与构建全绿 |
 
 ---
 

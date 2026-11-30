@@ -76,7 +76,7 @@ public interface StatsMapper {
 
     // ========== 趋势/分布 ==========
 
-    @Select("SELECT DATE(created_at) AS date, COUNT(*) AS orders, COALESCE(SUM(amount),0) AS amount " +
+    @Select("SELECT DATE(created_at) AS date, COUNT(*) AS orders, COALESCE(SUM(CASE WHEN status NOT IN ('PENDING_PAYMENT','CANCELLED') THEN amount ELSE 0 END),0) AS amount " +
             "FROM `order` WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) GROUP BY DATE(created_at) ORDER BY date")
     List<Map<String, Object>> orderTrend7Days();
 
@@ -86,7 +86,7 @@ public interface StatsMapper {
     @Select("SELECT status, COUNT(*) AS cnt FROM `order` GROUP BY status")
     List<Map<String, Object>> orderStatusDistributionCnt();
 
-    @Select("SELECT DATE(created_at) AS dt, COUNT(*) AS cnt, COALESCE(SUM(amount),0) AS amt " +
+    @Select("SELECT DATE(created_at) AS dt, COUNT(*) AS cnt, COALESCE(SUM(CASE WHEN status NOT IN ('PENDING_PAYMENT','CANCELLED') THEN amount ELSE 0 END),0) AS amt " +
             "FROM `order` WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) GROUP BY dt ORDER BY dt")
     List<Map<String, Object>> orderTrend7DaysDt();
 

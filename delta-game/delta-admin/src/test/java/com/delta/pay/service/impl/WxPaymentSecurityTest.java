@@ -276,7 +276,7 @@ class WxPaymentSecurityTest {
     }
 
     @Test void depositRefundRejectsForeignOrPartialRequestsAndAcceptsLateChannelSuccess() throws Exception {
-        jdbc.execute("CREATE TABLE IF NOT EXISTS player_deposit_refund(payment_id BIGINT PRIMARY KEY,player_id BIGINT,"
+        jdbc.execute("CREATE TABLE IF NOT EXISTS player_deposit_refund(id BIGINT AUTO_INCREMENT PRIMARY KEY,payment_id BIGINT UNIQUE,player_id BIGINT,"
                 + "active_payment_id BIGINT,channel_refund_no VARCHAR(64),status VARCHAR(32),last_error VARCHAR(200),"
                 + "completed_at TIMESTAMP NULL,updated_at TIMESTAMP NULL)");
         jdbc.update("INSERT INTO player_deposit_refund(payment_id,player_id,active_payment_id,status) VALUES(?,?,?,'PENDING')", id,user,id);

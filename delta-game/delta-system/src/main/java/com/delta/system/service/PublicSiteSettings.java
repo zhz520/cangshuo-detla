@@ -31,6 +31,7 @@ public final class PublicSiteSettings {
             new Field("wx.pay.enabled", "wx_pay_enabled", "false"),
             new Field("wx.pay.miniapp-enabled", "wx_pay_miniapp_enabled", "true"),
             new Field("wx.pay.h5-enabled", "wx_pay_h5_enabled", "false"),
+            new Field("chat.sms_remind.enabled", "chat_sms_remind_enabled", "true"),
             new Field("auth.age_confirmation.enabled", "age_confirmation_enabled", "false"),
             new Field("notice.popup_every_visit", "notice_popup_every_visit", "true"),
             new Field("site.tech_support_text", "tech_support_text", "KK云网络提供技术支持"),

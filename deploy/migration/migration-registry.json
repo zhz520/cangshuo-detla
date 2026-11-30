@@ -325,6 +325,11 @@
       "id": "mysql/V008",
       "file": "deploy/migration/mysql/V008__legacy_119_alignment.sql",
       "sha256": "87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e"
+    },
+    {
+      "id": "mysql/V009",
+      "file": "deploy/migration/mysql/V009__order_operations.sql",
+      "sha256": "d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b44f3c9c16878a42f"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

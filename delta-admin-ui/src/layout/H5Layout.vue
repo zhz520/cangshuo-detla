@@ -8,9 +8,9 @@
         <span>{{ roleLabel }} · {{ siteStore.adminTitle || siteStore.siteName || '管理后台' }}</span>
         <h1>{{ currentPageTitle }}</h1>
       </div>
-      <button type="button" class="h5-account" aria-label="打开账号菜单" @click="mobileAccountOpen = true">
+      <button type="button" class="h5-account" :aria-label="workbench.badges.top ? '打开账号菜单，' + workbench.badges.top + '项待办提醒' : '打开账号菜单'" @click="mobileAccountOpen = true">
         <StaffAvatar :size="34" :thumbnail-width="120" />
-        <i v-if="workbench.summary?.unread" class="h5-account-badge">{{ badge(workbench.summary.unread) }}</i>
+        <i v-if="workbench.badges.top" class="h5-account-badge">{{ badge(workbench.badges.top) }}</i>
       </button>
     </header>
 
@@ -127,7 +127,7 @@ const mobileBottomItems = computed(() => {
   const items = [{ key: 'dashboard', label: '工作台', icon: HomeFilled }]
   if (demoMode.value) return [...items, { key: 'menu', label: '全部功能', icon: Menu }, { key: 'account', label: '我的', icon: UserFilled }]
   if (can('order.read')) items.push({ key: 'orders', label: '订单', icon: Tickets })
-  items.push({ key: 'tasks', label: '待办', icon: Bell, badge: workbench.summary?.unread || 0 })
+  items.push({ key: 'tasks', label: '待办', icon: Bell, badge: workbench.badges.top })
   items.push({ key: 'messages', label: '消息', icon: ChatDotRound, badge: can('chat.manage') ? (workbench.summary?.chatUnread || 0) : (workbench.summary?.systemUnread || 0) })
   items.push({ key: 'account', label: '我的', icon: UserFilled })
   return items

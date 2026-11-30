@@ -23,9 +23,9 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
-          <button v-if="!demoMode" class="chat-notify" type="button" title="待办中心" :aria-label="`待办中心，${workbench.summary?.unread || 0}项未读`" @click="openCenter('tasks')">
+          <button v-if="!demoMode" class="chat-notify" type="button" title="待办中心" :aria-label="`待办中心，${workbench.badges.top}项提醒`" @click="openCenter('tasks')">
             <el-icon :size="20"><List /></el-icon>
-            <span v-if="workbench.summary?.unread" class="notify-badge task-badge">{{ badge(workbench.summary.unread) }}</span>
+            <span v-if="workbench.badges.top" class="notify-badge task-badge">{{ badge(workbench.badges.top) }}</span>
           </button>
           <button v-if="!demoMode" class="chat-notify" type="button" title="系统通知" :aria-label="`系统通知，${workbench.summary?.systemUnread || 0}条未读`" @click="openCenter('notices')">
             <el-icon :size="20"><Bell /></el-icon>
@@ -105,7 +105,6 @@ const ProfileEditDialog = deferredOverlay(() => import('@/components/ProfileEdit
 const PasswordChangeDialog = deferredOverlay(() => import('@/components/PasswordChangeDialog.vue'))
 import { useChatStore } from '@/stores/chat'
 import { useWorkbenchStore } from '@/stores/workbench'
-import { taskPaths } from '@/utils/workbench-links'
 const WorkbenchCenter = deferredOverlay(() => import('@/components/WorkbenchCenter.vue'))
 import { useSiteStore } from '@/stores/site'
 import { installMobileTableCards } from '@/utils/mobile-table-cards'
@@ -123,15 +122,7 @@ const centerMode = ref('tasks')
 const compactMenuOpen = ref(false)
 function openCenter(mode) { centerMode.value = mode; centerOpen.value = true }
 function badge(count) { return count > 99 ? '99+' : count }
-const menuBadges = computed(() => {
-  const result = {}
-  for (const category of workbench.summary?.categories || []) {
-    if (category.kind === 'CHAT') continue
-    const path = taskPaths[category.kind]?.split('?')[0]
-    if (path && category.unread) result[path] = (result[path] || 0) + category.unread
-  }
-  return result
-})
+const menuBadges = computed(() => workbench.badges.menu)
 watch(() => route.fullPath, () => { if (!demoMode.value) workbench.changed() })
 watch(() => [chatStore.newMessage, chatStore.connected, chatStore.badgeSignal], () => { if (!demoMode.value) workbench.changed() })
 const siteStore = useSiteStore()

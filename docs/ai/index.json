@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.26.6",
-  "inputDigest": "sha256:40b1d4f80b7e652034808ee68083ea0adc6b566d593008d4d00ea52c51f4d3cb",
+  "catalogVersion": "1.27.0",
+  "inputDigest": "sha256:1fb1bb27122d1665b21ef48838708423bfe2938bb67f1e641dc5a81e1e35cc36",
   "counts": {
     "modules": 19,
     "controllers": 121,
-    "adminViews": 81,
-    "adminRoutes": 72,
+    "adminViews": 82,
+    "adminRoutes": 71,
     "h5Pages": 64,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 169,
-    "adminTests": 66,
-    "h5Tests": 56
+    "backendTests": 172,
+    "adminTests": 72,
+    "h5Tests": 61
   },
   "modules": [
     {
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 34,
+      "mainJavaCount": 35,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -55,7 +55,7 @@
         {
           "name": "AdminOrderController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminOrderController.java",
-          "endpoints": 7
+          "endpoints": 11
         },
         {
           "name": "AdminPlayerController",
@@ -108,6 +108,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminAuthServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminBatchControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminOrderDetailTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/AdminOrderManagementTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminWithdrawConcurrencyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/BootstrapAdminRunnerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ChatSessionManagerTest.java",
@@ -164,6 +165,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/OpenApiBaselineTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/OpenApiContractTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/chat/ChatAccessServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/chat/ChatSmsReminderSwitchTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/chat/GuestChatAuthorizationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/config/DatabaseCompatibilityTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/config/ProductionSecurityValidatorTest.java",
@@ -581,11 +583,12 @@
         "delta-message",
         "delta-notification",
         "delta-order",
+        "delta-pay",
         "delta-platform",
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 47,
+      "mainJavaCount": 50,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -645,6 +648,7 @@
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationTemplateDataServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/OfficialWechatBindingPersistenceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/OfficialWechatRoleTemplateTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/RefundChannelWorkflowTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/SecretCipherTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/SmsNoticeServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatAccountServiceTest.java",
@@ -668,7 +672,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 55,
+      "mainJavaCount": 57,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -1057,7 +1061,7 @@
         "delta-system",
         "delta-workbench"
       ],
-      "mainJavaCount": 2,
+      "mainJavaCount": 3,
       "controllers": [
         {
           "name": "WorkbenchController",
@@ -1137,6 +1141,7 @@
       "delta-admin-ui/src/views/marketing/FlashSales.vue",
       "delta-admin-ui/src/views/marketing/Invites.vue",
       "delta-admin-ui/src/views/marketing/MembershipLevels.vue",
+      "delta-admin-ui/src/views/order/ManualOrderDialog.vue",
       "delta-admin-ui/src/views/order/OrderList.vue",
       "delta-admin-ui/src/views/order/OrderTeamPanel.vue",
       "delta-admin-ui/src/views/platform/FeatureMarket.vue",
@@ -1222,8 +1227,6 @@
       "/statistics",
       "/system",
       "/user",
-      "/user/identity-review",
-      "/user/list",
       "/wechat",
       "/withdraw",
       "403",
@@ -1243,6 +1246,7 @@
       "flash-sales",
       "form-fields",
       "identity-account",
+      "identity-review",
       "income-analysis",
       "income-daily",
       "invites",
@@ -1539,8 +1543,12 @@
         "module": "orders.js",
         "exports": [
           "adminOrderAssign",
+          "adminOrderBatch",
           "adminOrderConfirm",
+          "adminOrderCreateManual",
+          "adminOrderDelete",
           "adminOrderDetail",
+          "adminOrderEditRemark",
           "adminOrderList",
           "adminOrderProgress",
           "adminOrderReassignCs",
@@ -1561,7 +1569,8 @@
           "csRelayReject",
           "csReplaceApprove",
           "csReplaceList",
-          "csReplaceReject"
+          "csReplaceReject",
+          "orderProductOptions"
         ],
         "urls": [
           "/admin/order/",
@@ -1895,6 +1904,13 @@
           "/admin/wechat/notification-sender",
           "/admin/wechat/recipients"
         ]
+      },
+      {
+        "module": "workbench.js",
+        "exports": [
+          "getWorkbenchSummary"
+        ],
+        "urls": []
       }
     ],
     "tests": [
@@ -1902,12 +1918,17 @@
       "delta-admin-ui/test/admin-entry-budget-browser.mjs",
       "delta-admin-ui/test/admin-routes-browser-chat.mjs",
       "delta-admin-ui/test/admin-routes-browser-fixture.mjs",
+      "delta-admin-ui/test/admin-routes-browser-identity.mjs",
       "delta-admin-ui/test/admin-routes-browser-journeys.mjs",
       "delta-admin-ui/test/admin-routes-browser-sku.mjs",
       "delta-admin-ui/test/admin-routes-browser.mjs",
       "delta-admin-ui/test/api-boundary.test.mjs",
       "delta-admin-ui/test/batch-actions-browser.mjs",
       "delta-admin-ui/test/business-api.test.mjs",
+      "delta-admin-ui/test/category-icon-browser.mjs",
+      "delta-admin-ui/test/category-icon-public-roundtrip.mjs",
+      "delta-admin-ui/test/category-icons.test.mjs",
+      "delta-admin-ui/test/chat-sms-reminder-browser.mjs",
       "delta-admin-ui/test/complaint-attachment.test.mjs",
       "delta-admin-ui/test/content-admin.test.mjs",
       "delta-admin-ui/test/cs-routing-admin.test.mjs",
@@ -1936,6 +1957,7 @@
       "delta-admin-ui/test/notification-examples.test.mjs",
       "delta-admin-ui/test/ops-team-browser.mjs",
       "delta-admin-ui/test/order-assignment-candidates.test.mjs",
+      "delta-admin-ui/test/order-management.test.mjs",
       "delta-admin-ui/test/page-viewport.test.mjs",
       "delta-admin-ui/test/platform-shell.test.mjs",
       "delta-admin-ui/test/player-admin-delete.test.mjs",
@@ -2042,6 +2064,7 @@
       "delta-h5/e2e/audit-orders.pw.ts",
       "delta-h5/e2e/audit-shell.pw.ts",
       "delta-h5/e2e/audit-workforce.pw.ts",
+      "delta-h5/e2e/category-icon-size.pw.ts",
       "delta-h5/e2e/choice-sheet-viewport.pw.ts",
       "delta-h5/e2e/deep-account-chat.pw.ts",
       "delta-h5/e2e/deep-catalog.pw.ts",
@@ -2052,6 +2075,7 @@
       "delta-h5/e2e/deep-recovery.pw.ts",
       "delta-h5/e2e/deep-workforce.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
+      "delta-h5/e2e/home-width.pw.ts",
       "delta-h5/e2e/independent-mobile.pw.ts",
       "delta-h5/e2e/legacy-layout.pw.ts",
       "delta-h5/e2e/legacy-routes.pw.ts",
@@ -2064,6 +2088,7 @@
       "delta-h5/e2e/order-ops-team.pw.ts",
       "delta-h5/e2e/parity.pw.ts",
       "delta-h5/e2e/player-booking-ux.pw.ts",
+      "delta-h5/e2e/player-hall-refresh.pw.ts",
       "delta-h5/e2e/product-card-flight.pw.ts",
       "delta-h5/e2e/product-home-notices.pw.ts",
       "delta-h5/e2e/product-rich-read.pw.ts",
@@ -2086,8 +2111,10 @@
       "delta-h5/e2e/user-session-expiry.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
       "delta-h5/test/bundled-media.test.ts",
+      "delta-h5/test/category-icon-size.test.ts",
       "delta-h5/test/contracts.test.ts",
       "delta-h5/test/detail-entry.test.ts",
+      "delta-h5/test/player-hall-refresh.test.ts",
       "delta-h5/test/ready-home-handoff.test.ts",
       "delta-h5/test/ui-v3-contract.test.ts",
       "delta-h5/test/user-session-expiry.test.ts"
@@ -2338,8 +2365,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 569,
-    "operations": 569,
-    "schemas": 317
+    "endpoints": 573,
+    "operations": 573,
+    "schemas": 323
   }
 }

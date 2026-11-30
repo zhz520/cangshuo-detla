@@ -84,8 +84,8 @@ public class PlayerDepositRefundService {
                         "status,active_payment_id) VALUES(?,?,?,?,?,?,?,'PENDING',?)",
                 id, IdGenerator.nextRefundNo(), playerId, userId, paymentId,
                 money(payment.get("amount")), cleanReason, paymentId);
-        events.publishEvent(new BusinessEvent(this, "REFUND_REQUESTED", "PLAYER", playerId, null,
-                "押金退款申请已提交，等待客服审核"));
+        events.publishEvent(BusinessEvent.refund(this, "REFUND_REQUESTED", "PLAYER", playerId, null,
+                "押金退款申请已提交，等待客服审核", id));
         return getRequired(id);
     }
 
@@ -96,8 +96,8 @@ public class PlayerDepositRefundService {
         if (!"PENDING".equals(text(row.get("status")))) throw new BusinessException(409, "当前退款申请不能取消");
         jdbc.update("UPDATE player_deposit_refund SET status='CANCELLED',active_payment_id=NULL," +
                 "review_note='玩家取消',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDING'", id);
-        events.publishEvent(new BusinessEvent(this, "REFUND_FAILED", "PLAYER", playerId, null,
-                "押金退款申请已取消"));
+        events.publishEvent(BusinessEvent.refund(this, "REFUND_FAILED", "PLAYER", playerId, null,
+                "押金退款申请已取消", id));
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
@@ -110,9 +110,9 @@ public class PlayerDepositRefundService {
             jdbc.update("UPDATE player_deposit_refund SET status='REJECTED',active_payment_id=NULL," +
                             "reviewer_id=?,review_note=?,reviewed_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP " +
                             "WHERE id=? AND status='PENDING'", reviewerId, cleanNote, id);
-            events.publishEvent(new BusinessEvent(this, "REFUND_ADMIN_REJECTED", "PLAYER",
+            events.publishEvent(BusinessEvent.refund(this, "REFUND_ADMIN_REJECTED", "PLAYER",
                     number(row.get("player_id")), null, "押金退款申请被驳回" +
-                            (cleanNote.isBlank() ? "" : "：" + cleanNote)));
+                              (cleanNote.isBlank() ? "" : "：" + cleanNote), id));
             return getRequired(id);
         }
         requireNoInFlightBusiness(number(row.get("player_id")));
@@ -126,9 +126,9 @@ public class PlayerDepositRefundService {
                         "updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 next, reviewerId, cleanNote, "REFUNDED".equals(next) ? null : number(row.get("payment_id")),
                 "REFUNDED".equals(next) ? new Timestamp(System.currentTimeMillis()) : null, id);
-        events.publishEvent(new BusinessEvent(this, "REFUNDED".equals(next) ? "REFUND_SUCCEEDED" : "REFUND_PROCESSING",
+        events.publishEvent(BusinessEvent.refund(this, "REFUNDED".equals(next) ? "REFUND_SUCCEEDED" : "REFUND_PROCESSING",
                 "PLAYER", number(row.get("player_id")), null,
-                "REFUNDED".equals(next) ? "押金退款已原路退回" : "押金退款已提交支付渠道处理"));
+                "REFUNDED".equals(next) ? "押金退款已原路退回" : "押金退款已提交支付渠道处理", id));
         return getRequired(id);
     }
 
@@ -145,8 +145,8 @@ public class PlayerDepositRefundService {
                 number(row.get("payment_id")), reviewerId, id);
         payments.refundPlayerDeposit(number(row.get("payment_id")), number(row.get("user_id")),
                 money(row.get("amount")), "打手押金退款重试");
-        events.publishEvent(new BusinessEvent(this, "REFUND_PROCESSING", "PLAYER",
-                number(row.get("player_id")), null, "押金退款重试已提交支付渠道"));
+        events.publishEvent(BusinessEvent.refund(this, "REFUND_PROCESSING", "PLAYER",
+                number(row.get("player_id")), null, "押金退款重试已提交支付渠道", id));
         return getRequired(id);
     }
 

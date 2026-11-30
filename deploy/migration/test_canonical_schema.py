@@ -49,7 +49,7 @@ class CanonicalSchemaTest(unittest.TestCase):
             schema.render(adopt=True, fresh_catalog="SELECT 1;")
 
     def test_incremental_batch_cannot_apply_predecessors_or_seed_catalog(self):
-        sql = schema.render(latest_only=True)
+        sql = schema.render(step_id="mysql/V008")
         self.assertIn("delta_guard_receipts", sql)
         self.assertIn("delta_guard_complete_predecessors", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
@@ -59,6 +59,19 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertNotIn("CREATE TABLE IF NOT EXISTS `admin`", sql)
         with self.assertRaises(ValueError):
             schema.render(latest_only=True, adopt=True)
+
+    def test_v009_only_requires_v008_and_does_not_replay_it(self):
+        sql = schema.render(latest_only=True)
+        self.assertEqual(sql, schema.render(step_id="mysql/V009"))
+        self.assertIn("SELECT 'mysql/V009'", sql)
+        self.assertIn("delta_guard_complete_predecessors", sql)
+        self.assertNotIn("ALTER TABLE `admin`", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertIn("delta_guard_no_successors", schema.render(step_id="mysql/V008"))
+        for args in ({"step_id": "mysql/V001"}, {"step_id": "mysql/V009", "adopt": True},
+                     {"step_id": "mysql/V009", "latest_only": True}):
+            with self.assertRaises(ValueError):
+                schema.render(**args)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

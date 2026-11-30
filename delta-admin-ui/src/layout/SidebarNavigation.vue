@@ -10,11 +10,11 @@
         <template v-for="item in group.items" :key="item.id || item.path">
           <el-menu-item v-if="!item.children" :index="item.path" :aria-current="item.path === active ? 'location' : undefined">
             <el-icon><component :is="navigationIcon(item.icon)" /></el-icon>
-            <template #title>{{ item.title }} <i v-if="badges[item.path]" class="nav-dot" aria-label="有未读待办" /></template>
+            <template #title>{{ item.title }} <i v-if="badges[item.path]" class="nav-dot" role="img" aria-label="有待办提醒" /></template>
           </el-menu-item>
           <el-sub-menu v-else :index="item.id" popper-class="navigation-popup">
-            <template #title><el-icon><component :is="navigationIcon(item.icon)" /></el-icon><span>{{ item.title }} <i v-if="item.children.some(child => badges[child.path])" class="nav-dot" aria-label="有未读待办" /></span></template>
-            <el-menu-item v-for="child in item.children" :key="child.path" :index="child.path" :aria-current="child.path === active ? 'location' : undefined">{{ child.title }} <i v-if="badges[child.path]" class="nav-dot" aria-label="有未读待办" /></el-menu-item>
+            <template #title><el-icon><component :is="navigationIcon(item.icon)" /></el-icon><span>{{ item.title }} <i v-if="item.children.some(child => badges[child.path])" class="nav-dot" role="img" aria-label="有待办提醒" /></span></template>
+            <el-menu-item v-for="child in item.children" :key="child.path" :index="child.path" :aria-current="child.path === active ? 'location' : undefined">{{ child.title }} <i v-if="badges[child.path]" class="nav-dot" role="img" aria-label="有待办提醒" /></el-menu-item>
           </el-sub-menu>
         </template>
       </el-menu-item-group>

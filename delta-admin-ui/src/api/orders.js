@@ -1,6 +1,11 @@
 import request from '@/utils/request'
 
 // ==================== 订单管理 ====================
+export const adminOrderCreateManual = data => request.post('/admin/order/manual', data)
+export const adminOrderEditRemark = (id, data) => request.put('/admin/order/' + id + '/remark', data)
+export const adminOrderDelete = id => request.delete('/admin/order/' + id)
+export const adminOrderBatch = data => request.post('/admin/order/batch', data)
+export const orderProductOptions = id => request.get('/app/product/' + id + '/skus')
 export function adminOrderList(params, config = {}) {
   return request({ ...config, url: '/admin/order/list', method: 'get', params })
 }

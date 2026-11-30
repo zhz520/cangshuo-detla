@@ -63,14 +63,14 @@ scripts/             AI 上下文、模块边界、版本和契约检查
 ### 后端
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-game
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-game")
 mvn -pl delta-admin -am clean verify
 ```
 
 ### 管理后台
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-admin-ui
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-admin-ui")
 npm ci
 npm test
 npm run build
@@ -79,7 +79,7 @@ npm run build
 ### H5
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-h5
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-h5")
 npm ci
 npm run typecheck
 npm test
@@ -89,7 +89,7 @@ npm run build
 ### AI / 维护入口
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla
+Set-Location (git rev-parse --show-toplevel)
 git status --short --branch
 python scripts/ai_context.py brief --task "<当前任务>"
 python scripts/ai_context.py validate --strict

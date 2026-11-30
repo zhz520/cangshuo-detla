@@ -132,7 +132,7 @@
 ## 9. 开始任务的最低动作
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla
+Set-Location (git rev-parse --show-toplevel)
 git status --short --branch
 python scripts/ai_context.py brief --strict --task "<当前任务>"
 ```

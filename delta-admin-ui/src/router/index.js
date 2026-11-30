@@ -121,16 +121,18 @@ const desktopRoutes = [
         meta: { title: '用户列表', roles: ['admin', 'cs'] }
       },
       {
+        path: 'identity-review',
+        name: 'IdentityReview',
+        component: () => import('@/views/user/IdentityReview.vue'),
+        meta: { title: '实名审核', roles: ['admin'], permission: 'user.manage', feature: 'identity_verification' }
+      },
+      {
         path: 'spending-rank',
         name: 'SpendingRank',
         component: () => import('@/views/user/SpendingRank.vue'),
         meta: { title: '消费榜单', roles: ['admin', 'cs'] }
       }
     ]
-  },
-  {
-    path: '/user/identity-review',
-    redirect: to => ({ path: '/user/list', query: { ...(to.query.taskId ? { userId: to.query.taskId } : {}), tab: 'identity' } })
   },
   // 打手管理
   {

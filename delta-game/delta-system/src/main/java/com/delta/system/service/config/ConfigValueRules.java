@@ -109,7 +109,7 @@ final class ConfigValueRules {
             if(!Set.of("true","false").contains(value)) throw new BusinessException(400,"首页客服图标显示设置不正确");
         }
         if(Set.of("order.purchase_enabled","order.contact_purchase_enabled","order.guest_checkout_enabled","player.directory.enabled",
-                "order.cooperation.enabled","auth.phone.enabled","auth.password.enabled","auth.wechat.enabled",
+                "chat.sms_remind.enabled","order.cooperation.enabled","auth.phone.enabled","auth.password.enabled","auth.wechat.enabled",
                 "identity.auto.enabled","membership.enabled","marketing.coupon.issue_enabled",
                 "marketing.coupon.redeem_enabled","marketing.invite.enabled","display.spend_rank.enabled",
                 "display.purchase_feed.enabled").contains(key)

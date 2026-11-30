@@ -198,7 +198,7 @@ class PublicBootstrapIntegrationTest {
                 "site.staff_web_url", "player_commission_rate", "player_deposit_required", "player_deposit_mode",
                 "player_deposit_amount", "order_purchase_enabled", "order_contact_purchase_enabled", "order_guest_checkout_enabled",
                 "player_directory_enabled", "wx_pay_enabled", "wx_pay_miniapp_enabled", "wx_pay_h5_enabled", "wx_pay_official_enabled",
-                "age_confirmation_enabled", "notice_popup_every_visit", "tech_support_text", "tech_support_url", "staff_web_url",
+                "chat_sms_remind_enabled", "age_confirmation_enabled", "notice_popup_every_visit", "tech_support_text", "tech_support_url", "staff_web_url",
                 "customer_web_url", "customer_service_mode", "customer_service_external_url", "customer_service_home_icon_visible",
                 "identity_prompt_mode", "order_cooperation_enabled", "coupon_issue_enabled", "coupon_redeem_enabled");
         assertThat(site.path("player_commission_rate").textValue()).isEqualTo("35");
@@ -227,6 +227,38 @@ class PublicBootstrapIntegrationTest {
         assertThat(roots.at("/0/hasChildren").booleanValue()).isFalse();
         assertThat(roots.at("/1/hasChildren").booleanValue()).isTrue();
         assertThat(roots.at("/1/iconSize").intValue()).isEqualTo(56);
+    }
+
+    @Test void categorySizeRoundTripsThroughAdminWritesAndBothPublicReads() throws Exception {
+        String path = "https://" + A + "/api/product/category";
+        mvc.perform(request(HttpMethod.PUT, path).contextPath("/api")).andExpect(status().isUnauthorized());
+        mvc.perform(request(HttpMethod.PUT, path).contextPath("/api").with(user("visitor").roles("USER")))
+                .andExpect(status().isForbidden());
+
+        mvc.perform(request(HttpMethod.POST, path).contextPath("/api").with(user("editor").roles("ADMIN"))
+                        .contentType("application/json").content("""
+                            {"id":90,"name":"size-fixture","icon":"/fixture.svg","sortOrder":-1,"status":1,"iconSize":24}
+                            """))
+                .andExpect(jsonPath("$.code").value(200));
+        for (int[] pair : new int[][]{{24,24}, {37,37}, {80,80}, {81,80}, {12,24}}) {
+            mvc.perform(request(HttpMethod.PUT, path).contextPath("/api").with(user("editor").roles("ADMIN"))
+                            .contentType("application/json").content("{\"id\":90,\"iconSize\":" + pair[0] + "}"))
+                    .andExpect(jsonPath("$.code").value(200));
+            TenantContext.runAs("alpha", () -> assertThat(jdbc.queryForObject(
+                    "SELECT icon_size FROM category WHERE id=90", Integer.class)).isEqualTo(pair[1]));
+            for (String endpoint : List.of("/product/category/all", "/product/category/tree", "/product/category/list")) {
+                assertThat(data(read(A, endpoint)).at("/0/iconSize").intValue()).isEqualTo(pair[1]);
+            }
+            assertThat(home(A).at("/categories/0/iconSize").intValue()).isEqualTo(pair[1]);
+        }
+        // A status-only update keeps the stored size, not a form default.
+        mvc.perform(request(HttpMethod.PUT, path).contextPath("/api").with(user("editor").roles("ADMIN"))
+                        .contentType("application/json").content("{\"id\":90,\"status\":0}"))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(data(read(A, "/product/category/all")).at("/0/iconSize").intValue()).isEqualTo(24);
+        assertThat(ids(data(read(A, "/product/category/tree")))).doesNotContain(90);
+        assertThat(ids(home(A).required("categories"))).doesNotContain(90);
+        assertThat(ids(data(read(B, "/product/category/all")))).doesNotContain(90);
     }
 
     @Test void recommendationsUseTheSameOrderedTwentyAndLiveSkuSemantics() throws Exception {

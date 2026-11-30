@@ -72,7 +72,7 @@
         <el-form-item label="图标">
           <div class="icon-editor">
             <div class="icon-current">
-              <el-image v-if="form.icon" :src="iconPreview(form.icon)" fit="contain" />
+              <el-image v-if="form.icon" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" fit="contain" />
               <span v-else>未设置</span>
             </div>
             <div class="icon-actions">
@@ -83,9 +83,8 @@
             </div>
           </div>
         </el-form-item>
-        <el-form-item label="图标大小">
-          <el-slider v-model="form.iconSize" :min="40" :max="80" :step="4" show-input />
-          <div class="form-tip">控制用户 H5 首页分类入口的图标尺寸，推荐 56rpx；文字和图标会按同一基线对齐。</div>
+        <el-form-item label="大小 (px)">
+          <el-slider v-model="form.iconSize" :min="24" :max="80" :step="1" show-input aria-label="分类图标大小" />
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sortOrder" :min="0" />
@@ -117,10 +116,10 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue'
-import { getCategoryTree, addCategory, updateCategory, deleteCategory } from '@/api/product'
+import { getAllCategories, addCategory, updateCategory, deleteCategory } from '@/api/product'
 import { ElMessage } from 'element-plus'
 import ImageUpload from '@/components/ImageUpload.vue'
-import {thumbnailUrl} from '@/utils/image'
+import { categoryTree } from './categoryTree.js'
 
 const loading = ref(false)
 const tree = ref([])
@@ -137,12 +136,8 @@ const filteredTree = computed(() => {
 async function fetchData() {
   loading.value = true
   try {
-    const res = await getCategoryTree()
-    tree.value = (res.data || []).map(p => ({
-      ...p,
-      children: p.children?.length ? p.children : undefined,
-      hasChildren: !!(p.children?.length)
-    }))
+    const res = await getAllCategories()
+    tree.value = categoryTree(res.data || [])
   } finally {
     loading.value = false
   }
@@ -180,7 +175,7 @@ const dialogTitle = computed(() => {
 function openDialog(row, presetParentId) {
   editingId.value = row?.id || null
   if (row) {
-    Object.assign(form, { name: row.name, parentId: row.parentId || null, icon: row.icon || '', iconSize: row.iconSize || 56, sortOrder: row.sortOrder || 0, status: row.status ?? 1 })
+    Object.assign(form, { name: row.name, parentId: row.parentId || null, icon: row.icon || '', iconSize: row.iconSize ?? 56, sortOrder: row.sortOrder || 0, status: row.status ?? 1 })
   } else {
     Object.assign(form, { ...defaultForm })
     if (presetParentId) form.parentId = presetParentId
@@ -202,7 +197,7 @@ async function handleSubmit() {
     }
     ElMessage.success('操作成功')
     dialogVisible.value = false
-    fetchData()
+    await fetchData()
   } finally {
     submitting.value = false
   }
@@ -251,8 +246,7 @@ onMounted(fetchData)
   margin-top: 4px;
 }
 .icon-editor { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
-.icon-current { width: 76px; height: 76px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #f5f6f7; color: #aaa; font-size: 12px; overflow: hidden; }
-.icon-current .el-image { width: 52px; height: 52px; }
+.icon-current { width: 80px; height: 80px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #f5f6f7; color: #aaa; font-size: 12px; overflow: hidden; }
 .icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .icon-library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .icon-library-intro { margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #f6f7f8; color: #777; font-size: 12px; line-height: 1.6; }

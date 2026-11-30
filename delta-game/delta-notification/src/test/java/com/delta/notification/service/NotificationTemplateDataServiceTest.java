@@ -69,6 +69,40 @@ class NotificationTemplateDataServiceTest {
     }
 
     @Test
+    void rendersRefundFieldsFromTheExactRequestAndActualTransition() {
+        jdbc.update("INSERT INTO refund_request(id,order_id,refund_no,amount,status,submitted_at,admin_decided_at) "
+                + "VALUES(201,1,'RFA',3.10,'ADMIN_REJECTED','2026-11-01 09:01:02','2026-11-01 10:03:04')");
+        jdbc.update("INSERT INTO refund_request(id,order_id,refund_no,amount,status,reason,submitted_at,completed_at) "
+                + "VALUES(202,1,'RFB',12.34,'REFUNDED',?,'2026-11-02 08:00:00','2026-11-02 11:05:06')",
+                "名".repeat(19)+"🍀末尾");
+        for (String role : java.util.List.of("ADMIN","CS")) {
+            var data = service.resolve(Map.of("event_type","REFUND_REQUESTED","user_type",role,"user_id",99L,
+                    "order_id",1L, "refund_request_id",201L));
+            assertThat(OfficialWechatMessageRenderer.templateFieldValue("amount1","refundAmount",data.get("refundAmount")))
+                    .isEqualTo("￥3.10");
+            assertThat(OfficialWechatMessageRenderer.templateFieldValue("character_string3","orderNo",data.get("orderNo")))
+                    .isEqualTo("DG202611080001");
+            assertThat(data).containsEntry("refundStatus","退款申请待处理")
+                    .containsEntry("refundProcessingAt","2026-11-01 09:01:02").containsEntry("refundCompletedAt","-");
+        }
+        var rejected = service.resolve(Map.of("event_type","REFUND_ADMIN_REJECTED","order_id",1L,"refund_request_id",201L));
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("thing1","refundReason",rejected.get("refundReason")))
+                .isEqualTo("未填写退款原因");
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("time3","refundProcessingAt",rejected.get("refundProcessingAt")))
+                .isEqualTo("2026-11-01 10:03:04");
+        var success = service.resolve(Map.of("event_type","REFUND_SUCCEEDED","order_id",1L,"refund_request_id",202L));
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("thing1","refundReason",success.get("refundReason")))
+                .isEqualTo("名".repeat(19)+"🍀");
+        assertThat(success).containsEntry("refundProcessingAt","2026-11-02 11:05:06");
+        var failure = service.resolve(Map.of("event_type","REFUND_FAILED","order_id",1L,"refund_request_id",202L,
+                "created_at",java.time.LocalDateTime.parse("2026-11-02T10:15:16")));
+        assertThat(failure).containsEntry("refundProcessingAt","2026-11-02 10:15:16").containsEntry("refundStatus","退款失败");
+        assertThat(service.resolve(Map.of("event_type","REFUND_SUCCEEDED","order_id",1L))).containsEntry("refundAmount","-");
+        assertThat(service.resolve(Map.of("event_type","REFUND_SUCCEEDED","order_id",1L,"refund_request_id",999L)))
+                .containsEntry("refundNo","-").containsEntry("refundReason","-");
+    }
+
+    @Test
     void resolvesOrderCustomerPlayerAndFullRecipientPhone() {
         Map<String, String> values = service.resolve(Map.of(
                 "event_type", "ORDER_ACCEPTED", "user_type", "CS", "user_id", 99L, "order_id", 1L,

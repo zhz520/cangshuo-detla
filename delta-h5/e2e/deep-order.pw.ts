@@ -51,7 +51,7 @@ for(const width of [320,390]){
       const action=page.getByRole('region',{name:'订单操作'}),toggle=page.locator('summary').filter({hasText:'订单资料'})
       expect((await action.boundingBox())!.y).toBeLessThan((await toggle.boundingBox())!.y)
       const section=page.getByRole('list',{name:'退款申请记录'})
-      await expect(section).toContainText('待管理员终审 · ¥8.50')
+      await expect(section).toContainText('待审批决定 · ¥8.50')
       await expect(page.getByRole('button',{name:'申请退款',exact:true})).toHaveCount(0)
       await expect(page.getByRole('list',{name:'服务进度记录'})).toContainText('已完成第一节')
       const before=calls.length

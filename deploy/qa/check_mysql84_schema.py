@@ -198,19 +198,34 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE applied_at='2002-01-02' AND source='CANONICAL'", db), str(len(schema.STEPS)))
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='old-record'", db), "1")
             print("PASS: replay preserves synthetic custom data, receipt timestamps and historical receipt", flush=True)
-            increment = schema.render(latest_only=True)
+            v009 = schema.render(latest_only=True)
+            increment = schema.render(step_id="mysql/V008")
+            f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
+            f.sql("DELETE FROM schema_migrations WHERE id='mysql/V009'; ALTER TABLE `order` DROP COLUMN deleted, "
+                  "DROP COLUMN order_source; ALTER TABLE wechat_notice_queue DROP INDEX idx_wechat_notice_refund, DROP COLUMN refund_request_id; "
+                  "ALTER TABLE sms_notice_queue DROP INDEX idx_sms_notice_refund, DROP COLUMN refund_request_id; UPDATE sys_config SET config_value='false' "
+                  "WHERE config_key='chat.sms_remind.enabled'; "
+                  "INSERT INTO `order`(order_no,user_id,product_id,product_name,amount,game_account) "
+                  "VALUES('fixture-existing',1,1,'fixture',12.34,'fixture');", db)
             f.sql("DELETE FROM schema_migrations WHERE id='mysql/V008'; ALTER TABLE admin DROP COLUMN phone_unique; "
                   "ALTER TABLE invite_relation DROP INDEX idx_invite_relation_inviter; "
                   "ALTER TABLE invite_reward_debt DROP INDEX idx_invite_reward_debt_inviter; "
                   "INSERT INTO admin(username,password,role,phone) VALUES "
                   "('fixture_a','x','fixture','111'),('fixture_b','x','fixture','111')", db)
+            f.sql(v009, db, reject="delta_guard_complete_predecessors", stage="V009 requires V008")
             f.sql(increment, db, reject="delta_guard_admin_phone", stage="no repair on ambiguous phones")
             assert_equal(f.sql("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() "
                                "AND table_name='admin' AND column_name='phone_unique'", db), "0")
             f.sql("UPDATE admin SET phone='' WHERE username='fixture_b'", db)
             for _ in range(2):
-                f.sql(increment, db, stage="increment only and safe replay")
+                f.sql(increment, db, stage="V008 only and safe replay")
+            for _ in range(2):
+                f.sql(v009, db, stage="V009 only and safe replay")
                 validate(db)
+            assert_equal(f.sql("SELECT order_source,deleted,amount FROM `order` WHERE order_no='fixture-existing'", db),
+                         "ONLINE\t0\t12.34")
+            assert_equal(f.sql("SELECT config_value FROM sys_config WHERE config_key='chat.sms_remind.enabled'", db), "false")
+            print("PASS: V009 requires V008, default columns + existing order and disabled SMS preserved", flush=True)
             assert_equal(f.sql("SELECT COUNT(*) FROM admin WHERE phone_unique='111'", db), "1")
             f.sql("ALTER TABLE guest_checkout_profile MODIFY created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP", db)
             validate(db, exact=False)

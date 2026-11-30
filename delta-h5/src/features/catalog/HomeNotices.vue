@@ -123,7 +123,7 @@ const retry = () => window.location.assign('/')
 
 <style scoped>
 .notice-entry,.notice-row,.notice-inbox { display: flex; align-items: center; gap: var(--ui-space-2); }
-.notice-entry { background: var(--surface); border-radius: var(--ui-radius-md); min-height: var(--ui-touch); padding: var(--ui-space-2) var(--ui-space-3); box-shadow: var(--theme-elevation,var(--ui-shadow)); }
+.notice-entry { min-width:0; background: var(--surface); border-radius: var(--ui-radius-md); min-height: var(--ui-touch); padding: var(--ui-space-2) var(--ui-space-3); box-shadow: var(--theme-elevation,var(--ui-shadow)); }
 .notice-entry strong,.notice-entry small { flex: none; font-size: .875rem; }
 .notice-entry small,time { color: var(--muted); font-size: var(--ui-font-caption); }
 .notice-entry span { flex: 1; min-width: 0; color: var(--muted); font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

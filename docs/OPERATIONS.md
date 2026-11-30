@@ -41,7 +41,7 @@ python -B scripts/migration_registry.py --check --strict
 ### 后端
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-game
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-game")
 mvn -pl delta-admin -am clean verify
 ```
 
@@ -51,7 +51,7 @@ mvn -pl delta-admin -am clean verify
 ### 管理后台
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-admin-ui
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-admin-ui")
 npm ci
 npm test
 npm run build
@@ -60,7 +60,7 @@ npm run build
 ### 客户/打手 H5
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla\delta-h5
+Set-Location (Join-Path (git rev-parse --show-toplevel) "delta-h5")
 npm ci
 npm run check:routes
 npm run typecheck
@@ -71,7 +71,7 @@ npm run build
 ### 契约与结构检查
 
 ```powershell
-cd D:\codeStudy\code\cangshuo-detla
+Set-Location (git rev-parse --show-toplevel)
 python scripts/check_version_alignment.py
 python scripts/ai_context.py validate --strict
 python scripts/check_module_boundaries.py
@@ -80,6 +80,12 @@ python scripts/check_openapi_baseline.py
 python scripts/check_openapi_types.py
 python deploy/qa/check_collaboration_rules.py
 ```
+
+### 本地 QA 路径与公开入口探针
+
+将 `QA_OUTPUT`、`QA_TEMP` 设为本次任务的证据和临时目录（Windows 指定 D 盘）；不要指向源码、密钥目录或生产数据。主题审计仍接受 `--output`；路由盘点可直接传输出文件：`node deploy/qa/theme-route-inventory.mjs "$env:QA_OUTPUT/theme-route-inventory.json"`。后台批量操作、邮件通知和功能商城的浏览器测试在 `delta-admin-ui` 下运行，默认复用 `delta-h5` 已安装的 `@playwright/test`，也可用 `QA_PLAYWRIGHT_TEST_MODULE` 指定具有 `chromium/devices/expect` 导出的本地模块。
+
+公开登录探针 `public-entry-motion.mjs` 只读取显式指定的 `QA_CUSTOMER_LOGIN_URL`、`QA_AUTHORITY_LOGIN_URL`；第一个位置参数仍为输出目录。页面审计 `browser-page-audit.mjs` 需显式提供 `AUDIT_BASE`，`AUDIT_OUTPUT` 优先于 `QA_OUTPUT`；仅对应的认证模式读取调用方显式提供的 `AUDIT_ADMIN_TOKEN_FILE` 或 `AUDIT_USER_TOKEN_FILE`。不要把凭据放入 URL。
 
 ## 2. 分支与版本
 
@@ -95,7 +101,8 @@ python deploy/qa/check_collaboration_rules.py
 从干净工作区构建并打包：
 
 ```powershell
-python deploy/updater/package_release.py D:\CodexData\outputs\<version>-release
+if (-not $env:DELTA_RELEASE_OUTPUT -or $env:DELTA_RELEASE_OUTPUT -notmatch '^D:[\\/]') { throw "请指定 D 盘上的本次发布输出目录 DELTA_RELEASE_OUTPUT" }
+python deploy/updater/package_release.py "$env:DELTA_RELEASE_OUTPUT"
 ```
 
 需要产出：

@@ -87,7 +87,7 @@ test('售后：读退款公开投影，投诉处理与申诉结果不当成实�
   await fixture(page,{'/order/91':order,'/order/91/progress':[],'/order/91/refunds':[{id:2,status:'CS_REVIEWED',amount:2.1,updatedAt:'2026-02-01 12:00:00',reason:'少一局'}],
     '/order/complaint/32':{complaint:{id:32,orderId:91,type:'服务质量',content:'少一局',expectedResult:'重新服务',status:'APPEAL_RESOLVED',result:'PARTIAL_REFUND',refundAmount:2.1,playerPenalty:'WARNING',appealResult:'维持原处理',resolvedAt:'2026-02-01 11:00:00'}}})
   await page.goto('/orders/91')
-  await expect(page.getByText('待管理员终审 · ¥2.10')).toBeVisible()
+  await expect(page.getByRole('list',{name:'退款申请记录'}).getByText('待审批决定 · ¥2.10',{exact:true})).toBeVisible()
   await expect(page.locator('main')).toContainText('2026-02-01 12:00:00')
   await expect(page.getByRole('button',{name:'申请退款'})).toHaveCount(0)
   await page.goto('/complaints/32')

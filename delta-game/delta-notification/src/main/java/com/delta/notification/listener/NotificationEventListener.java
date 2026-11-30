@@ -41,7 +41,7 @@ public class NotificationEventListener {
     /** 需要同时发送微信订阅消息的事件类型 */
     private static final Set<String> WX_NOTIFY_EVENTS = Set.of(
             "ORDER_PAID", "ORDER_ACCEPTED", "ORDER_ASSIGNED",
-            "ORDER_CANCELLED", "ORDER_REFUNDED",
+            "ORDER_CANCELLED",
             "TEAMMATE_INVITED", "ORDER_COMPLETED",
             "INCOME_SETTLED", "COMPLAINT_RESOLVED",
             "WITHDRAW_COMPLETED", "WITHDRAW_REJECTED", "MATERIAL_REVIEWED"
@@ -172,18 +172,6 @@ public class NotificationEventListener {
                         Order order = orderService.getById(orderId);
                         if (order != null) {
                             Map<String, String> data = orderStatusData(order, "已取消");
-                            wxSubscribeMessageService.sendAsync("USER", userId,
-                                    wxTemplate.getOrderStatus(), data,
-                                    "pages/order/detail?id=" + orderId);
-                        }
-                    }
-                }
-                case "ORDER_REFUNDED" -> {
-                    // 通知用户：订单已退款
-                    if ("USER".equals(userType)) {
-                        Order order = orderService.getById(orderId);
-                        if (order != null) {
-                            Map<String, String> data = orderStatusData(order, "已退款");
                             wxSubscribeMessageService.sendAsync("USER", userId,
                                     wxTemplate.getOrderStatus(), data,
                                     "pages/order/detail?id=" + orderId);

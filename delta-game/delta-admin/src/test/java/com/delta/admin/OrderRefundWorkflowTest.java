@@ -101,6 +101,14 @@ class OrderRefundWorkflowTest {
     }
 
     @Test
+    void staffSubmissionChecksLockedOrderScopeWithoutRemovingGrantedCsAccess() {
+        assertThatThrownBy(() -> service.createByStaff(100L,3L,"CS",input("wrong-owner",null,"申请全额退款")))
+                .isInstanceOf(BusinessException.class);
+        assertThat(service.createByStaff(100L,2L,"CS",input("right-owner",null,"申请全额退款")).getStatus())
+                .isEqualTo("REQUESTED");
+    }
+
+    @Test
     void customerRequestIsIdempotentAndUnassignedCsCannotDecide() {
         assertThatThrownBy(() -> service.requestByCustomer(100L, 7L, "USER", input("req-partial", "50.00", "部分退款")))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(409))

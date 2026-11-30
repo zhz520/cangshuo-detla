@@ -1,14 +1,16 @@
 import { createServer } from 'node:http'
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { qaPath, qaTemp } from './qa-runtime.mjs'
 import assert from 'node:assert/strict'
 
 // PLAYWRIGHT_MODULE can point to an existing Playwright installation.
-const { chromium, webkit, devices } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const output = qaPath(process.env.QA_OUTPUT, 'QA_OUTPUT')
+qaTemp()
+const moduleId = process.env.PLAYWRIGHT_MODULE || 'playwright'
+const { chromium, webkit, devices } = await import(path.isAbsolute(moduleId) ? pathToFileURL(moduleId).href : moduleId)
 const root = path.resolve(fileURLToPath(new URL('../../delta-h5/dist/', import.meta.url)))
-const output = path.resolve(process.env.QA_OUTPUT || 'D:/CodexData/outputs/detla-1.4.1')
-if (process.platform === 'win32') assert.match(output, /^D:[\\/]/i)
 await mkdir(output, { recursive: true })
 const server = createServer(async (req, res) => {
   try {

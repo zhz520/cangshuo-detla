@@ -16,12 +16,12 @@ import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderPlayer;
 import com.delta.order.entity.OrderProgress;
 import com.delta.order.mapper.OrderMapper;
+import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderAssignmentRules;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
 import com.delta.product.entity.Product;
-import com.delta.product.enums.ProductLimitTypeEnum;
 import com.delta.product.service.ProductService;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +34,6 @@ import org.springframework.transaction.annotation.Isolation;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 @Service
 @RequiredArgsConstructor
@@ -68,26 +67,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Order createOrder(Long userId, CreateOrderRequest req) {
-        if ("false".equalsIgnoreCase(sysConfigService.getConfigValue("order.purchase_enabled", "true"))) {
-            throw new BusinessException(403, "前台购买功能已暂停，请稍后再试");
-        }
-        if(userId==null || jdbc.queryForList("SELECT id FROM `user` WHERE id=? AND deleted=0 AND status=1 FOR UPDATE",userId).isEmpty())
-            throw new BusinessException(403,"账号不可用，请重新登录");
-        if ("REQUIRED".equalsIgnoreCase(sysConfigService.getConfigValue("identity.prompt_mode", "OFF"))) {
-            List<Map<String, Object>> verified = jdbc.queryForList(
-                    "SELECT status FROM identity_verification WHERE user_id=? LIMIT 1", userId);
-            boolean approved = !verified.isEmpty() && "APPROVED".equals(String.valueOf(verified.get(0).get("status")));
-            if (!approved) {
-                List<Map<String, Object>> guestRows = jdbc.queryForList(
-                        "SELECT COALESCE(is_guest, 0) AS is_guest FROM `user` WHERE id=? LIMIT 1", userId);
-                boolean isGuest = !guestRows.isEmpty() && ((Number) guestRows.get(0).get("is_guest")).intValue() == 1;
-                throw new BusinessException(403, isGuest
-                        ? "当前站点要求完成实名认证后方可下单，请先登录并完成实名认证"
-                        : "请先完成实名认证后再下单");
-            }
-        }
-        if(req.getExtraFields()!=null&&req.getExtraFields().entrySet().stream().anyMatch(entry->entry.getKey()==null||entry.getKey().isBlank()||entry.getKey().length()>64||entry.getValue()==null||entry.getValue().length()>500))
-            throw new BusinessException(400,"下单附加信息格式不正确");
+        return createPending(PendingOrderCheckout.online(userId), req);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Order createManualOrder(Long userId, CreateOrderRequest req, Long adminId) {
+        return createPending(PendingOrderCheckout.manual(userId, adminId), req);
+    }
+
+    private Order createPending(PendingOrderCheckout checkout, CreateOrderRequest req) {
+        Long userId = checkout.userId();
+        checkout.validateRequest(req, jdbc, sysConfigService);
         // Serialize checkout with the first SKU publication and SKU/flash-sale edits.
         skus.lockForOrder(req.getProductId());
         Product product = productService.getById(req.getProductId());
@@ -98,25 +89,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         LocalDateTime now = LocalDateTime.now();
 
         // 1.1 限购校验：按商品设置的周期限制重复购买
-        ProductLimitTypeEnum limitType = ProductLimitTypeEnum.resolve(
-                product.getPerUserLimitType(),
-                product.getPerUserLimitEnabled(),
-                product.getPerUserLimitCount());
-        if (limitType.isLimited()) {
-            LocalDateTime windowStart = limitType.resolveWindowStart(now);
-            int boughtTimes = windowStart == null
-                    ? crossModuleMapper.countUserProductOrders(userId, product.getId())
-                    : crossModuleMapper.countUserProductOrdersSince(userId, product.getId(), windowStart);
-            if (boughtTimes > 0) {
-                throw new BusinessException(limitType.getExceededMessage());
-            }
-        }
+        checkout.checkPurchaseLimit(product, now, crossModuleMapper);
 
         // 2. 重新核算商品价与打手涨价，绝不信任客户端传入的金额或比例。
-        BigDecimal serverPrice = quote.getAmount();
-        if (req.getAmount()==null || serverPrice.compareTo(req.getAmount()) != 0) {
-            throw new BusinessException("价格已变化，请核对最新金额后重新提交");
-        }
+        BigDecimal serverPrice = checkout.acceptedPrice(req, quote);
         var flashReservation = flashSale == null || quote.getSkuId()!=null ? null : flashSale.reserveIfActive(userId, req.getProductId());
         if(quote.isFlashSale()!=(flashReservation!=null) || flashReservation!=null && quote.getBaseAmount().compareTo(flashReservation.price())!=0)
             throw new BusinessException(409,"秒杀状态已变化，请重新核对报价");
@@ -124,6 +100,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         // 3. 构建订单
         var draft = PendingOrderDraft.from(userId, req, product, quote, serverPrice, assignedCsId, now, sysConfigService);
         Order order = draft.order();
+        order.setOrderSource(checkout.source());
         int payDeadlineMinutes = draft.payDeadlineMinutes();
         if(!save(order)) throw new IllegalStateException("订单保存失败");
         if(quote.getSkuId()!=null) skuStock.hold(order.getId(),quote.getSkuId(),product.getId());
@@ -139,7 +116,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         BigDecimal csRate=new BigDecimal(sysConfigService.getConfigValue("settlement.cs_rate","0"));
         if(csRate.signum()<0||csRate.compareTo(BigDecimal.ONE)>0)throw new BusinessException("客服提成比例无效");
         jdbc.update("INSERT INTO order_finance_snapshot(order_id,cs_rate,cs_id) VALUES (?,?,?)",order.getId(),csRate,assignedCsId);
-        addProgress(order.getId(), null, OrderStatusEnum.PENDING_PAYMENT.name(), "USER", userId, "创建订单");
+        addProgress(order.getId(), null, OrderStatusEnum.PENDING_PAYMENT.name(), checkout.operatorType(),
+                checkout.operatorId(), checkout.progressContent());
 
         // 写入Redis超时key，到期自动取消订单
         redisTemplate.opsForValue().set(
@@ -156,12 +134,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         if (order == null || !userId.equals(order.getUserId())) throw new BusinessException(404, "订单不存在");
         String status = order.getStatus();
         if (OrderStatusEnum.PENDING_PAYMENT.name().equals(status)) {
-            // 未支付取消
-            transition(order, OrderStatusEnum.CANCELLED, "USER", userId, "用户取消订单");
-            couponRedemption.release(orderId);
-            skuStock.releaseCancelled(orderId);
-            redisTemplate.delete(namespaced("order:pay_timeout:" + orderId));
-            eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_CANCELLED", "USER", userId, orderId, "订单已取消"));
+            cancelPending(order, "USER", userId, "用户取消订单");
         } else if (OrderStatusEnum.PAID.name().equals(status) && order.getPlayerId() == null) {
             // 已支付但未接单：只创建退款申请，必须经客服初审和管理员终审后才能退款。
             eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_CANCEL_REFUND",
@@ -173,6 +146,30 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         } else {
             throw new BusinessException("当前状态不允许取消");
         }
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void cancelPendingByAdmin(Long id, Long adminId) {
+        Order order = getById(id);
+        validateStatus(order, OrderStatusEnum.PENDING_PAYMENT);
+        cancelPending(order, "ADMIN", adminId, "管理员取消待支付订单");
+    }
+
+    private void cancelPending(Order order, String role, Long actor, String reason) {
+        Long id = order.getId();
+        transition(order, OrderStatusEnum.CANCELLED, role, actor, reason);
+        couponRedemption.release(id);
+        skuStock.releaseCancelled(id);
+        // A rolled-back batch must not remove the timeout of a still payable order.
+        String key = namespaced("order:pay_timeout:" + id);
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { redisTemplate.delete(key); }
+                    });
+        } else redisTemplate.delete(key);
+        eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_CANCELLED", "USER", order.getUserId(), id, "订单已取消"));
     }
 
     private String namespaced(String key) { return tenantKeys == null ? key : tenantKeys.key(key); }
@@ -203,6 +200,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     public void assignOrder(Long orderId, Long playerId, String operatorType, Long operatorId) {
         Order order = getById(orderId);
         OrderAssignmentRules.requireAssignable(order);
+        if ("CS".equalsIgnoreCase(operatorType)) {
+            // The controller's scope check may predate a simultaneous admin reassignment.
+            // csId is not a mapped entity field; read its current value under the parent lock.
+            order.setCsId(jdbc.queryForObject("SELECT cs_id FROM `order` WHERE id=? FOR UPDATE",Long.class,orderId));
+        }
         OrderAssignmentRules.requireStaffAssignmentScope(order,operatorType,operatorId);
         String currentStatus = order.getStatus();
         Long previousPlayerId = order.getPlayerId();
@@ -220,7 +222,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         order.setPlayerId(playerId);
         order.setAssignTime(LocalDateTime.now());
         String normalizedOperatorType = normalizeAssignOperatorType(operatorType);
-        if(operatorId!=null&&java.util.Set.of("ADMIN","CS").contains(normalizedOperatorType))jdbc.update("UPDATE order_finance_snapshot SET cs_id=COALESCE(cs_id,?) WHERE order_id=?",operatorId,orderId);
+        if(operatorId!=null&&java.util.Set.of("ADMIN","CS").contains(normalizedOperatorType))jdbc.update("UPDATE order_finance_snapshot SET cs_id=COALESCE(cs_id,(SELECT cs_id FROM `order` WHERE id=?),?) WHERE order_id=?",orderId,"CS".equals(normalizedOperatorType) ? operatorId : null,orderId);
         String progressContent = buildAssignProgressContent(normalizedOperatorType, reassign);
         if (reassign) {
             order.setUpdatedAt(LocalDateTime.now());
@@ -263,16 +265,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, noRollbackFor = OrderAcceptanceRefund.AuditedDenial.class, isolation = Isolation.READ_COMMITTED)
     public void acceptOrder(Long orderId, Long playerId) {
         acceptOrder(orderId,playerId,null,null,null,null,"");
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    @Transactional(rollbackFor = Exception.class, noRollbackFor = OrderAcceptanceRefund.AuditedDenial.class, isolation = Isolation.READ_COMMITTED)
     public void acceptOrder(Long orderId,Long playerId,String captchaId,String captchaCode,String device,String agent,String ip) {
             Order order = getById(orderId);
-            if (order == null) throw new BusinessException(404,"订单不存在");
+            OrderAcceptanceRefund.checkLockedOrder(order, playerId, this, jdbc);
             boolean assigned=OrderStatusEnum.ASSIGNED.name().equals(order.getStatus());
             if (!(OrderStatusEnum.PAID.name().equals(order.getStatus()) && order.getPlayerId()==null)
                     && !(assigned && playerId.equals(order.getPlayerId())))

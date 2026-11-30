@@ -112,6 +112,30 @@ class WorkbenchIntegrationTest {
         assertThat(service.summary(cs).handledToday()).isEqualTo(1);
     }
 
+    @Test void identityReviewCountIsScopedAndRemainsPendingAfterReading() throws Exception {
+        when(permissions.forStaff(92L, "ADMIN")).thenReturn(List.of("user.manage"));
+        when(permissions.forStaff(93L, "ADMIN")).thenReturn(List.of("user.read"));
+        when(permissions.forStaff(13L, "CS")).thenReturn(List.of("user.manage"));
+        long id = 89100L;
+        for (String status : List.of("PENDING", "PENDING", "DRAFT", "APPROVED", "REJECTED"))
+            jdbc.update("INSERT INTO identity_verification(user_id,status,submitted_at) VALUES(?,?,CURRENT_TIMESTAMP)", ++id, status);
+        var reviewer = scope("ADMIN", 92);
+        mvc.perform(get("/workbench/summary").with(auth("ADMIN", 92)))
+                .andExpect(jsonPath("$.data.pendingIdentityReviewCount").value(2));
+        service.readAll(reviewer);
+        assertThat(service.summary(reviewer).unread()).isZero();
+        assertThat(service.summary(reviewer).pendingIdentityReviewCount()).isEqualTo(2);
+        assertThat(service.summary(scope("ADMIN", 93)).pendingIdentityReviewCount()).isZero();
+        assertThat(service.summary(scope("CS", 13)).pendingIdentityReviewCount()).isZero();
+        when(platform.featureEnabled("identity_verification", "disabled.example")).thenReturn(false);
+        assertThat(service.summary(service.scope("ADMIN", 92, "disabled.example")).pendingIdentityReviewCount()).isZero();
+
+        jdbc.update("UPDATE identity_verification SET status='APPROVED' WHERE user_id=89101");
+        assertThat(service.summary(reviewer).pendingIdentityReviewCount()).isEqualTo(1);
+        jdbc.update("UPDATE identity_verification SET status='REJECTED' WHERE user_id=89102");
+        assertThat(service.summary(reviewer).pendingIdentityReviewCount()).isZero();
+    }
+
     @Test void ownOrdersOnlyAndGuestsCannotUseWorkbench() throws Exception {
         order(1, 100, null, "PENDING_PAYMENT");
         order(2, 101, null, "PENDING_PAYMENT");

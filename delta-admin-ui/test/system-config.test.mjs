@@ -34,6 +34,16 @@ test('system config save excludes dedicated email and business settings', () => 
   assert.equal(isSystemConfigVisible(configs[1]), false)
 })
 
+test('chat reminder switch stays editable in SMS settings for either saved value', () => {
+  const key = 'chat.sms_remind.enabled'
+  const tab = configTabs.find(tab => tab.id === 'sms')
+  assert.ok(tab.panels.some(panel => panel.id === configSection(key)))
+  for (const value of ['true','false']) {
+    const row = {...config(key, '启用聊天短信提醒', '短信配置'), valueType:'boolean', configValue:value}
+    assert.deepEqual(editableSystemConfigs([row, config('sms.gateway.secret', '网关密钥', '短信配置')]), [row])
+  }
+})
+
 test('both deposit settings remain editable together in enrollment and preserve saved amounts', () => {
   const amount = { ...config('player.deposit_amount', '入驻押金金额（元）', '打手配置'), id: 71, configValue: '68.50' }
   const mode = { ...config('player.deposit_mode', '押金政策', '打手配置'), id: 72, configValue: 'REQUIRED' }

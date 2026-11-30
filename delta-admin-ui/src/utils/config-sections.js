@@ -18,7 +18,7 @@ export const configGroups = [
     page('order', '下单与协作', [panel('order', '下单策略', ['启用商品购买', '暂停购买时仅联系客服', '启用游客下单', '打手协同接单'])]),
   ] },
   { id: 'message', title: '消息与通知', description: '站内外消息管理', tabs: [
-    page('sms', '短信提醒', [panel('sms-send', '客服提醒', ['客服短信提醒冷却秒数']), panel('sms-templates', '聊天提醒规则', ['用户与打手短信冷却秒数', '打手短信提醒扣费金额'])]),
+    page('sms', '短信提醒', [panel('sms-send', '客服提醒', ['客服短信提醒冷却秒数']), panel('sms-templates', '聊天提醒规则', ['启用聊天短信提醒', '用户与打手短信冷却秒数', '打手短信提醒扣费金额'])]),
     page('email', '邮件通知', [panel('email', 'SMTP 设置', ['服务器', '端口', '发件邮箱', '授权码', '收件邮箱', '通知事件'])], 'email'),
     page('support', '客服设置', [panel('support', '客户入口', ['接待方式', '企业微信链接', '首页客服入口'])]),
   ] },
@@ -63,7 +63,7 @@ export function configSection(key) {
   if (/^wx\.pay\.(api-v3-key|private-key-path|cert-serial-no)$/.test(key)) return 'certificate'
   if (/^wx\.pay\./.test(key)) return 'merchant'
   if (key === 'sms.aliyun.cooldown_seconds') return 'sms-send'
-  if (['sms.aliyun.user_player_cooldown_seconds', 'sms.aliyun.player_fee'].includes(key)) return 'sms-templates'
+  if (['chat.sms_remind.enabled', 'sms.aliyun.user_player_cooldown_seconds', 'sms.aliyun.player_fee'].includes(key)) return 'sms-templates'
   if (/^customer_service\./.test(key)) return 'support'
   return ''
 }
@@ -74,6 +74,7 @@ const fieldOrder = [
   'auth.wechat.enabled', 'wechat.official.app_id', 'wechat.official.app_secret', 'wechat.official.enabled',
   'wechat.official.redirect_url', 'wechat.official.staff_redirect_url',
   'auth.primary_method', 'auth.phone.enabled', 'auth.password.enabled',
+  'chat.sms_remind.enabled',
   'player.deposit_mode', 'player.deposit_amount',
   'wx.pay.enabled', 'wx.pay.official-enabled', 'wx.pay.h5-enabled', 'wx.pay.miniapp-enabled',
   'order.purchase_enabled', 'order.contact_purchase_enabled', 'order.guest_checkout_enabled',

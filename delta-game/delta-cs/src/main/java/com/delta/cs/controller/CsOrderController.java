@@ -35,6 +35,7 @@ public class CsOrderController {
                                 @RequestParam(value = "userId", required = false) Long userId,
                                 @RequestParam(value = "playerId", required = false) Long playerId) {
         LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
+                .eq(Order::getArchived,0)
                 .apply("(cs_id = {0} OR cs_id IS NULL)", SecurityUtils.getUserId())
                 .eq(userId != null, Order::getUserId, userId)
                 .eq(playerId != null, Order::getPlayerId, playerId)

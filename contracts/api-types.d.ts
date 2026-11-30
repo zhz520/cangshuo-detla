@@ -106,6 +106,12 @@ export interface BannerCard {
   linkValue?: string
 }
 
+export interface Batch {
+  action: ("ASSIGN_CS" | "ASSIGN_PLAYER" | "CANCEL" | "DELETE")
+  ids: number[]
+  targetId?: number
+}
+
 export interface BatchCategoryRequest {
   ids?: number[]
   categoryId?: number
@@ -504,11 +510,25 @@ export interface LoginResponse {
   setupToken?: string
 }
 
+export interface Manual {
+  userId: number
+  productId: number
+  skuId?: number
+  gameAccount?: string
+  contact?: string
+  remark?: string
+}
+
 export interface MarketView {
   overview?: Overview
   features?: FeatureView[]
   authorityConfigured?: boolean
   lastSync?: string
+}
+
+export interface Note {
+  previousRemark: string
+  remark: string
 }
 
 export interface Notice {
@@ -561,6 +581,7 @@ export interface Options {
 export interface Order {
   id?: number
   orderNo?: string
+  orderSource?: string
   userId?: number
   productId?: number
   productName?: string
@@ -2154,6 +2175,12 @@ export interface RWithdraw {
   data?: Withdraw
 }
 
+export interface RWorkbenchSummary {
+  code?: number
+  msg?: string
+  data?: WorkbenchSummary
+}
+
 export interface Reason {
   reason?: string
 }
@@ -2779,6 +2806,25 @@ export interface Withdraw {
 export interface WithdrawRequest {
   accountId?: number
   amount?: number
+}
+
+export interface WorkbenchCategory {
+  kind?: string
+  label?: string
+  pending?: number
+  urgent?: number
+  unread?: number
+}
+
+export interface WorkbenchSummary {
+  categories?: WorkbenchCategory[]
+  pending?: number
+  urgent?: number
+  unread?: number
+  handledToday?: number
+  systemUnread?: number
+  chatUnread?: number
+  pendingIdentityReviewCount?: number
 }
 
 export interface WxLoginRequest {

@@ -375,11 +375,11 @@ async function report(config, data) {
 }
 export async function main(argv = process.argv.slice(2)) {
   const args = options(argv)
-  const outputRoot = dDrivePath(args.output || 'D:/CodexData/outputs/delta-theme-route-audit')
+  const outputRoot = dDrivePath(args.output || process.env.QA_OUTPUT)
   const output = dDrivePath(path.join(outputRoot, new Date().toISOString().replace(/[:.]/g, '-')))
-  const temp = dDrivePath(process.env.QA_TEMP || 'D:/CodexData/temp/delta-theme-route-audit')
+  const temp = dDrivePath(process.env.QA_TEMP || process.env.TMPDIR || process.env.TEMP || process.env.TMP)
   for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = temp
-  process.env.PLAYWRIGHT_BROWSERS_PATH ||= 'D:/CodexData/temp/playwright-browsers'
+  process.env.PLAYWRIGHT_BROWSERS_PATH ||= path.join(temp, 'playwright-browsers')
   await mkdir(path.join(output, 'screenshots'), { recursive: true })
   await mkdir(temp, { recursive: true })
   const config = { output, adminOrigin: localOrigin(args['admin-url'] || 'http://127.0.0.1:5317'), customerOrigin: localOrigin(args['customer-url'] || 'http://127.0.0.1:5318'), settleMs: Number(args['settle-ms'] || 350) }

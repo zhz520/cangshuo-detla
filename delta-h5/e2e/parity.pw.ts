@@ -21,6 +21,7 @@ test('authorized order chat sends text and uploads image; live hints reload only
   })
   await fixtureApi(page,r=>{
     const p=pathname(r),q=new URL(r.request().url()).searchParams
+    if(p.endsWith('/config/site'))return ok(r,{chat_sms_remind_enabled:'true'})
     if(!p.includes('/common/'))return ok(r,{})
     expect(r.request().headers().authorization).toBe('Bearer user-e2e')
     if(p.endsWith('/session/by-order/71')){opened++;return ok(r,{id:7,status:'ACTIVE',targetType:'PLAYER',targetName:'测试打手'})}
@@ -71,6 +72,41 @@ test('authorized order chat sends text and uploads image; live hints reload only
   socket!.close()
   await expect(page.getByRole('button',{name:'重连实时消息'})).toBeVisible()
 })
+test('player chat hides disabled SMS controls and reconciles a stale confirmation without resending',async({page})=>{
+  await login(page,'player')
+  let enabled=false, attempts=0
+  await page.routeWebSocket('**/ws/chat',ws=>ws.onMessage(()=>ws.send('{"type":"auth","success":true}')))
+  await fixtureApi(page,r=>{
+    const p=pathname(r)
+    if(p.endsWith('/config/site'))return ok(r,{chat_sms_remind_enabled:String(enabled)})
+    if(p.endsWith('/session/7'))return ok(r,{id:7,status:'ACTIVE',targetType:'USER',targetName:'测试买家'})
+    if(p.endsWith('/message/list'))return ok(r,{records:[],pages:1})
+    if(p.endsWith('/sms-reminder')){
+      attempts++
+      expect(r.request().postDataJSON()).toEqual({sessionId:'7',reminderCode:'PLAYER_FINISH_ORDER'})
+      return fail(r,403,'聊天短信提醒已关闭')
+    }
+    return ok(r,{})
+  })
+  const send=page.getByRole('button',{name:'发送短信提醒'}), template=page.getByLabel('短信内容')
+  await page.goto('/work/player/messages/7')
+  await expect(page.getByRole('heading',{name:'测试买家'})).toBeVisible()
+  await expect(send).toHaveCount(0)
+  await expect(template).toHaveCount(0)
+  expect(attempts).toBe(0)
+  enabled=true
+  await page.reload()
+  await expect(send).toBeVisible()
+  await template.selectOption('PLAYER_FINISH_ORDER')
+  await send.click()
+  enabled=false
+  await page.getByRole('dialog').getByRole('button',{name:'发送提醒',exact:true}).click()
+  await expect(page.getByText('聊天短信提醒已关闭',{exact:true})).toBeVisible()
+  await expect(send).toHaveCount(0)
+  await expect(template).toHaveCount(0)
+  expect(attempts).toBe(1)
+})
+
 test('customer service closes and rates an authorized room and never retries an unknown send',async({page})=>{
   await login(page)
   await page.routeWebSocket('**/ws/chat',ws=>ws.onMessage(()=>ws.send('{"type":"auth","success":true}')))

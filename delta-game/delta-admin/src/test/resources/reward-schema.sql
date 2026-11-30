@@ -55,6 +55,8 @@ CREATE TABLE `user` (`id` bigint NOT NULL AUTO_INCREMENT,
 CREATE TABLE guest_user_link (guest_user_id BIGINT PRIMARY KEY, registered_user_id BIGINT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE `order` (`id` bigint NOT NULL AUTO_INCREMENT,
   `order_no` varchar(32) NOT NULL,
+  order_source VARCHAR(24) NOT NULL DEFAULT 'ONLINE',
+  deleted TINYINT NOT NULL DEFAULT 0,
   `user_id` bigint NOT NULL,
   `product_id` bigint NOT NULL,
   `product_name` varchar(128) NOT NULL,
@@ -228,3 +230,5 @@ CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_shar
 
 DROP TABLE IF EXISTS order_settlement_ledger;
 CREATE TABLE order_settlement_ledger(order_id BIGINT PRIMARY KEY);
+
+CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, status VARCHAR(32) NOT NULL);

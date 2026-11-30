@@ -6,7 +6,7 @@
 
 ## 1. 适用范围
 
-本规则适用于 `D:\codeStudy\code\cangshuo-detla` 及其授权运营中心 `cangshuo-detla-authorize`。项目是 Delta 电竞/陪玩/代练产品主线；JAX、742、747 是共享服务组中的三个独立租户。
+本规则适用于本产品源码仓库 及其授权运营中心 `cangshuo-detla-authorize`。项目是 Delta 电竞/陪玩/代练产品主线；JAX、742、747 是共享服务组中的三个独立租户。
 
 规则只回答“应该怎么做”。当前版本和生产状态看 `docs/CURRENT_STATE.md`，业务规则看 `docs/BUSINESS_RULES.md`，发布操作看 `docs/OPERATIONS.md`。
 

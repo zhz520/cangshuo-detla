@@ -6,6 +6,8 @@ import com.delta.order.entity.Order;
 
 public interface OrderService extends IService<Order> {
     Order createOrder(Long userId, CreateOrderRequest request);
+    Order createManualOrder(Long userId, CreateOrderRequest request, Long adminId);
+    void cancelPendingByAdmin(Long orderId, Long adminId);
     void cancelOrder(Long orderId, Long userId);
     void csCancelOrder(Long orderId, Long operatorId);
     void assignOrder(Long orderId, Long playerId);

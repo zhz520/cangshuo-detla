@@ -1,5 +1,7 @@
 package com.delta.notification.service;
 
+import static com.delta.notification.service.NotificationTemplateValues.*;
+
 import com.delta.common.enums.OrderStatusEnum;
 import com.delta.common.notification.NotificationTemplateSources;
 import lombok.RequiredArgsConstructor;
@@ -9,13 +11,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -24,7 +22,6 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class NotificationTemplateDataService {
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Set<String> MONEY_SOURCES = Set.of(
             "amount", "orderAmount", "paidAmount", "baseAmount", "priceIncreaseAmount", "settleAmount",
             "refundAmount", "complaintRefundAmount", "withdrawAmount");
@@ -80,8 +77,7 @@ public class NotificationTemplateDataService {
                     "AND paid_at IS NOT NULL AND status IN ('PAID','REFUNDING','REFUNDED')", orderId);
             values.put("paidAmount", moneyOrDash(payment.get("paid")));
         }
-        if (refundEvent(event) && orderId != null) applyRefund(values, queryOne(
-                "SELECT * FROM refund_request WHERE order_id=? ORDER BY id DESC LIMIT 1", orderId));
+        RefundTemplateVariables.resolve(values, row, event, orderId, this::queryOne);
         if (complaintEvent(event) && orderId != null) applyComplaint(values, queryOne(
                 "SELECT * FROM complaint WHERE order_id=? ORDER BY id DESC LIMIT 1", orderId));
 
@@ -148,20 +144,6 @@ public class NotificationTemplateDataService {
         values.put("playerStatus", isPresent(o.get("player_id")) ? playerStatus(o.get("player_status")) : "-");
         values.put("playerOnline", !isPresent(o.get("player_id")) ? "-" : truthy(o.get("player_online")) ? "在线" : "离线");
         put(values, "playerCompletedOrders", o.get("player_completed_orders"));
-    }
-
-    private static void applyRefund(Map<String, String> values, Map<String, Object> r) {
-        if (r.isEmpty()) return;
-        put(values, "refundNo", r.get("refund_no"));
-        put(values, "refundAmount", money(r.get("amount")));
-        put(values, "refundReason", r.get("reason"));
-        values.put("refundStatus", refundStatus(r.get("status")));
-        put(values, "refundPaymentMethod", r.get("payment_method"));
-        put(values, "refundSubmittedAt", time(r.get("submitted_at")));
-        put(values, "refundCsReviewedAt", time(r.get("cs_reviewed_at")));
-        put(values, "refundAdminDecidedAt", time(r.get("admin_decided_at")));
-        put(values, "refundProcessingAt", time(r.get("processing_at")));
-        put(values, "refundCompletedAt", time(r.get("completed_at")));
     }
 
     private static void applyComplaint(Map<String, String> values, Map<String, Object> c) {
@@ -238,39 +220,8 @@ public class NotificationTemplateDataService {
         }
     }
 
-    private static boolean refundEvent(String event) {
-        return event.startsWith("REFUND_") || "ORDER_REFUNDED".equals(event) || "ORDER_CANCEL_REFUND".equals(event);
-    }
-
     private static boolean complaintEvent(String event) {
         return "NEW_COMPLAINT".equals(event) || event.startsWith("COMPLAINT_");
-    }
-
-    private static void put(Map<String, String> values, String key, Object value) {
-        if (isPresent(value)) values.put(key, String.valueOf(value).trim());
-    }
-
-    private static boolean isPresent(Object value) {
-        return value != null && !String.valueOf(value).isBlank() && !"null".equalsIgnoreCase(String.valueOf(value));
-    }
-
-    private static boolean hasValue(Object value) {
-        return isPresent(value) && !"-".equals(String.valueOf(value).trim());
-    }
-
-    private static String text(Object value, String fallback) {
-        return isPresent(value) ? String.valueOf(value).trim() : fallback;
-    }
-
-    private static String upper(Object value) {
-        return Objects.toString(value, "").trim().toUpperCase(Locale.ROOT);
-
-    }
-
-    private static Long number(Object value) {
-        if (value instanceof Number number) return number.longValue();
-        try { return isPresent(value) ? Long.valueOf(String.valueOf(value)) : null; }
-        catch (NumberFormatException ignored) { return null; }
     }
 
     private static Long numberFrom(Map<String, Object> row, String key) {
@@ -286,14 +237,6 @@ public class NotificationTemplateDataService {
     private static String formatTime(Object value, LocalDateTime fallback) {
         if (value == null) return fallback.format(TIME);
         return time(value);
-    }
-
-    private static String time(Object value) {
-        if (!isPresent(value)) return "-";
-        if (value instanceof LocalDateTime time) return time.format(TIME);
-        if (value instanceof Timestamp stamp) return stamp.toLocalDateTime().format(TIME);
-        if (value instanceof Date date) return new Timestamp(date.getTime()).toLocalDateTime().format(TIME);
-        return String.valueOf(value).replace('T', ' ');
     }
 
     private static String money(Object value) {
@@ -316,20 +259,6 @@ public class NotificationTemplateDataService {
         String code = upper(value);
         for (OrderStatusEnum status : OrderStatusEnum.values()) if (status.getCode().equals(code)) return status.getDesc();
         return code.isBlank() ? "-" : code;
-    }
-
-    private static String refundStatus(Object value) {
-        return switch (upper(value)) {
-            case "REQUESTED" -> "退款申请待处理";
-            case "CS_REVIEWING" -> "客服核验中";
-            case "CS_REVIEWED" -> "客服已初审";
-            case "ADMIN_APPROVED" -> "退款申请已批准";
-            case "ADMIN_REJECTED" -> "退款申请已驳回";
-            case "PROCESSING" -> "退款处理中";
-            case "REFUNDED" -> "退款成功";
-            case "FAILED" -> "退款失败";
-            default -> text(value, "-");
-        };
     }
 
     private static String complaintType(Object value) {

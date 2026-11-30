@@ -121,6 +121,8 @@ public final class BuiltinConfigCatalog {
     }
 
     private void ensureSms() {
+        defaults.ensure("chat.sms_remind.enabled", "启用聊天短信提醒", "true", "boolean", "短信配置",
+                "控制会话内的短信提醒，不影响登录验证码及其他短信通知");
         defaults.ensure("sms.aliyun.cooldown_seconds", "客服短信提醒冷却秒数", "60", "number", "短信配置",
                 "客服发送短信提醒的冷却时间");
         defaults.ensure("sms.aliyun.user_player_cooldown_seconds", "用户/打手短信冷却秒数", "600", "number", "短信配置",

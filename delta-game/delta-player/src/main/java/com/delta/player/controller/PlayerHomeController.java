@@ -5,6 +5,7 @@ import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderPlayer;
+import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderService;
 import com.delta.pay.entity.Transaction;
@@ -85,8 +86,10 @@ public class PlayerHomeController {
 
         // 3. 待处理事项
         long pendingAccept = orderService.count(new LambdaQueryWrapper<Order>()
+                .eq(Order::getArchived, 0)
                 .eq(Order::getPlayerId, playerId)
-                .eq(Order::getStatus, "ASSIGNED"));
+                .eq(Order::getStatus, "ASSIGNED")
+                .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST));
         long inProgress = orderService.count(new LambdaQueryWrapper<Order>()
                 .eq(Order::getPlayerId, playerId)
                 .eq(Order::getStatus, "IN_PROGRESS"));
@@ -105,8 +108,10 @@ public class PlayerHomeController {
 
         // 4. 可接单预览（PAID状态且未指定打手，取前5）
         List<Order> availableOrders = orderService.list(new LambdaQueryWrapper<Order>()
+                .eq(Order::getArchived, 0)
                 .eq(Order::getStatus, "PAID")
                 .isNull(Order::getPlayerId)
+                .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST)
                 .isNull(Order::getDesignatedPlayerId)
                 .orderByDesc(Order::getCreatedAt)
                 .last("LIMIT 5"));

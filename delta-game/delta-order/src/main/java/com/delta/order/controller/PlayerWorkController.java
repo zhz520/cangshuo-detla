@@ -9,6 +9,7 @@ import com.delta.common.utils.ImageListUtils;
 import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderPlayer;
 import com.delta.order.entity.OrderProgress;
+import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
@@ -33,13 +34,14 @@ public class PlayerWorkController {
     @GetMapping("/{id}")
     public R<Order> detail(@PathVariable Long id) {
         Long playerId=SecurityUtils.getUserId();Order order=orderService.getById(id);
-        if(order==null) return R.fail(404,"订单不存在");
+        if(order==null || Integer.valueOf(1).equals(order.getArchived())) return R.fail(404,"订单不存在");
         boolean primary=playerId.equals(order.getPlayerId());
         boolean teammate=orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,id)
                 .eq(OrderPlayer::getPlayerId,playerId).eq(OrderPlayer::getStatus,"ACCEPTED"))>0;
         boolean available="PAID".equals(order.getStatus()) && order.getPlayerId()==null
                 && (order.getDesignatedPlayerId()==null || playerId.equals(order.getDesignatedPlayerId()))
-                && (order.getRequestedPlayerLevelId()==null || order.getRequestedPlayerLevelId().equals(crossModuleMapper.selectPlayerLevel(playerId)));
+                && (order.getRequestedPlayerLevelId()==null || order.getRequestedPlayerLevelId().equals(crossModuleMapper.selectPlayerLevel(playerId)))
+                && !OrderAcceptanceRefund.blocks(order, orderService);
         if(!primary&&!teammate&&!available) return R.fail(404,"订单不存在");
         if(available || "ASSIGNED".equals(order.getStatus())) {
             order.setGameAccount(null);order.setContact(null);order.setRemark(null);order.setExtraFields(null);order.setUserId(null);
@@ -64,7 +66,9 @@ public class PlayerWorkController {
         Long playerId=SecurityUtils.getUserId();
         LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
                 .eq(Order::getStatus, "PAID")
+                .eq(Order::getArchived, 0)
                 .isNull(Order::getPlayerId)
+                .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST)
                 .and(w -> w.isNull(Order::getDesignatedPlayerId).or().eq(Order::getDesignatedPlayerId,playerId))
                 .and(w -> w.isNull(Order::getRequestedPlayerLevelId).or()
                         .eq(Order::getRequestedPlayerLevelId,crossModuleMapper.selectPlayerLevel(playerId)))
@@ -87,6 +91,7 @@ public class PlayerWorkController {
                 .stream().map(OrderPlayer::getOrderId).toList();
         // 主接订单 OR 队友订单
         LambdaQueryWrapper<Order> wrapper = new LambdaQueryWrapper<Order>()
+                .eq(Order::getArchived, 0)
                 .and(w -> {
                     w.eq(Order::getPlayerId, playerId);
                     if (!teammateOrderIds.isEmpty()) {

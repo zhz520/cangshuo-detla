@@ -3,9 +3,15 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { probeUrl } from './qa-runtime.mjs'
 import { dDrivePath } from './theme-route-inventory.mjs'
 
-const out = dDrivePath(process.argv[2])
+// Supply both public entry pages explicitly; labels remain stable for evidence consumers.
+const targets = [
+  ['520-login', probeUrl(process.env.QA_CUSTOMER_LOGIN_URL, 'QA_CUSTOMER_LOGIN_URL').href],
+  ['authority-login', probeUrl(process.env.QA_AUTHORITY_LOGIN_URL, 'QA_AUTHORITY_LOGIN_URL').href],
+]
+const out = dDrivePath(process.argv[2] || process.env.QA_OUTPUT)
 const temp = dDrivePath(process.env.QA_TEMP)
 await Promise.all([mkdir(out, { recursive: true }), mkdir(temp, { recursive: true })])
 for (const key of ['TEMP', 'TMP', 'TMPDIR']) process.env[key] = temp
@@ -13,7 +19,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true })
 const records = []
 try {
-  for (const [label, address] of [['520-login', 'https://kkapi.idcgov.cn/login'], ['authority-login', 'https://auth.kk520yy.com/']]) {
+  for (const [label, address] of targets) {
     const origin = new URL(address).origin
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, serviceWorkers: 'block' })
     const record = { label, classification: 'public signed-out read-only baseline', at: new Date().toISOString(), blocked: 0 }

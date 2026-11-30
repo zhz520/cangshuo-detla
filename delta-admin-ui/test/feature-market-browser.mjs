@@ -2,11 +2,12 @@ import { createServer } from 'node:http'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { chromium, devices } from 'file:///D:/codeStudy/code/cangshuo-detla-authorize/node_modules/playwright/index.mjs'
-import { expect } from 'file:///D:/codeStudy/code/cangshuo-detla-authorize/node_modules/playwright/test.mjs'
+import { browserTestKit, qaPath, qaTemp } from '../../deploy/qa/qa-runtime.mjs'
 
 const root = path.resolve('dist')
-const output = path.resolve(process.env.QA_OUTPUT || 'D:/CodexData/temp/detla-entitlement')
+const output = qaPath(process.env.QA_OUTPUT, 'QA_OUTPUT')
+qaTemp()
+const { chromium, devices, expect } = await browserTestKit()
 await mkdir(output, { recursive: true })
 const server = createServer(async (request, response) => {
   try {
@@ -27,7 +28,7 @@ const initialFeatures = [
 const results = []
 try {
   for (const item of [{ name: 'Desktop', options: { viewport: { width: 1440, height: 900 } } }, { name: 'Mobile', options: devices['Pixel 7'] }]) {
-    const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) })
+    const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
     const context = await browser.newContext(item.options)
     const page = await context.newPage(), errors = []
     let features = structuredClone(initialFeatures)

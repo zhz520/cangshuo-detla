@@ -74,7 +74,7 @@ public class NotificationCenterService {
     public void onBusinessEvent(BusinessEvent event){
         try{
             dispatch(event.getEventType(),event.getUserType(),event.getUserId(),event.getOrderId(),
-                    event.getMessage(),Long.toString(event.getTimestamp()),event.getApproval());
+                    event.getMessage(),Long.toString(event.getTimestamp()),event.getApproval(),event.getRefundRequestId());
         }catch(Exception error){
             log.error("通知中心事件分发失败: {}",event.getEventType(),error);
         }
@@ -87,32 +87,35 @@ public class NotificationCenterService {
             String operator=event.getOperatorType();
             dispatch("ORDER_CONFIRMED","SYSTEM",null,event.getOrderId(),
                     "订单已确认完成"+("ADMIN".equals(operator)?"（管理员确认）":"CS".equals(operator)?"（客服确认）":""),
-                    Long.toString(event.getTimestamp()),null);
+                    Long.toString(event.getTimestamp()),null,null);
         }catch(Exception error){
             log.error("订单确认通知分发失败: orderId={}",event.getOrderId(),error);
         }
     }
 
     private void dispatch(String eventType,String sourceType,Long sourceId,Long orderId,String baseMessage,String eventStamp,
-                          BusinessEvent.Approval approval){
+                          BusinessEvent.Approval approval,Long refundRequestId){
         String group=OfficialWechatService.groupForEvent(eventType);
         if(!isSupported(eventType,group))return;
+        boolean refund=RefundChannelPolicy.refund(eventType);
+        if(refund && (refundRequestId==null || !RefundChannelPolicy.hasAudience(eventType)))return;
         Map<String,Recipient> recipients=new LinkedHashMap<>();
         Map<String,Object> order=orderId==null||WITHDRAW_EVENTS.contains(eventType)?null:order(orderId);
+        if(refund && orderId!=null && order==null)return;
 
-        if(sourceId!=null&&sourceType!=null&&!dynamicSubmission(eventType)){
+        if(sourceId!=null&&sourceType!=null&&!dynamicSubmission(eventType)&&(!refund || orderId==null&&"PLAYER".equals(sourceType))){
             add(recipients,sourceType,sourceId,null);
         }
         // Complaint publishers emit one tailored event per customer/player. Routing each event to
         // every order party would make the first event suppress the second recipient's message.
         if(order!=null&&!TAILORED_COMPLAINT_EVENTS.contains(eventType)){
-            add(recipients,"USER",number(order.get("user_id")),null);
-            if(!"ORDER_PAID".equals(eventType)&&!"ORDER_CONFIRMED".equals(eventType))addOrderPlayers(recipients,orderId,order);
+            if(RefundChannelPolicy.allows(eventType,"USER"))add(recipients,"USER",number(order.get("user_id")),null);
+            if(!"ORDER_PAID".equals(eventType)&&!"ORDER_CONFIRMED".equals(eventType)&&RefundChannelPolicy.allows(eventType,"PLAYER"))addOrderPlayers(recipients,orderId,order);
         }
         if(ORDER_EVENTS.contains(eventType)&&"ORDER_PAID".equals(eventType))addNewOrderPlayers(recipients,order);
         if(REFUND_EVENTS.contains(eventType)||COMPLAINT_EVENTS.contains(eventType)||STAFF_REVIEW_EVENTS.contains(eventType)
                 ||WITHDRAW_EVENTS.contains(eventType)||ORDER_EVENTS.contains(eventType)){
-            addStaff(recipients,group,order);
+            if(RefundChannelPolicy.allows(eventType,"CS"))addStaff(recipients,group,order);
         }
 
         String orderText=orderSummary(order,eventType);
@@ -120,10 +123,19 @@ public class NotificationCenterService {
         JSONObject customCopy=customCopyMap();
         String siteName=configs==null?"":java.util.Objects.toString(configs.getConfigValue("site_name",""),"");
         for(Recipient recipient:recipients.values()){
+            if (!RefundChannelPolicy.allows(eventType,recipient.type)) continue;
             try{
                 String message=messageFor(recipient,eventType,group,defaultMessage,orderText,order,customCopy,siteName);
                 String scope;
-                if(ORDER_EVENTS.contains(eventType)){
+                if(refund){
+                    if(platform.featureEnabled("official_wechat_notifications"))
+                        wechat.enqueueRefund(eventType,recipient.type,recipient.id,orderId,message,refundRequestId);
+                    if(smsGateway!=null&&smsGateway.enabled()){
+                        String phone=recipient.phone==null?sms.phoneFor(recipient.type,recipient.id):recipient.phone;
+                        sms.enqueueRefund(eventType,group,recipient.type,recipient.id,orderId,phone,message,refundRequestId);
+                    }
+                    continue;
+                } else if(ORDER_EVENTS.contains(eventType)){
                     scope=LocalDate.now(BUSINESS_ZONE).toString();
                 }else if(COMPLAINT_EVENTS.contains(eventType)
                         &&("ADMIN".equals(recipient.type)||"CS".equals(recipient.type))){

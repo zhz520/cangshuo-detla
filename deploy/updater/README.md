@@ -7,7 +7,7 @@
 
 两套通道不能混用。共享组规则、发布步骤、备份和回退见 `docs/OPERATIONS.md`。授权中心只签发维护期内、符合付费授权的更新计划。非必要内容可以逐项随时取消；必要更新和所选内容的依赖自动加入，依赖被取消时其可选后续项也会取消。客户端只有验证公钥。
 
-`package_release.py D:\CodexData\outputs\detla-release` 将已验证的后端、后台、H5 产物打为三个 ZIP，并生成包含 Git commit、工作区是否干净和三个 SHA-256 的 `release-manifest.json`。上传至对应版本 GitHub Release；授权中心通过 Releases API 读取 GitHub 提供的 SHA-256 digest。无 digest、预览版、草稿和未配置更新内容的版本不能安装。
+在仓库根目录执行 `python deploy/updater/package_release.py "$env:DELTA_RELEASE_OUTPUT"`（先将该变量设置为本次发布的独立输出目录，Windows 使用 D 盘） 将已验证的后端、后台、H5 产物打为三个 ZIP，并生成包含 Git commit、工作区是否干净和三个 SHA-256 的 `release-manifest.json`。上传至对应版本 GitHub Release；授权中心通过 Releases API 读取 GitHub 提供的 SHA-256 digest。无 digest、预览版、草稿和未配置更新内容的版本不能安装。
 
 打包脚本只允许从干净的 Git 工作区执行，并拒绝打包已经存在的版本标签。正确顺序是先完成测试与构建，从待发布提交打包，再创建正式标签和上传 Release，避免同一版本号对应两份不同程序。
 

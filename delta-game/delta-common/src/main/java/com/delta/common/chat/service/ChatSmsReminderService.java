@@ -39,6 +39,17 @@ public class ChatSmsReminderService {
     @org.springframework.beans.factory.annotation.Autowired(required = false) private SmsGatewayClient smsGateway;
     private final JdbcTemplate jdbcTemplate;
 
+    public static final class Disabled extends BusinessException {
+        private Disabled() { super(403, "聊天短信提醒已关闭"); }
+    }
+
+    public void requireEnabled() {
+        String value = crossModuleMapper.selectConfigValue("chat.sms_remind.enabled");
+        if (value != null && !"true".equals(value)) {
+            throw new Disabled();
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void sendReminder(Long sessionId, long myEncodedId, String reminderCode) {
         if (sessionId == null) {
@@ -67,6 +78,8 @@ public class ChatSmsReminderService {
             throw new BusinessException(400, "当前会话不支持该短信提醒");
         }
 
+        // Read the tenant setting again inside the send transaction, before any cooldown, debit or send.
+        requireEnabled();
         if (smsGateway == null || !smsGateway.enabled()) {
             throw new BusinessException(400, "短信提醒未开启");
         }

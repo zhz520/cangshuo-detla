@@ -23,8 +23,23 @@ final class OfficialWechatQueue {
  static final class DeliveryError extends RuntimeException {
   DeliveryError(String code) { super(code); }
  }
- void enqueue(String event,String type,Long user,Long order,String message,String dedupeKey,
-                            com.delta.common.event.BusinessEvent.Approval approval){
+ void enqueue(String event,String type,Long user,Long order,String message,String dedupeKey){
+  if ("PLAYER_APPROVED".equals(event) || RefundChannelPolicy.refund(event)) return; // Requires a typed snapshot.
+  persist(event,type,user,order,message,dedupeKey,null,null);
+ }
+ void enqueueRefund(String event,String type,Long user,Long order,String message,long requestId){
+  if(user==null || !RefundChannelPolicy.hasAudience(event))return;
+  persist(event,type,user,order,message,RefundChannelPolicy.key(order==null,requestId,event,type,user),null,
+    order==null?null:requestId);
+ }
+ void enqueueApproval(String type,Long user,String message,String dedupeKey,com.delta.common.event.BusinessEvent.Approval approval){
+  if(approval==null || approval.operator()==null || approval.operator().isBlank() || approval.approvedAt()==null
+          || !WechatAccountService.approvalRole(type)) return;
+  persist("PLAYER_APPROVED",type,user,null,message,dedupeKey,approval,null);
+ }
+ private void persist(String event,String type,Long user,Long order,String message,String dedupeKey,
+                            com.delta.common.event.BusinessEvent.Approval approval,Long refundRequestId){
+  if(!RefundChannelPolicy.allows(event,type) || (RefundChannelPolicy.refund(event)&&order!=null&&refundRequestId==null))return;
   if(user==null||dedupeKey==null||dedupeKey.isBlank())return;
   Integer exists=jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_queue WHERE dedupe_key=?",Integer.class,dedupeKey);
   if(exists!=null&&exists>0)return;
@@ -33,6 +48,8 @@ final class OfficialWechatQueue {
    String id=UUID.randomUUID().toString(), body=safe.substring(0,Math.min(1000,safe.length()));
    if(approval!=null) jdbc.update("INSERT INTO wechat_notice_queue(id,dedupe_key,event_type,user_type,user_id,order_id,message,approval_operator,approval_epoch_ms,status) VALUES (?,?,?,?,?,?,?,?,?,'PENDING')",
      id,dedupeKey,event,type,user,order,body,approval.operator(),approval.approvedAt().toEpochMilli());
+   else if(refundRequestId!=null) jdbc.update("INSERT INTO wechat_notice_queue(id,dedupe_key,event_type,user_type,user_id,order_id,message,refund_request_id,status) VALUES (?,?,?,?,?,?,?,?,'PENDING')",
+     id,dedupeKey,event,type,user,order,body,refundRequestId);
    else jdbc.update("INSERT INTO wechat_notice_queue(id,dedupe_key,event_type,user_type,user_id,order_id,message,status) VALUES (?,?,?,?,?,?,?,'PENDING')",
      id,dedupeKey,event,type,user,order,body);
   }catch(org.springframework.dao.DuplicateKeyException ignored){
@@ -49,6 +66,7 @@ final class OfficialWechatQueue {
   jdbc.update("UPDATE wechat_notice_queue SET status='DELIVERY_UNKNOWN',last_error='WECHAT_DELIVERY_UNKNOWN' WHERE status='SENDING' AND next_at<CURRENT_TIMESTAMP");
   for(var row:jdbc.queryForList("SELECT * FROM wechat_notice_queue WHERE status IN ('PENDING','RETRY') AND next_at<=CURRENT_TIMESTAMP ORDER BY created_at LIMIT 20")){
    LeasedTenantJobs.checkpoint();
+   if(!RefundChannelPolicy.prepare(jdbc,RefundChannelPolicy.Channel.WECHAT,row))continue;
    var sender=senders.current();
    if(!enabled.test(sender))return false;
    String id=(String)row.get("id");int attempts=((Number)row.get("attempts")).intValue()+1;
@@ -68,7 +86,13 @@ final class OfficialWechatQueue {
   return jdbc.queryForList("SELECT id,event_type,user_type,user_id,order_id,LEFT(COALESCE(message,''),240) AS message,status,attempts,last_error,created_at FROM wechat_notice_queue ORDER BY created_at DESC LIMIT 300");
  }
  void retryNotification(String id){
-  jdbc.update("UPDATE wechat_notice_queue SET status='PENDING',attempts=0,next_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND status IN ('FAILED','RETRY','DELIVERY_UNKNOWN')",id);
+  var types=jdbc.queryForList("SELECT event_type FROM wechat_notice_queue WHERE id=? AND status IN ('FAILED','RETRY','DELIVERY_UNKNOWN')",String.class,id);
+  if(types.isEmpty())return;
+  String event=types.get(0);
+  // A refund with an ambiguous provider result has no safe resend operation.
+  // Recheck status in the UPDATE as the worker may claim the row after the SELECT.
+  String retryable=RefundChannelPolicy.refund(event)?"('FAILED','RETRY')":"('FAILED','RETRY','DELIVERY_UNKNOWN')";
+  jdbc.update("UPDATE wechat_notice_queue SET status='PENDING',attempts=0,next_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND event_type=? AND status IN "+retryable,id,event);
  }
  int retryFailedNotifications(){
   return jdbc.update("UPDATE wechat_notice_queue SET status='PENDING',attempts=0,next_at=CURRENT_TIMESTAMP,last_error=NULL WHERE status IN ('FAILED','RETRY')");

@@ -46,18 +46,34 @@ public class SmsNoticeService {
 
     public void enqueue(String eventType,String eventGroup,String userType,Long userId,Long orderId,
                         String phone,String message,String dedupeKey){
+        if(RefundChannelPolicy.refund(eventType))return;
+        persist(eventType,eventGroup,userType,userId,orderId,phone,message,dedupeKey,null);
+    }
+
+    public void enqueueRefund(String event,String group,String role,Long user,Long order,String phone,String message,long requestId){
+        if(user==null || !RefundChannelPolicy.hasAudience(event))return;
+        persist(event,group,role,user,order,phone,message,RefundChannelPolicy.key(order==null,requestId,event,role,user),
+                order==null?null:requestId);
+    }
+
+    private void persist(String eventType,String eventGroup,String userType,Long userId,Long orderId,
+                        String phone,String message,String dedupeKey,Long refundRequestId){
+        if(!RefundChannelPolicy.allows(eventType,userType) || (RefundChannelPolicy.refund(eventType)&&orderId!=null&&refundRequestId==null))return;
         if (!smsGateway.enabled()) return;
         if(userId==null||dedupeKey==null||dedupeKey.isBlank())return;
         Integer exists=jdbc.queryForObject("SELECT COUNT(*) FROM sms_notice_queue WHERE dedupe_key=?",Integer.class,dedupeKey);
         if(exists!=null&&exists>0)return;
         String safeMessage=message==null?"":message.substring(0,Math.min(1000,message.length()));
         try{
-            jdbc.update("INSERT INTO sms_notice_queue(id,dedupe_key,delivery_key,event_type,event_group,user_type,user_id,order_id,phone,message,status,last_error) " +
-                            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            var args = new java.util.ArrayList<Object>(java.util.Arrays.asList(
                     UUID.randomUUID().toString(),dedupeKey,UUID.randomUUID().toString(),eventType,eventGroup,userType,userId,orderId,
                     phone==null?"":phone.trim(),safeMessage,
                     phone==null||phone.isBlank()?"FAILED":"PENDING",
-                    phone==null||phone.isBlank()?"SMS_PHONE_MISSING":null);
+                    phone==null||phone.isBlank()?"SMS_PHONE_MISSING":null));
+            boolean ref=refundRequestId!=null;
+            if(ref) args.add(refundRequestId);
+            jdbc.update("INSERT INTO sms_notice_queue(id,dedupe_key,delivery_key,event_type,event_group,user_type,user_id,order_id,phone,message,status,last_error"
+                    +(ref?",refund_request_id":"")+") VALUES (?,?,?,?,?,?,?,?,?,?,?,?"+(ref?",?":"")+")",args.toArray());
         }catch(org.springframework.dao.DuplicateKeyException ignored){
             // A concurrent producer already queued this exact event.
         }
@@ -84,6 +100,7 @@ public class SmsNoticeService {
     }
 
     void deliverOne(Map<String,Object> row){
+        if(!RefundChannelPolicy.prepare(jdbc,RefundChannelPolicy.Channel.SMS,row))return;
         String id=String.valueOf(row.get("id"));
         int attempts=((Number)row.get("attempts")).intValue()+1;
         if(jdbc.update("UPDATE sms_notice_queue SET status='SENDING',attempts=?,next_at=? WHERE id=? AND status IN ('PENDING','RETRY')",
@@ -117,7 +134,8 @@ public class SmsNoticeService {
             }
             String deliveryKey=java.util.Objects.toString(row.get("delivery_key"), id);
             smsGateway.send("notice_"+role+"_"+group.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_.-]","_"),
-                    String.valueOf(row.get("phone")),params,"notice:"+deliveryKey+":"+attempts);
+                    String.valueOf(row.get("phone")),params,RefundChannelPolicy.refund(String.valueOf(row.get("event_type")))
+                            ?"notice:"+row.get("dedupe_key"):"notice:"+deliveryKey+":"+attempts);
             jdbc.update("UPDATE sms_notice_queue SET status='SENT',last_error=NULL,sent_at=CURRENT_TIMESTAMP WHERE id=?",id);
         }catch(Exception error){
             LeasedTenantJobs.itemFailed();

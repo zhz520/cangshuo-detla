@@ -3158,6 +3158,43 @@
         }
       }
     },
+    "/admin/order/{id}/remark" : {
+      "put" : {
+        "tags" : [ "admin-order-controller" ],
+        "operationId" : "editRemark",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Note"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/order/{id}/cs" : {
       "put" : {
         "tags" : [ "admin-order-controller" ],
@@ -7281,6 +7318,16 @@
           "required" : true
         },
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7363,6 +7410,16 @@
           "required" : true
         },
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7397,6 +7454,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7432,6 +7499,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7467,6 +7544,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7503,6 +7590,16 @@
           "required" : true
         },
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -7537,6 +7634,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -9656,6 +9763,62 @@
         }
       }
     },
+    "/admin/order/manual" : {
+      "post" : {
+        "tags" : [ "admin-order-controller" ],
+        "operationId" : "createManual",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Manual"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ROrder"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/order/batch" : {
+      "post" : {
+        "tags" : [ "admin-order-controller" ],
+        "operationId" : "batch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Batch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/identity-service/packages/{id}/checkout" : {
       "post" : {
         "tags" : [ "identity-gateway-admin-controller" ],
@@ -10005,7 +10168,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RSummary"
+                  "$ref" : "#/components/schemas/RWorkbenchSummary"
                 }
               }
             }
@@ -10023,7 +10186,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RSummary"
+                  "$ref" : "#/components/schemas/RWorkbenchSummary"
                 }
               }
             }
@@ -13682,6 +13845,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -13762,6 +13935,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -13796,6 +13979,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -13848,6 +14041,16 @@
           }
         } ],
         "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
           "200" : {
             "description" : "OK",
             "content" : {
@@ -15349,6 +15552,31 @@
             }
           }
         }
+      },
+      "delete" : {
+        "tags" : [ "admin-order-controller" ],
+        "operationId" : "delete_6",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/cs/order/{id}/teammates/primary/candidates" : {
@@ -16206,7 +16434,7 @@
     "/user/game-info/{id}" : {
       "delete" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "delete_6",
+        "operationId" : "delete_7",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16251,7 +16479,7 @@
     "/system/sensitive-word/{id}" : {
       "delete" : {
         "tags" : [ "sensitive-word-controller" ],
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16278,7 +16506,7 @@
     "/system/roles/{code}" : {
       "delete" : {
         "tags" : [ "staff-role-controller" ],
-        "operationId" : "delete_8",
+        "operationId" : "delete_9",
         "parameters" : [ {
           "name" : "code",
           "in" : "path",
@@ -16304,7 +16532,7 @@
     "/system/quick-reply/{id}" : {
       "delete" : {
         "tags" : [ "quick-reply-controller" ],
-        "operationId" : "delete_9",
+        "operationId" : "delete_10",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16331,7 +16559,7 @@
     "/system/notice/{id}" : {
       "delete" : {
         "tags" : [ "notice-controller" ],
-        "operationId" : "delete_10",
+        "operationId" : "delete_11",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16358,7 +16586,7 @@
     "/system/content/{id}" : {
       "delete" : {
         "tags" : [ "content-config-controller" ],
-        "operationId" : "delete_11",
+        "operationId" : "delete_12",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16385,7 +16613,7 @@
     "/system/banner/{id}" : {
       "delete" : {
         "tags" : [ "banner-controller" ],
-        "operationId" : "delete_12",
+        "operationId" : "delete_13",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16412,7 +16640,7 @@
     "/product/category/{id}" : {
       "delete" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "delete_13",
+        "operationId" : "delete_14",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16439,7 +16667,7 @@
     "/player/account/{id}" : {
       "delete" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "delete_14",
+        "operationId" : "delete_15",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16466,7 +16694,7 @@
     "/cs/category/{id}" : {
       "delete" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "delete_15",
+        "operationId" : "delete_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16493,7 +16721,7 @@
     "/admin/wechat/accounts/{id}" : {
       "delete" : {
         "tags" : [ "wechat-operations-controller" ],
-        "operationId" : "delete_16",
+        "operationId" : "delete_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16592,7 +16820,7 @@
     "/admin/review/{id}" : {
       "delete" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "delete_17",
+        "operationId" : "delete_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16619,7 +16847,7 @@
     "/admin/recommend-category/{id}" : {
       "delete" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "delete_18",
+        "operationId" : "delete_19",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16700,7 +16928,7 @@
     "/admin/category-field/{id}" : {
       "delete" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "delete_19",
+        "operationId" : "delete_20",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16727,6 +16955,19 @@
   },
   "components" : {
     "schemas" : {
+      "RVoid" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : { }
+        }
+      },
       "User" : {
         "type" : "object",
         "properties" : {
@@ -16772,19 +17013,6 @@
           "passwordSet" : {
             "type" : "boolean"
           }
-        }
-      },
-      "RVoid" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "msg" : {
-            "type" : "string"
-          },
-          "data" : { }
         }
       },
       "RMapStringObject" : {
@@ -18748,6 +18976,22 @@
           }
         }
       },
+      "Note" : {
+        "type" : "object",
+        "properties" : {
+          "previousRemark" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "remark" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "previousRemark", "remark" ]
+      },
       "IdentitySettings" : {
         "type" : "object",
         "properties" : {
@@ -19672,6 +19916,9 @@
             "format" : "int64"
           },
           "orderNo" : {
+            "type" : "string"
+          },
+          "orderSource" : {
             "type" : "string"
           },
           "userId" : {
@@ -21088,6 +21335,62 @@
           }
         }
       },
+      "Manual" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skuId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "gameAccount" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "minLength" : 0
+          },
+          "contact" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "remark" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "productId", "userId" ]
+      },
+      "Batch" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "ASSIGN_CS", "ASSIGN_PLAYER", "CANCEL", "DELETE" ]
+          },
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "targetId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "action", "ids" ]
+      },
       "TestRequest" : {
         "type" : "object",
         "properties" : {
@@ -21245,6 +21548,83 @@
           },
           "hasMore" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "RWorkbenchSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkbenchSummary"
+          }
+        }
+      },
+      "WorkbenchCategory" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "urgent" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unread" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "WorkbenchSummary" : {
+        "type" : "object",
+        "properties" : {
+          "categories" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WorkbenchCategory"
+            }
+          },
+          "pending" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "urgent" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unread" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "handledToday" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "systemUnread" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "chatUnread" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pendingIdentityReviewCount" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

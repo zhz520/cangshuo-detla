@@ -132,6 +132,26 @@ class IdentityVerificationIntegrationTest {
                 .andExpect(jsonPath("$.code").value(403));
     }
 
+    @Test void roleGrantAndFeatureProtectReviewListDetailAndDecision() throws Exception {
+        jdbc.update("INSERT INTO identity_verification(user_id,status) VALUES(7,'PENDING')");
+        jdbc.update("UPDATE staff_role SET permissions=? WHERE code='CS'", "[\"user.manage\"]");
+        assertReviewForbidden("CS", 2);
+        jdbc.update("UPDATE staff_role SET permissions=? WHERE code='ADMIN'", "[\"user.read\"]");
+        assertReviewForbidden("ADMIN", 1);
+        jdbc.update("UPDATE staff_role SET permissions=? WHERE code='ADMIN'", "[\"user.manage\"]");
+        doThrow(new com.delta.common.exception.BusinessException(403, "实名权益未启用"))
+                .when(platform).requireFeature(eq("identity_verification"), anyString());
+        assertReviewForbidden("ADMIN", 1);
+        assertThat(jdbc.queryForObject("SELECT status FROM identity_verification WHERE user_id=7", String.class)).isEqualTo("PENDING");
+    }
+
+    private void assertReviewForbidden(String type, long id) throws Exception {
+        for (String path : List.of("/admin/identity/applications", "/admin/identity/applications/7"))
+            mvc.perform(get(path).with(role(type, id))).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(put("/admin/identity/applications/7").with(role(type, id)).contentType("application/json")
+                .content("{\"approved\":true}")).andExpect(jsonPath("$.code").value(403));
+    }
+
     @Test void duplicateDocumentIsRejectedAndApprovedIdentityCannotBeResubmitted() throws Exception {
         uploadBoth(7);
         mvc.perform(post("/user/identity/submit").with(role("USER", 7)).contentType("application/json")

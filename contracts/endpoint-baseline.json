@@ -289,9 +289,27 @@
   },
   {
     "controller": "AdminOrderController",
+    "handler": "batch",
+    "method": "POST",
+    "path": "/admin/order/batch"
+  },
+  {
+    "controller": "AdminOrderController",
     "handler": "list",
     "method": "GET",
     "path": "/admin/order/list"
+  },
+  {
+    "controller": "AdminOrderController",
+    "handler": "createManual",
+    "method": "POST",
+    "path": "/admin/order/manual"
+  },
+  {
+    "controller": "AdminOrderController",
+    "handler": "delete",
+    "method": "DELETE",
+    "path": "/admin/order/{id}"
   },
   {
     "controller": "AdminOrderController",
@@ -334,6 +352,12 @@
     "handler": "refund",
     "method": "POST",
     "path": "/admin/order/{id}/refund"
+  },
+  {
+    "controller": "AdminOrderController",
+    "handler": "editRemark",
+    "method": "PUT",
+    "path": "/admin/order/{id}/remark"
   },
   {
     "controller": "StaffOrderTeamController",

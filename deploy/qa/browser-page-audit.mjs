@@ -1,25 +1,25 @@
 import { spawn } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { probeUrl, qaPath, qaTemp } from './qa-runtime.mjs'
 
-const base = (process.env.AUDIT_BASE || 'https://kk.idcgov.cn').replace(/\/$/, '')
+const target = probeUrl(process.env.AUDIT_BASE, 'AUDIT_BASE')
 const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-const outputDir = process.env.AUDIT_OUTPUT || 'D:\\CodexData\\outputs\\kk520-page-audit'
 const viewport = { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }
 const expectAuthenticated = process.env.AUDIT_EXPECT_AUTH === '1'
 const surface = process.env.AUDIT_SURFACE || 'h5'
 const adminMode = surface === 'admin' || surface === 'adminH5'
 const h5UserMode = surface === 'h5user'
-const auditBase = adminMode ? 'https://kkapi.idcgov.cn' : base
-const auditOutputDir = adminMode
-  ? (process.env.AUDIT_OUTPUT || 'D:/CodexData/outputs/kk520-admin-page-audit')
-  : h5UserMode ? 'D:\\CodexData\\outputs\\kk520-user-page-audit' : outputDir
+const auditBase = target.href.replace(/\/$/, '')
+const auditOutputDir = qaPath(process.env.AUDIT_OUTPUT || process.env.QA_OUTPUT, 'AUDIT_OUTPUT or QA_OUTPUT')
 const auditViewport = adminMode && surface === 'admin'
   ? { width: 1440, height: 1000, deviceScaleFactor: 1, mobile: false }
   : viewport
 const requireAuthenticated = expectAuthenticated || adminMode || h5UserMode
-const adminTokenFile = process.env.AUDIT_ADMIN_TOKEN_FILE || 'D:\\CodexData\\secrets\\kk520-admin-audit-token.json'
-const userTokenFile = process.env.AUDIT_USER_TOKEN_FILE || 'D:\\CodexData\\secrets\\kk520-user-audit-token.json'
+const adminTokenFile = process.env.AUDIT_ADMIN_TOKEN_FILE
+const userTokenFile = process.env.AUDIT_USER_TOKEN_FILE
+if (adminMode && !adminTokenFile) throw new Error('Set AUDIT_ADMIN_TOKEN_FILE for this target')
+if (h5UserMode && !userTokenFile) throw new Error('Set AUDIT_USER_TOKEN_FILE for this target')
 const h5PublicRoutes = [
   '/pages/index/index',
   '/pages/category/index',
@@ -243,7 +243,7 @@ const auditExpression = [
 async function main() {
   await mkdir(auditOutputDir, { recursive: true })
   const port = 9400 + Math.floor(Math.random() * 300)
-  const profile = path.join('D:\\CodexData\\temp', 'kk520-browser-audit-' + process.pid)
+  const profile = await mkdtemp(path.join(qaTemp(), 'page-audit-'))
   const browser = spawn(chromePath, [
     '--headless=new',
     '--disable-gpu',
@@ -254,6 +254,18 @@ async function main() {
     'about:blank'
   ], { stdio: 'ignore', windowsHide: true })
 
+  const closed = new Promise(resolve => browser.once('close', resolve))
+  try {
+    await Promise.race([audit(port), new Promise((_, reject) => browser.once('error', reject))])
+  } finally {
+    browser.kill()
+    await closed
+    // Only the unique directory allocated by mkdtemp above; never remove QA_TEMP itself.
+    await rm(profile, { recursive: true, force: true, maxRetries: 4, retryDelay: 150 })
+  }
+}
+
+async function audit(port) {
   const version = await waitJson('http://127.0.0.1:' + port + '/json/version')
   const page = await fetch('http://127.0.0.1:' + port + '/json/new?about:blank', { method: 'PUT' }).then(response => response.json())
   const ws = new WebSocket(page.webSocketDebuggerUrl || version.webSocketDebuggerUrl)
@@ -277,6 +289,7 @@ async function main() {
     await delay(700)
     const expression = [
       '(() => {',
+      '  if (location.origin !== ' + JSON.stringify(target.origin) + ') return false;',
       '  const token = ' + JSON.stringify(auth.token) + ';',
       '  const info = ' + JSON.stringify({
         adminId: auth.adminId,
@@ -290,7 +303,8 @@ async function main() {
       '  return true;',
       '})()'
     ].join('\n')
-    await cdp.send('Runtime.evaluate', { expression, returnByValue: true })
+    const authWrite = await cdp.send('Runtime.evaluate', { expression, returnByValue: true })
+    if (authWrite.result?.value !== true) throw new Error('Refused to initialize the session outside its configured origin')
   }
 
   if (h5UserMode) {
@@ -301,6 +315,7 @@ async function main() {
     await delay(700)
     const expression = [
       '(() => {',
+      '  if (location.origin !== ' + JSON.stringify(target.origin) + ') return false;',
       '  const token = ' + JSON.stringify(auth.token) + ';',
       '  const instance = globalThis.__CANGSHUO_INSTANCE__ || {};',
       '  const prefix = instance.storagePrefix || "";',
@@ -309,7 +324,8 @@ async function main() {
       '  return true;',
       '})()'
     ].join('\n')
-    await cdp.send('Runtime.evaluate', { expression, returnByValue: true })
+    const authWrite = await cdp.send('Runtime.evaluate', { expression, returnByValue: true })
+    if (authWrite.result?.value !== true) throw new Error('Refused to initialize the session outside its configured origin')
   }
 
   let activeCapture = { errors: [], badResponses: [] }
@@ -448,12 +464,11 @@ async function main() {
 
   await writeFile(path.join(auditOutputDir, 'report.json'), JSON.stringify({ base: auditBase, surface, viewport: auditViewport, generatedAt: new Date().toISOString(), report }, null, 2))
   ws.close()
-  browser.kill()
   const failed = report.filter(item => item.issues.length)
   process.stdout.write('Report: ' + path.join(auditOutputDir, 'report.json') + '\n')
   const skipped = report.filter(item => item.skipped)
   process.stdout.write('Pages: ' + report.length + ', failed: ' + failed.length + ', skipped: ' + skipped.length + '\n')
-  process.exit(failed.length ? 1 : 0)
+  process.exitCode = failed.length ? 1 : 0
 }
 
 main().catch(error => {

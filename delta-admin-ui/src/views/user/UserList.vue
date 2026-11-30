@@ -1,7 +1,7 @@
 <template>
   <div class="page-container">
     <el-card>
-      <template #header><div class="user-header"><span>用户管理</span><el-button v-if="isAdmin && can('user.manage')" type="primary" @click="openUserEditor()">新增用户</el-button></div></template>
+      <template #header><div class="user-header"><span>用户管理</span><div><el-button v-if="identityFeature" @click="router.push('/user/identity-review')">实名审核</el-button><el-button v-if="isAdmin && can('user.manage')" type="primary" @click="openUserEditor()">新增用户</el-button></div></div></template>
       <el-form :inline="true" :model="query" class="search-form">
         <el-form-item><el-input v-model="query.keyword" placeholder="用户名/手机号" clearable @keyup.enter="searchUsers" /></el-form-item>
         <el-form-item><el-select v-model="query.status" placeholder="状态" clearable><el-option label="正常" :value="1" /><el-option label="封禁" :value="0" /></el-select></el-form-item>
@@ -73,7 +73,7 @@
           </el-descriptions>
         </el-tab-pane>
         <el-tab-pane v-if="identityFeature" label="实名认证" name="identity">
-          <IdentityReviewPanel v-if="detailUserId" :user-id="detailUserId" @reviewed="onIdentityReviewed" />
+          <IdentityReviewPanel v-if="detailVisible && detailTab === 'identity' && detailUserId" :key="detailUserId" :user-id="detailUserId" />
         </el-tab-pane>
       </el-tabs>
     </el-dialog>
@@ -131,7 +131,7 @@
 <script setup>
 import { useResponsive } from '@/utils/responsive'
 import { computed, ref, reactive, onMounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { adminUserList, adminUserDetail, adminUserUpdateStatus, adminUserAdjustBalance, adminOrderList, csUserList, csUserDetail, csUserUpdateStatus, csOrderList } from '@/api/business'
 import { adminUserCreate,adminUserUpdate,adminUserDelete,adminUserBatchStatus,adminUserBatchDelete } from '@/api/business'
 import ImageUpload from '@/components/ImageUpload.vue'
@@ -147,6 +147,7 @@ import IdentityReviewPanel from '@/components/IdentityReviewPanel.vue'
 
 const { isCompact, isNarrow } = useResponsive()
 const route = useRoute()
+const router = useRouter()
 
 const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
@@ -233,7 +234,6 @@ async function showDetail(id) {
     detailData.value = res.data
   } finally { detailLoading.value = false }
 }
-function onIdentityReviewed() { /* the embedded panel reloads itself */ }
 
 const ordersVisible = ref(false), ordersLoading = ref(false)
 const userOrders = ref([]), ordersTotal = ref(0), ordersUserName = ref('')
