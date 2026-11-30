@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.26.6",
-  "inputDigest": "sha256:40b1d4f80b7e652034808ee68083ea0adc6b566d593008d4d00ea52c51f4d3cb",
+  "catalogVersion": "1.26.7",
+  "inputDigest": "sha256:94b79196b4cdfbf1b15b9101bb8be00261c54b1b072d4ba059a841aabb576974",
   "counts": {
     "modules": 19,
     "controllers": 121,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 169,
     "adminTests": 66,
-    "h5Tests": 56
+    "h5Tests": 57
   },
   "modules": [
     {
@@ -2052,6 +2052,7 @@
       "delta-h5/e2e/deep-recovery.pw.ts",
       "delta-h5/e2e/deep-workforce.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
+      "delta-h5/e2e/home-width.pw.ts",
       "delta-h5/e2e/independent-mobile.pw.ts",
       "delta-h5/e2e/legacy-layout.pw.ts",
       "delta-h5/e2e/legacy-routes.pw.ts",
