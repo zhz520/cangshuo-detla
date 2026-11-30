@@ -1,5 +1,6 @@
 package com.delta.admin.controller;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.delta.common.config.SecurityConfig;
 import com.delta.common.exception.GlobalExceptionHandler;
 import com.delta.common.redis.service.RedisService;
@@ -50,6 +51,9 @@ class SysConfigBatchTransactionTest {
     @Import({SysConfigController.class, SysConfigServiceImpl.class, GlobalExceptionHandler.class, SecurityConfig.class,
             JwtAuthenticationFilter.class, AuthenticationEntryPointImpl.class, AccessDeniedHandlerImpl.class})
     static class Config {
+        @Bean InstanceWebUrls.Source registeredDomains() {
+            return () -> new InstanceWebUrls(List.of("shop.test", "staff.test"));
+        }
         @Bean DataSource dataSource() {
             var db = new JdbcDataSource();
             db.setURL("jdbc:h2:mem:config_" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
@@ -92,6 +96,42 @@ class SysConfigBatchTransactionTest {
             assertThat(value("order.purchase_enabled")).isEqualTo(invalid ? "true" : "false");
             assertThat(value("withdraw.min_amount")).isEqualTo(invalid ? "5" : "7.50");
         }
+    }
+
+    @Test void allFourUrlKeysUsePersistedIdentityAndReturn400WithOnlyThisInstancesDomains() throws Exception {
+        long first = seed("site_name", "original");
+        for (String key : List.of(InstanceWebUrls.CUSTOMER, InstanceWebUrls.STAFF,
+                InstanceWebUrls.CUSTOMER_CALLBACK, InstanceWebUrls.STAFF_CALLBACK)) {
+            long id = seed(key, "");
+            var bad = Map.of("id", id, "configKey", "site_name", "configValue", "https://other-tenant.test");
+            for (boolean batch : List.of(false, true)) {
+                mvc.perform(put(BASE + (batch ? "/batch" : "")).contextPath("/api").with(user("fixture").roles("ADMIN"))
+                        .header("Host", "other-tenant.test").header("X-Forwarded-Host", "other-tenant.test")
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(batch
+                                ? List.of(Map.of("id", first, "configValue", "edited"), bad) : bad)))
+                        .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(400))
+                        .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.allOf(
+                                org.hamcrest.Matchers.containsString(key), org.hamcrest.Matchers.containsString("shop.test、staff.test"))));
+                assertThat(value(key)).isEmpty();
+                assertThat(value("site_name")).isEqualTo("original");
+            }
+            mvc.perform(put(BASE).contextPath("/api").with(user("fixture").roles("ADMIN")).contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsBytes(Map.of("id", id, "configValue", "https://SHOP.test/"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+            assertThat(value(key)).isIn("https://shop.test", "https://shop.test/");
+        }
+    }
+
+    @Test void adminListStillMigratesRegisteredLegacyStaffRoutesButDoesNotRewriteForeignUrls() throws Exception {
+        long id = seed(InstanceWebUrls.STAFF_CALLBACK, "https://staff.test/mobile/wechat-binding");
+        mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+        assertThat(value(InstanceWebUrls.STAFF_CALLBACK)).isEqualTo("https://staff.test/h5/wechat-binding");
+        String foreign = "https://foreign.test/mobile/wechat-binding";
+        jdbc.update("UPDATE sys_config SET config_value=? WHERE id=?", foreign, id);
+        mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
+        assertThat(value(InstanceWebUrls.STAFF_CALLBACK)).isEqualTo(foreign);
     }
 
     @Test void publicReadNeverSeedsOrReturnsCredentialsAndAdminViewDoesNotWriteItsMask() throws Exception {

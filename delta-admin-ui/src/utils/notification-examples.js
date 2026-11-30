@@ -35,6 +35,7 @@ const SOURCE_FIELDS = Object.freeze([
   Object.freeze({category: '订单信息', source: 'orderNo', label: '订单号', example: 'DG202611080001', note: '对客户展示的业务订单号；非订单类事件为“-”。'}),
   Object.freeze({category: '订单信息', source: 'amount', label: '业务金额', example: '68.00', note: '订单事件的订单金额；提现事件自动取提现金额。公众号 amount 字段自动补币种符号。'}),
   Object.freeze({category: '订单信息', source: 'orderAmount', label: '订单金额', example: '68.00', note: '明确取订单金额，不受提现事件影响。'}),
+  Object.freeze({category: '订单信息', source: 'paidAmount', label: '实付金额', example: '68.00', note: '来自本订单已支付的支付记录。'}),
   Object.freeze({category: '订单信息', source: 'baseAmount', label: '商品原价', example: '58.00', note: '下单时的商品原价快照。'}),
   Object.freeze({category: '订单信息', source: 'priceIncreaseAmount', label: '等级加价金额', example: '10.00', note: '下单时因打手等级产生的加价快照。'}),
   Object.freeze({category: '订单信息', source: 'productId', label: '商品 ID', example: '12', note: '商品内部 ID。'}),
@@ -79,6 +80,7 @@ const SOURCE_FIELDS = Object.freeze([
 
   Object.freeze({category: '投诉信息', source: 'complaintType', label: '投诉类型', example: '服务质量', note: '服务质量、超时、账号问题、欺诈或其他。'}),
   Object.freeze({category: '投诉信息', source: 'complaintContent', label: '投诉内容', example: '服务未按约定完成', note: '客户提交的投诉正文。'}),
+  Object.freeze({category: '投诉信息', source: 'complaintCreatedAt', label: '投诉日期', example: '2026-11-08 20:40:00', note: '来自投诉记录创建时间。'}),
   Object.freeze({category: '投诉信息', source: 'complaintExpectedResult', label: '客户期望结果', example: '重新服务', note: '客户提交投诉时选择的期望处理方式。'}),
   Object.freeze({category: '投诉信息', source: 'complaintStatus', label: '投诉当前状态', example: '处理中', note: '投诉单当前状态的中文名称。'}),
   Object.freeze({category: '投诉信息', source: 'complaintResult', label: '仲裁结果', example: '部分退款', note: '客服仲裁结果的中文名称。'}),
@@ -222,7 +224,7 @@ function wechatExample(roleKey) {
     order_status: template('订单状态'),
     refund_status: template('退款状态'),
     complaint_status: template('投诉状态'),
-    staff_review: template('人员审核', true)
+    ...(roleKey === 'user' ? {} : { staff_review: template('人员审核', true) })
   }
 }
 
@@ -278,7 +280,7 @@ export function notificationConfigGuide(configKey) {
     sources: SOURCE_FIELDS.map(item => ({ ...item })),
     sourceGroups: groupedSources(),
     wechatFieldTypes: channel === 'wechat' ? WECHAT_FIELD_TYPES.map(item => ({ ...item })) : [],
-    events: EVENTS.map(item => ({
+    events: EVENTS.filter(item => channel !== 'wechat' || parsed.roleKey !== 'user' || item.key !== 'staff_review').map(item => ({
       key: item.key,
       label: item.label,
       trigger: item.trigger,

@@ -1,0 +1,612 @@
+[
+  {
+    "id": "fixture:ADMIN:complaint_status",
+    "version": 1,
+    "role": "ADMIN",
+    "scenario": "complaint_status",
+    "name": "管理员 · 投诉处理",
+    "source": "CUSTOM",
+    "templateHint": "工单投诉通知",
+    "templateIdShort": "LIB48141",
+    "keywordNames": [
+      "投诉原因",
+      "投诉日期"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "投诉原因",
+        "source": "complaintContent",
+        "type": "thing"
+      },
+      {
+        "label": "投诉日期",
+        "source": "complaintResolvedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:ADMIN:new_order",
+    "version": 1,
+    "role": "ADMIN",
+    "scenario": "new_order",
+    "name": "管理员 · 新订单待处理",
+    "source": "CUSTOM",
+    "templateHint": "客户新订单处理通知",
+    "templateIdShort": "LIB48379",
+    "keywordNames": [
+      "产品名称",
+      "订单金额",
+      "订单编号",
+      "联系人",
+      "下单时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "产品名称",
+        "source": "productName",
+        "type": "thing"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "联系人",
+        "source": "customerPhone",
+        "type": "thing"
+      },
+      {
+        "label": "下单时间",
+        "source": "orderCreatedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:ADMIN:order_status",
+    "version": 1,
+    "role": "ADMIN",
+    "scenario": "order_status",
+    "name": "管理员 · 订单进度",
+    "source": "CUSTOM",
+    "templateHint": "订单处理完成通知",
+    "templateIdShort": "LIB51513",
+    "keywordNames": [
+      "订单编号",
+      "订单金额",
+      "订单项目"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单项目",
+        "source": "orderStatus",
+        "type": "thing"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:ADMIN:refund_status",
+    "version": 1,
+    "role": "ADMIN",
+    "scenario": "refund_status",
+    "name": "管理员 · 退款 / 提现处理",
+    "source": "CUSTOM",
+    "templateHint": "退款申请处理通知",
+    "templateIdShort": "LIB49399",
+    "keywordNames": [
+      "订单编号",
+      "退款金额"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "refundNo",
+        "type": "character_string"
+      },
+      {
+        "label": "退款金额",
+        "source": "refundAmount",
+        "type": "amount"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:ADMIN:staff_review",
+    "version": 1,
+    "role": "ADMIN",
+    "scenario": "staff_review",
+    "name": "管理员 · 人员审核",
+    "source": "DEFAULT",
+    "templateHint": "搜索关键词：人员审核、入驻审核",
+    "templateIdShort": "",
+    "keywordNames": [],
+    "fieldSuggestions": [
+      {
+        "label": "业务状态",
+        "source": "status",
+        "type": "thing"
+      },
+      {
+        "label": "通知时间",
+        "source": "time",
+        "type": "time"
+      }
+    ],
+    "fields": {}
+  },
+  {
+    "id": "fixture:CS:complaint_status",
+    "version": 1,
+    "role": "CS",
+    "scenario": "complaint_status",
+    "name": "客服 · 投诉处理",
+    "source": "CUSTOM",
+    "templateHint": "工单投诉通知",
+    "templateIdShort": "LIB48141",
+    "keywordNames": [
+      "投诉原因",
+      "投诉日期"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "投诉原因",
+        "source": "complaintContent",
+        "type": "thing"
+      },
+      {
+        "label": "投诉日期",
+        "source": "complaintResolvedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:CS:new_order",
+    "version": 1,
+    "role": "CS",
+    "scenario": "new_order",
+    "name": "客服 · 新订单跟进",
+    "source": "CUSTOM",
+    "templateHint": "客户新订单处理通知",
+    "templateIdShort": "LIB48379",
+    "keywordNames": [
+      "产品名称",
+      "订单金额",
+      "订单编号",
+      "联系人",
+      "下单时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "产品名称",
+        "source": "productName",
+        "type": "thing"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "联系人",
+        "source": "customerPhone",
+        "type": "thing"
+      },
+      {
+        "label": "下单时间",
+        "source": "orderCreatedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:CS:order_status",
+    "version": 1,
+    "role": "CS",
+    "scenario": "order_status",
+    "name": "客服 · 订单进度",
+    "source": "CUSTOM",
+    "templateHint": "订单处理完成通知",
+    "templateIdShort": "LIB51513",
+    "keywordNames": [
+      "订单编号",
+      "订单金额",
+      "订单项目"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单项目",
+        "source": "orderStatus",
+        "type": "thing"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:CS:refund_status",
+    "version": 1,
+    "role": "CS",
+    "scenario": "refund_status",
+    "name": "客服 · 退款 / 提现处理",
+    "source": "CUSTOM",
+    "templateHint": "退款申请处理通知",
+    "templateIdShort": "LIB49399",
+    "keywordNames": [
+      "订单编号",
+      "退款金额"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "refundNo",
+        "type": "character_string"
+      },
+      {
+        "label": "退款金额",
+        "source": "refundAmount",
+        "type": "amount"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:CS:staff_review",
+    "version": 1,
+    "role": "CS",
+    "scenario": "staff_review",
+    "name": "客服 · 人员审核跟进",
+    "source": "DEFAULT",
+    "templateHint": "搜索关键词：资料审核、人员审核",
+    "templateIdShort": "",
+    "keywordNames": [],
+    "fieldSuggestions": [
+      {
+        "label": "业务状态",
+        "source": "status",
+        "type": "thing"
+      },
+      {
+        "label": "通知时间",
+        "source": "time",
+        "type": "time"
+      }
+    ],
+    "fields": {}
+  },
+  {
+    "id": "fixture:PLAYER:complaint_status",
+    "version": 1,
+    "role": "PLAYER",
+    "scenario": "complaint_status",
+    "name": "打手 · 投诉处理",
+    "source": "CUSTOM",
+    "templateHint": "工单投诉通知",
+    "templateIdShort": "LIB48141",
+    "keywordNames": [
+      "投诉原因",
+      "投诉日期"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "投诉原因",
+        "source": "complaintContent",
+        "type": "thing"
+      },
+      {
+        "label": "投诉日期",
+        "source": "complaintResolvedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:PLAYER:new_order",
+    "version": 1,
+    "role": "PLAYER",
+    "scenario": "new_order",
+    "name": "打手 · 新订单待处理（副本）",
+    "source": "CUSTOM",
+    "templateHint": "客户新订单处理通知",
+    "templateIdShort": "LIB48379",
+    "keywordNames": [
+      "产品名称",
+      "订单金额",
+      "订单编号",
+      "下单时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "产品名称",
+        "source": "productName",
+        "type": "thing"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "下单时间",
+        "source": "orderCreatedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:PLAYER:order_status",
+    "version": 1,
+    "role": "PLAYER",
+    "scenario": "order_status",
+    "name": "打手 · 订单进度",
+    "source": "CUSTOM",
+    "templateHint": "订单处理完成通知",
+    "templateIdShort": "LIB51513",
+    "keywordNames": [
+      "订单编号",
+      "订单金额",
+      "订单项目"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单项目",
+        "source": "orderStatus",
+        "type": "thing"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:PLAYER:refund_status",
+    "version": 1,
+    "role": "PLAYER",
+    "scenario": "refund_status",
+    "name": "打手 · 退款 / 提现处理（副本）",
+    "source": "CUSTOM",
+    "templateHint": "退款申请处理通知",
+    "templateIdShort": "LIB49399",
+    "keywordNames": [
+      "订单编号",
+      "退款金额"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "refundNo",
+        "type": "character_string"
+      },
+      {
+        "label": "退款金额",
+        "source": "refundAmount",
+        "type": "amount"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:PLAYER:staff_review",
+    "version": 1,
+    "role": "PLAYER",
+    "scenario": "staff_review",
+    "name": "打手 · 入驻与资料审核",
+    "source": "DEFAULT",
+    "templateHint": "搜索关键词：资格审核、资料审核",
+    "templateIdShort": "",
+    "keywordNames": [],
+    "fieldSuggestions": [
+      {
+        "label": "业务状态",
+        "source": "status",
+        "type": "thing"
+      },
+      {
+        "label": "通知时间",
+        "source": "time",
+        "type": "time"
+      }
+    ],
+    "fields": {}
+  },
+  {
+    "id": "fixture:USER:complaint_status",
+    "version": 1,
+    "role": "USER",
+    "scenario": "complaint_status",
+    "name": "客户 · 投诉进度",
+    "source": "CUSTOM",
+    "templateHint": "投诉处理结果通知",
+    "templateIdShort": "LIB61900",
+    "keywordNames": [
+      "客户名称",
+      "完成时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "客户名称",
+        "source": "complaintType",
+        "type": "thing"
+      },
+      {
+        "label": "完成时间",
+        "source": "complaintResolvedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:USER:new_order",
+    "version": 1,
+    "role": "USER",
+    "scenario": "new_order",
+    "name": "管理员客户 · 新订单待处理（副本）",
+    "source": "CUSTOM",
+    "templateHint": "客户新订单处理通知",
+    "templateIdShort": "LIB48379",
+    "keywordNames": [
+      "产品名称",
+      "订单金额",
+      "订单编号",
+      "联系人",
+      "下单时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "产品名称",
+        "source": "productName",
+        "type": "thing"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "联系人",
+        "source": "customerPhone",
+        "type": "thing"
+      },
+      {
+        "label": "下单时间",
+        "source": "orderCreatedAt",
+        "type": "time"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:USER:order_status",
+    "version": 1,
+    "role": "USER",
+    "scenario": "order_status",
+    "name": "客户· 订单进度",
+    "source": "CUSTOM",
+    "templateHint": "订单处理完成通知",
+    "templateIdShort": "LIB51513",
+    "keywordNames": [
+      "订单编号",
+      "订单金额",
+      "订单项目"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "订单编号",
+        "source": "orderNo",
+        "type": "character_string"
+      },
+      {
+        "label": "订单金额",
+        "source": "orderAmount",
+        "type": "amount"
+      },
+      {
+        "label": "订单项目",
+        "source": "orderStatus",
+        "type": "thing"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  },
+  {
+    "id": "fixture:USER:refund_status",
+    "version": 1,
+    "role": "USER",
+    "scenario": "refund_status",
+    "name": "客户 · 退款进度",
+    "source": "CUSTOM",
+    "templateHint": "退款处理结果通知",
+    "templateIdShort": "LIB62476",
+    "keywordNames": [
+      "退款名称",
+      "处理时间"
+    ],
+    "fieldSuggestions": [
+      {
+        "label": "退款名称",
+        "source": "refundReason",
+        "type": "character_string"
+      },
+      {
+        "label": "处理时间",
+        "source": "refundProcessingAt",
+        "type": "amount"
+      }
+    ],
+    "fields": {},
+    "mappingMode": "SEMANTIC"
+  }
+]

@@ -2,7 +2,8 @@
 const labels = {
   orderNo: /订单(?:编?号|编号)/,
   productName: /(?:商品|服务|项目)(?:名称|名)/,
-  orderAmount: /(?:订单|支付|实付)金额/,
+  orderAmount: /^订单金额$/,
+  paidAmount: /^实付金额$/,
   status: /(?:状态|进度|审核结果|处理结果)/,
   refundNo: /退款(?:单号|编号)/,
   refundAmount: /退款金额/,
@@ -23,7 +24,10 @@ export function suggestWechatFields(content, suggestions, previous = {}) {
       const key = match[0].match(/{{([A-Za-z_]+[0-9]*)\.DATA}}/)[1]
       if (rows.some(row => row.key === key)) continue
       const type = match[2]
-      const candidates = suggestions.filter(item => item.type === type && (item.label === label || labels[item.source]?.test(label)))
+      const known = ({ '客户名称':'customerName', '订单项目':'productName', '订单编号':'orderNo', '实付金额':'paidAmount',
+        '订单金额':'orderAmount', '退款金额':'refundAmount', '客户手机号':'customerPhone' })[label]
+      const candidates = suggestions.filter(item => item.type === type && (!known || item.source === known)
+        && (item.label === label || labels[item.source]?.test(label)))
       rows.push({ key, source: previous[key] || (candidates.length === 1 ? candidates[0].source : '') })
     }
   }
@@ -96,4 +100,16 @@ export function exportKeywordStructure(content) {
     labels.add(normalized); keys.add(m[2]); rows.push({key:m[2],label,type:m[3]})
   }
   return rows.length && rows.length<=20 ? {schema:'wechat-template-labels-v1',fields:rows} : null
+}
+
+// Optional manual rows remain editable; they do not increase the required denominator.
+export function readinessGroups(rows) {
+  const required = rows.filter(row => row.required !== false)
+  return {
+    all: rows,
+    attention: required.filter(row => row.status !== 'READY'),
+    optional: rows.filter(row => row.required === false),
+    readyCount: required.filter(row => row.status === 'READY').length,
+    requiredCount: required.length
+  }
 }

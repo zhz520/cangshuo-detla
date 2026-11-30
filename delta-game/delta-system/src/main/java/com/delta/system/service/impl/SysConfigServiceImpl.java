@@ -10,6 +10,7 @@ import com.delta.system.service.SysConfigService;
 import com.delta.system.service.config.AdminConfigProjection;
 import com.delta.system.service.config.BuiltinConfigCatalog;
 import com.delta.system.service.config.ConfigEdits;
+import com.delta.system.service.config.InstanceWebUrls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,13 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     );
     private final RedisService redisService;
     private final ObjectMapper objectMapper;
+
+    private final java.util.Optional<InstanceWebUrls.Source> domainSource;
+
+    @Override
+    public InstanceWebUrls currentWebUrls() {
+        return domainSource.map(InstanceWebUrls.Source::currentWebUrls).orElse(InstanceWebUrls.NONE);
+    }
 
     @Value("${wx.pay.enabled:false}")
     private boolean wxPayEnabledFallback;

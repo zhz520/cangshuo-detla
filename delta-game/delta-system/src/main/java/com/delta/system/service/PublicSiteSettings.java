@@ -2,6 +2,7 @@ package com.delta.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.system.entity.SysConfig;
+import com.delta.system.service.config.InstanceWebUrls;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -44,7 +45,8 @@ public final class PublicSiteSettings {
             new Field("marketing.coupon.issue_enabled", "coupon_issue_enabled", "false"),
             new Field("marketing.coupon.redeem_enabled", "coupon_redeem_enabled", "true"));
     private static final List<String> READ_KEYS = Stream.concat(FIELDS.stream().map(Field::source),
-            Stream.of("settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled")).distinct().toList();
+            Stream.of("settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
+                    InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN)).distinct().toList();
     private static final List<String> OFFICIAL_REQUIREMENTS = List.of(
             "wx.pay.official-appid", "wx.pay.official-appsecret", "wx.pay.official-return-origin");
 
@@ -55,6 +57,16 @@ public final class PublicSiteSettings {
                 .in(SysConfig::getConfigKey, READ_KEYS)).forEach(row -> {
             if (row.getConfigValue() != null) values.put(row.getConfigKey(), row.getConfigValue());
         });
+        // Keep the public projections on the same tenant-checked destinations, without reading secrets or Redis.
+        if (Stream.of(InstanceWebUrls.CUSTOMER, InstanceWebUrls.STAFF, InstanceWebUrls.CUSTOMER_CALLBACK,
+                InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN).anyMatch(key -> !values.getOrDefault(key, "").isBlank())) {
+            var domains = configs.currentWebUrls();
+            for (boolean staff : List.of(false, true)) {
+                String key = staff ? InstanceWebUrls.STAFF : InstanceWebUrls.CUSTOMER;
+                String origin = domains.configuredOrigin(staff, values::get);
+                if (origin != null || values.containsKey(key)) values.put(key, origin == null ? "" : origin);
+            }
+        }
         var site = new LinkedHashMap<String, String>();
         for (var field : FIELDS) {
             String value = values.getOrDefault(field.source(), field.fallback());

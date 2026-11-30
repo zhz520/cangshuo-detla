@@ -20,17 +20,22 @@ class WechatProvisioningCatalog {
     record Entry(String id, String title, String content, String primary, String deputy) {}
     record Existing(String id, boolean enabled, String fields, String source, String url) {}
 
+    private static String eligible(String alias) {
+        return alias+".enabled=1 AND ("+alias+".account_mode='OPEN_PLATFORM' OR ("+alias+".account_mode='DIRECT' AND COALESCE("+alias+".app_secret_encrypted,'')<>''))";
+    }
+
     void checkAccount(String accountId) {
         if (accountId == null || accountId.isBlank()) throw new BusinessException(400, "请选择公众号");
         Map<String, Object> account = accounts.accountSummary(accountId);
         if (!Boolean.TRUE.equals(account.get("enabled"))) throw new BusinessException(409, "该公众号已停用");
-        if (!"OPEN_PLATFORM".equals(account.get("mode"))) throw new BusinessException(409, "自动配置仅适用于扫码授权公众号");
+        if (!"OPEN_PLATFORM".equals(account.get("mode")) && !("DIRECT".equals(account.get("mode")) && Boolean.TRUE.equals(account.get("secretConfigured"))))
+            throw new BusinessException(409, "请配置本公众号的直连凭据或完成扫码授权");
     }
 
     @Transactional(rollbackFor = Exception.class)
     public List<Entry> refresh(String account) throws Exception {
         // Serialize snapshot replacement per account, not across tenants or for the entire setup job.
-        if (jdbc.queryForList("SELECT id FROM wechat_mp_account WHERE id=? AND enabled=1 AND account_mode='OPEN_PLATFORM' FOR UPDATE",
+        if (jdbc.queryForList("SELECT a.id FROM wechat_mp_account a WHERE a.id=? AND "+eligible("a")+" FOR UPDATE",
                 String.class, account).isEmpty()) throw new BusinessException(409, "公众号不可用");
         JSONObject reply = accounts.apiGet(account, "/cgi-bin/template/get_all_private_template");
         if (reply == null || (reply.containsKey("errcode") && !"0".equals(String.valueOf(reply.get("errcode"))))
@@ -66,7 +71,7 @@ class WechatProvisioningCatalog {
         // Recheck exact snapshot (Java string equality, not a case-insensitive SQL collation).
         var titles = scheme.titles();
         var current = jdbc.query("SELECT c.template_id,c.title,c.content,c.primary_industry,c.deputy_industry FROM wechat_mp_account a JOIN wechat_mp_template_catalog c ON c.account_id=a.id " +
-                        "WHERE a.id=? AND a.enabled=1 AND a.account_mode='OPEN_PLATFORM' FOR UPDATE",
+                        "WHERE a.id=? AND "+eligible("a")+" FOR UPDATE",
                 (rs, i) -> new Entry(rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5)), account);
         current = recoveryIds != null ? scheme.recoveryCandidates(current, recoveryIds, scheme.orderedKeywords()) : current.stream().filter(e -> verifiedReceipt ? verified.id().equals(e.id()) : titles.contains(WechatProvisioningScheme.normalize(e.title()))).toList();
         if (current.size() != 1 || !current.get(0).id().equals(verified.id())

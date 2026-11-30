@@ -23,10 +23,15 @@ final class WechatTemplateMappings {
                 rs -> { catalogContents.put(rs.getString(1), rs.getString(2)); }, accountId);
         Map<String, JSONObject> configured = templateStore.mappings(accountId);
         List<Map<String, Object>> templates = new ArrayList<>();
+        var authority = schemes.authoritySchemes();
         for (String role : ROLES) for (String scenario : SCENARIOS) {
             if (!appliesTo(role, scenario)) continue;
             JSONObject template = configured.get(role + ":" + scenario);
+            if (APPROVAL_SCENARIO.equals(scenario) && (template == null || template.getBooleanValue("autoManaged")) && authority.stream().noneMatch(s -> role.equals(s.get("role")) && scenario.equals(s.get("scenario")))) continue;
             Map<String, Object> row = new LinkedHashMap<>();
+            boolean required = !"staff_review".equals(scenario) || authority.stream().anyMatch(s ->
+                    role.equals(s.get("role")) && scenario.equals(s.get("scenario")) && Boolean.TRUE.equals(s.get("required")));
+            row.put("required", required);
             row.put("role", role);
             row.put("scenario", scenario);
             row.put("configured", template != null);
@@ -38,7 +43,7 @@ final class WechatTemplateMappings {
             row.put("miniprogram", template == null ? new JSONObject() : template.getJSONObject("miniprogram"));
             String id = template == null ? "" : template.getString("templateId");
             boolean checkCatalog = managed || !catalogContents.isEmpty();
-            row.put("status", template == null ? "TEMPLATE_MISSING" : !enabled ? "DISABLED"
+            row.put("status", template == null ? (required ? "TEMPLATE_MISSING" : "OPTIONAL") : !enabled ? "DISABLED"
                     : !checkCatalog ? "READY"
                     : !catalogContents.containsKey(id) ? (managed ? "CATALOG_MISSING" : "READY")
                     : !WechatProvisioningScheme.validExistingFields(catalogContents.get(id), template.getJSONObject("fields"))
@@ -53,10 +58,10 @@ final class WechatTemplateMappings {
         result.put("secretConfigured", hasSecret);
         result.put("callbackConfigured", callbackConfigured(accountId));
         result.put("templates", templates);
-        result.put("authoritySchemes", schemes.authoritySchemes());
+        result.put("authoritySchemes", authority);
         // Local configuration readiness is not a successful send or a live provider check.
         result.put("ready", enabledAccount && (managed || hasSecret)
-                && templates.stream().allMatch(row -> "READY".equals(row.get("status"))));
+                && templates.stream().filter(row -> Boolean.TRUE.equals(row.get("required"))).allMatch(row -> "READY".equals(row.get("status"))));
         return result;
     }
 
@@ -107,14 +112,13 @@ final class WechatTemplateMappings {
 
     private JSONObject validateFields(JSONObject fields) {
         if (fields == null || fields.isEmpty() || fields.size() > 20) throw new BusinessException(400, "请配置 1 到 20 个模板参数");
-        Set<String> allowed = Set.of("thing", "character_string", "time", "amount", "phone_number", "car_number", "const");
         JSONObject normalized = new JSONObject();
         for (String key : fields.keySet()) {
             String name = key == null ? "" : key.trim();
-            if (!name.matches("[A-Za-z_]+[0-9]*") || allowed.stream().noneMatch(name::startsWith))
+            if (!WechatProvisioningScheme.validKey(name))
                 throw new BusinessException(400, "模板参数 " + name + " 不是微信官方支持的类型");
             String source = text(fields.get(key));
-            if (source.isBlank() || source.length() > 64) throw new BusinessException(400, "模板参数 " + name + " 缺少系统数据源");
+            if (!com.delta.common.notification.NotificationTemplateSources.KEYS.contains(source)) throw new BusinessException(400, "模板参数 " + name + " 缺少系统数据源");
             normalized.put(name, source);
         }
         return normalized;

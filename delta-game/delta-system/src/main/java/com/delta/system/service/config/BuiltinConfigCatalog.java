@@ -142,9 +142,11 @@ public final class BuiltinConfigCatalog {
                 .eq(SysConfig::getConfigKey, "wechat.official.staff_redirect_url"));
         if (config == null || config.getConfigValue() == null
                 || !config.getConfigValue().contains("/mobile/wechat-binding")) return;
+        String migrated = sysConfigService.currentWebUrls().checked(InstanceWebUrls.STAFF_CALLBACK, config.getConfigValue());
+        if (migrated == null || migrated.equals(config.getConfigValue())) return;
         SysConfig update = new SysConfig();
         update.setId(config.getId());
-        update.setConfigValue(config.getConfigValue().replace("/mobile/wechat-binding", "/h5/wechat-binding"));
+        update.setConfigValue(migrated);
         update.setUpdatedAt(LocalDateTime.now());
         sysConfigService.updateById(update);
     }

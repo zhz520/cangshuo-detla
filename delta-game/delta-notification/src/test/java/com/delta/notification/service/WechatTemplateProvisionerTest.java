@@ -112,6 +112,192 @@ class WechatTemplateProvisionerTest {
     private Map<String,Object> automatic() {
         return service.provisionAutomatic(ACCOUNT,accounts.provisioningSchemes(),null);
     }
+    private com.fasterxml.jackson.databind.JsonNode fixture(String name) throws IOException {
+        try (var in = getClass().getResourceAsStream("/wechat/"+name+".json")) {
+            return json.readTree(Objects.requireNonNull(in,name));
+        }
+    }
+
+    // Only labels/variable structure is real; account IDs, library IDs and WeChat responses are test doubles.
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"OPEN_PLATFORM","DIRECT"})
+    void effectiveSchemesAgainst742Catalog(String mode) throws Exception {
+        jdbc.update("UPDATE wechat_mp_account SET account_mode=?,app_secret_encrypted='fixture'",mode);
+        jdbc.execute("ALTER TABLE wechat_mp_account ADD callback_token_encrypted VARCHAR");
+        jdbc.execute("ALTER TABLE wechat_mp_template ADD miniprogram_json VARCHAR");
+        var specs = fixture("anonymized-effective-schemes");
+        List<ObjectNode> rows = new ArrayList<>();
+        specs.forEach(n -> rows.add((ObjectNode)n));
+        schemes(rows.toArray(ObjectNode[]::new));
+        var live = snapshot();
+        var templates = live.getJSONArray("template_list");
+        int variables=0;
+        for (var item : fixture("742-catalog-structures")) {
+            var body = new StringJoiner("\n");
+            for(var field:item.path("fields")) {
+                body.add(field.path("label").asText()+"：{{"+field.path("variable").asText()+".DATA}}");
+                variables++;
+            }
+            templates.add(JSONObject.of("template_id","local-"+templates.size(),"title",item.path("title").asText(),"content",body.toString()));
+        }
+        assertThat(templates).hasSize(8);
+        assertThat(variables).isEqualTo(25);
+        listed(live);
+        // The real private phone field is not in the PLAYER selection. Three refund handlers
+        // also have no signed phone selection. Only their two distinct standard selections are added.
+        doAnswer(call -> {
+            Map<?,?> body=call.getArgument(2);
+            var names=(List<?>)body.get("keyword_name_list");
+            boolean refund=List.of("订单编号","退款金额").equals(names);
+            if (!refund) assertThat(names).isEqualTo(List.of("产品名称","订单金额","订单编号","下单时间"));
+            assertThat(body.get("template_id_short")).isEqualTo(refund?"LIB49399":"LIB48379");
+            String id=refund?"standard-refund":"standard-order";
+            templates.add(JSONObject.of("template_id",id,"title",refund?"退款申请处理通知":"客户新订单处理通知","content",refund?
+                    "订单编号：{{character_string2.DATA}}\n退款金额：{{amount5.DATA}}":
+                    "产品名称：{{thing4.DATA}}\n订单金额：{{amount5.DATA}}\n订单编号：{{character_string6.DATA}}\n下单时间：{{time7.DATA}}"));
+            return JSONObject.of("errcode",0,"template_id",id);
+        }).when(accounts).apiPost(eq(ACCOUNT),eq(ADD),any());
+
+        var report=automatic();
+        assertThat(report).containsEntry("configured",16);
+        assertThat(report).containsEntry("issues",List.of()).containsEntry("optional",3);
+        for(var s:rows) {
+            var stored=jdbc.queryForList("SELECT template_id,fields_json FROM wechat_mp_template WHERE account_id=? AND role=? AND scenario=?",
+                    ACCOUNT,s.get("role").asText(),s.get("scenario").asText());
+            String role=s.get("role").asText();
+            switch(s.get("scenario").asText()) {
+                case "staff_review" -> assertThat(stored).isEmpty();
+                case "new_order" -> {
+                    boolean player="PLAYER".equals(role);
+                    assertThat(stored.get(0).get("template_id")).isEqualTo(player?"standard-order":"local-0");
+                    assertThat(JSON.parseObject((String)stored.get(0).get("fields_json"))).isEqualTo(player?
+                            Map.of("thing4","productName","amount5","orderAmount","character_string6","orderNo","time7","orderCreatedAt"):
+                            Map.of("character_string1","orderNo","thing9","productName","amount5","paidAmount","phone_number11","customerPhone","time12","orderCreatedAt"));
+                }
+                case "order_status" -> assertThat(JSON.parseObject((String)stored.get(0).get("fields_json")))
+                        .isEqualTo(Map.of("character_string1","orderNo","amount6","orderAmount","thing2","productName"));
+                case "complaint_status" -> assertThat(JSON.parseObject((String)stored.get(0).get("fields_json"))).isEqualTo("USER".equals(role)?
+                        Map.of("thing4","customerName","time5","complaintResolvedAt"):Map.of("thing2","complaintContent","time4","complaintCreatedAt"));
+                case "refund_status" -> assertThat(JSON.parseObject((String)stored.get(0).get("fields_json"))).isEqualTo("USER".equals(role)?
+                        Map.of("thing1","refundReason","time3","refundProcessingAt"):Map.of("character_string2","orderNo","amount5","refundAmount"));
+                default -> fail("Unexpected fixture scope");
+            }
+        }
+        assertThat(automatic()).containsEntry("preserved",16).containsEntry("configured",0);
+        verify(accounts,times(2)).apiPost(eq(ACCOUNT),eq(ADD),any());
+        assertThat(templates).hasSize(10);
+        var ready = accounts.readiness(ACCOUNT);
+        assertThat(ready).containsEntry("ready",true);
+        var statuses = (List<Map<String,Object>>) ready.get("templates");
+        assertThat(statuses.stream().filter(s -> "READY".equals(s.get("status")))).hasSize(16);
+        assertThat(statuses.stream().filter(s -> "OPTIONAL".equals(s.get("status")) && Boolean.FALSE.equals(s.get("required")))).hasSize(3);
+        assertThat(accounts.missingScenarios(ACCOUNT,"PLAYER")).isEmpty();
+
+        // Manual setup remains possible without a library ID, and never becomes auto-owned.
+        accounts.saveTemplate(ACCOUNT,Map.of("role","ADMIN","scenario","staff_review","templateId","local-1",
+                "fields",Map.of("thing2","message","time4","time")));
+        var review=rows.stream().filter(n->n.path("role").asText().equals("CS") && n.path("scenario").asText().equals("staff_review")).findFirst().orElseThrow();
+        review.put("mappingMode","SEMANTIC").put("templateIdShort","registered-review").put("templateHint","人员审核");
+        review.putArray("keywordNames").add("业务状态").add("通知时间");
+        schemes(rows.toArray(ObjectNode[]::new));
+        assertThat(accounts.missingScenarios(ACCOUNT,"CS")).containsExactly("staff_review");
+        assertThat(accounts.readiness(ACCOUNT)).containsEntry("ready",false);
+        doAnswer(call -> {
+            templates.add(JSONObject.of("template_id","added-review","title","人员审核","content","业务状态：{{thing2.DATA}}\n通知时间：{{time3.DATA}}"));
+            return JSONObject.of("errcode",0,"template_id","added-review");
+        }).when(accounts).apiPost(ACCOUNT,ADD,Map.of("template_id_short","registered-review","keyword_name_list",List.of("业务状态","通知时间")));
+        assertThat(automatic()).containsEntry("configured",1).containsEntry("optional",2).containsEntry("issues",List.of());
+        assertThat(accounts.readiness(ACCOUNT)).containsEntry("ready",true);
+        assertThat(jdbc.queryForObject("SELECT source FROM wechat_mp_template WHERE role='ADMIN' AND scenario='staff_review'",String.class)).isEqualTo("LOCAL");
+    }
+
+    @Test void oldSignedUserReviewIsIgnoredButMalformedOrUnknownScopesAreErrors() throws Exception {
+        var oldReview=spec.deepCopy().put("role","USER").put("scenario","staff_review");
+        var oldApproval=oldReview.deepCopy().put("scenario","staff_approved");
+        schemes(spec,oldReview,oldApproval);
+        listed(snapshot("current-order"));
+        assertThat(automatic()).containsEntry("configured",1).containsEntry("issues",List.of());
+        schemes(spec,oldReview,oldApproval,spec.deepCopy().put("role","UNKNOWN"),spec.deepCopy().put("scenario","new_event"),json.createObjectNode());
+        var issues=(List<?>)automatic().get("issues");
+        assertThat(issues).hasSize(3).allMatch(issue -> "INVALID_SCHEME".equals(((Map<?,?>)issue).get("code")));
+        assertThat(mappings()).hasSize(1);
+        verify(accounts,never()).apiPost(anyString(),anyString(),any());
+    }
+
+    @Test void defaultGuidanceCanReuseOneCompatibleTitleVariantWithoutAnyLibraryParameters() throws Exception {
+        spec.remove("mappingMode");spec.put("source","DEFAULT").putObject("fields");
+        spec.put("templateIdShort","").putArray("keywordNames");
+        spec.put("templateHint","订单待处理");
+        spec.putArray("fieldSuggestions").addObject().put("label","服务名称").put("type","thing").put("source","productName");
+        spec.withArray("fieldSuggestions").addObject().put("label","通知时间").put("type","time").put("source","time");
+        schemes(spec);
+        var live=snapshot("old-variant","good-variant");
+        live.getJSONArray("template_list").getJSONObject(0).put("content","未标注：{{content.DATA}}");
+        live.getJSONArray("template_list").getJSONObject(1).put("content","商品名称：{{const5.DATA}}");
+        live.getJSONArray("template_list").getJSONObject(1).put("title","订单待处理通知");
+        listed(live);
+        assertThat(run()).containsEntry("configured",1).containsEntry("issues",List.of());
+        assertThat(mappings().get(0)).containsEntry("TEMPLATE_ID","good-variant").containsEntry("FIELDS_JSON","{\"const5\":\"productName\"}");
+        verify(accounts,never()).apiPost(anyString(),anyString(),any());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans={true,false})
+    void exactStandardRequiresReturnedIdAndTheSignedKeysNotTheirPositions(boolean correct) throws Exception {
+        spec.remove("fieldSuggestions");
+        spec.putObject("fields").put("thing2","productName");
+        schemes(spec);
+        var old=snapshot("old-template");
+        var refreshed=JSON.parseObject(old.toJSONString());
+        refreshed.getJSONArray("template_list").add(JSONObject.of("template_id","added-real-id","title","微信返回的标题",
+                "content",correct?"商品名称：{{thing2.DATA}}":"商品名称：{{thing7.DATA}}"));
+        listed(old,refreshed);addReply(JSONObject.of("errcode",0,"template_id","added-real-id"));
+        if (correct) {
+            assertThat(run()).containsEntry("configured",1);
+            assertThat(mappings().get(0)).containsEntry("TEMPLATE_ID","added-real-id").containsEntry("FIELDS_JSON","{\"thing2\":\"productName\"}");
+            jdbc.update("UPDATE wechat_mp_template SET source='LOCAL',fields_json='{\"thing2\":\"message\"}'");
+            assertThat(run()).containsEntry("preserved",1);
+            assertThat(mappings().get(0)).containsEntry("SOURCE","LOCAL").containsEntry("FIELDS_JSON","{\"thing2\":\"message\"}");
+        } else {
+            assertThat(run().get("issues").toString()).contains("FIELD_CONFLICT");
+            assertThat(run().get("issues").toString()).contains("FIELD_CONFLICT");
+            assertThat(mappings()).isEmpty();
+        }
+        verify(accounts,times(1)).apiPost(eq(ACCOUNT),eq(ADD),any());
+    }
+
+    @Test void unsafeSameTitleCanUseOnlyVerifiedStandardSelectionAndNeverDeletesOldEntries() throws Exception {
+        var old=snapshot();
+        for(var item:fixture("742-catalog-structures")) {
+            if(!Set.of("订单支付成功提醒","订阅模板消息").contains(item.get("title").asText())) continue;
+            var body=new StringJoiner("\n");
+            item.get("fields").forEach(f->body.add(f.get("label").asText()+"：{{"+f.get("variable").asText()+".DATA}}"));
+            old.getJSONArray("template_list").add(JSONObject.of("template_id","legacy-"+old.getJSONArray("template_list").size(),
+                    "title","订单待处理","content",body.toString()));
+        }
+        spec.put("mappingMode","SEMANTIC").putObject("fields");schemes(spec);
+        var updated=JSON.parseObject(old.toJSONString());
+        updated.getJSONArray("template_list").add(snapshot("standard-order").getJSONArray("template_list").get(0));
+        listed(old,updated);
+        addReply(JSONObject.of("errcode",0,"template_id","standard-order"));
+        assertThat(automatic()).containsEntry("configured",1).containsEntry("issues",List.of());
+        assertThat(automatic()).containsEntry("preserved",1);
+        assertThat(mappings().get(0)).containsEntry("TEMPLATE_ID","standard-order");
+        verify(accounts,times(1)).apiPost(eq(ACCOUNT),eq(ADD),any());
+    }
+
+    @Test void fullCatalogCanReuseButCannotPostOrDelete() throws Exception {
+        spec.put("mappingMode","SEMANTIC").putObject("fields");schemes(spec);
+        var full=snapshot();
+        for(int i=0;i<25;i++) full.getJSONArray("template_list").add(JSONObject.of(
+                "template_id","local-"+i,"title","订单待处理","content","未知：{{content.DATA}}"));
+        listed(full);
+        assertThat(automatic().get("issues").toString()).contains("CATALOG_FULL","腾出名额");
+        full.getJSONArray("template_list").getJSONObject(12).put("content","商品名称：{{thing7.DATA}}");
+        assertThat(automatic()).containsEntry("configured",1);
+        verify(accounts,never()).apiPost(anyString(),anyString(),any());
+    }
+
     @Test void schedulerRestoresStaleReceiptForBothRolesWithoutOperatorAction() throws Exception {
         var before=missingReceiptFixture();
         schemes(spec,spec.deepCopy().put("role","CS"));
@@ -423,8 +609,14 @@ class WechatTemplateProvisionerTest {
         assertThat(run()).containsEntry("configured",1);
     }
 
-    @Test void existingKeysMustExactlyMatchWhenOnlyExplicitFieldsWereSigned() throws Exception {
+    @Test void exactMappingWithoutLibrarySelectionCannotGuessFromPositionOrAdd() throws Exception {
         spec.remove("fieldSuggestions");
+        spec.putObject("fields").put("amount2","refundProcessingAt");
+        listed(snapshot());
+        assertThat(run().get("issues").toString()).contains("FIELD_CONFLICT");
+        verify(accounts,never()).apiPost(anyString(),anyString(),any());
+        spec.putObject("fields").put("thing1","productName");
+        spec.remove("templateIdShort");
         var owned = snapshot("owned-template");
         listed(owned);
         assertThat(run().get("issues").toString()).contains("FIELD_CONFLICT");

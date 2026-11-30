@@ -3,7 +3,6 @@ package com.delta.notification.service;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
 import com.delta.common.exception.BusinessException;
-import com.delta.platform.PlatformService;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -13,41 +12,31 @@ import java.net.http.*;
 import java.time.Duration;
 import java.util.*;
 import java.util.function.Function;
-import java.util.function.Supplier;
 import static com.delta.notification.service.OfficialWechatService.encode;
 
 /** OAuth state and membership proof. The facade keeps authorization and transactional ownership of local bindings. */
 @RequiredArgsConstructor
 final class OfficialWechatBindingOAuth {
  private final SysConfigService configs;
- private final PlatformService platform;
  private final WechatOpenPlatformClient openPlatform;
  private final StringRedisTemplate redis;
  private final HttpClient http;
  private final Function<String,String> namespaced;
 
- String start(String type, Long id, String requestDomain, WechatNotificationSender.Selection sender,
-              Supplier<String> staffOrigin, Supplier<String> customerOrigin) {
+ String start(String type, Long id, String requestDomain, WechatNotificationSender.Selection sender) {
   boolean staff="ADMIN".equals(type)||"CS".equals(type);
   String redirectKey=staff?"wechat.official.staff_redirect_url":"wechat.official.redirect_url";
   String appId=sender.appId();
-  String redirect=configs.getConfigValue(redirectKey,"");URI uri;
-  if((sender.managed() || "DIRECT".equals(sender.status())) && (redirect==null || redirect.isBlank())){
-   // Same-origin deployments and unified DIRECT accounts derive from allowed domains or configured web origins.
-   String host=Objects.toString(requestDomain,"").toLowerCase(Locale.ROOT);
-   var overview=platform.overview();
-   var allowed=overview==null?List.<String>of():overview.allowedDomains();
-   String suffix=staff?"/h5/wechat-binding":"/";
-   if(host.matches("[a-z0-9.-]{1,253}") && allowed.stream().anyMatch(host::equalsIgnoreCase))
-    redirect="https://"+host+suffix;
-   else {
-    String fallback=staff?staffOrigin.get():customerOrigin.get();
-    if(fallback!=null) redirect=fallback+suffix;
-   }
+  var domains=configs.currentWebUrls();
+  String raw=configs.getConfigValue(redirectKey,"");
+  String redirect=domains.checked(redirectKey,raw);
+  boolean derivedCallback=sender.managed() || "DIRECT".equals(sender.status());
+  if(redirect==null && (derivedCallback || (raw!=null && !raw.isBlank()))){
+   String origin=domains.configuredOrigin(staff,key->configs.getConfigValue(key,""));
+   if(origin==null && derivedCallback) origin=domains.requestOrigin(requestDomain);
+   if(origin!=null) redirect=origin+(staff?"/h5/wechat-binding":"/");
   }
-  redirect=Objects.toString(redirect,"");
-  if(staff)redirect=redirect.replace("/mobile/wechat-binding","/h5/wechat-binding");
-  try{uri=URI.create(redirect);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getFragment()!=null||uri.getQuery()!=null)throw new IllegalArgumentException();}catch(Exception e){throw new BusinessException(400,staff?"请先配置管理员与客服的公众号绑定回调页":"请先配置客户与打手的公众号绑定回调页");}
+  if(redirect==null) throw new BusinessException(400,staff?"请先配置当前实例管理员与客服的公众号绑定回调页":"请先配置当前实例客户与打手的公众号绑定回调页");
   if(appId.isBlank())throw new BusinessException(400,"请先配置公众号AppID");
   String state=null, component="";
   if(sender.managed()){

@@ -8,7 +8,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /** Account-scoped setup only. Does not change senders, re-enable a mapping, or send a notification. */
@@ -20,7 +19,7 @@ public class WechatTemplateProvisioner {
     private final StringRedisTemplate redis;
     private final TenantKeyEncoder tenantKeys;
     private static final String ADD = "/cgi-bin/template/api_add_template";
-    private static final String PENDING = "!pending";
+    static final String PENDING = "!pending";
 
     public Map<String,Object> provision(String accountId) {
         return provision(accountId, accounts.provisioningSchemes(), null);
@@ -50,6 +49,9 @@ public class WechatTemplateProvisioner {
                 report.issue("", "", "INVALID_SCHEME");
                 continue;
             }
+            // Older signed snapshots can still contain USER staff_review/staff_approved.
+            // These known-but-inapplicable scopes are neither a missing template nor a schema error.
+            if (!WechatAccountService.appliesTo(s.role(), s.scenario())) continue;
             if (only != null && !only.contains(s.scope())) continue;
             groups.computeIfAbsent(List.of(s.role(), s.scenario()), ignored -> new ArrayList<>()).add(s);
         }
@@ -58,6 +60,11 @@ public class WechatTemplateProvisioner {
         ordered.sort(Comparator.comparing(g -> !g.get(0).scope().equals(repairScope)));
         for (var group : ordered) {
             var s = group.get(0);
+            if (group.stream().allMatch(WechatProvisioningScheme::optionalReview)) {
+                // Guidance only. Leave an operator mapping (including a disabled one) exactly as saved.
+                report.optional();
+                continue;
+            }
             String reason;
             try {
                 reason = run.configure(s, group.size() > 1, s.scope().equals(repairScope), automatic);
@@ -83,11 +90,12 @@ public class WechatTemplateProvisioner {
         final String account;
         final WechatProvisioningReport report;
         List<WechatProvisioningCatalog.Entry> entries;
-        boolean refreshFailed, stopAdds;
+        boolean refreshFailed, stopAdds, full;
+        boolean atCapacity() { return full || entries.size() >= 25; }
         String detail;
 
-        final JsonNode schemes;
-        Run(String account, WechatProvisioningReport report, JsonNode schemes) { this.account = account; this.report = report; this.schemes = schemes; }
+        final WechatSelectionEvidence selections;
+        Run(String account, WechatProvisioningReport report, JsonNode schemes) { this.account = account; this.report = report; this.selections = new WechatSelectionEvidence(account, schemes, redis, tenantKeys); }
 
         String addHoldKey() { return tenantKeys.key("wechat:template-auto-hold:" + account); }
         boolean automaticAddHeld(boolean automatic) {
@@ -96,22 +104,6 @@ public class WechatTemplateProvisioner {
         void holdAutomaticAdds() {
             stopAdds = true;
             redis.opsForValue().set(addHoldKey(),"CATALOG_CHANGED");
-        }
-
-        // Positive receipts only, narrowed to this tenant/account and the exact signed library short ID.
-        // Include unmodified sibling scopes even when this job retries just one changed role.
-        Set<String> relatedIds(WechatProvisioningScheme target) {
-            var ids = new HashSet<String>();
-            for (var node : schemes) {
-                var sibling = new WechatProvisioningScheme(node);
-                if (!sibling.semantic() || !target.shortId().equals(sibling.shortId()) ||
-                        !WechatAccountService.ROLES.contains(sibling.role()) || !WechatAccountService.SCENARIOS.contains(sibling.scenario())) continue;
-                var keys = sibling.orderedKeywords();
-                if (keys == null || sibling.addBody(keys) == null) continue;
-                var id = redis.opsForValue().get(receiptKey(account,sibling.shortId(),keys));
-                if (id != null && !PENDING.equals(id)) ids.add(id);
-            }
-            return ids;
         }
 
         void refresh() throws Exception {
@@ -137,7 +129,7 @@ public class WechatTemplateProvisioner {
             var titles = s.titles();
             var matches = matches(titles);
             var keywords = s.orderedKeywords();
-            if (keywords == null) return "INVALID_SCHEME";
+            if (keywords == null || (s.semantic() && !keywords.isEmpty() && !s.standardSelection(keywords))) return "INVALID_SCHEME";
             if (managed && existing.enabled() && Objects.equals(existing.url(), s.url().isEmpty() ? null : s.url())) {
                 var current = byId(existing.id());
                 if (current.size() == 1) {
@@ -150,13 +142,13 @@ public class WechatTemplateProvisioner {
             }
             var body = s.addBody(keywords);
             String receipt = null, key = null;
-            Set<String> recoveryIds = null;
+            Set<String> recoveryIds = null, guardedEntries = null;
             if (body != null) {
                 // Different roles can request the same library entry. Scope the receipt by tenant,
                 // account and library selection, NOT by job/role. No TTL: a timeout is not a rejection.
-                key = receiptKey(account, s.shortId(), keywords);
+                key = selections.receiptKey(s.shortId(), keywords);
                 receipt = redis.opsForValue().get(key);
-                if (s.semantic()) {
+                if (s.semantic() || s.fixedKeys()) {
                     String evidence=redis.opsForValue().get(key+":repair");
                     if(evidence!=null) {
                         String issue=verifyRepair(key,evidence,s,keywords);
@@ -167,17 +159,24 @@ public class WechatTemplateProvisioner {
                         receipt=redis.opsForValue().get(key);
                     }
                 }
-                if (s.semantic() && !PENDING.equals(receipt)) {
+                if ((s.semantic() || s.fixedKeys()) && !PENDING.equals(receipt)) {
                     var direct = receipt == null ? List.<WechatProvisioningCatalog.Entry>of() : byId(receipt);
                     if (direct.size() == 1 && !s.fields(direct.get(0).content(), keywords).isEmpty()) {
                         matches = direct;
                     } else {
-                        var ids = relatedIds(s);
+                        if (s.fixedKeys() && receipt != null)
+                            return direct.isEmpty() ? "ADDED_TEMPLATE_NOT_VERIFIED" : "FIELD_CONFLICT";
+                        var ids = s.semantic() ? selections.relatedIds(s) : Set.<String>of();
                         var alternatives = s.recoveryCandidates(entries, ids, keywords);
                         if (alternatives.size() > 1) return receipt == null && matches.size() > 1 ? "DUPLICATE_TITLE" : "RECOVERY_AMBIGUOUS";
                         if (alternatives.size() == 1) {
                             matches = alternatives;
                             recoveryIds = ids;
+                        } else if (receipt == null && !matches.isEmpty() && s.standardSelection(keywords)) {
+                            // Same title is not the same keyword variant. Keep the old entry and
+                            // claim just the signed standard selection below, once for all roles.
+                            guardedEntries = WechatSelectionEvidence.fingerprints(entries);
+                            matches = List.of();
                         } else if (!direct.isEmpty()) {
                             // An ID is not proof of the expected keyword variant.
                             detail = s.mismatch(direct.get(0).content());
@@ -191,12 +190,12 @@ public class WechatTemplateProvisioner {
                                 // One successful read is not enough to conclude that a known
                                 // template is gone. A changing/incomplete catalogue never earns a POST.
                                 if (!receipt.matches("[A-Za-z0-9_-]{6,128}")) return "RECEIPT_NOT_IN_CATALOG";
-                                var before = fingerprints();
+                                var before = WechatSelectionEvidence.fingerprints(entries);
                                 refresh();
-                                if (!before.equals(fingerprints()) ||
+                                if (!before.equals(WechatSelectionEvidence.fingerprints(entries)) ||
                                         !receipt.equals(redis.opsForValue().get(key)) ||
                                         !byId(receipt).isEmpty() ||
-                                        !s.recoveryCandidates(entries, relatedIds(s), keywords).isEmpty())
+                                        !s.recoveryCandidates(entries, selections.relatedIds(s), keywords).isEmpty())
                                     return "CATALOG_CHANGED";
                             }
                             String issue = repair(key, body, s, keywords, automatic);
@@ -211,7 +210,7 @@ public class WechatTemplateProvisioner {
                         }
                     }
                 }
-            } else if (s.semantic() && matches.size() > 1) {
+            } else if ((s.guided() || s.fixedKeys()) && matches.size() > 1) {
                 // Even if adding is not configured, an exact title plus exact fields
                 // may single out the existing variant from same-title templates.
                 var alternatives = s.recoveryCandidates(entries, Set.of(), keywords);
@@ -226,6 +225,7 @@ public class WechatTemplateProvisioner {
                 if (body == null) return "LIBRARY_PARAMETERS_MISSING";
                 if (allowRepair && receipt==null) return "CATALOG_CHANGED";
                 if (receipt != null) return PENDING.equals(receipt) ? "ADD_OUTCOME_UNKNOWN" : "ADDED_TEMPLATE_NOT_VERIFIED";
+                if (atCapacity()) return "CATALOG_FULL";
                 if (!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(key, PENDING))) return "ADD_PENDING";
                 com.alibaba.fastjson2.JSONObject reply;
                 try {
@@ -237,15 +237,24 @@ public class WechatTemplateProvisioner {
                 }
                 if (reply == null) return "ADD_OUTCOME_UNKNOWN";
                 if (reply.get("errcode") instanceof Number code && code.intValue() > 0) {
+                    if (code.intValue() == 45026) full = true;
                     redis.delete(key); // definite rejection, not an ambiguous timeout
                     return "WECHAT_ADD_REJECTED_" + code.intValue();
                 }
                 if (!"0".equals(String.valueOf(reply.get("errcode"))) || !(reply.get("template_id") instanceof String id)
                         || !id.matches("[A-Za-z0-9_-]{6,128}")) return "ADD_OUTCOME_UNKNOWN";
+                // Reuse the durable verification ledger for same-title additions. A successful POST
+                // is not permission to bind if an original catalogue entry disappeared meanwhile.
+                if (guardedEntries != null) redis.opsForValue().set(key+":repair", JSON.toJSONString(Map.of("guards",guardedEntries,"id",id)));
                 redis.opsForValue().set(key, id);
                 receipt = id;
                 refresh();
-                matches = s.semantic()?byId(id):matches(titles);
+                if (guardedEntries != null) {
+                    String issue = verifyRepair(key, redis.opsForValue().get(key+":repair"), s, keywords);
+                    if ("REPAIR_CHANGED".equals(issue)) holdAutomaticAdds();
+                    if (issue != null) return issue;
+                }
+                matches = s.semantic() || s.fixedKeys() ? byId(id) : matches(titles);
             }
             if (matches.size() > 1) return "DUPLICATE_TITLE";
             if (matches.isEmpty()) return "ADDED_TEMPLATE_NOT_VERIFIED";
@@ -257,7 +266,7 @@ public class WechatTemplateProvisioner {
             try {
                 if (managed && existing.enabled() && existing.id().equals(selected.id()) && fields.equals(JSON.parseObject(existing.fields()))
                         && Objects.equals(existing.url(),s.url().isEmpty()?null:s.url())) {report.preserved(); return null;}
-                if (!catalog.store(account, s, selected, fields, managed, s.semantic() && selected.id().equals(receipt), recoveryIds)) return "CATALOG_CHANGED";
+                if (!catalog.store(account, s, selected, fields, managed, (s.semantic() || s.fixedKeys()) && selected.id().equals(receipt), recoveryIds)) return "CATALOG_CHANGED";
                 report.configured();
                 return null;
             } catch (DuplicateKeyException concurrentSave) {
@@ -269,22 +278,19 @@ public class WechatTemplateProvisioner {
         }
 
         // Durable per-selection claim, shared by every role. Later runs reconcile it without resubmitting.
-        Set<String> fingerprints() {
-            var result=new HashSet<String>();
-            for(var e:entries) result.add(UUID.nameUUIDFromBytes(JSON.toJSONBytes(Arrays.asList(e.id(),e.title(),e.content(),e.primary(),e.deputy()))).toString());
-            return result;
-        }
         String repair(String key,Object body,WechatProvisioningScheme s,List<String> keywords,boolean automatic) throws Exception {
+            if (atCapacity()) return "CATALOG_FULL";
             String ledger=key+":repair";
             var record=new com.alibaba.fastjson2.JSONObject();
-            record.put("guards", fingerprints());
+            record.put("guards", WechatSelectionEvidence.fingerprints(entries));
             if(!Boolean.TRUE.equals(redis.opsForValue().setIfAbsent(ledger,record.toJSONString()))) return "REPAIR_PENDING";
             com.alibaba.fastjson2.JSONObject reply;
             try { reply=accounts.apiPost(account,ADD,body); }
             catch(InterruptedException interrupted){ throw interrupted; }
             catch(Exception uncertain){ return "REPAIR_PENDING"; }
             if(reply!=null && reply.get("errcode") instanceof Number n && n.intValue()>0) {
-                if (automatic) {
+                if (n.intValue()==45026) full = true;
+                if (automatic && n.intValue()!=45026) {
                     record.put("rejected", n.intValue());
                     redis.opsForValue().set(ledger,record.toJSONString());
                 } else redis.delete(ledger);
@@ -303,7 +309,7 @@ public class WechatTemplateProvisioner {
             if(record.getBooleanValue("verified")) return null;
             String id=record.getString("id");
             if(id==null) return "REPAIR_PENDING";
-            if(!fingerprints().containsAll(record.getList("guards",String.class))) return "REPAIR_CHANGED";
+            if(!WechatSelectionEvidence.fingerprints(entries).containsAll(record.getList("guards",String.class))) return "REPAIR_CHANGED";
             var actual=byId(id);
             if(actual.size()!=1) return "REPAIR_UNVERIFIED";
             if(s.fields(actual.get(0).content(),keywords).isEmpty()) {
@@ -330,11 +336,5 @@ public class WechatTemplateProvisioner {
         List<WechatProvisioningCatalog.Entry> matches(Set<String> titles) {
             return entries.stream().filter(e -> titles.contains(WechatProvisioningScheme.normalize(e.title()))).toList();
         }
-    }
-
-    private String receiptKey(String account, String shortId, List<String> orderedKeywords) {
-        // Hash exactly the keyword array sent to WeChat; swapping two positions selects another variant.
-        var hash = UUID.nameUUIDFromBytes(JSON.toJSONString(orderedKeywords).getBytes(StandardCharsets.UTF_8));
-        return tenantKeys.key("wechat:template-add:" + account + ":" + shortId + ":" + hash);
     }
 }

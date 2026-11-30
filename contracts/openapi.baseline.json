@@ -485,6 +485,16 @@
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "站点或回调地址无效；消息列出当前实例允许的域名",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
           }
         }
       }
@@ -556,6 +566,16 @@
         "responses" : {
           "200" : {
             "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "站点或回调地址无效；消息列出当前实例允许的域名",
             "content" : {
               "*/*" : {
                 "schema" : {

@@ -26,7 +26,7 @@ import java.util.Set;
 public class NotificationTemplateDataService {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final Set<String> MONEY_SOURCES = Set.of(
-            "amount", "orderAmount", "baseAmount", "priceIncreaseAmount", "settleAmount",
+            "amount", "orderAmount", "paidAmount", "baseAmount", "priceIncreaseAmount", "settleAmount",
             "refundAmount", "complaintRefundAmount", "withdrawAmount");
     private static final Set<String> WITHDRAW_EVENTS = Set.of(
             "WITHDRAW_APPLY", "WITHDRAW_COMPLETED", "WITHDRAW_REJECTED");
@@ -74,6 +74,12 @@ public class NotificationTemplateDataService {
         if (!withdrawRow.isEmpty()) applyWithdraw(values, withdrawRow);
 
         Long orderId = numberFrom(order, "id");
+        if (orderId != null) {
+            // Only an actual successful order payment is evidence of money received.
+            var payment = queryOne("SELECT SUM(amount) AS paid FROM payment WHERE order_id=? AND biz_type='ORDER' " +
+                    "AND paid_at IS NOT NULL AND status IN ('PAID','REFUNDING','REFUNDED')", orderId);
+            values.put("paidAmount", moneyOrDash(payment.get("paid")));
+        }
         if (refundEvent(event) && orderId != null) applyRefund(values, queryOne(
                 "SELECT * FROM refund_request WHERE order_id=? ORDER BY id DESC LIMIT 1", orderId));
         if (complaintEvent(event) && orderId != null) applyComplaint(values, queryOne(
@@ -94,7 +100,7 @@ public class NotificationTemplateDataService {
 
     private static Map<String, String> blankValues() {
         Map<String, String> values = new LinkedHashMap<>();
-        for (String key : NotificationTemplateSources.KEYS) values.put(key, MONEY_SOURCES.contains(key) ? "0.00" : "-");
+        for (String key : NotificationTemplateSources.KEYS) values.put(key, "-");
         values.put("message", "");
         values.put("status", "状态更新");
         values.put("time", LocalDateTime.now().format(TIME));
@@ -105,7 +111,7 @@ public class NotificationTemplateDataService {
     private static void applyOrder(Map<String, String> values, Map<String, Object> o) {
         put(values, "customerId", o.get("user_id"));
         put(values, "customerName", o.get("customer_name"));
-        values.put("customerPhone", text(o.get("customer_phone"), text(o.get("contact"), "-")));
+        put(values, "customerPhone", o.get("customer_phone"));
         values.put("customerType", truthy(o.get("customer_is_guest")) ? "游客" : isPresent(o.get("user_id")) ? "客户" : "-");
         values.put("customerStatus", enabledText(o.get("customer_status")));
         put(values, "orderId", o.get("id"));
@@ -160,6 +166,7 @@ public class NotificationTemplateDataService {
 
     private static void applyComplaint(Map<String, String> values, Map<String, Object> c) {
         if (c.isEmpty()) return;
+        put(values, "complaintCreatedAt", time(c.get("created_at")));
         values.put("complaintType", complaintType(c.get("type")));
         put(values, "complaintContent", c.get("content"));
         values.put("complaintExpectedResult", complaintResult(c.get("expected_result")));

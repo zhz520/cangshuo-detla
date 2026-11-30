@@ -22,6 +22,21 @@ public class OpenApiSchemaCustomizer {
         };
     }
 
+    /** Only the two settings writes reject an unregistered tenant URL at the HTTP layer. */
+    @Bean
+    public OpenApiCustomizer tenantUrlWriteResponses() {
+        return api -> {
+            for (String path : java.util.List.of("/system/config", "/system/config/batch")) {
+                var entry = api.getPaths() == null ? null : api.getPaths().get(path);
+                if (entry == null || entry.getPut() == null) continue;
+                var write = entry.getPut();
+                var content = write.getResponses().get("200").getContent();
+                write.getResponses().addApiResponse("400", new io.swagger.v3.oas.models.responses.ApiResponse()
+                        .description("站点或回调地址无效；消息列出当前实例允许的域名").content(content));
+            }
+        };
+    }
+
     private void markWriteOnly(OpenAPI openApi, String schemaName, String property) {
         Schema<?> schema = schema(openApi, schemaName);
         if (schema != null && schema.getProperties() != null) {

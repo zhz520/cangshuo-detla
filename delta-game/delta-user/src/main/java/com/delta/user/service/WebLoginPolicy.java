@@ -10,10 +10,12 @@ import java.util.function.Supplier;
 import com.delta.common.domain.R;
 import org.springframework.transaction.annotation.Transactional;
 import com.delta.system.service.SysConfigService;
+import com.delta.system.service.config.InstanceWebUrls;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.net.URI;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.Locale;
 
 @Service
@@ -63,13 +65,15 @@ public class WebLoginPolicy {
     }
 
     public String customerOrigin() {
-        try {
-            URI uri = URI.create(configs.getConfigValue("site.customer_web_url", "").trim());
-            if ("https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getUserInfo() == null
-                    && uri.getQuery() == null && uri.getFragment() == null
-                    && (uri.getPath().isEmpty() || "/".equals(uri.getPath()))) return "https://" + uri.getRawAuthority();
-        } catch (IllegalArgumentException ignored) { }
-        return null;
+        var domains = configs.currentWebUrls();
+        String configured = domains.checked(InstanceWebUrls.CUSTOMER, configs.getConfigValue(InstanceWebUrls.CUSTOMER, ""));
+        if (configured != null) return configured;
+        // On a dirty/missing primary URL keep the __Host OAuth state cookie on the initiating registered host.
+        if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes) {
+            String sameHost = domains.requestOrigin(attributes.getRequest().getServerName());
+            if (sameHost != null) return sameHost;
+        }
+        return domains.alternateOrigin(false, key -> configs.getConfigValue(key, ""));
     }
 
     private boolean enabled(String key, boolean fallback) {

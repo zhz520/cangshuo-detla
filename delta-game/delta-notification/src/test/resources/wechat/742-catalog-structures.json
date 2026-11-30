@@ -1,0 +1,142 @@
+[
+  {
+    "title": "客户新订单处理通知",
+    "fields": [
+      {
+        "label": "订单编号",
+        "variable": "character_string1"
+      },
+      {
+        "label": "申请产品",
+        "variable": "thing9"
+      },
+      {
+        "label": "实付金额",
+        "variable": "amount5"
+      },
+      {
+        "label": "手机号",
+        "variable": "phone_number11"
+      },
+      {
+        "label": "申请时间",
+        "variable": "time12"
+      }
+    ]
+  },
+  {
+    "title": "工单投诉通知",
+    "fields": [
+      {
+        "label": "投诉原因",
+        "variable": "thing2"
+      },
+      {
+        "label": "投诉日期",
+        "variable": "time4"
+      }
+    ]
+  },
+  {
+    "title": "投诉处理结果通知",
+    "fields": [
+      {
+        "label": "客户名称",
+        "variable": "thing4"
+      },
+      {
+        "label": "完成时间",
+        "variable": "time5"
+      }
+    ]
+  },
+  {
+    "title": "订单处理完成通知",
+    "fields": [
+      {
+        "label": "订单编号",
+        "variable": "character_string1"
+      },
+      {
+        "label": "订单金额",
+        "variable": "amount6"
+      },
+      {
+        "label": "订单项目",
+        "variable": "thing2"
+      }
+    ]
+  },
+  {
+    "title": "订单支付成功提醒",
+    "fields": [
+      {
+        "label": "订单编号",
+        "variable": "character_string3"
+      },
+      {
+        "label": "产品名称",
+        "variable": "thing11"
+      },
+      {
+        "label": "订单金额",
+        "variable": "amount4"
+      },
+      {
+        "label": "客户卡号",
+        "variable": "character_string5"
+      },
+      {
+        "label": "支付时间",
+        "variable": "time7"
+      }
+    ]
+  },
+  {
+    "title": "订阅模板消息",
+    "fields": [
+      {
+        "label": "未标注",
+        "variable": "content"
+      }
+    ]
+  },
+  {
+    "title": "退款处理结果通知",
+    "fields": [
+      {
+        "label": "退款名称",
+        "variable": "thing1"
+      },
+      {
+        "label": "处理时间",
+        "variable": "time3"
+      }
+    ]
+  },
+  {
+    "title": "退款申请处理通知",
+    "fields": [
+      {
+        "label": "订单编号",
+        "variable": "character_string3"
+      },
+      {
+        "label": "商品名称",
+        "variable": "thing2"
+      },
+      {
+        "label": "退款金额",
+        "variable": "amount1"
+      },
+      {
+        "label": "联系方式",
+        "variable": "phone_number4"
+      },
+      {
+        "label": "申请时间",
+        "variable": "time10"
+      }
+    ]
+  }
+]

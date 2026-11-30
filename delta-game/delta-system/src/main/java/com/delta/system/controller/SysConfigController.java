@@ -6,7 +6,9 @@ import com.delta.system.dto.RechargePackage;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.PublicSiteSettings;
 import com.delta.system.service.SysConfigService;
+import com.delta.system.service.config.InstanceWebUrls.InvalidUrl;
 import lombok.RequiredArgsConstructor;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,15 +26,25 @@ public class SysConfigController {
     }
 
     @PutMapping
-    public R<Void> update(@RequestBody SysConfig config) {
-        sysConfigService.updateAdminSetting(config);
-        return R.ok();
+    public R<Void> update(@RequestBody SysConfig config, HttpServletResponse response) {
+        try {
+            sysConfigService.updateAdminSetting(config);
+            return R.ok();
+        } catch (InvalidUrl error) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return R.fail(400, error.getMessage());
+        }
     }
 
     @OpLog(module = "system", operation = "修改系统配置")
     @PutMapping("/batch")
-    public R<Void> batchUpdate(@RequestBody List<SysConfig> configs) {
-        return sysConfigService.applyAdminBatch(configs) ? R.ok() : R.fail(400, "配置数量无效");
+    public R<Void> batchUpdate(@RequestBody List<SysConfig> configs, HttpServletResponse response) {
+        try {
+            return sysConfigService.applyAdminBatch(configs) ? R.ok() : R.fail(400, "配置数量无效");
+        } catch (InvalidUrl error) {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            return R.fail(400, error.getMessage());
+        }
     }
 
     @GetMapping("/recharge-packages")

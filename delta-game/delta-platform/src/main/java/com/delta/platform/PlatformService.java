@@ -1,6 +1,7 @@
 package com.delta.platform;
 
 import com.delta.common.exception.BusinessException;
+import com.delta.system.service.config.InstanceWebUrls;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantDefinition;
 import com.delta.common.tenant.TenantProperties;
@@ -16,7 +17,7 @@ import java.time.Instant;
 import java.util.*;
 
 @Service
-public class PlatformService implements com.delta.common.sms.service.InstanceIdentityProvider {
+public class PlatformService implements com.delta.common.sms.service.InstanceIdentityProvider, InstanceWebUrls.Source {
     private final PlatformProperties properties;
     private final PlatformCatalog catalog;
     private final PlatformStateStore legacyStore;
@@ -62,6 +63,15 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
                 claims == null ? null : claims.expiresAt(), "MANUAL", "MANUAL",
                 claims == null || claims.allowedDomains() == null ? List.of() : claims.allowedDomains(),
                 !state.remoteFeatureEnabled().isEmpty() || state.remoteProject() != null);
+    }
+
+    @Override
+    public synchronized InstanceWebUrls currentWebUrls() {
+        TenantDefinition tenant = currentTenant();
+        PlatformStateStore.State state;
+        try { state = store().load(); }
+        catch (BusinessException unreadable) { return InstanceWebUrls.NONE; }
+        return RegisteredWebDomains.resolve(state, tenant, configuredCustomerId(), properties, this::claims);
     }
 
     public synchronized List<FeatureView> features() {

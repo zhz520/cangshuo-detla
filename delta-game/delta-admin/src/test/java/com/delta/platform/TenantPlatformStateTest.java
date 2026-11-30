@@ -52,7 +52,10 @@ class TenantPlatformStateTest {
         assertThat(overviewB.instanceId()).isEqualTo(instanceB);
         assertThat(directory.resolve("tenants").resolve("tenant-a").resolve("state.json")).exists();
         assertThat(directory.resolve("tenants").resolve("tenant-b").resolve("state.json")).exists();
+        assertThat(TenantContext.callAs("tenant-a", service::currentWebUrls).domains()).containsExactly("shop-a.example.com");
+        assertThat(TenantContext.callAs("tenant-b", service::currentWebUrls).domains()).containsExactly("shop-b.example.com");
         assertThat(TenantContext.currentIdOrNull()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(service::currentWebUrls).hasMessageContaining("租户上下文");
     }
 
     @Test
@@ -77,7 +80,7 @@ class TenantPlatformStateTest {
         ReflectionTestUtils.setField(service,"tenantProperties",tenantProperties);
         ReflectionTestUtils.setField(service,"tenantRegistry",registry);
         var now=clock.instant();
-        var claims=new PlatformLicense.Claims(UUID.randomUUID().toString(),"customer-a",instanceA,now,now,now.plusSeconds(3600),List.of(),null,null);
+        var claims=new PlatformLicense.Claims(UUID.randomUUID().toString(),"customer-a",instanceA,now,now,now.plusSeconds(3600),List.of(),null,List.of("*.example.com"));
         String payload=Base64.getUrlEncoder().withoutPadding().encodeToString(json.writeValueAsBytes(claims));
         Signature signer=Signature.getInstance("Ed25519");signer.initSign(keys.getPrivate());
         signer.update((PlatformLicense.FORMAT+"."+payload).getBytes(StandardCharsets.UTF_8));
@@ -87,10 +90,35 @@ class TenantPlatformStateTest {
             service.importLicense(envelope);
             return service.reportPayload();
         });
+        TenantContext.runAs("tenant-a", () -> {
+            assertThat(service.currentWebUrls().domains()).containsExactly("shop-a.example.com");
+            var newer = json.createObjectNode().put("customerId","customer-a").put("instanceId",instanceA).put("issuedAt",now.toString());
+            newer.putArray("allowedDomains").add("shop-b.example.com");
+            service.applyVerifiedAuthoritySnapshot(null,newer,null,null,null);
+            // Do not resurrect a removed domain from the old license, or borrow another tenant's route.
+            assertThat(service.currentWebUrls().domains()).isEmpty();
+        });
         assertThat(report).isNotNull();
         assertThat(report.customerId()).isEqualTo("customer-a");
         assertThat(report.instanceId()).isEqualTo(instanceA);
         assertThat(TenantContext.callAs("tenant-a",service::overview).licenseStatus()).isEqualTo("VALID");
+    }
+
+    @Test void independentInstanceHasNoImplicitDomainsAndRemoteRegistrationOverridesOfflineSettings() {
+        var properties = new PlatformProperties();
+        properties.setStatePath(directory.resolve("offline.json").toString());
+        var json = new ObjectMapper().findAndRegisterModules();
+        var service = new PlatformService(properties,json);
+        assertThat(service.currentWebUrls().domains()).isEmpty();
+        properties.setRegisteredDomains(List.of("local.test"));
+        assertThat(service.currentWebUrls().domains()).containsExactly("local.test");
+        properties.setReportUrl("https://authority.test/api/report");
+        assertThat(service.currentWebUrls().domains()).isEmpty();
+        var project = json.createObjectNode().put("instanceId", service.currentInstanceId())
+                .put("customerId", properties.getCustomerId()).put("issuedAt", Instant.now().toString());
+        project.putArray("allowedDomains").add("shop.test");
+        service.applyVerifiedAuthoritySnapshot(null,project,null,null,null);
+        assertThat(service.currentWebUrls().domains()).containsExactly("shop.test");
     }
 
     private TenantProperties.Tenant tenant(String host,String customer,String instance){

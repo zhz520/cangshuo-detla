@@ -86,6 +86,16 @@ class NotificationTemplateDataServiceTest {
     }
 
     @Test
+    void paidAmountRequiresAConfirmedOrderPaymentNotAnOrderTotal() {
+        jdbc.execute("CREATE TABLE payment(order_id BIGINT,biz_type VARCHAR,amount DECIMAL(10,2),status VARCHAR,paid_at TIMESTAMP)");
+        var event=Map.<String,Object>of("event_type","ORDER_PAID","order_id",1L);
+        jdbc.update("INSERT INTO payment VALUES (1,'ORDER',68,'PAYING',NULL),(1,'PLAYER_DEPOSIT',88,'PAID',CURRENT_TIMESTAMP),(2,'ORDER',99,'PAID',CURRENT_TIMESTAMP)");
+        assertThat(service.resolve(event)).containsEntry("orderAmount","68.00").containsEntry("paidAmount","-");
+        jdbc.update("INSERT INTO payment VALUES (1,'ORDER',51,'PAID',CURRENT_TIMESTAMP)");
+        assertThat(service.resolve(event)).containsEntry("paidAmount","51.00");
+    }
+
+    @Test
     void resolvesRefundAndComplaintContextForTheirEvents() {
         jdbc.update("""
                 INSERT INTO refund_request VALUES(3,1,'RF202611080001',30.00,'服务时长不足','CS_REVIEWED',

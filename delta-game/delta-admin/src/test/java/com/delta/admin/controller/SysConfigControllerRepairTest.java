@@ -22,7 +22,7 @@ import static org.mockito.Mockito.spy;
 class SysConfigControllerRepairTest {
     // Real service orchestration, with only the persistence/cache boundary stubbed.
     private SysConfigService store() {
-        var service = spy(new SysConfigServiceImpl(mock(RedisService.class), new ObjectMapper()));
+        var service = spy(new SysConfigServiceImpl(mock(RedisService.class), new ObjectMapper(), java.util.Optional.empty()));
         doReturn(true).when(service).exists(any());
         doReturn(null).when(service).getOne(any());
         doReturn("true").when(service).getConfigValue("player.deposit_required", "true");

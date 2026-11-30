@@ -75,7 +75,12 @@
             :title="setupTitle" :type="templateSetup.status === 'ATTENTION' ? 'warning' : 'info'" :closable="false" show-icon>
             <p v-for="issue in generalSetupIssues" :key="issue.code">{{ issue.reason }}</p>
           </el-alert>
-          <TemplateReadinessTable :rows="readinessTableRows" :loading="loadingReadiness"
+          <el-radio-group v-model="readinessFilter" aria-label="按配置状态筛选场景" size="small">
+            <el-radio-button value="all">全部 · 必选已就绪 {{ readinessView.readyCount }}/{{ readinessView.requiredCount }}</el-radio-button>
+            <el-radio-button value="attention">待处理 {{ readinessView.attention.length }}</el-radio-button>
+            <el-radio-button value="optional">可选 {{ readinessView.optional.length }}</el-radio-button>
+          </el-radio-group>
+          <TemplateReadinessTable :rows="readinessView[readinessFilter]" :filtered="readinessFilter !== 'all'" :loading="loadingReadiness"
             :current="loadedAccountId === selectedId" :loading-catalog="loadingCatalog" :syncing="syncing" :toggling-key="togglingKey"
             @toggle="toggleTemplateEnabled" @edit-mapping="openTemplate" @edit-copy="openCustomCopy"
             @repair="confirmRepair" @remove="removeTemplate" />
@@ -168,7 +173,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
 import WechatNotices from '@/views/system/WechatNotices.vue'
 import { notificationConfigGuide } from '@/utils/notification-examples'
-import { cardDisplay, currentWechatSetupIssue, exportKeywordStructure } from './template-mapping'
+import { cardDisplay, currentWechatSetupIssue, exportKeywordStructure, readinessGroups } from './template-mapping'
 import SenderControlCard from './SenderControlCard.vue'
 import TemplateReadinessTable from './TemplateReadinessTable.vue'
 import TemplateMappingDialog from './TemplateMappingDialog.vue'
@@ -191,6 +196,7 @@ function semanticScheme(row) {
   return authoritySchemes.value.find(x=>x.role===row.role && x.scenario===row.scenario && x.mappingMode==='SEMANTIC')
 }
 function mappingIssue(row) {
+  if (row.required === false) return null
   return currentWechatSetupIssue(row, templateSetup.value, semanticScheme(row)?.revision)
 }
 function mappingStatus(row) {
@@ -202,6 +208,7 @@ function mappingStatus(row) {
 function schemeProgress(row) {
   const s=semanticScheme(row)
   const issue=mappingIssue(row)
+  if (row.required === false) return '可选 · 可手工配置'
   if(!s) return issue?.reason || '—'
   const key=row.role+':'+row.scenario
   if(templateSetup.value.revisions?.[key]!==s.revision)
@@ -370,7 +377,7 @@ async function loadRecipients() {
 }
 const accountForm = reactive({ id: '', name: '', appId: '', appSecret: '', mode: 'DIRECT', callbackToken: '', aesKey: '', defaultAccount: false, enabled: true })
 const roleNames = { USER: '客户', PLAYER: '打手', ADMIN: '管理员', CS: '客服' }
-const mappingStatusLabels = { READY: '映射就绪', DISABLED: '已停用', FIELDS_MISMATCH: '字段不匹配', CATALOG_MISSING: '模板不在当前目录', TEMPLATE_MISSING: '缺模板' }
+const mappingStatusLabels = { OPTIONAL: '可选 · 未配置', READY: '映射就绪', DISABLED: '已停用', FIELDS_MISMATCH: '字段不匹配', CATALOG_MISSING: '模板不在当前目录', TEMPLATE_MISSING: '缺模板' }
 const selectedAccount = computed(() => accounts.value.find(row => row.id === selectedId.value) || null)
 const callbackUrl = computed(() => selectedId.value ? `${window.location.origin}/common/wechat/callback/${selectedId.value}` : '')
 const eventMap = computed(() => Object.fromEntries((notificationConfigGuide('wechat.official.templates.admin')?.events || []).map(item => [item.key, item])))
@@ -378,11 +385,13 @@ const eventMap = computed(() => Object.fromEntries((notificationConfigGuide('wec
 function roleLabel(role) { return roleNames[role] || role || '-' }
 function scenarioLabel(scenario) { return scenario === 'staff_approved' ? '入驻审批通过' : eventMap.value[scenario]?.label || scenario }
 
+const readinessFilter = ref('all')
 const readinessTableRows = computed(() => readinessRows.value.map(row => ({
   ...row, roleLabel: roleLabel(row.role), scenarioLabel: scenarioLabel(row.scenario),
   statusLabel: mappingStatus(row), progress: schemeProgress(row), canRepair: Boolean(repairRevision(row)),
   customCopy: customCopyMap.value[row.key]
 })))
+const readinessView = computed(() => readinessGroups(readinessTableRows.value))
 function apiError(error, fallback) { return error?.response?.data?.msg || error?.message || fallback }
 function stopAuthorization() {
   authorizationEpoch++

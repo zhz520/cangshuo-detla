@@ -45,6 +45,19 @@ class WechatWebLoginServiceTest {
         when(redis.getAndDelete(anyString())).thenAnswer(call -> cache.remove(call.getArgument(0)));
     }
 
+    @Test void oauthAndSuccessAndFailureReturnsAllUseTheSameRegisteredFallback() throws Exception {
+        when(configs.currentWebUrls()).thenReturn(new com.delta.system.service.config.InstanceWebUrls(java.util.List.of("shop.test")));
+        when(configs.getConfigValue("auth.wechat.enabled","false")).thenReturn("true");
+        when(configs.getConfigValue("wechat.official.app_secret","")).thenReturn("fixture");
+        when(configs.getConfigValue("site.customer_web_url","")).thenReturn("https://other-tenant.test");
+        when(configs.getConfigValue("wechat.official.redirect_url","")).thenReturn("https://shop.test/bind");
+        var login = new WechatWebLoginService(official, configs, new WebLoginPolicy(configs), redis, identity, verification);
+        var attempt = login.start(null, "", null);
+        assertThat(attempt.url()).contains("redirect_uri=https%3A%2F%2Fshop.test%2Fapi%2Fuser%2Fauth%2Fwechat%2Fcallback");
+        assertThat(login.complete("test-code", attempt.state(), attempt.state())).startsWith("https://shop.test/#/pages/login/index?wechat_ticket=");
+        assertThat(login.failureRedirect()).isEqualTo("https://shop.test/#/pages/login/index?wechat_error=1");
+    }
+
     String ticket() throws Exception {
         var auth = service.start("/pages/login/index?redirect=%2Fpages%2Fmine%2Findex", "", null);
         assertThat(auth.url()).contains("scope=snsapi_base",

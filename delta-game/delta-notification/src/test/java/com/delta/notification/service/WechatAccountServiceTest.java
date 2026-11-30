@@ -91,6 +91,31 @@ class WechatAccountServiceTest {
     }
 
     @Test
+    void defaultReadinessHasNineteenScopesAndOptionalApprovalIsLocalOrSigned() throws Exception {
+        String account = String.valueOf(service.saveAccount(Map.of("name","测试","appId","wx1234567890abcdef","appSecret","fixture")).get("id"));
+        var rows=(java.util.List<?>)service.readiness(account).get("templates");
+        assertThat(rows).hasSize(19);
+        assertThat(service.missingScenarios(account,"GUEST")).containsExactly("new_order","order_status","refund_status","complaint_status");
+        for(String role:java.util.List.of("PLAYER","CS","ADMIN"))
+            assertThat(service.missingScenarios(account,role)).containsExactly("new_order","order_status","refund_status","complaint_status");
+        assertThatThrownBy(()->service.saveTemplate(account, Map.of("role","USER","scenario","staff_review",
+                "templateId","local-manual","fields",Map.of("thing1","message")))).isInstanceOf(BusinessException.class);
+        service.saveTemplate(account, Map.of("role","CS","scenario","staff_approved","templateId","local-approval",
+                "fields",Map.of("thing1","approvalOperator","time2","approvalTime")));
+        assertThat(service.scenarioAvailability(account,"CS")).containsEntry("staff_approved",true);
+        var signed=new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
+                {"wechatTemplates":{"schemes":[{"role":"PLAYER","scenario":"staff_approved","name":"审批"}]}}
+                """);
+        Mockito.when(platform.projectSnapshot()).thenReturn(signed);
+        assertThat(service.scenarioAvailability(account,"PLAYER")).containsEntry("staff_approved",false);
+        assertThat(service.scenarioAvailability(account,"ADMIN")).doesNotContainKey("staff_approved");
+        assertThat((java.util.List<?>)service.readiness(account).get("templates")).hasSize(21);
+        jdbc.update("UPDATE wechat_mp_template SET source='AUTO_SEMANTIC',enabled=0 WHERE scenario='staff_approved'");
+        assertThat(service.scenarioAvailability(account,"CS")).doesNotContainKey("staff_approved");
+        assertThat((java.util.List<?>)service.readiness(account).get("templates")).hasSize(20);
+    }
+
+    @Test
     void invalidTemplateFieldsAreRejectedBeforePersistence() {
         String accountId = String.valueOf(service.saveAccount(Map.of(
                 "name", "沧炼服务号", "appId", "wx1234567890abcdef", "appSecret", "super-secret-value",

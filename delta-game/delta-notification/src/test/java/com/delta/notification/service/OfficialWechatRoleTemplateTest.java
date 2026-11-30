@@ -83,6 +83,27 @@ class OfficialWechatRoleTemplateTest {
     }
 
     @Test
+    void validatesTheActualTargetTypeWithoutTruncatingMoneyOrTelephoneNumbers() {
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("thing1","productName","😀".repeat(21))).isEqualTo("😀".repeat(20));
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("character_string2","orderNo","A".repeat(34))).isEqualTo("A".repeat(32));
+        assertThat(OfficialWechatMessageRenderer.templateFieldValue("time3","refundProcessingAt","2026-11-08 14:03:02")).isEqualTo("2026-11-08 14:03:02");
+        for (var example : java.util.List.of(
+                java.util.List.of("amount2","refundProcessingAt","2026-01-01"),
+                java.util.List.of("amount2","refundAmount","-"),
+                java.util.List.of("amount2","orderAmount","9".repeat(21)),
+                java.util.List.of("time3","refundProcessingAt","2026-02-30"),
+                java.util.List.of("phone_number1","customerPhone","请联系微信"),
+                java.util.List.of("phone_number1","orderAmount","12345678"),
+                java.util.List.of("phone_number1","playerPhone","9".repeat(18)),
+                java.util.List.of("character_string3","productName","测试中文"),
+                java.util.List.of("content","message","text"),
+                java.util.List.of("thing_bad","message","text"))) {
+            assertThatThrownBy(()->OfficialWechatMessageRenderer.templateFieldValue(example.get(0),example.get(1),example.get(2)))
+                    .isInstanceOf(OfficialWechatQueue.DeliveryError.class);
+        }
+    }
+
+    @Test
     void templateLinkOnlyAcceptsHttpOrHttps() {
         assertThat(OfficialWechatMessageRenderer.templateUrl("https://jgs.kk520yy.com/order/1")).isEqualTo("https://jgs.kk520yy.com/order/1");
         assertThat(OfficialWechatMessageRenderer.templateUrl(" ")).isNull();

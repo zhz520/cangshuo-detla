@@ -77,7 +77,7 @@ final class ConfigValueRules {
         if(key.startsWith("wechat.official.template.")) NotificationTemplateRules.official(value);
         if(key.startsWith("wechat.official.templates.")) NotificationTemplateRules.officialRoles(value);
         if(key.startsWith("sms.notification.templates.")) NotificationTemplateRules.smsRoles(value);
-        if(Set.of("risk.media.endpoint","wechat.official.redirect_url","wechat.official.staff_redirect_url").contains(key)&&!value.isBlank())try{var uri=java.net.URI.create(value);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getFragment()!=null)throw new IllegalArgumentException();}catch(Exception e){throw new BusinessException(400,"请填写有效HTTPS地址");}
+        if("risk.media.endpoint".equals(key)&&!value.isBlank())try{var uri=java.net.URI.create(value);if(!"https".equals(uri.getScheme())||uri.getHost()==null||uri.getUserInfo()!=null||uri.getFragment()!=null)throw new IllegalArgumentException();}catch(Exception e){throw new BusinessException(400,"请填写有效HTTPS地址");}
         if("risk.freeze_threshold".equals(key))try{int n=Integer.parseInt(value);if(n<1||n>100)throw new IllegalArgumentException();}catch(Exception e){throw new BusinessException(400,"违规阈值须为1至100之间整数");}
     }
 
@@ -96,30 +96,6 @@ final class ConfigValueRules {
                 } catch(Exception e) {
                     throw new BusinessException(400,"技术支持链接须为有效的 http 或 https 地址");
                 }
-            }
-        }
-        if("site.staff_web_url".equals(key) && !value.isBlank()) {
-            try {
-                java.net.URI uri = java.net.URI.create(value.trim());
-                if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null
-                        || uri.getQuery()!=null || uri.getFragment()!=null
-                        || (uri.getPath()!=null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())))
-                    throw new IllegalArgumentException();
-                value = uri.getScheme().toLowerCase(java.util.Locale.ROOT) + "://" + uri.getRawAuthority();
-            } catch(Exception e) {
-                throw new BusinessException(400,"工作人员后台地址须为不含路径的 HTTPS Origin");
-            }
-        }
-        if("site.customer_web_url".equals(key) && !value.isBlank()) {
-            try {
-                java.net.URI uri = java.net.URI.create(value.trim());
-                if(!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost()==null || uri.getUserInfo()!=null
-                        || uri.getQuery()!=null || uri.getFragment()!=null
-                        || (uri.getPath()!=null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath())))
-                    throw new IllegalArgumentException();
-                value = uri.getScheme().toLowerCase(java.util.Locale.ROOT) + "://" + uri.getRawAuthority();
-            } catch(Exception e) {
-                throw new BusinessException(400,"客户 H5 站点地址须为不含路径的 HTTPS Origin");
             }
         }
         return value;

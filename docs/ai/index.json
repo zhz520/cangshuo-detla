@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.26.5",
-  "inputDigest": "sha256:832e0b6de7a479ab05c1580de89f0a2224af55e8af7e849e78e14471c987cced",
+  "catalogVersion": "1.26.6",
+  "inputDigest": "sha256:40b1d4f80b7e652034808ee68083ea0adc6b566d593008d4d00ea52c51f4d3cb",
   "counts": {
     "modules": 19,
     "controllers": 121,
@@ -585,7 +585,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 45,
+      "mainJavaCount": 47,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -741,7 +741,7 @@
         "delta-platform",
         "delta-system"
       ],
-      "mainJavaCount": 16,
+      "mainJavaCount": 17,
       "controllers": [
         {
           "name": "PlatformController",
@@ -906,7 +906,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 64,
+      "mainJavaCount": 65,
       "controllers": [
         {
           "name": "AdminChatController",

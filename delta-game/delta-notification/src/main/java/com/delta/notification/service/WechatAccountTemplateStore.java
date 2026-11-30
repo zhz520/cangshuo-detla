@@ -75,16 +75,17 @@ final class WechatAccountTemplateStore {
     }
 
     private static boolean sendableTemplate(String mode, String content, String fields) {
-        return "DIRECT".equals(mode) || WechatProvisioningScheme.validExistingFields(content, fields);
+        return ("DIRECT".equals(mode) && content == null) || WechatProvisioningScheme.validExistingFields(content, fields);
     }
 
     Map<String, JSONObject> mappings(String accountId) {
         Map<String, JSONObject> result = new HashMap<>();
-        jdbc.query("SELECT role,scenario,template_id,fields_json,url,miniprogram_json,enabled FROM wechat_mp_template WHERE account_id=?",
+        jdbc.query("SELECT role,scenario,template_id,fields_json,url,miniprogram_json,enabled,source FROM wechat_mp_template WHERE account_id=?",
                 rs -> {
                     JSONObject row = templateRow(rs.getString("template_id"), rs.getString("fields_json"),
                             rs.getString("url"), rs.getString("miniprogram_json"));
                     row.put("enabled", rs.getBoolean("enabled"));
+                    row.put("autoManaged","AUTO_SEMANTIC".equals(rs.getString("source")));
                     result.put(rs.getString("role") + ":" + rs.getString("scenario"), row);
                 }, accountId);
         return result;

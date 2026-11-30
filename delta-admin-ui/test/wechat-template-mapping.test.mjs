@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { currentWechatSetupIssue, existingFieldsForTemplate, suggestWechatFields, suggestWechatTemplate } from '../src/views/wechat/template-mapping.js'
+import { readinessGroups, currentWechatSetupIssue, existingFieldsForTemplate, suggestWechatFields, suggestWechatTemplate } from '../src/views/wechat/template-mapping.js'
 
 test('an equal variable name in another template does not inherit the previous meaning', () => {
   const fields = [{key:'thing1',source:'orderNo'}]
@@ -59,4 +59,24 @@ test('a current valid mapping does not show a prior receipt problem or offer rep
   assert.equal(currentWechatSetupIssue(row,setup,'scheme:3'),null)
   assert.deepEqual(currentWechatSetupIssue({...row,status:'CATALOG_MISSING'},setup,'scheme:3'),issue)
   assert.equal(currentWechatSetupIssue({...row,status:'CATALOG_MISSING'},setup,'scheme:4'),null)
+})
+
+test('optional manual rows stay visible without inflating readiness or the attention filter', () => {
+  const core = {required:true,status:'READY'}, review = {required:false,status:'OPTIONAL'}
+  const rows = [...Array(16).fill(core),review,{required:false,status:'READY'},{required:false,status:'DISABLED'}]
+  const view = readinessGroups(rows)
+  assert.equal(view.all.length,19)
+  assert.equal(view.readyCount,16)
+  assert.equal(view.requiredCount,16)
+  assert.equal(view.attention.length,0)
+  assert.equal(view.optional.length,3)
+  const promoted = {...review,required:true,status:'TEMPLATE_MISSING'}
+  assert.deepEqual(readinessGroups([...rows,promoted]).attention,[promoted])
+})
+
+test('manual editor does not suggest order totals for paid amounts or complaint type for a customer name', () => {
+  const rows=suggestWechatFields('实付金额：{{amount1.DATA}}\n客户名称：{{thing2.DATA}}', [
+    {type:'amount',source:'orderAmount',label:'订单金额'}, {type:'thing',source:'complaintType',label:'客户名称'}
+  ])
+  assert.deepEqual(rows.map(row=>row.source),['',''])
 })

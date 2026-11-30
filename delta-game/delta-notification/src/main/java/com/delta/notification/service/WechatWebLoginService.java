@@ -51,8 +51,8 @@ public class WechatWebLoginService {
             claim.put("account", accountId.toString());
             claim.put("version", version(user));
         }
-        redis.set(STATE + state, claim, 5, TimeUnit.MINUTES);
         String redirect = origin() + "/api/user/auth/wechat/callback";
+        redis.set(STATE + state, claim, 5, TimeUnit.MINUTES);
         return new Authorization("https://open.weixin.qq.com/connect/oauth2/authorize?appid=" + encode(appId)
                 + "&redirect_uri=" + encode(redirect) + "&response_type=code&scope=snsapi_base&state=" + state + "#wechat_redirect", state);
     }

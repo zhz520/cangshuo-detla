@@ -36,7 +36,11 @@ public class WechatAccountService {
     public static final List<String> SCENARIOS = List.of(
             "new_order", "order_status", "refund_status", "complaint_status", "staff_review", APPROVAL_SCENARIO);
     static boolean approvalRole(String role) { return "ADMIN".equals(role) || "CS".equals(role) || "PLAYER".equals(role); }
-    static boolean appliesTo(String role, String scenario) { return !APPROVAL_SCENARIO.equals(scenario) || approvalRole(role); }
+    static boolean appliesTo(String role, String scenario) { return ROLES.contains(role) && SCENARIOS.contains(scenario) && (!Set.of("staff_review", APPROVAL_SCENARIO).contains(scenario) || approvalRole(role)); }
+
+    static List<String> scenariosFor(String role, boolean includeApproval) {
+        return SCENARIOS.stream().filter(s -> appliesTo(role,s) && (includeApproval || !APPROVAL_SCENARIO.equals(s))).toList();
+    }
 
     private final JdbcTemplate jdbc;
     private final SecretCipher secrets;
@@ -136,7 +140,8 @@ public class WechatAccountService {
     }
 
     public JSONObject templateFor(String accountId, String userType, String scenario) {
-        return templateStore.sendableFor(accountId, canonicalRole(userType), scenario);
+        String role = canonicalRole(userType);
+        return appliesTo(role, scenario) ? templateStore.sendableFor(accountId, role, scenario) : null;
     }
 
     JsonNode provisioningSchemes() { return schemes.provisioningSchemes(); }
@@ -145,13 +150,27 @@ public class WechatAccountService {
 
     public List<String> missingScenarios(String userType) {
         Account account = registry.defaultAccount();
-        return account == null ? SCENARIOS.stream().filter(scenario -> appliesTo(canonicalRole(userType), scenario)).toList() : missingScenarios(account.id(),userType);
+        return scenarioAvailability(account == null ? null : account.id(), userType).entrySet().stream()
+                .filter(e -> !e.getValue()).map(Map.Entry::getKey).toList();
     }
 
     public List<String> missingScenarios(String accountId, String userType) {
         String role = canonicalRole(userType);
-        Set<String> configured = templateStore.configuredScenarios(accountId, role);
-        return SCENARIOS.stream().filter(scenario -> appliesTo(role, scenario) && !configured.contains(scenario)).toList();
+        return scenarioAvailability(accountId, role).entrySet().stream().filter(e -> !e.getValue()).map(Map.Entry::getKey).toList();
+    }
+
+    Map<String, Boolean> scenarioAvailability(String accountId, String userType) {
+        String role = canonicalRole(userType);
+        var review = schemes.authorityScheme(role,"staff_review");
+        boolean reviewRequired = review != null && Boolean.TRUE.equals(review.get("required"));
+        boolean approval = approvalRole(role) && (schemes.authorityScheme(role, APPROVAL_SCENARIO) != null || accountId != null &&
+                jdbc.queryForObject("SELECT COUNT(*) FROM wechat_mp_template WHERE account_id=? AND role=? AND scenario=? AND source<>'AUTO_SEMANTIC'",
+                        Integer.class, accountId, role, APPROVAL_SCENARIO) > 0);
+        Set<String> configured = accountId == null ? Set.of() : templateStore.configuredScenarios(accountId, role);
+        Map<String, Boolean> result = new LinkedHashMap<>();
+        for (String s : scenariosFor(role,approval))
+            if (!"staff_review".equals(s) || reviewRequired || configured.contains(s)) result.put(s, configured.contains(s));
+        return result;
     }
 
     public String defaultAppId() {

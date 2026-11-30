@@ -9,6 +9,7 @@ import java.util.List;
 public interface SysConfigService extends IService<SysConfig> {
     String RECHARGE_PACKAGES_KEY = "wallet.recharge.packages";
 
+    com.delta.system.service.config.InstanceWebUrls currentWebUrls();
     List<SysConfig> listAdminSettings();
     List<RechargePackage> listAdminRechargePackages();
     void updateAdminSetting(SysConfig setting);

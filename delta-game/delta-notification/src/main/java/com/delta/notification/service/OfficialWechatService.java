@@ -58,13 +58,12 @@ public class OfficialWechatService {
   this.jdbc=jdbc; this.senders=senders; this.configs=configs;
   this.templateData=templateData; this.permissions=permissions; this.platform=platform; this.redis=redis;
   this.queue=new OfficialWechatQueue(jdbc,senders);
-  this.bindingOAuth=new OfficialWechatBindingOAuth(configs,platform,openPlatform,redis,http,this::namespaced);
+  this.bindingOAuth=new OfficialWechatBindingOAuth(configs,openPlatform,redis,http,this::namespaced);
   this.renderer=new OfficialWechatMessageRenderer(configs);
   this.directory=new OfficialWechatDirectory(jdbc,configs,senders);
  }
 
  public static final String FEATURE_ID="official_wechat_notifications";
- private static final List<String> TEMPLATE_GROUPS=List.of("new_order","order_status","refund_status","complaint_status","staff_review");
  private static final DefaultRedisScript<Long> RELEASE_BINDING_LOCK=new DefaultRedisScript<>(
    "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",Long.class);
  public void enqueue(String event,String type,Long user,Long order,String message,String dedupeKey){
@@ -133,15 +132,22 @@ public class OfficialWechatService {
   var sender=senders.current();
   boolean licensed=platform.featureEnabled(FEATURE_ID),enabled=licensed&&enabled(sender);
   boolean bound=!recipient(sender,type,id).isEmpty();
-  List<String> missingTemplates=!sender.ready()?TEMPLATE_GROUPS:sender.accountId().isEmpty()?missingTemplateGroups(type):accounts.missingScenarios(sender.accountId(),type);
-  String accountName=sender.candidates().stream().filter(c->c.id().equals(sender.accountId())).map(WechatNotificationSender.Candidate::name).findFirst().orElse("");
-  List<String> readyScenarios=new ArrayList<>();
-  String normalizedRole="GUEST".equals(type)?"USER":type;
-  for(String s:WechatAccountService.SCENARIOS){
-   if(!WechatAccountService.APPROVAL_SCENARIO.equals(s)||WechatAccountService.approvalRole(normalizedRole)){
-    if(!missingTemplates.contains(s))readyScenarios.add(s);
-   }
+  List<String> missingTemplates, readyScenarios;
+  String role = "GUEST".equals(type) ? "USER" : type;
+  if(sender.ready() && !sender.accountId().isEmpty()){
+   var status=accounts.scenarioAvailability(sender.accountId(),type);
+   missingTemplates=status.entrySet().stream().filter(e->!e.getValue()).map(Map.Entry::getKey).toList();
+   readyScenarios=status.entrySet().stream().filter(Map.Entry::getValue).map(Map.Entry::getKey).toList();
+  }else{
+   var applicable = WechatAccountService.scenariosFor(role,false);
+   // Legacy accounts have no signed short-ID requirement. Surface a manually configured review,
+   // but do not report unconfigured optional review as a missing or ready notification.
+   if(!sender.ready() || missingTemplateGroups(type,List.of("staff_review")).contains("staff_review"))
+    applicable=applicable.stream().filter(s->!"staff_review".equals(s)).toList();
+   missingTemplates=sender.ready()?missingTemplateGroups(type,applicable):applicable;
+   readyScenarios=applicable.stream().filter(s->!missingTemplates.contains(s)).toList();
   }
+  String accountName=sender.candidates().stream().filter(c->c.id().equals(sender.accountId())).map(WechatNotificationSender.Candidate::name).findFirst().orElse("");
   Map<String,Object> result=new LinkedHashMap<>();
   result.put("licensed",licensed);result.put("enabled",enabled);result.put("bound",bound);result.put("role",type);
   result.put("templateReady",missingTemplates.isEmpty());result.put("missingTemplateGroups",missingTemplates);
@@ -168,7 +174,7 @@ public class OfficialWechatService {
   platform.requireFeature(FEATURE_ID,requestDomain);
   var sender=senders.current();
   if(!enabled(sender))throw new BusinessException(503,"尚未启用或选择通知发送公众号");
-  return bindingOAuth.start(type,id,requestDomain,sender,renderer::staffOrigin,renderer::customerOrigin);
+  return bindingOAuth.start(type,id,requestDomain,sender);
  }
  @Transactional(rollbackFor=Exception.class)
  public void finishBinding(String rawType,Long id,String code,String state,String requestDomain)throws Exception{
@@ -263,13 +269,13 @@ public class OfficialWechatService {
  private void releaseBindingLock(String key,String value){
   try{redis.execute(RELEASE_BINDING_LOCK,List.of(namespaced(key)),value);}catch(Exception error){log.warn("释放公众号绑定锁失败",error);}
  }
- private List<String> missingTemplateGroups(String type){
-  String role=templateRole(type);if(role==null)return TEMPLATE_GROUPS;
+ private List<String> missingTemplateGroups(String type,List<String> applicable){
+  String role=templateRole(type);if(role==null)return applicable;
 
   JSONObject templates;
-  try{templates=JSON.parseObject(configs.getConfigValue("wechat.official.templates."+role,"{}"));}catch(Exception error){return TEMPLATE_GROUPS;}
+  try{templates=JSON.parseObject(configs.getConfigValue("wechat.official.templates."+role,"{}"));}catch(Exception error){return applicable;}
   List<String> missing=new ArrayList<>();
-  for(String group:TEMPLATE_GROUPS){
+  for(String group:applicable){
    Object node=templates==null?null:templates.get(group);
    if(!(node instanceof JSONObject template)||!validTemplate(template))missing.add(group);
   }

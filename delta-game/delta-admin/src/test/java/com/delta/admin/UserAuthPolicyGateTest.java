@@ -1,5 +1,6 @@
 package com.delta.admin;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.security.service.RateLimitService;
 import com.delta.common.security.service.TokenService;
@@ -32,6 +33,7 @@ class UserAuthPolicyGateTest {
         when(configs.getConfigValue("auth.wechat.enabled", "false")).thenReturn("true");
         when(configs.getConfigValue("wechat.official.app_id", "")).thenReturn("wx-test");
         when(configs.getConfigValue("wechat.official.app_secret", "")).thenReturn("test-secret");
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(java.util.List.of("shop.example.com")));
         when(configs.getConfigValue("site.customer_web_url", "")).thenReturn("https://shop.example.com");
         VerificationService verification = mock(VerificationService.class);
         UserAuthController controller = controller(configs, verification);

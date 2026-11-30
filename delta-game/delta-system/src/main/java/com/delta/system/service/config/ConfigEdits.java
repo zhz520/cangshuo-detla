@@ -39,7 +39,8 @@ public final class ConfigEdits {
         }
         var update = new SysConfig();
         update.setId(old.getId());
-        update.setConfigValue(ConfigValueRules.normalize(key, value));
+        update.setConfigValue(InstanceWebUrls.protectedKey(key) ? sysConfigService.currentWebUrls().forSave(key, value)
+                : ConfigValueRules.normalize(key, value));
         sysConfigService.updateById(update);
     }
 

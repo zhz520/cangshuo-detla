@@ -1,5 +1,6 @@
 package com.delta.notification.service;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.sms.service.SmsGatewayClient;
 import com.delta.common.tenant.TenantContext;
@@ -124,6 +125,7 @@ class WechatBindingGatewayContractTest {
             }
         });
         var configs=mock(SysConfigService.class);
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("shop.test")));
         when(configs.getConfigValue("wechat.official.redirect_url","")).thenReturn(RETURN);
         var redis=mock(StringRedisTemplate.class);
         @SuppressWarnings("unchecked") ValueOperations<String,String> values=mock(ValueOperations.class);
@@ -135,9 +137,9 @@ class WechatBindingGatewayContractTest {
         var registry=mock(TenantRegistry.class);
         when(registry.isSharedEnabled()).thenReturn(true);
         var http=HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build();
-        var oauth=new OfficialWechatBindingOAuth(configs,mock(PlatformService.class),client,redis,http,new TenantKeyEncoder(registry)::key);
+        var oauth=new OfficialWechatBindingOAuth(configs,client,redis,http,new TenantKeyEncoder(registry)::key);
         var sender=new WechatNotificationSender.Selection("AUTO","MANAGED","account-a",APP,List.of());
-        URI authorize=URI.create(TenantContext.callAs("shop-a",()->oauth.start("USER",7L,"shop.test",sender,()->"",()->"")));
+        URI authorize=URI.create(TenantContext.callAs("shop-a",()->oauth.start("USER",7L,"shop.test",sender)));
         String attempt=param(authorize,"state"); // saveNoticeAttempt reads URL.searchParams.get('state').
         assertThat(attempt).matches("[a-f0-9]{32}").isEqualTo(RELAY);
         assertThat(claims).containsOnlyKeys("delta:shop-a:wechat:binding:"+attempt);

@@ -14,12 +14,18 @@ record WechatProvisioningScheme(JsonNode spec) {
     private static final Pattern VARIABLE = Pattern.compile(
             "\\{\\{((thing|character_string|time|amount|phone_number|car_number|const)[0-9]*)\\.DATA}}");
 
+    static boolean validKey(String key) { return key != null && VARIABLE.matcher("{{" + key + ".DATA}}").matches(); }
+
     String role() { return spec.path("role").asText("").toUpperCase(Locale.ROOT); }
     String scenario() { return spec.path("scenario").asText("").toLowerCase(Locale.ROOT); }
     boolean semantic() { return "SEMANTIC".equals(spec.path("mappingMode").asText()); }
+    boolean guided() { return semantic() || "DEFAULT".equals(spec.path("source").asText()) && spec.path("fields").isEmpty(); }
+    boolean fixedKeys() { return !spec.path("fields").isEmpty() && spec.path("fieldSuggestions").isEmpty() && !semantic(); }
     String scope() { return role()+":"+scenario(); }
     String url() { return spec.path("url").asText(""); }
     String shortId() { return spec.path("templateIdShort").asText(""); }
+
+    boolean optionalReview() { return "staff_review".equals(scenario()) && shortId().isBlank(); }
 
     Set<String> titles() {
         Set<String> result = new HashSet<>();
@@ -27,6 +33,13 @@ record WechatProvisioningScheme(JsonNode spec) {
         for (String hint : spec.path("templateHint").asText("").replaceFirst("^搜索关键词\\s*[:：]\\s*", "")
                 .split("[、,，;；]")) result.add(normalize(hint));
         result.remove("");
+        if ("DEFAULT".equals(spec.path("source").asText())) {
+            // The suffix is presentation only. Never match a generic substring across industries.
+            for (var title : Set.copyOf(result)) {
+                String stem = title.replaceFirst("(通知|提醒)$","");
+                if (stem.length() >= 2) result.addAll(List.of(stem,stem+"通知",stem+"提醒"));
+            }
+        }
         return result;
     }
 
@@ -43,12 +56,24 @@ record WechatProvisioningScheme(JsonNode spec) {
     }
     List<WechatProvisioningCatalog.Entry> recoveryCandidates(List<WechatProvisioningCatalog.Entry> catalog,
                                                              Set<String> relatedIds, List<String> keywords) {
-        if (!semantic()) return List.of();
+        if (!guided() && !fixedKeys()) return List.of();
         var families = new HashSet<Family>();
         for (var e : catalog) if (relatedIds.contains(e.id())) families.add(Family.of(e));
         var names = titles();
-        return catalog.stream().filter(e -> (relatedIds.contains(e.id()) || names.contains(normalize(e.title()))
+        var candidates = catalog.stream().filter(e -> (relatedIds.contains(e.id()) || names.contains(normalize(e.title()))
                 || families.contains(Family.of(e))) && !fields(e.content(),keywords).isEmpty()).toList();
+        if (candidates.size() <= 1 || fixedKeys()) return candidates;
+        // A sibling's subset variant is usable but must not make a full selection ambiguous.
+        // Equal full variants (or several partial variants) still need operator selection.
+        var complete = candidates.stream().filter(e -> {
+            var values = fields(e.content(),keywords).values();
+            for (var hint : spec.path("fieldSuggestions")) {
+                var source = hint.path("source").asText();
+                if (!values.contains(source) && !("orderAmount".equals(source) && values.contains("paidAmount"))) return false;
+            }
+            return true;
+        }).toList();
+        return complete.isEmpty() ? candidates : complete;
     }
 
     boolean validUrl() {
@@ -81,6 +106,14 @@ record WechatProvisioningScheme(JsonNode spec) {
         return Map.of("template_id_short", shortId(), "keyword_name_list", keywords);
     }
 
+    boolean standardSelection(List<String> keywords) {
+        var labels = new HashSet<String>();
+        for (var item : spec.path("fieldSuggestions")) labels.add(normalize(item.path("label").asText()));
+        if (fixedKeys()) return !keywords.isEmpty() && keywords.size()==spec.path("fields").size() && hasFieldPlan();
+        return semantic() && hasFieldPlan() && !keywords.isEmpty() && labels.size()==spec.path("fieldSuggestions").size()
+                && labels.size()==keywords.size() && keywords.stream().map(WechatProvisioningScheme::normalize).allMatch(labels::contains);
+    }
+
     boolean hasFieldPlan() {
         JsonNode fields = spec.path("fields"), suggestions = spec.path("fieldSuggestions");
         if ((!fields.isMissingNode() && !fields.isObject()) || fields.size() > 20 ||
@@ -91,7 +124,8 @@ record WechatProvisioningScheme(JsonNode spec) {
         while (it.hasNext()) {
             var field = it.next();
             if (!VARIABLE.matcher("{{" + field.getKey() + ".DATA}}").matches()
-                    || !NotificationTemplateSources.KEYS.contains(field.getValue().asText(""))) return false;
+                    || !NotificationTemplateSources.KEYS.contains(field.getValue().asText(""))
+                    || !WechatKeywordMapping.admissible(field.getKey().replaceFirst("[0-9]+$",""),field.getValue().asText())) return false;
         }
         for (var s : suggestions) {
             if (s.path("label").asText("").isBlank() || !NotificationTemplateSources.KEYS.contains(s.path("source").asText(""))
@@ -114,7 +148,8 @@ record WechatProvisioningScheme(JsonNode spec) {
         String literals = matcher.replaceAll("");
         if (keys.isEmpty() || keys.size() > 20 || literals.contains("{{") || literals.contains("}}")) return false;
         return keys.equals(stored.keySet())
-                && stored.values().stream().allMatch(source -> source instanceof String && NotificationTemplateSources.KEYS.contains(source));
+                && stored.entrySet().stream().allMatch(e -> e.getValue() instanceof String source && NotificationTemplateSources.KEYS.contains(source)
+                        && WechatKeywordMapping.admissible(e.getKey().replaceFirst("[0-9]+$",""),source));
     }
 
     // Expose only operator-configured labels, never the raw WeChat message body.
@@ -136,6 +171,9 @@ record WechatProvisioningScheme(JsonNode spec) {
         JsonNode explicit = spec.path("fields"), suggestions = spec.path("fieldSuggestions");
         Map<String, String> result = new LinkedHashMap<>();
         List<String> labels = new ArrayList<>();
+        if (guided() && explicit.isEmpty()
+                && !WechatAccountService.APPROVAL_SCENARIO.equals(scenario()))
+            return WechatKeywordMapping.resolve(scenario(), suggestions, content, VARIABLE);
         var matcher = VARIABLE.matcher(content);
         // Do not silently ignore unsupported types or a partially malformed placeholder.
         String literals = matcher.replaceAll("");
@@ -159,7 +197,7 @@ record WechatProvisioningScheme(JsonNode spec) {
                 if (!source.isEmpty() && !source.equals(matched)) return Map.of();
                 source = matched;
             }
-            if (!NotificationTemplateSources.KEYS.contains(source)) return Map.of();
+            if (!NotificationTemplateSources.KEYS.contains(source) || !WechatKeywordMapping.admissible(matcher.group(2),source)) return Map.of();
             String previous = result.put(key, source);
             if ((previous != null && !previous.equals(source)) || result.size() > 20) return Map.of();
             end = matcher.end();
@@ -171,6 +209,8 @@ record WechatProvisioningScheme(JsonNode spec) {
             var actual = labels.stream().map(WechatProvisioningScheme::normalize).toList();
             if (expected.isEmpty() || actual.size()!=expected.size() || !expected.equals(new HashSet<>(actual)) || result.size()!=actual.size()) return Map.of();
         } else if (!orderedKeywords.isEmpty() && !orderedKeywords.equals(labels)) return Map.of();
+        if (WechatAccountService.APPROVAL_SCENARIO.equals(scenario()) && !(result.size() == 2 &&
+                new HashSet<>(result.values()).equals(Set.of("approvalOperator","approvalTime")))) return Map.of();
         return result;
     }
 }

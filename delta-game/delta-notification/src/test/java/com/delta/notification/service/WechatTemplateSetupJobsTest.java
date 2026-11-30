@@ -90,10 +90,10 @@ class WechatTemplateSetupJobsTest {
         jobs.retry(id,domain);
         var specs=new com.fasterxml.jackson.databind.ObjectMapper().readTree("""
             [{"id":"scheme","version":4,"role":"ADMIN","scenario":"new_order","mappingMode":"SEMANTIC"},
-             {"id":"scheme2","version":1,"role":"CS","scenario":"staff_review","mappingMode":"SEMANTIC"}]
+             {"id":"scheme2","version":1,"role":"CS","scenario":"refund_status","mappingMode":"SEMANTIC"}]
             """);
         when(accounts.provisioningSchemes()).thenReturn(specs);
-        var blocked=Map.of("role","CS","scenario","staff_review","code","LIBRARY_PARAMETERS_MISSING");
+        var blocked=Map.of("role","CS","scenario","refund_status","code","LIBRARY_PARAMETERS_MISSING");
         var old=com.alibaba.fastjson2.JSON.toJSONString(Map.of("revisions",WechatTemplateSetupJobs.revisions(specs),
             "issues",List.of(Map.of("role","ADMIN","scenario","new_order","code","RECEIPT_NOT_IN_CATALOG"),blocked)));
         jdbc.update("UPDATE wechat_template_setup_job SET status='ATTENTION',report_json=?",old);

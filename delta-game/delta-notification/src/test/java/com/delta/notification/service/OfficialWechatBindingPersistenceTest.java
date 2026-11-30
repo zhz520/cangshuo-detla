@@ -94,6 +94,6 @@ class OfficialWechatBindingPersistenceTest {
 
         assertThat(status).containsEntry("bound", true).containsEntry("templateReady", false);
         assertThat((List<String>) status.get("missingTemplateGroups"))
-                .containsExactly("new_order", "order_status", "refund_status", "complaint_status", "staff_review");
+                .containsExactly("new_order", "order_status", "refund_status", "complaint_status");
     }
 }

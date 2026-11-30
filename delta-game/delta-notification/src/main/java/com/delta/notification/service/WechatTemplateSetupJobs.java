@@ -45,7 +45,7 @@ public class WechatTemplateSetupJobs {
         });
     }
     private static final String TABLE = "wechat_template_setup_job";
-    private static final int RECOVERY_POLICY = 1;
+    private static final int RECOVERY_POLICY = 2;
     private static final long[] VERIFY_DELAYS = {10, 30, 90};
     private static final Set<String> VERIFIABLE = Set.of("REPAIR_UNVERIFIED","ADDED_TEMPLATE_NOT_VERIFIED","CATALOG_CHANGED","CATALOG_UNAVAILABLE");
     private static Timestamp now(long plus) { return Timestamp.from(Instant.now().plusSeconds(plus)); }
@@ -83,7 +83,7 @@ public class WechatTemplateSetupJobs {
         return report(accountId);
     }
     public Map<String,Object> repair(String accountId,String domain,String role,String scenario,String revision) {
-        if(role==null || scenario==null || !WechatAccountService.ROLES.contains(role) || !WechatAccountService.SCENARIOS.contains(scenario))
+        if(role==null || scenario==null || !WechatAccountService.appliesTo(role,scenario))
             throw new BusinessException(400,"请选择有效的模板场景");
         if(accounts.accounts().stream().noneMatch(a->accountId.equals(a.get("id")) && provisionableAccount(a)))
             throw new BusinessException(409,"请先启用扫码授权或配置完整的直连公众号凭据");
@@ -145,7 +145,7 @@ public class WechatTemplateSetupJobs {
         var out=new TreeMap<String,String>();
         if(specs!=null && specs.isArray() && specs.size()<=40) for(var node:specs) {
             var scheme=new WechatProvisioningScheme(node);
-            if(scheme.semantic() && WechatAccountService.ROLES.contains(scheme.role()) && WechatAccountService.SCENARIOS.contains(scheme.scenario()))
+            if(scheme.semantic() && WechatAccountService.appliesTo(scheme.role(),scheme.scenario()))
                 out.put(scheme.scope(),node.path("id").asText()+":"+node.path("version").asInt());
         }
         return out;
@@ -176,7 +176,10 @@ public class WechatTemplateSetupJobs {
             // Do not depend on the customer to reopen the page or publish a fake template revision.
             if (last.getIntValue("recoveryPolicy") < RECOVERY_POLICY)
                 changed.addAll(issueScopes(last.get("issues"), Set.of("RECEIPT_NOT_IN_CATALOG",
-                        "REPAIR_UNVERIFIED", "ADDED_TEMPLATE_NOT_VERIFIED")));
+                        "REPAIR_UNVERIFIED", "ADDED_TEMPLATE_NOT_VERIFIED", "FIELD_CONFLICT")));
+            if (last.getIntValue("recoveryPolicy") < RECOVERY_POLICY)
+                issueScopes(last.get("issues"),Set.of("LIBRARY_PARAMETERS_MISSING")).stream()
+                        .filter(scope -> scope.endsWith(":staff_review")).forEach(changed::add);
             if(changed.isEmpty()) continue;
             last.put("changedScopes",changed);
             last.remove("verificationAttempt");
@@ -224,6 +227,7 @@ public class WechatTemplateSetupJobs {
                 var last=job.get("report_json")==null?new com.alibaba.fastjson2.JSONObject():JSON.parseObject((String)job.get("report_json"));
                 var scopeList=last.getList("changedScopes",String.class);
                 Set<String> only=scopeList==null?null:new HashSet<>(scopeList);
+                Set<String> refreshed=only==null?Set.of():Set.copyOf(only);
                 if(only!=null){
                     var seen=last.getJSONObject("revisions");
                     currentRevisions.forEach((k,v)->{if(seen==null||!v.equals(seen.getString(k))) only.add(k);});
@@ -243,7 +247,7 @@ public class WechatTemplateSetupJobs {
                 verifyScopes.retainAll(revisions.keySet());
                 if(only!=null && last.getJSONArray("issues")!=null) {
                     var merged=new ArrayList<Object>((List<?>)report.getOrDefault("issues",List.of()));
-                    for(var item:last.getJSONArray("issues")) if(item instanceof Map<?,?> m && !only.contains(m.get("role")+":"+m.get("scenario"))) merged.add(item);
+                    for(var item:last.getJSONArray("issues")) if(item instanceof Map<?,?> m && !refreshed.contains(m.get("role")+":"+m.get("scenario"))) merged.add(item);
                     report.put("issues",merged);
                 }
                 report.put("revisions",revisions);

@@ -13,8 +13,30 @@ final class OfficialWechatMessageRenderer {
  private final SysConfigService configs;
  static int maxFieldLength(String field){if(field.startsWith("thing"))return 20;if(field.startsWith("character_string"))return 32;if(field.startsWith("time"))return 64;if(field.startsWith("amount"))return 20;if(field.startsWith("phone_number"))return 17;if(field.startsWith("car_number"))return 8;if(field.startsWith("const"))return 20;if(field.startsWith("phrase"))return 5;return 200;}
  static String fieldValue(String field,String value){String clean=Objects.toString(value,"").replaceAll("[\\r\\n\\t]+"," ").trim();int max=maxFieldLength(field),length=clean.codePointCount(0,clean.length());return length<=max?clean:clean.substring(0,clean.offsetByCodePoints(0,max));}
- static String templateFieldValue(String field,String source,String value){String clean=fieldValue(field,value);return field.startsWith("amount")&&NotificationTemplateDataService.moneySource(source)?amountText(clean):clean;}
- static String amountText(Object value){String text=value==null?"0.00":String.valueOf(value).trim();return text.matches("^[¥￥$€£].*")?text:"￥"+text;}
+ static String templateFieldValue(String field,String source,String value){
+  if (!WechatProvisioningScheme.validKey(field) && !field.matches("phrase[0-9]*|first|remark|keyword[0-9]+"))
+   throw new DeliveryError("TEMPLATE_CONFIG_INVALID");
+  String type=field.replaceFirst("[0-9]+$",""), raw=Objects.toString(value,"").strip();
+  if (!WechatKeywordMapping.admissible(type,source) || raw.isEmpty() || "-".equals(raw))
+   throw new DeliveryError("TEMPLATE_VALUE_INVALID");
+  if ("amount".equals(type)) {
+   String formatted=amountText(raw);
+   if(!formatted.matches("[¥￥$€£][0-9]+(?:\\.[0-9]{1,2})?") || formatted.length()>maxFieldLength(field))
+    throw new DeliveryError("TEMPLATE_VALUE_INVALID");
+   return formatted;
+  }
+  if ("phone_number".equals(type) && (raw.length()>17 || !raw.matches("\\+?[0-9]{7,15}|[0-9]{3,4}-[0-9]{7,8}")))
+   throw new DeliveryError("TEMPLATE_VALUE_INVALID");
+  if ("time".equals(type)) {
+   try {
+    if(raw.length()==10) java.time.LocalDate.parse(raw);
+    else java.time.LocalDateTime.parse(raw.replace(' ','T'));
+   } catch(java.time.format.DateTimeParseException invalid) { throw new DeliveryError("TEMPLATE_VALUE_INVALID"); }
+  }
+  if ("character_string".equals(type) && !raw.matches("[\\x21-\\x7e]+")) throw new DeliveryError("TEMPLATE_VALUE_INVALID");
+  return fieldValue(field,raw);
+ }
+ static String amountText(Object value){String text=Objects.toString(value,"").strip();return text.matches("^[¥￥$€£].*")?text:"￥"+text;}
  static Map<String,Object> messagePayload(String openid,String templateId,Map<String,Object> data,String rawUrl,JSONObject mini,String clientMessageId){
   if(openid==null||openid.isBlank()||templateId==null||templateId.isBlank()||data==null||data.isEmpty()||clientMessageId==null||clientMessageId.length()>128)throw new DeliveryError("TEMPLATE_CONFIG_INVALID");
   Map<String,Object> payload=new LinkedHashMap<>();payload.put("touser",openid);payload.put("template_id",templateId);payload.put("data",data);payload.put("client_msg_id",clientMessageId);
@@ -66,25 +88,10 @@ final class OfficialWechatMessageRenderer {
   return origin+path;
  }
  String customerOrigin(){
-  for(String candidate:List.of(
-    Objects.toString(configs.getConfigValue("site.customer_web_url",""),""),
-    Objects.toString(configs.getConfigValue("wx.pay.official-return-origin",""),""))){
-   String normalized=normalizeOrigin(candidate);
-   if(normalized!=null) return normalized;
-  }
-  return null;
+  return configs.currentWebUrls().configuredOrigin(false,key->configs.getConfigValue(key,""));
  }
  String staffOrigin(){
-  return normalizeOrigin(Objects.toString(configs.getConfigValue("site.staff_web_url",""),""));
- }
- private static String normalizeOrigin(String value){
-  if(value==null||value.isBlank()) return null;
-  try{
-   URI uri=URI.create(value.trim());
-   String scheme=Objects.toString(uri.getScheme(),"").toLowerCase(Locale.ROOT);
-   if(!Set.of("http","https").contains(scheme)||uri.getHost()==null||uri.getUserInfo()!=null||uri.getFragment()!=null) return null;
-   return scheme+"://"+uri.getRawAuthority();
-  }catch(Exception ignored){return null;}
+  return configs.currentWebUrls().configuredOrigin(true,key->configs.getConfigValue(key,""));
  }
  static String templateUrl(String value){
   if(value==null||value.isBlank())return null;

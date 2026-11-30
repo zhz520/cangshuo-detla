@@ -1,5 +1,6 @@
 package com.delta.admin.controller;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
@@ -52,6 +53,18 @@ class SysConfigPublicSiteTest {
                 .containsEntry("coupon_issue_enabled", "false")
                 .containsEntry("coupon_redeem_enabled", "true");
         assertThat(site).doesNotContainKeys("backend_version", "backend_build_id");
+    }
+
+    @Test void publicLinksIgnoreForeignSitesAndUseOnlyTheirOwnRolesRegisteredOrigin() {
+        var configs = mock(SysConfigService.class);
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("staff.test", "shop.test")));
+        when(configs.list(ArgumentMatchers.<Wrapper<SysConfig>>any())).thenReturn(List.of(
+                row(InstanceWebUrls.CUSTOMER, "https://other-tenant.test"), row(InstanceWebUrls.STAFF, "https://unlisted.test"),
+                row(InstanceWebUrls.STAFF_CALLBACK, "https://staff.test/h5/wechat-binding"),
+                row(InstanceWebUrls.PAY_ORIGIN, "https://shop.test")));
+        assertThat(controller(configs).getSiteConfig().getData()).containsEntry("customer_web_url", "https://shop.test")
+                .containsEntry("staff_web_url", "https://staff.test").containsEntry("site.staff_web_url", "https://staff.test");
+        verify(configs, never()).getConfigValue(anyString(), anyString());
     }
 
     @Test

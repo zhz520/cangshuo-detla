@@ -1,5 +1,6 @@
 package com.delta.notification.service;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.alibaba.fastjson2.JSONObject;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.service.StaffPermissions;
@@ -41,7 +42,7 @@ class WechatNotificationDeliveryTest {
         ds.setURL("jdbc:h2:mem:"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1");
         db=new JdbcTemplate(ds);
         db.execute("CREATE TABLE wechat_mp_account(id VARCHAR PRIMARY KEY,name VARCHAR,app_id VARCHAR,account_mode VARCHAR,enabled INT,is_default INT DEFAULT 0,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,app_secret_encrypted VARCHAR)");
-        db.execute("CREATE TABLE wechat_mp_template(account_id VARCHAR,role VARCHAR,scenario VARCHAR,template_id VARCHAR,fields_json VARCHAR,url VARCHAR,miniprogram_json VARCHAR,enabled INT)");
+        db.execute("CREATE TABLE wechat_mp_template(account_id VARCHAR,role VARCHAR,scenario VARCHAR,template_id VARCHAR,fields_json VARCHAR,url VARCHAR,miniprogram_json VARCHAR,enabled INT,source VARCHAR DEFAULT 'LOCAL')");
         db.execute("CREATE TABLE wechat_mp_template_catalog(account_id VARCHAR,template_id VARCHAR,content TEXT,title VARCHAR,PRIMARY KEY(account_id,template_id))");
         db.execute("CREATE TABLE wechat_notice_sender(id INT PRIMARY KEY,mode VARCHAR,account_id VARCHAR)");
         db.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR,user_type VARCHAR,user_id BIGINT,openid VARCHAR,PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,openid))");
@@ -64,6 +65,7 @@ class WechatNotificationDeliveryTest {
         };
         ReflectionTestUtils.setField(official,"accounts",accounts);
         when(configs.getConfigValue(anyString(),anyString())).thenAnswer(i->i.getArgument(1));
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("shop.test","staff.test","h5.kk520yy.com")));
         when(platform.featureEnabled(OfficialWechatService.FEATURE_ID)).thenReturn(true);
         when(gateway.accessToken(A)).thenReturn("token-A");
         when(gateway.accessToken(B)).thenReturn("token-B");
@@ -208,6 +210,7 @@ class WechatNotificationDeliveryTest {
 
     @Test void staleCatalogOrUnlicensedFeatureDoesNotSend(){
         account("a",A,"OPEN_PLATFORM");bind(A,OPENID);
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("shop.test","staff.test","h5.kk520yy.com")));
         when(platform.featureEnabled(OfficialWechatService.FEATURE_ID)).thenReturn(false,true);
         enqueue();official.deliver();assertThat(field("attempts")).isEqualTo("0");
         db.update("DELETE FROM wechat_mp_template_catalog");
@@ -281,7 +284,7 @@ class WechatNotificationDeliveryTest {
         when(gateway.bindingComponent(A,"https://shop.test/"))
                 .thenReturn(new WechatOpenPlatformClient.BindingComponent("wx3333333333333333","https://shop.test/",null));
         when(gateway.bindingOpenid(A,"user-code")).thenReturn(OPENID);
-        when(platform.overview()).thenReturn(new PlatformService.Overview("","","","",true,"","",null,"","",List.of("shop.test"),true));
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("shop.test")));
         assertThatThrownBy(()->official.startBinding("USER",7L,"unlisted.test")).isInstanceOf(BusinessException.class);
         String auth=official.startBinding("USER",7L,"shop.test");
         assertThat(auth).contains("appid="+A+"&","component_appid=wx3333333333333333","redirect_uri=https%3A%2F%2Fshop.test%2F");
@@ -354,13 +357,14 @@ class WechatNotificationDeliveryTest {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> ops = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(ops);
-        var overview = new PlatformService.Overview("P1", "I1", "1.25.3", "stable", true, "ACTIVE", "LIC1", null,
-                "ONLINE", "AUTO", List.of("kk.idcgov.cn", "kkapi.idcgov.cn"), false);
-        when(platform.overview()).thenReturn(overview);
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("kk.idcgov.cn", "kkapi.idcgov.cn")));
+        when(configs.getConfigValue("wechat.official.redirect_url", "")).thenReturn("https://unregistered.test/old");
+        when(configs.getConfigValue("wx.pay.official-return-origin", "")).thenReturn("https://kk.idcgov.cn");
+        when(configs.getConfigValue("wechat.official.staff_redirect_url", "")).thenReturn("https://another-tenant.test/old");
         when(configs.getConfigValue("site.customer_web_url", "")).thenReturn("https://kk.idcgov.cn/catalog");
         when(configs.getConfigValue("site.staff_web_url", "")).thenReturn("https://kkapi.idcgov.cn");
 
-        String userAuth = official.startBinding("USER", 7L, "kk.idcgov.cn");
+        String userAuth = official.startBinding("USER", 7L, "another-tenant.test");
         assertThat(userAuth).contains("appid=" + A)
                 .contains("redirect_uri=https%3A%2F%2Fkk.idcgov.cn%2F")
                 .doesNotContain("component_appid=");

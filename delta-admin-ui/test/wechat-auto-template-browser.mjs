@@ -227,6 +227,53 @@ async function recoverMissingTemplate(browser) {
   })
   console.log('PASS: missing mapping suggests the unique compatible account template; save removes stale repair issue')
 }
+// All writes below terminate at the in-memory fixture, including the copy edit.
+async function oneClickAndManualCopy(browser, mode) {
+  const selected = { ...accounts[0], mode, secretConfigured: mode === 'DIRECT' }
+  const reads = new Map(shell).set(base, [selected])
+  const writes = []
+  let configured = false
+  await withFixturePage(browser, entry, async (p, req) => {
+    if (p === base + '/a/templates/provision' && req.method() === 'POST') {
+      writes.push('provision'); configured = true; return {status:'DONE'}
+    }
+    if (p === '/api/admin/wechat/custom-copy' && req.method() === 'PUT') {
+      const data = req.postDataJSON()
+      assert.deepEqual(data.customCopy, {'ADMIN:new_order':'测试通知 {orderNo}'})
+      writes.push('copy'); reads.set(p, data); return data
+    }
+    assert.equal(req.method(), 'GET')
+    if (p === base + '/a/templates') return [{templateId:'a-template',title:'测试模板',content:'单号：{{character_string1.DATA}}'}]
+    assert.equal(p, base + '/a/readiness')
+    const data = readiness('a', configured ? 'DONE' : 'NOT_STARTED')
+    Object.assign(data.templates[0], {key:'ADMIN:new_order', fields:{character_string1:'orderNo'}})
+    data.templates.push({key:'CS:staff_review',role:'CS',scenario:'staff_review',configured:false,
+      required:false,enabled:false,status:'OPTIONAL'})
+    return data
+  }, async page => {
+    await page.goto(origin + entry)
+    await page.getByRole('button',{name:'一键自动配置模板'}).click()
+    const panel = page.getByRole('tabpanel',{name:'模板与场景配置'})
+    await panel.getByText('映射就绪',{exact:true}).waitFor()
+    await panel.getByRole('button',{name:'编辑映射',exact:true}).click()
+    const mapping = page.getByRole('dialog',{name:'编辑模板映射'})
+    await mapping.getByRole('button',{name:'取消',exact:true}).click()
+    await panel.getByRole('row').filter({hasText:'映射就绪'}).getByRole('button',{name:'编辑文案',exact:true}).click()
+    const copy = page.getByRole('dialog',{name:'编辑个性化通知文案'})
+    await copy.locator('textarea').fill('测试通知 {orderNo}')
+    await copy.getByRole('button',{name:'保存文案',exact:true}).click()
+    await panel.getByText('测试通知 {orderNo}',{exact:true}).waitFor()
+    await panel.getByText('全部 · 必选已就绪 1/1',{exact:true}).waitFor()
+    await panel.getByText('可选 1',{exact:true}).click()
+    await panel.getByRole('button',{name:'配置映射',exact:true}).click()
+    await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click()
+    await panel.getByText('待处理 0',{exact:true}).click()
+    assert.equal(await panel.getByRole('button',{name:'配置映射',exact:true}).count(),0)
+    assert.deepEqual(writes, ['provision','copy'])
+  }, reads)
+  console.log('PASS:', mode, 'one-click setup, manual copy and optional review mapping/filter')
+}
+
 async function notificationSwitch(browser) {
   // The legacy scalar is no longer editable in SysConfig. Follow the actual
   // admin entry, then verify cancel, save and read-back on the sender resource.
@@ -282,5 +329,6 @@ try {
   await repairConfirmation(browser)
   await recoverMissingTemplate(browser)
   await displayPreference(browser)
+  for (const mode of ['DIRECT','OPEN_PLATFORM']) await oneClickAndManualCopy(browser, mode)
   await notificationSwitch(browser)
 } finally { await browser.close() }

@@ -1,5 +1,5 @@
 <template>
-  <DataTable :loading="loading" :data="rows" row-key="key" empty-text="请先点击上方“一键自动配置模板”或“同步模板库”">
+  <DataTable :loading="loading" :data="rows" row-key="key" :empty-text="filtered ? '没有此状态的场景' : '请先点击上方“一键自动配置模板”或“同步模板库”'">
     <el-table-column label="角色" width="96">
       <template #default="{ row }">{{ row.roleLabel }}</template>
     </el-table-column>
@@ -8,7 +8,7 @@
     </el-table-column>
     <el-table-column label="状态" width="130">
       <template #default="{ row }">
-        <el-tag :type="row.status === 'READY' ? 'success' : row.status === 'DISABLED' ? 'info' : 'warning'" size="small">
+        <el-tag :type="row.status === 'READY' ? 'success' : ['OPTIONAL','DISABLED'].includes(row.status) ? 'info' : 'warning'" size="small">
           {{ row.statusLabel }}
         </el-tag>
       </template>
@@ -51,6 +51,7 @@ import DataTable from '@/components/DataTable.vue'
 
 defineProps({
   rows: { type: Array, required: true },
+  filtered: Boolean,
   loading: Boolean,
   current: Boolean,
   loadingCatalog: Boolean,

@@ -1,5 +1,6 @@
 package com.delta.admin;
 
+import com.delta.system.service.config.InstanceWebUrls;
 import com.delta.notification.controller.OfficialWechatController;
 import com.delta.platform.PlatformService;
 import com.delta.notification.service.OfficialWechatService;
@@ -106,6 +107,7 @@ class OfficialWechatAuthorizationTest {
         var redis = mock(StringRedisTemplate.class);
         @SuppressWarnings("unchecked") var values = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(values);
+        when(configs.currentWebUrls()).thenReturn(new InstanceWebUrls(List.of("shop.example.com","staff.example.com")));
         when(configs.getConfigValue("wechat.official.enabled", "auto")).thenReturn("true");
         when(configs.getConfigValue("wechat.official.app_id", "")).thenReturn("wx1234567890");
         when(configs.getConfigValue("wechat.official.redirect_url", "")).thenReturn("https://shop.example.com/");

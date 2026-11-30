@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Map;
 
 final class WechatProvisioningReport {
-    private int configured, preserved;
+    private int configured, preserved, optional;
+    void optional() { optional++; }
 
     void configured() { configured++; }
     void preserved() { preserved++; }
@@ -34,6 +35,7 @@ final class WechatProvisioningReport {
             case "RECOVERY_AMBIGUOUS" -> "本公众号有多份模板同时符合方案，请在场景配置中选择正确模板";
             case "RECEIPT_NOT_IN_CATALOG" -> "原回执不在当前目录，未找到可唯一核实的替代模板；请核对本号模板库中的实际标题与关键词，或手动选择模板";
             case "ADDED_TEMPLATE_NOT_VERIFIED" -> "未能在此公众号模板库核实微信返回的模板，请稍后重试";
+            case "CATALOG_FULL" -> "本公众号模板库已满，请在微信公众平台核对闲置模板，腾出名额后重试；系统不会删除原模板";
             case "FIELD_CONFLICT" -> detail != null ? detail : "微信模板变量与方案不能唯一对应，请手动配置";
             case "INTERRUPTED" -> "配置被中断，请重试";
             default -> code.startsWith("WECHAT_ADD_REJECTED_")
@@ -54,6 +56,6 @@ final class WechatProvisioningReport {
         };
     }
     Map<String,Object> summary() {
-        return Map.of("configured", configured, "preserved", preserved, "issues", List.copyOf(issues));
+        return Map.of("configured", configured, "preserved", preserved, "optional", optional, "issues", List.copyOf(issues));
     }
 }

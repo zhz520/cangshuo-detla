@@ -41,6 +41,7 @@ final class WechatAuthorityTemplateSchemes {
                 Map<String, Object> row = new LinkedHashMap<>();
                 row.put("role", role);
                 row.put("scenario", scenario);
+                row.put("required", !new WechatProvisioningScheme(scheme).optionalReview());
                 row.put("name", truncate(scheme.path("name").asText(""), 80));
                 row.put("templateHint", truncate(scheme.path("templateHint").asText(""), 160));
                 row.put("example", truncate(scheme.path("example").asText(""), 240));

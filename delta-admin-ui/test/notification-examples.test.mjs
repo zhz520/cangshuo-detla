@@ -18,13 +18,14 @@ const smsSources = wechatSources
 test('every WeChat role has an example for every notification event', () => {
   for (const role of roles) {
     const parsed = JSON.parse(notificationConfigExample(`wechat.official.templates.${role}`))
-    assert.deepEqual(Object.keys(parsed), events)
-    for (const event of events) {
+    const applicable = role === 'user' ? events.slice(0,4) : events
+    assert.deepEqual(Object.keys(parsed), applicable)
+    for (const event of applicable) {
       assert.match(parsed[event].templateId, /请替换/)
       assert.ok(Object.keys(parsed[event].fields).length >= 2)
       for (const source of Object.values(parsed[event].fields)) assert.ok(wechatSources.has(source))
     }
-    assert.deepEqual(parsed.staff_review.fields, {thing1:'status',time2:'time'})
+    if (role !== 'user') assert.deepEqual(parsed.staff_review.fields, {thing1:'status',time2:'time'})
   }
 })
 
@@ -56,7 +57,7 @@ test('each role guide explains fields, provider setup and all five event preview
       assert.equal(guide.sources.length, NOTIFICATION_SOURCES.length)
       assert.deepEqual(guide.sourceGroups.map(group => group.label), ['通知与事件','客户信息','订单信息','打手信息','退款信息','投诉信息','提现信息','接收人信息'])
       assert.ok(guide.sourceGroups.reduce((sum, group) => sum + group.sources.length, 0) === guide.sources.length)
-      assert.deepEqual(guide.events.map(item => item.key), NOTIFICATION_EVENTS)
+      assert.deepEqual(guide.events.map(item => item.key), channel === 'wechat' && role === 'user' ? events.slice(0,4) : NOTIFICATION_EVENTS)
       assert.ok(guide.providerSteps.length >= 6)
       assert.match(guide.linkHelp, channel === 'wechat' ? /url/ : /变量名/)
       if (channel === 'wechat') {
