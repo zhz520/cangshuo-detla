@@ -2,6 +2,7 @@ package com.delta.order.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.delta.common.customer.BuyerPrivacy;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
@@ -30,6 +31,7 @@ public class PlayerWorkController {
     private final OrderPlayerService orderPlayerService;
     private final OrderProgressService orderProgressService;
     private final com.delta.common.mapper.CrossModuleMapper crossModuleMapper;
+    private final com.delta.common.membership.CustomerMembershipQuery memberships;
 
     @GetMapping("/{id}")
     public R<Order> detail(@PathVariable Long id) {
@@ -37,18 +39,20 @@ public class PlayerWorkController {
         if(order==null || Integer.valueOf(1).equals(order.getArchived())) return R.fail(404,"订单不存在");
         boolean primary=playerId.equals(order.getPlayerId());
         boolean teammate=orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,id)
-                .eq(OrderPlayer::getPlayerId,playerId).eq(OrderPlayer::getStatus,"ACCEPTED"))>0;
+                .eq(OrderPlayer::getPlayerId,playerId).eq(OrderPlayer::getRole,"TEAMMATE")
+                .eq(OrderPlayer::getStatus,"ACCEPTED"))>0;
         boolean available="PAID".equals(order.getStatus()) && order.getPlayerId()==null
                 && (order.getDesignatedPlayerId()==null || playerId.equals(order.getDesignatedPlayerId()))
                 && (order.getRequestedPlayerLevelId()==null || order.getRequestedPlayerLevelId().equals(crossModuleMapper.selectPlayerLevel(playerId)))
                 && !OrderAcceptanceRefund.blocks(order, orderService);
         if(!primary&&!teammate&&!available) return R.fail(404,"订单不存在");
+        fillPlayerMembership(java.util.List.of(order));
         if(available || "ASSIGNED".equals(order.getStatus())) {
-            order.setGameAccount(null);order.setContact(null);order.setRemark(null);order.setExtraFields(null);order.setUserId(null);
+            hideFulfillmentDetails(order);
         } else {
             order.setUserNickname(crossModuleMapper.selectUserNickname(order.getUserId()));
             order.setUserAvatar(crossModuleMapper.selectUserAvatar(order.getUserId()));
-            if (crossModuleMapper.selectUserIsGuest(order.getUserId()) == 1) order.setContact(null);
+            sanitizeFulfillment(order);
             order.setTeammates(orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,id).eq(OrderPlayer::getRole,"TEAMMATE")));
             LocalDateTime now = LocalDateTime.now();
             order.getTeammates().forEach(op -> {
@@ -58,6 +62,7 @@ public class PlayerWorkController {
                     op.setStatus("EXPIRED");
             });
         }
+        hidePrivateBuyerFields(order);
         return R.ok(order);
     }
 
@@ -74,7 +79,11 @@ public class PlayerWorkController {
                         .eq(Order::getRequestedPlayerLevelId,crossModuleMapper.selectPlayerLevel(playerId)))
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page=orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
-        page.getRecords().forEach(o -> {o.setGameAccount(null);o.setContact(null);o.setRemark(null);o.setExtraFields(null);o.setUserId(null);});
+        fillPlayerMembership(page.getRecords());
+        page.getRecords().forEach(order -> {
+            hideFulfillmentDetails(order);
+            hidePrivateBuyerFields(order);
+        });
         return R.ok(page);
     }
 
@@ -101,19 +110,47 @@ public class PlayerWorkController {
                 .eq(status != null && !status.isEmpty(), Order::getStatus, status)
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
-        fillUserInfo(page.getRecords());
+        fillPlayerMembership(page.getRecords());
+        page.getRecords().forEach(order -> {
+            hideFulfillmentDetails(order);
+            hidePrivateBuyerFields(order);
+        });
         return R.ok(page);
     }
 
-    private void fillUserInfo(java.util.List<Order> orders) {
-        if (orders == null) return;
-        for (Order o : orders) {
-            if (o.getUserId() != null) {
-                o.setUserNickname(crossModuleMapper.selectUserNickname(o.getUserId()));
-                o.setUserAvatar(crossModuleMapper.selectUserAvatar(o.getUserId()));
-                if (crossModuleMapper.selectUserIsGuest(o.getUserId()) == 1) o.setContact(null);
-            }
+    private void fillPlayerMembership(java.util.List<Order> orders) {
+        var tiers = memberships.find(orders.stream().map(Order::getUserId).toList());
+        for (Order order : orders) {
+            var tier = tiers.get(order.getUserId());
+            order.setCustomerMembership(tier == null ? null : tier.forPlayer());
         }
+    }
+
+    private static void hideFulfillmentDetails(Order order) {
+        order.setGameAccount(null);
+        order.setContact(null);
+        order.setRemark(null);
+        order.setExtraFields(null);
+        order.setUserNickname(null);
+        order.setUserAvatar(null);
+    }
+
+    private static void sanitizeFulfillment(Order order) {
+        // Fulfillment details remain visible after acceptance; contact info stays in staff views.
+        order.setContact(null);
+        order.setUserNickname(BuyerPrivacy.maskPhone(order.getUserNickname()));
+        order.setGameAccount(BuyerPrivacy.maskPhone(order.getGameAccount()));
+        order.setRemark(BuyerPrivacy.maskPhone(order.getRemark()));
+        order.setExtraFields(BuyerPrivacy.maskPhone(order.getExtraFields()));
+    }
+
+    private static void hidePrivateBuyerFields(Order order) {
+        order.setSpecInfo(BuyerPrivacy.maskPhone(order.getSpecInfo()));
+        order.setUserId(null);
+        order.setUserPhone(null);
+        order.setMemberTier(null);
+        order.setMemberDiscountRate(null);
+        order.setMemberDiscountAmount(null);
     }
 
     @PostMapping("/{id}/start")

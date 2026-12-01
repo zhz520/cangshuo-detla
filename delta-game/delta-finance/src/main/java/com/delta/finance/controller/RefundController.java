@@ -28,6 +28,7 @@ import java.util.List;
 public class RefundController {
     private final OrderRefundWorkflowService refunds;
     private final CsRoutingService csRouting;
+    private final com.delta.common.membership.CustomerMembershipQuery memberships;
 
     @PostMapping("/order/{orderId}/refunds")
     public R<CustomerRefundView> requestByCustomer(@PathVariable Long orderId,
@@ -57,8 +58,10 @@ public class RefundController {
     public R<Page<RefundRequest>> csList(PageQuery query,
                                          @RequestParam(required = false) String status,
                                          @RequestParam(required = false) String orderNo) {
-        return R.ok(refunds.page(query.getPageNum(), query.getPageSize(), status, orderNo,
-                "CS".equals(SecurityUtils.getUserType()) ? SecurityUtils.getUserId() : null));
+        var page = refunds.page(query.getPageNum(), query.getPageSize(), status, orderNo,
+                "CS".equals(SecurityUtils.getUserType()) ? SecurityUtils.getUserId() : null);
+        enrichMembership(page.getRecords());
+        return R.ok(page);
     }
 
     @GetMapping("/cs/refunds/{id}")
@@ -66,6 +69,7 @@ public class RefundController {
     public R<RefundRequest> csDetail(@PathVariable Long id) {
         RefundRequest request = refunds.getRequired(id);
         assertCsOrder(request.getOrderId());
+        enrichMembership(List.of(request));
         return R.ok(request);
     }
 
@@ -98,13 +102,17 @@ public class RefundController {
     public R<Page<RefundRequest>> adminList(PageQuery query,
                                             @RequestParam(required = false) String status,
                                             @RequestParam(required = false) String orderNo) {
-        return R.ok(refunds.page(query.getPageNum(), query.getPageSize(), status, orderNo, null));
+        var page = refunds.page(query.getPageNum(), query.getPageSize(), status, orderNo, null);
+        enrichMembership(page.getRecords());
+        return R.ok(page);
     }
 
     @GetMapping("/admin/refunds/{id}")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> adminDetail(@PathVariable Long id) {
-        return R.ok(refunds.getRequired(id));
+        var refund = refunds.getRequired(id);
+        enrichMembership(List.of(refund));
+        return R.ok(refund);
     }
 
     @OpLog(module = "refund", operation = "同意退款")
@@ -126,6 +134,11 @@ public class RefundController {
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> retry(@PathVariable Long id) {
         return R.ok(refunds.retry(id, SecurityUtils.getUserId(), SecurityUtils.getUserType()));
+    }
+
+    private void enrichMembership(List<RefundRequest> requests) {
+        var tiers = memberships.find(requests.stream().map(RefundRequest::getUserId).toList());
+        requests.forEach(request -> request.setCustomerMembership(tiers.get(request.getUserId())));
     }
 
     private void assertCsOrder(Long orderId) {

@@ -50,13 +50,18 @@ class AdminOrderDetailTest {
         when(cross.selectPlayerNickname(3L)).thenReturn("主打手");
         when(cross.selectPlayerNickname(5L)).thenReturn("协同打手");
         when(cross.selectPlayerAvatar(5L)).thenReturn("/file/player.png");
-        var orderView = new OrderViewService(cross, mock(StatsMapper.class), mock(JdbcTemplate.class));
+        var membershipQuery = mock(com.delta.common.membership.CustomerMembershipQuery.class);
+        var badge = new com.delta.common.membership.CustomerMembership("GOLD", "黄金会员",
+                BigDecimal.ZERO, BigDecimal.ONE, 3, "lv3", null, 24);
+        when(membershipQuery.find(List.of(7L))).thenReturn(java.util.Map.of(7L, badge));
+        var orderView = new OrderViewService(cross, mock(StatsMapper.class), mock(JdbcTemplate.class), membershipQuery);
         var controller = new AdminOrderController(orders, mock(OrderProgressService.class), players, orderView,
                 mock(OrderRefundWorkflowService.class));
 
         Order detail = controller.detail(9L).getData();
 
         assertThat(detail.getPlayerName()).isEqualTo("主打手");
+        assertThat(detail.getCustomerMembership()).isEqualTo(badge);
         assertThat(detail.getTeammates()).singleElement().satisfies(member -> {
             assertThat(member.getNickname()).isEqualTo("协同打手");
             assertThat(member.getAvatar()).isEqualTo("/file/player.png");

@@ -26,7 +26,12 @@
 
       <el-table v-loading="loading" :data="rows" stripe empty-text="暂无退款申请">
         <el-table-column prop="refundNo" label="退款单号" min-width="170" show-overflow-tooltip />
-        <el-table-column prop="orderNo" label="订单号" min-width="170" show-overflow-tooltip />
+        <el-table-column prop="orderNo" label="订单号" min-width="170">
+          <template #default="{ row }">
+            <div>{{ row.orderNo }}</div>
+            <MembershipBadge :tier="row.customerMembership" />
+          </template>
+        </el-table-column>
         <el-table-column label="退款金额" width="110" align="right">
           <template #default="{ row }">¥{{ money(row.amount) }}</template>
         </el-table-column>
@@ -109,7 +114,10 @@
         </div>
         <el-descriptions :column="1" border>
           <el-descriptions-item label="退款单号">{{ detail.refundNo }}</el-descriptions-item>
-          <el-descriptions-item label="订单号">{{ detail.orderNo }}</el-descriptions-item>
+          <el-descriptions-item label="订单号">
+            <div>{{ detail.orderNo }}</div>
+            <MembershipBadge :tier="detail.customerMembership" />
+          </el-descriptions-item>
           <el-descriptions-item label="支付方式">{{ paymentMethodLabel(detail.paymentMethod) }}</el-descriptions-item>
           <el-descriptions-item label="申请原因">{{ detail.reason }}</el-descriptions-item>
           <el-descriptions-item label="申请前订单状态">{{ detail.orderStatusBefore }}</el-descriptions-item>
@@ -141,6 +149,7 @@
 </template>
 
 <script setup>
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'

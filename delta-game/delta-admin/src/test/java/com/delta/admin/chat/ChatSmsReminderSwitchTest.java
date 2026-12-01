@@ -52,7 +52,7 @@ class ChatSmsReminderSwitchTest {
         var reminders = new ChatSmsReminderService(rooms, config, cooldown, wallet);
         ReflectionTestUtils.setField(reminders, "smsGateway", gateway);
         var api = new ChatController(rooms, reminders, mock(ChatAccessService.class), limits,
-                mock(CsRoutingService.class), mock(ChatWebSocketHandler.class));
+                mock(CsRoutingService.class), mock(com.delta.common.chat.service.ChatMembershipViews.class), mock(ChatWebSocketHandler.class));
         mvc = MockMvcBuilders.standaloneSetup(api).setControllerAdvice(new GlobalExceptionHandler()).build();
         var room = new ChatSession();
         room.setId(31L);

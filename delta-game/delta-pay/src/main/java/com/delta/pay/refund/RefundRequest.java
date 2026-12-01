@@ -14,6 +14,8 @@ public class RefundRequest {
     private Long orderId;
     private String orderNo;
     private Long userId;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private com.delta.common.membership.CustomerMembership customerMembership;
     private Long paymentId;
     private String paymentMethod;
     private BigDecimal amount;

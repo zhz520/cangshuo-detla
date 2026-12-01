@@ -18,6 +18,10 @@ public class Order {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private Integer archived;
     private Long userId;
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private com.delta.common.membership.CustomerMembershipBadge customerMembership;
     private Long productId;
     private String productName;
     private String specInfo;

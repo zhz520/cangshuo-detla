@@ -22,6 +22,7 @@ public class CsChatController {
     private final ChatSessionMapper chatSessionMapper;
     private final ChatMessageMapper chatMessageMapper;
     private final CrossModuleMapper crossModuleMapper;
+    private final com.delta.common.chat.service.ChatMembershipViews membershipViews;
 
     @GetMapping("/sessions")
     public R<Page<ChatSession>> sessions(PageQuery query, @RequestParam(required = false) String type) {
@@ -42,6 +43,7 @@ public class CsChatController {
         for (ChatSession s : page.getRecords()) {
             enrichSession(s);
         }
+        membershipViews.enrichSessions(page.getRecords(), encodedCs);
         return R.ok(page);
     }
 
@@ -56,7 +58,9 @@ public class CsChatController {
         LambdaQueryWrapper<ChatMessage> w = new LambdaQueryWrapper<ChatMessage>()
                 .eq(ChatMessage::getSessionId, sessionId)
                 .orderByAsc(ChatMessage::getCreatedAt);
-        return R.ok(chatMessageMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), w));
+        var page = chatMessageMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        membershipViews.enrichCards(page.getRecords(), session, encodedCs, "ADMIN".equals(SecurityUtils.getUserType()));
+        return R.ok(page);
     }
 
     private void enrichSession(ChatSession s) {

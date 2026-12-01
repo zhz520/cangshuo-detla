@@ -1,4 +1,5 @@
 <script setup>
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { ref, computed } from 'vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { thumbnailUrl } from '@/utils/image'
@@ -40,6 +41,7 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
             <el-tag size="small">{{ orderStatusMap[card.status] || card.status }}</el-tag>
           </div>
           <div class="card-sub">{{ card.orderNo }}</div>
+          <MembershipBadge :tier="m.customerMembership" />
         </div>
         <div class="card-actions">
           <el-tag size="small" type="warning" class="card-tag">订单</el-tag>

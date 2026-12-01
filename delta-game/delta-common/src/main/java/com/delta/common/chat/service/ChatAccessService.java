@@ -58,7 +58,9 @@ public class ChatAccessService {
     public void enrichSession(ChatSession session, long myEncodedId) {
         long targetId = (session.getId1() != null && session.getId1().equals(myEncodedId)) ? session.getId2() : session.getId1();
         session.setTargetId(targetId);
-        session.setTargetName(crossModuleMapper.selectNicknameByEncodedId(targetId));
+        String name = crossModuleMapper.selectNicknameByEncodedId(targetId);
+        session.setTargetName(ChatParticipantId.isPlayer(myEncodedId) && ChatParticipantId.isUser(targetId)
+                ? com.delta.common.customer.BuyerPrivacy.maskPhone(name) : name);
         session.setAvatar(crossModuleMapper.selectAvatarByEncodedId(targetId));
         session.setTargetType(ChatParticipantId.getEntityType(targetId) == 3 ? "CS" : ChatParticipantId.getEntityType(targetId) == 2 ? "PLAYER" : "USER");
         String lastType = crossModuleMapper.selectLastMessageType(session.getId());

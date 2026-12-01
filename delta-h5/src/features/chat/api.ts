@@ -1,8 +1,10 @@
+import type { CustomerMembershipBadge } from '../../components/membership/customerMembership'
 import { positiveId, request } from '../../integrations/http'
 
 export interface Conversation {
   id: number | string
   targetName?: string
+  customerMembership?: CustomerMembershipBadge
   avatar?: string
   lastMessage?: string
   lastMessageAt?: string
@@ -20,6 +22,7 @@ export interface Message {
   type: string
   content: string
   senderType: string
+  customerMembership?: CustomerMembershipBadge
   createdAt?: string
 }
 type MessagePage = { records: Message[]; pages: number | string }

@@ -67,6 +67,7 @@ class WorkbenchIntegrationTest {
 
     @Autowired JdbcTemplate jdbc;
     @Autowired WorkbenchService service;
+    @MockBean com.delta.common.membership.CustomerMembershipQuery memberships;
     @Autowired SystemNotificationServiceImpl notices;
     @Autowired MockMvc mvc;
     @MockBean TokenService tokens;

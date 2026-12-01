@@ -94,7 +94,7 @@ class RewardGrabIntegrationTest {
     @Import({RewardService.class,RewardController.class,RewardGrabRulesService.class,RewardGrabSettingsController.class,FeatureAuditService.class,
             OperationLogServiceImpl.class,SysConfigServiceImpl.class,WalletServiceImpl.class,PlayerWalletServiceImpl.class,UserServiceImpl.class,
             PlayerServiceImpl.class,PlayerLevelService.class,com.delta.order.service.OrderPricingService.class,com.delta.order.service.CouponRedemptionService.class,com.delta.order.controller.OrderController.class,OrderServiceImpl.class,OrderPlayerServiceImpl.class,OrderProgressServiceImpl.class,
-            TransactionServiceImpl.class,PlayerOrderController.class,com.delta.player.service.OrderTeamService.class,com.delta.common.customer.CsRoutingService.class,com.delta.player.controller.PlayerEarningsController.class,PlayerEarningsService.class,com.delta.order.controller.PlayerWorkController.class,SecurityConfig.class,JwtAuthenticationFilter.class,
+            TransactionServiceImpl.class,PlayerOrderController.class,com.delta.player.service.OrderTeamService.class,com.delta.common.customer.CsRoutingService.class,com.delta.player.controller.PlayerEarningsController.class,PlayerEarningsService.class,com.delta.order.controller.PlayerWorkController.class,com.delta.common.membership.CustomerMembershipQuery.class,SecurityConfig.class,JwtAuthenticationFilter.class,
             AuthenticationEntryPointImpl.class,AccessDeniedHandlerImpl.class,GlobalExceptionHandler.class,RateLimitService.class})
     static class Config {
         @Bean MybatisPlusInterceptor pagination(){var p=new MybatisPlusInterceptor();p.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL));return p;}
@@ -133,6 +133,39 @@ class RewardGrabIntegrationTest {
         mvc.perform(get("/player/work/my").with(role("PLAYER",1)))
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.records[0].contact").doesNotExist());
+    }
+
+    @Test void playerListsExposeOnlyTheBuyerBadgeAndMaskPhoneAfterAcceptance() throws Exception {
+        jdbc.update("INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group) VALUES " +
+                "('membership.enabled','会员开关','true','bool','membership')");
+        jdbc.update("INSERT INTO payment VALUES(100,700,50,'REFUNDED')");
+        jdbc.update("""
+                UPDATE `order` SET game_account='PLAYABLE_ACCOUNT',contact='EXTERNAL_CONTACT',
+                    remark='call +86 139-0000-0007',extra_fields='{"game":"EU","contact":"13900000007"}',
+                    member_tier='INTERNAL_CODE',member_discount_rate=0.9 WHERE id IN (100,200)
+                """);
+        for (String path : List.of("/player/order/hall", "/player/work/available")) {
+            mvc.perform(get(path).with(role("PLAYER",1)))
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2))
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.code").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].userPhone").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].contact").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].memberTier").doesNotExist());
+        }
+        mvc.perform(get("/player/work/my").with(role("PLAYER",1)))
+                .andExpect(jsonPath("$.data.records[?(@.id == 100)].customerMembership.rank").value(List.of(2)));
+        mvc.perform(get("/player/work/100").with(role("PLAYER",1)))
+                .andExpect(jsonPath("$.data.customerMembership.rank").value(2))
+                .andExpect(jsonPath("$.data.customerMembership.minSpend").doesNotExist())
+                .andExpect(jsonPath("$.data.gameAccount").value("PLAYABLE_ACCOUNT"))
+                .andExpect(jsonPath("$.data.contact").doesNotExist())
+                .andExpect(jsonPath("$.data.remark").value("call ****"))
+                .andExpect(jsonPath("$.data.extraFields").value(
+                        org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("13900000007"))));
+        mvc.perform(get("/player/work/100").with(role("PLAYER",2)))
+                .andExpect(jsonPath("$.code").value(404))
+                .andExpect(jsonPath("$.data.customerMembership").doesNotExist());
     }
 
     private void pricedProduct(String amount) {

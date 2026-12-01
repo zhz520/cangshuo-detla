@@ -16,6 +16,10 @@ public class ChatMessage implements Serializable {
     private Long senderId;
     private String type;        // TEXT/IMAGE/SYSTEM
     private String content;
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private com.delta.common.membership.CustomerMembershipBadge customerMembership;
     private Integer isRead;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @TableField(fill = FieldFill.INSERT)

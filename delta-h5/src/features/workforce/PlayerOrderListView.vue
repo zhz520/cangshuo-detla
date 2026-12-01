@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed,ref,watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -74,6 +75,7 @@ function estimate(amount:unknown,rate:unknown){
       <RouterLink class="stack" :to="{ name:'player-order',params:{id:item.id} }">
         <span class="heading"><strong class="title">{{ item.productName || '服务订单' }}</strong><span class="state">{{ orderStatusLabel(item.status) }}</span></span>
         <span class="muted">{{ item.orderNo }}<template v-if="item.createdAt"> · {{ item.createdAt.replace('T',' ').slice(0,16) }}</template></span>
+        <MembershipBadge :tier="item.customerMembership" />
         <span v-if="money(item.amount)" class="price">{{ money(item.amount) }}</span>
       </RouterLink>
       <div v-if="hall" class="hall-action">

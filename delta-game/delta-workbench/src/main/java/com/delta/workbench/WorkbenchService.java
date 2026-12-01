@@ -37,6 +37,7 @@ public class WorkbenchService {
     private final PlatformRemote remote;
     private final SysConfigService config;
     private final PaymentService payments;
+    private final com.delta.common.membership.CustomerMembershipQuery memberships;
     @Autowired(required = false)
     private TenantRegistry tenantRegistry;
     private boolean mysql;
@@ -63,7 +64,10 @@ public class WorkbenchService {
     record PlatformTask(Kind kind, String id, String version, String label, LocalDateTime time, boolean urgent) {}
     public record TaskRef(String kind, String id, String version) {}
     public record Task(String kind, String id, String version, String title, String reference, String state,
-                       LocalDateTime since, boolean urgent, boolean unread, boolean acknowledged) {}
+                       LocalDateTime since, boolean urgent, boolean unread, boolean acknowledged,
+                       @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+                       com.delta.common.membership.CustomerMembership.PlayerBadge customerMembership) {}
+    private record TaskRow(Task task, Long customerId) {}
     public record TaskPage(List<Task> tasks, boolean hasMore) {}
     record Query(String sql, List<Object> args) {}
 
@@ -242,12 +246,21 @@ public class WorkbenchService {
         var items = jdbc.query("SELECT q.*, r.read_at, r.acknowledged_at " + query.sql + condition
                         + " ORDER BY q.urgent DESC,q.since ASC,q.kind,q.task_id LIMIT ? OFFSET ?", (rs, i) -> {
             var taskKind = Kind.valueOf(rs.getString("kind"));
-            return new Task(taskKind.name(), rs.getString("task_id"), rs.getString("task_version"),
+            var task = new Task(taskKind.name(), rs.getString("task_id"), rs.getString("task_version"),
                     taskKind.label, rs.getString("reference"), rs.getString("state"),
                     rs.getObject("since", LocalDateTime.class), rs.getInt("urgent") == 1,
-                    rs.getTimestamp("read_at") == null, rs.getTimestamp("acknowledged_at") != null);
+                    rs.getTimestamp("read_at") == null, rs.getTimestamp("acknowledged_at") != null, null);
+            return new TaskRow(task, rs.getObject("customer_id", Long.class));
         }, args.toArray());
-        return new TaskPage(items.subList(0, Math.min(limit, items.size())), items.size() > limit);
+        var visible = items.subList(0, Math.min(limit, items.size()));
+        var tiers = memberships.find(visible.stream().map(TaskRow::customerId).toList());
+        var tasks = visible.stream().map(row -> {
+            Task t = row.task();
+            var tier = tiers.get(row.customerId());
+            return tier == null ? t : new Task(t.kind(), t.id(), t.version(), t.title(), t.reference(), t.state(),
+                    t.since(), t.urgent(), t.unread(), t.acknowledged(), tier.forPlayer());
+        }).toList();
+        return new TaskPage(tasks, items.size() > limit);
     }
 
     public void read(Scope scope, List<TaskRef> refs, boolean acknowledge) {
@@ -294,16 +307,22 @@ public class WorkbenchService {
             // Acknowledging a task before it becomes urgent does not consume the later urgent reminder.
             String version = "CONCAT(" + k.state + ",':',COALESCE(" + k.since
                     + ",CAST('2000-01-01 00:00:00' AS DATETIME)),':'," + overdue + ")";
+            String customer = "PLAYER".equals(scope.type) ? switch (k) {
+                case INVITE -> "o.user_id";
+                case ACCEPT, START -> "t.user_id";
+                default -> "NULL";
+            } : "NULL";
             branches.add("SELECT " + text("'" + k.name() + "'") + " kind, "
                     + text("CONCAT(''," + k.id + ")") + " task_id, " + text(version) + " task_version, "
                     + text("CONCAT(''," + k.reference + ")") + " reference, " + text(k.state) + " state, "
-                    + k.since + " since, " + overdue + " urgent FROM " + k.table + " WHERE " + k.predicate);
+                    + k.since + " since, " + overdue + " urgent, " + customer + " customer_id FROM "
+                    + k.table + " WHERE " + k.predicate);
             if (k.grant == null) args.add(scope.id);
         }
         if (scope.kinds.contains(Kind.CHAT) && (kind.isEmpty() || "CHAT".equals(kind))) {
             branches.add("SELECT " + text("'CHAT'") + " kind, " + text("CONCAT('',s.id)") + " task_id, "
                     + text("CONCAT('reply:',m.id)") + " task_version, NULL reference, " + text("'WAITING'")
-                    + " state, m.created_at since, 1 urgent " + """
+                    + " state, m.created_at since, 1 urgent, NULL customer_id " + """
                 FROM chat_session s JOIN chat_message m ON m.id=(
                     SELECT MAX(x.id) FROM chat_message x WHERE x.session_id=s.id)
                 WHERE s.status='ACTIVE' AND (s.id1=? OR s.id2=?)
@@ -318,10 +337,10 @@ public class WorkbenchService {
             branches.add("SELECT " + text("CAST(? AS CHAR(32))") + " kind, " + text("CAST(? AS CHAR(64))")
                     + " task_id, " + text("CAST(? AS CHAR(96))") + " task_version, "
                     + text("CAST(? AS CHAR(128))") + " reference, " + text("'PENDING'") + " state, CAST(? AS DATETIME) since, "
-                    + (task.urgent ? "1" : "0") + " urgent");
+                    + (task.urgent ? "1" : "0") + " urgent, NULL customer_id");
             Collections.addAll(args, task.kind.name(), task.id, task.version, task.label, task.time);
         }
-        if (branches.isEmpty()) branches.add("SELECT '' kind,'' task_id,'' task_version,'' reference,'' state,CURRENT_TIMESTAMP since,0 urgent WHERE 1=0");
+        if (branches.isEmpty()) branches.add("SELECT '' kind,'' task_id,'' task_version,'' reference,'' state,CURRENT_TIMESTAMP since,0 urgent,NULL customer_id WHERE 1=0");
         Collections.addAll(args, scope.type, scope.id);
         return new Query(" FROM (" + String.join(" UNION ALL ", branches) + ") q LEFT JOIN workbench_receipt r ON "
                 + "r.receiver_type=? AND r.receiver_id=? AND r.task_kind=q.kind AND r.task_id=q.task_id AND r.task_version=q.task_version", args);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import { orderStatusLabel } from '../order/order-tabs'
 import { memberStatusLabel } from './member-status'
 import UiIcon from '../../shared/UiIcon.vue'
@@ -214,6 +215,7 @@ async function submitPrompt(){
           </button>
         </div>
         <span v-if="data.order.specInfo" class="spec-pill">{{ data.order.specInfo }}</span>
+        <MembershipBadge :tier="data.order.customerMembership" />
       </header>
 
       <div v-if="data.order.amount!=null || data.order.settleAmount!=null" class="money-grid">

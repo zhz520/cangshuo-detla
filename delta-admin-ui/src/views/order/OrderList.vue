@@ -35,8 +35,11 @@
         <el-table-column prop="orderNo" label="订单号" width="160" show-overflow-tooltip />
         <el-table-column label="来源" width="70"><template #default="{ row }">{{ row.orderSource === 'MANUAL' ? '手录' : '线上' }}</template></el-table-column>
         <el-table-column prop="productName" label="商品" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="userNickname" label="用户" width="90" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.userNickname || ('ID: ' + row.userId) }}</template>
+        <el-table-column prop="userNickname" label="用户" min-width="110">
+          <template #default="{ row }">
+            <div>{{ row.userNickname || ('ID: ' + row.userId) }}</div>
+            <MembershipBadge :tier="row.customerMembership" />
+          </template>
         </el-table-column>
         <el-table-column prop="userPhone" label="客户手机号" width="120">
           <template #default="{ row }">{{ row.userPhone || '-' }}</template>
@@ -98,7 +101,10 @@
         <el-descriptions-item v-if="detail.playerLevelName" label="打手等级">{{ detail.playerLevelName }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.baseAmount != null" label="商品原价">¥{{ detail.baseAmount }}</el-descriptions-item>
         <el-descriptions-item v-if="Number(detail.priceIncreaseRate)>0" label="打手涨价">{{ Number(detail.priceIncreaseRate) }}%（¥{{ detail.priceIncreaseAmount }}）</el-descriptions-item>
-        <el-descriptions-item label="用户">{{ detail.userNickname || ('ID: ' + detail.userId) }}</el-descriptions-item>
+        <el-descriptions-item label="用户">
+          <div>{{ detail.userNickname || ('ID: ' + detail.userId) }}</div>
+          <MembershipBadge :tier="detail.customerMembership" />
+        </el-descriptions-item>
         <el-descriptions-item label="客户手机号">{{ detail.userPhone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="打手">{{ detail.playerName || (detail.playerId ? 'ID: ' + detail.playerId : '未指派') }}</el-descriptions-item>
         <el-descriptions-item label="归属客服">
@@ -188,6 +194,7 @@
   </div>
 </template>
 <script setup>
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { useRoute } from 'vue-router'
 import {can, isDemoSession} from '@/utils/staff-permissions'
 import OrderTeamPanel from './OrderTeamPanel.vue'

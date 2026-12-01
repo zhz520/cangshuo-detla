@@ -5,6 +5,7 @@ import com.delta.common.chat.domain.entity.ChatSession;
 import com.delta.common.chat.domain.entity.ChatMessage;
 import com.delta.common.chat.handler.ChatWebSocketHandler;
 import com.delta.common.chat.service.ChatAccessService;
+import com.delta.common.chat.service.ChatMembershipViews;
 import com.delta.common.chat.service.ChatServiceImpl;
 import com.delta.common.chat.service.ChatSmsReminderService;
 import com.delta.common.chat.util.ChatParticipantId;
@@ -29,7 +30,7 @@ class GuestChatAuthorizationTest {
     @Test void guestCannotStartMemberConversation() {
         ChatAccessService access = mock(ChatAccessService.class);
         ChatController controller = new ChatController(mock(ChatServiceImpl.class), mock(ChatSmsReminderService.class),
-                access, mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatWebSocketHandler.class));
+                access, mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatMembershipViews.class), mock(ChatWebSocketHandler.class));
         loginGuest();
 
         var result = controller.createSession(ChatParticipantId.encodeUser(7), ChatParticipantId.encodeUser(8));
@@ -42,7 +43,7 @@ class GuestChatAuthorizationTest {
         ChatAccessService access = mock(ChatAccessService.class);
         when(access.canGuestContactPlayer(7L, 1L)).thenReturn(false);
         ChatController controller = new ChatController(mock(ChatServiceImpl.class), mock(ChatSmsReminderService.class),
-                access, mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatWebSocketHandler.class));
+                access, mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatMembershipViews.class), mock(ChatWebSocketHandler.class));
         loginGuest();
 
         var result = controller.createSession(ChatParticipantId.encodeUser(7), ChatParticipantId.encodePlayer(1));
@@ -59,7 +60,7 @@ class GuestChatAuthorizationTest {
         session.setStatus("CLOSED");
         when(chatService.getById(11L)).thenReturn(session);
         ChatController controller = new ChatController(chatService, mock(ChatSmsReminderService.class),
-                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatWebSocketHandler.class));
+                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatMembershipViews.class), mock(ChatWebSocketHandler.class));
         loginUser();
 
         var result = controller.rateSession(11L, Map.of("rating", 5, "comment", "响应及时"), null);
@@ -78,7 +79,7 @@ class GuestChatAuthorizationTest {
         session.setStatus("ACTIVE");
         when(chatService.getById(12L)).thenReturn(session);
         ChatController controller = new ChatController(chatService, mock(ChatSmsReminderService.class),
-                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatWebSocketHandler.class));
+                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatMembershipViews.class), mock(ChatWebSocketHandler.class));
         loginUser();
 
         assertThat(controller.rateSession(12L, Map.of("rating", 5), null).getCode()).isEqualTo(409);
@@ -94,7 +95,7 @@ class GuestChatAuthorizationTest {
         room.setStatus("ACTIVE");
         when(service.getById(22L)).thenReturn(room);
         ChatController controller = new ChatController(service, mock(ChatSmsReminderService.class),
-                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), socket);
+                mock(ChatAccessService.class), mock(RateLimitService.class), mock(CsRoutingService.class), mock(ChatMembershipViews.class), socket);
         loginUser();
         ChatMessage message = new ChatMessage();
         message.setSessionId(22L); message.setType("TEXT"); message.setContent("不要开挂");

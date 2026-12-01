@@ -19,6 +19,7 @@ public class ChatConversationQueryService {
 
     private final ChatSessionMapper sessionMapper;
     private final CrossModuleMapper crossModuleMapper;
+    private final ChatMembershipViews membershipViews;
 
     /** 客服侧：按当前 CS 编码ID 查询参与会话（id1=me OR id2=me） */
     public Page<ChatSession> pageCsSessions(Long adminId, String adminType, String type, PageQuery query) {
@@ -31,6 +32,7 @@ public class ChatConversationQueryService {
         for (ChatSession s : page.getRecords()) {
             enrichForCs(s, encodedCs);
         }
+        membershipViews.enrichSessions(page.getRecords(), encodedCs);
         return page;
     }
 

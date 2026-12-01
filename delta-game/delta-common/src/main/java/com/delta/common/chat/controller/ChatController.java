@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.chat.domain.entity.ChatMessage;
 import com.delta.common.chat.domain.entity.ChatSession;
 import com.delta.common.chat.service.ChatAccessService;
+import com.delta.common.chat.service.ChatMembershipViews;
 import com.delta.common.chat.service.ChatSmsReminderService;
 import com.delta.common.chat.service.ChatServiceImpl;
 import com.delta.common.domain.R;
@@ -26,6 +27,7 @@ public class ChatController {
     private final ChatAccessService chatAccessService;
     private final com.delta.common.security.service.RateLimitService limits;
     private final CsRoutingService csRouting;
+    private final ChatMembershipViews membershipViews;
     private final com.delta.common.chat.handler.ChatWebSocketHandler chatSocket;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.delta.common.moderation.TextModerationService moderation;
@@ -45,6 +47,7 @@ public class ChatController {
         for (ChatSession s : all) {
             chatAccessService.enrichSession(s, myEncodedId);
         }
+        membershipViews.enrichSessions(all, myEncodedId);
         return R.ok(all);
     }
 
@@ -68,6 +71,7 @@ public class ChatController {
             return R.fail(404,"对方账号不存在");
         ChatSession s = chatService.findOrCreate(id1, id2);
         chatAccessService.enrichSession(s, myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId);
         return R.ok(s);
     }
 
@@ -90,6 +94,7 @@ public class ChatController {
         ChatSession s = chatService.findOrCreate(encoded1, encoded2);
         if (!isSessionMember(s, myEncodedId)) return R.fail("无权限查看该会话");
         chatAccessService.enrichSession(s, myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId);
         return R.ok(s);
     }
 
@@ -101,6 +106,7 @@ public class ChatController {
         long myEncodedId = getMyEncodedId(chatRole);
         if (!isSessionMember(s, myEncodedId)) return R.fail("无权限查看该会话");
         chatAccessService.enrichSession(s, myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId);
         return R.ok(s);
     }
 
@@ -112,7 +118,9 @@ public class ChatController {
         if (s == null) return R.fail("会话不存在");
         long myEncodedId = getMyEncodedId(chatRole);
         if (!isSessionMember(s, myEncodedId)) return R.fail("无权限查看该会话消息");
-        return R.ok(chatService.listMessages(sessionId, pageNum, pageSize));
+        var page = chatService.listMessages(sessionId, pageNum, pageSize);
+        membershipViews.enrichCards(page.getRecords(), s, myEncodedId, "ADMIN".equals(SecurityUtils.getUserType()));
+        return R.ok(page);
     }
 
     @PostMapping("/message/read")

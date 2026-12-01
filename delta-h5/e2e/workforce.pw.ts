@@ -3,6 +3,51 @@ import { fixtureApi,test } from './apiFixture'
 const ok=(route:Route,data:unknown)=>route.fulfill({json:{code:200,data}})
 const path=(route:Route)=>new URL(route.request().url()).pathname
 
+test('buyer tier is shown on player tasks, related orders and authorized order cards only',async({page})=>{
+  await page.addInitScript(()=>{
+    localStorage.setItem('delta-h5:session:'+location.host+':player','player-fixture')
+    localStorage.setItem('delta-h5:session:'+location.host+':user','user-fixture')
+  })
+  const badge={name:'合成黄金会员',rank:3,iconKey:null,iconUrl:null,iconSize:null}
+  const own={id:11,productName:'合成会员订单',orderNo:'TEST-11',status:'ACCEPTED',playerId:2,customerMembership:badge}
+  await fixtureApi(page,route=>{
+    const p=path(route)
+    if(p==='/api/system/config/site')return ok(route,{})
+    if(p.endsWith('/category/tree'))return ok(route,[])
+    const user=route.request().headers().authorization==='Bearer user-fixture'
+    if(p.endsWith('/workbench/tasks'))return ok(route,{tasks:[{id:'11',kind:user?'PAY':'START',version:'1',title:'合成待办',customerMembership:badge}],hasMore:false})
+    expect(user).toBe(false)
+    if(p.endsWith('/player/profile'))return ok(route,{id:2,status:'ACTIVE',isOnline:1})
+    if(p.endsWith('/work/my'))return ok(route,{records:[own],pages:1})
+    if(p.endsWith('/order/hall'))return ok(route,{records:[{...own,status:'PAID'}],pages:1})
+    if(p.endsWith('/work/11'))return ok(route,own)
+    if(p.endsWith('/progress'))return ok(route,[])
+    if(p.endsWith('/session/by-order/11')||p.endsWith('/session/77'))return ok(route,{id:77,status:'ACTIVE',targetType:'USER',targetName:'合成买家',customerMembership:badge})
+    if(p.endsWith('/message/list'))return ok(route,{pages:1,records:[
+      {id:2,type:'ORDER',senderType:'USER',content:JSON.stringify({id:22,name:'无归属订单',customerMembership:{name:'伪造徽章'}})},
+      {id:1,type:'ORDER',senderType:'USER',content:JSON.stringify({id:11,name:'合成订单卡'}),customerMembership:badge},
+    ]})
+    return route.fulfill({status:404,json:{code:404}})
+  })
+  const label=page.getByText(badge.name,{exact:true})
+  await page.goto('/work/tasks?role=player')
+  await expect(page.getByRole('article').filter({hasText:'合成待办'}).getByText(badge.name,{exact:true})).toBeVisible()
+  await page.getByRole('link',{name:'查看客户待办'}).click()
+  await expect(page.getByText('合成待办',{exact:true})).toBeVisible()
+  await expect(label).toHaveCount(0)
+  await page.goto('/work/player/hall')
+  await expect(page.getByRole('link',{name:/合成会员订单/}).getByText(badge.name,{exact:true})).toBeVisible()
+  await page.goto('/work/player/orders')
+  await expect(label).toBeVisible()
+  await page.getByRole('link',{name:/合成会员订单/}).click()
+  await expect(label).toBeVisible()
+  await page.getByRole('link',{name:'联系下单用户'}).click()
+  await expect(page.locator('.chat-head').getByText(badge.name,{exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:/合成订单卡/}).getByText(badge.name,{exact:true})).toBeVisible()
+  await expect(page.getByRole('link',{name:/无归属订单/}).getByText(badge.name,{exact:true})).toHaveCount(0)
+  await expect(page.getByText('伪造徽章')).toHaveCount(0)
+})
+
 test('staff entry points at the configured staff H5 without storing or forwarding staff credentials',async({page})=>{
   let valid=true
   await page.addInitScript(()=>{

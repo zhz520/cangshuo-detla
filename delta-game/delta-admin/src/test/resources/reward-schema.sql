@@ -231,4 +231,5 @@ CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_shar
 DROP TABLE IF EXISTS order_settlement_ledger;
 CREATE TABLE order_settlement_ledger(order_id BIGINT PRIMARY KEY);
 
+CREATE TABLE payment(order_id BIGINT NOT NULL, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16));
 CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, status VARCHAR(32) NOT NULL);

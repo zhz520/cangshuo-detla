@@ -11,6 +11,7 @@
         <div class="chat-header">
           <el-button v-if="isCompact" plain size="small" aria-label="返回会话列表" @click="mobileChatOpen = false">返回会话</el-button>
           <span class="chat-title">{{ currentSession.targetName || '用户 #' + currentSession.id }}</span>
+          <MembershipBadge :tier="currentSession.customerMembership" />
           <el-tag size="small">{{ typeMap[currentSession.type] || currentSession.type }}</el-tag>
           <el-tag v-if="currentSession.status === 'CLOSED'" size="small" type="info">
             已结束{{ currentSession.rating ? ' · ' + currentSession.rating + ' 星' : '' }}
@@ -195,6 +196,7 @@
 </template>
 
 <script setup>
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import ChatTransferDialog from './ChatTransferDialog.vue'
 import { handoffContext } from '@/api/chat-handoff'
 import ChatSessionPanel from './ChatSessionPanel.vue'

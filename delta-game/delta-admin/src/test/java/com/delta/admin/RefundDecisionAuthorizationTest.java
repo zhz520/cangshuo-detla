@@ -51,7 +51,7 @@ class RefundDecisionAuthorizationTest {
         context.register(Policy.class);
         context.registerBean("staffPermissions", StaffPermissions.class, () -> new StaffPermissions(jdbc));
         context.registerBean(OpLogAspect.class, () -> new OpLogAspect(logs));
-        context.registerBean(RefundController.class, () -> new RefundController(workflow, mock(CsRoutingService.class)));
+        context.registerBean(RefundController.class, () -> new RefundController(workflow, mock(CsRoutingService.class), mock(com.delta.common.membership.CustomerMembershipQuery.class)));
         context.refresh();
         mvc = MockMvcBuilders.standaloneSetup(context.getBean(RefundController.class)).build();
     }

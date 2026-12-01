@@ -2,6 +2,7 @@ package com.delta.player.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.delta.common.customer.BuyerPrivacy;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.utils.SecurityUtils;
@@ -10,6 +11,7 @@ import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderService;
 import com.delta.player.entity.Player;
 import com.delta.common.mapper.CrossModuleMapper;
+import com.delta.common.membership.CustomerMembershipQuery;
 import lombok.RequiredArgsConstructor;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Service;
 public class PlayerOrderHallService {
     private final OrderService orderService;
     private final PlayerService playerService;
+    private final CustomerMembershipQuery memberships;
     private final CrossModuleMapper crossModuleMapper;
     private final com.delta.common.security.service.VerificationService verification;
     private final com.delta.system.service.RewardGrabRulesService grabRules;
@@ -64,10 +67,16 @@ public class PlayerOrderHallService {
             w.inSql(Order::getProductId, "SELECT id FROM product WHERE category_id IN (" + inList + ")");
         }
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
-        // 接单前隐藏游戏账号（安全要求）
+        var tiers = memberships.find(page.getRecords().stream().map(Order::getUserId).toList());
+        // Publish the badge without linking an unclaimed order to the customer's identity.
         page.getRecords().forEach(o -> {
+            var tier = tiers.get(o.getUserId());
+            o.setCustomerMembership(tier == null ? null : tier.forPlayer());
+            o.setSpecInfo(BuyerPrivacy.maskPhone(o.getSpecInfo()));
             o.setGameAccount(null);
             o.setContact(null);o.setRemark(null);o.setExtraFields(null);o.setUserId(null);
+            o.setUserPhone(null);o.setUserNickname(null);o.setUserAvatar(null);
+            o.setMemberTier(null);o.setMemberDiscountRate(null);o.setMemberDiscountAmount(null);
         });
         return page;
     }

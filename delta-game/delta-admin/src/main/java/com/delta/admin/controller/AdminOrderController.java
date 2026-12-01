@@ -60,9 +60,7 @@ public class AdminOrderController {
                 .like(orderNo != null && !orderNo.isEmpty(), Order::getOrderNo, orderNo)
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
-        for (Order o : page.getRecords()) {
-            orderView.enrichOrder(o, false);
-        }
+        orderView.enrichStaffOrders(page.getRecords(), false);
         return R.ok(page);
     }
 
@@ -70,7 +68,7 @@ public class AdminOrderController {
     public R<Order> detail(@PathVariable Long id) {
         Order order = orderService.getById(id);
         if (order==null || Integer.valueOf(1).equals(order.getArchived())) return R.fail(404,"订单不存在");
-        orderView.enrichOrder(order, false);
+        orderView.enrichStaffOrders(List.of(order), false);
         List<OrderPlayer> teammates = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
                 .eq(OrderPlayer::getOrderId, id)
                 .eq(OrderPlayer::getRole, "TEAMMATE")

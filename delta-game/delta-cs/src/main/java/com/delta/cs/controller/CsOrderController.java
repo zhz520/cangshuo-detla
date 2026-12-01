@@ -46,9 +46,7 @@ public class CsOrderController {
                 })
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
-        for (Order o : page.getRecords()) {
-            orderView.enrichOrder(o, true);
-        }
+        orderView.enrichStaffOrders(page.getRecords(), true);
         return R.ok(page);
     }
 
@@ -57,7 +55,7 @@ public class CsOrderController {
         csRouting.assertCsCanHandleOrder(id, SecurityUtils.getUserId());
         Order order = orderService.getById(id);
         if (order != null) {
-            orderView.enrichOrder(order, false);
+            orderView.enrichStaffOrders(List.of(order), false);
         }
         return R.ok(order);
     }

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import { choice as vChoice } from "../../shared/choice"
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed,onScopeDispose,ref,watch } from 'vue'
@@ -77,6 +78,7 @@ async function mark(task?:Task) {
     <article v-for="task in data?.tasks" :key="task.kind+':'+task.id" class="stack task-row">
       <header class="heading"><h2 class="title">{{ task.title }}</h2><strong v-if="task.urgent" class="urgent">紧急</strong></header>
       <p class="muted"><strong v-if="task.unread">未读</strong>{{ task.unread && task.reference ? ' · ' : '' }}{{ task.reference }}</p>
+      <MembershipBadge v-if="role==='player'" :tier="task.customerMembership" />
       <div class="heading">
         <RouterLink v-if="path(task)" :to="path(task)" class="button primary">去处理</RouterLink>
         <button v-if="task.unread" class="button" :disabled="busy || pending" @click="mark(task)">标为已读</button>

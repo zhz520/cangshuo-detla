@@ -16,6 +16,10 @@ import java.time.LocalDateTime;
 public class ChatSession extends BaseEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private com.delta.common.membership.CustomerMembershipBadge customerMembership;
     private Long id1;        // 参与者1编码ID(较小)
     private Long id2;        // 参与者2编码ID(较大)
     private String status;   // ACTIVE/CLOSED

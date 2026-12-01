@@ -1,4 +1,5 @@
 <script setup>
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { thumbnailUrl } from '@/utils/image'
 import { formatTime, orderStatusMap, orderTagType, progressNodeType } from './chatPresentation'
 const orderDialogVisible=defineModel({type:Boolean,required:true})
@@ -16,6 +17,7 @@ defineEmits(['confirm','complaint'])
           <div class="person-info">
             <div class="person-label">下单用户</div>
             <div class="person-name">{{ orderDetail.userNickname || ('ID: ' + orderDetail.userId) }}</div>
+            <MembershipBadge :tier="orderDetail.customerMembership" />
           </div>
         </div>
         <div class="person-arrow">→</div>

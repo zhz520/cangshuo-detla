@@ -18,6 +18,15 @@ public class OrderViewService {
     private final CrossModuleMapper crossModuleMapper;
     private final StatsMapper statsMapper;
     private final JdbcTemplate jdbc;
+    private final com.delta.common.membership.CustomerMembershipQuery memberships;
+
+    public void enrichStaffOrders(List<Order> orders, boolean fallbackNames) {
+        var tiers = memberships.find(orders.stream().map(Order::getUserId).toList());
+        for (Order order : orders) {
+            enrichOrder(order, fallbackNames);
+            order.setCustomerMembership(tiers.get(order.getUserId()));
+        }
+    }
 
     public void enrichOrder(Order order, boolean fallbackNames) {
         if (order.getUserId() != null) {

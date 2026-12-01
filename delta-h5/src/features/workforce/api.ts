@@ -1,3 +1,4 @@
+import type { CustomerMembershipBadge } from '../../components/membership/customerMembership'
 import { positiveId, request, type Role } from '../../integrations/http'
 export type Id = string | number
 export type Page<T> = { records: T[]; pages: number | string }
@@ -6,12 +7,13 @@ export type Member = { id: Id; orderId: Id; playerId: Id; orderNo?: string; nick
 export type ServiceOrder = {
   id: Id; orderNo?: string; productName?: string; createdAt?:string; status: string; playerId?: Id; gameAccount?: string;
   contact?: string; remark?: string; amount?: string | number; requiredPlayerCount?:number; teammates?: Member[]
+  customerMembership?: CustomerMembershipBadge
   specInfo?:string;extraFields?:unknown;userNickname?:string;settleAmount?:number|string;commissionRate?:number|string
 }
 export type Progress = { id: Id; type: string; content?: string; images?: string; createdAt?: string }
 export type Candidate = { id: Id; nickname: string; levelName?: string; activeOrders?: number }
 export type Challenge = { required: boolean; captchaId?: string; image?: string; expiresIn?: number; refreshSeconds?: number }
-export type Task = { kind: string; id: string; version: string; title: string; reference?: string; unread?: boolean; urgent?: boolean }
+export type Task = { kind: string; id: string; version: string; title: string; reference?: string; unread?: boolean; urgent?: boolean; customerMembership?: CustomerMembershipBadge }
 const auth = (token: string, role: Role = 'player') => ({ role, token })
 const read = <T>(path: string, token: string, signal: AbortSignal) => request<T>(path, { ...auth(token), signal })
 function order(id: Id) { return '/player/order/' + positiveId(id) }

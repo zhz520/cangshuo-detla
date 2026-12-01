@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import UiIcon from '../../shared/UiIcon.vue'
 import { choice as vChoice } from "../../shared/choice"
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
@@ -197,7 +198,10 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
       <header class="card chat-head">
         <div class="chat-peer">
           <span class="peer-badge" aria-hidden="true"><UiIcon :name="target==='CS'?'header-headset':'svc-user'" :size="19"/></span>
-          <h2>{{ conversation.targetName || '聊天记录' }}</h2>
+          <div>
+            <h2>{{ conversation.targetName || '聊天记录' }}</h2>
+            <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" />
+          </div>
         </div>
         <div class="chat-actions">
           <button v-if="!connected" class="button chat-pill" type="button" @click="reconnectNow"><UiIcon name="ui-refresh" :size="15"/>重连实时消息</button>
@@ -218,6 +222,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
               <span class="chat-card-text">
                 <span class="chat-card-kind">{{ item.type==='PRODUCT'?'查看商品':'查看订单' }}</span>
                 <strong class="chat-card-name">{{ card(item.content)?.name || card(item.content)?.id }}</strong>
+                <MembershipBadge v-if="role==='player' && item.type==='ORDER'" :tier="item.customerMembership" />
               </span>
               <UiIcon class="chat-card-next" name="ui-next" :size="16"/>
             </RouterLink>
