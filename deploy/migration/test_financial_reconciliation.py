@@ -1,5 +1,6 @@
 import json
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -21,6 +22,18 @@ class FinancialReconciliationTests(unittest.TestCase):
         self.assertTrue(result["passed"])
         self.assertEqual(result["totalViolations"], 0)
         self.assertEqual(len(result["checks"]), 12)
+
+    def test_arithmetic_excludes_pending_income_but_checks_actual_balance_refunds(self):
+        query = dict(financial_reconciliation.checks("main"))["transaction_arithmetic"]
+        with sqlite3.connect(":memory:") as db:
+            db.execute("CREATE TABLE `transaction` (type TEXT, amount NUMERIC, balance_before NUMERIC, balance_after NUMERIC)")
+            db.executemany("INSERT INTO `transaction` VALUES (?, ?, ?, ?)", [
+                ("REFUND_PENDING", -7, 40, 40),  # Only pending income is recovered.
+                ("REFUND", -7, 40, 33),          # A settled refund debits the actual balance.
+            ])
+            self.assertEqual(db.execute(query).fetchone()[0], 0)
+            db.execute("INSERT INTO `transaction` VALUES ('REFUND', -7, 40, 40)")
+            self.assertEqual(db.execute(query).fetchone()[0], 1)
 
     def test_violation_and_query_error_are_reported_without_identifiers(self):
         def runner(name, sql):
