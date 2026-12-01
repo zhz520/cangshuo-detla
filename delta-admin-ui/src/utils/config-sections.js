@@ -1,3 +1,5 @@
+import { canonicalAdminPath, h5Path, isH5Path } from './h5-route.js'
+
 const panel = (id, title, fields = []) => ({ id, title, fields })
 const page = (id, title, panels = [], editor) => ({ id, title, panels, editor })
 
@@ -26,7 +28,6 @@ export const configGroups = [
     page('enrollment', '接单员入驻', [panel('enrollment', '入驻条件', ['仅邀请入驻']), panel('deposit', '打手押金', ['押金政策', '入驻押金金额（元）']), panel('player', '接单员策略', ['接单与状态策略'])]),
     page('settlement', '提现与结算', [panel('withdraw', '提现条件', ['最低提现金额']), panel('settlement', '结算规则', ['客服提成比例', '售后观察期'])]),
     page('marketing', '营销策略', [panel('marketing', '活动开关', ['优惠券', '邀请奖励'])]),
-    page('membership', '会员等级', [panel('membership', '会员规则', ['启用会员权益', '等级名称', '成长门槛', '折扣率'])], 'membership'),
     page('invitation', '入驻邀请', [panel('invitation', '邀请链接', ['邀请名称', '有效期', '设备限制'])], 'invitation'),
   ] },
 ]
@@ -34,10 +35,16 @@ export const configGroups = [
 export const configTabs = configGroups.flatMap(g => g.tabs.map(tab => ({ ...tab, group: g.id })))
 export const defaultConfigTab = 'site'
 export const legacyConfigTabs = Object.freeze({
-  '/marketing/membership': 'membership',
   '/system/email-notifications': 'email',
   '/invitations': 'invitation',
 })
+
+export function legacyMembershipTarget(to) {
+  if (canonicalAdminPath(to.path).replace(/\/$/, '') !== '/system/config' || to.query.tab !== 'membership') return null
+  const { tab, ...query } = to.query
+  const path = '/marketing/membership'
+  return { path: isH5Path(to.path) ? h5Path(path) : path, query, hash: to.hash, replace: true }
+}
 
 export function configSection(key) {
   if (/^site\.(staff|customer)_web_url$/.test(key)) return 'origin'

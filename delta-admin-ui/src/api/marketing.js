@@ -31,3 +31,9 @@ export function getMembershipConfig() {
 export function saveMembershipConfig(data) {
   return request({ url: '/admin/membership', method: 'put', data })
 }
+
+export function uploadMembershipIcon(file) {
+  const data = new FormData()
+  data.append('file', file)
+  return request({ url: '/admin/membership/icon', method: 'post', data, headers: { 'Content-Type': 'multipart/form-data' } })
+}

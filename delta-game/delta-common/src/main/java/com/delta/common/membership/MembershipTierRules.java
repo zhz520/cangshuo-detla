@@ -10,16 +10,38 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Strict boundary for the tenant-editable membership JSON. */
 public final class MembershipTierRules {
     private static final BigDecimal MAX_THRESHOLD = new BigDecimal("100000000.00");
+    private static final Pattern ICON_KEY = Pattern.compile("lv[1-8]");
+    // Match the public file handler, excluding audio and private media.
+    private static final Pattern ICON_PATH = Pattern.compile(
+            "/file/(?:(?<tenant>[a-z0-9][a-z0-9-]{0,47})/)?\\d{4}/\\d{2}/\\d{2}/[a-fA-F0-9-]{32,36}\\.(?i:png|jpe?g|gif|webp)");
+    private static final int DEFAULT_ICON_SIZE = 18;
     public static final String DEFAULT_TIERS_JSON = "[{\"code\":\"NORMAL\",\"name\":\"普通会员\",\"minSpend\":0,\"discountRate\":1},{\"code\":\"SILVER\",\"name\":\"白银会员\",\"minSpend\":500,\"discountRate\":0.98},{\"code\":\"GOLD\",\"name\":\"黄金会员\",\"minSpend\":2000,\"discountRate\":0.95}]";
     private MembershipTierRules() {}
 
-    public record Tier(String code, String name, BigDecimal minSpend, BigDecimal discountRate) {}
+    public record Tier(String code, String name, BigDecimal minSpend, BigDecimal discountRate,
+                       Integer rank, String iconKey, String iconUrl, Integer iconSize) {
+        public Tier(String code, String name, BigDecimal minSpend, BigDecimal discountRate) {
+            this(code, name, minSpend, discountRate, null, null, null, null);
+        }
+    }
 
     public static List<Tier> parseStrict(String raw) {
+        return withDefaultIcons(parseEditable(raw));
+    }
+
+    public static List<Tier> withDefaultIcons(List<Tier> tiers) {
+        return tiers.stream().map(tier -> tier.iconKey() != null ? tier : new Tier(
+                tier.code(), tier.name(), tier.minSpend(), tier.discountRate(), tier.rank(),
+                "lv" + Math.min(tier.rank(), 8), tier.iconUrl(), tier.iconSize())).toList();
+    }
+
+    /** Preserves a missing icon key to keep automatic badges tied to the sorted ordinal. */
+    public static List<Tier> parseEditable(String raw) {
         List<Tier> tiers;
         try {
             tiers = JSON.parseArray(raw, Tier.class);
@@ -44,7 +66,14 @@ public final class MembershipTierRules {
                 throw invalid("会员累计消费门槛须为 0 至 100000000 元，最多两位小数");
             if (rate == null || rate.signum() <= 0 || rate.compareTo(BigDecimal.ONE) > 0)
                 throw invalid("会员折扣率须大于 0 且不超过 1");
-            normalized.add(new Tier(code, name, threshold.setScale(2), rate));
+            String iconKey = blankToNull(source.iconKey());
+            if (iconKey != null && !ICON_KEY.matcher(iconKey).matches())
+                throw invalid("会员内置图标须为 lv1 至 lv8");
+            String iconUrl = blankToNull(source.iconUrl());
+            if (iconUrl != null) iconTenant(iconUrl);
+            int iconSize = source.iconSize() == null ? DEFAULT_ICON_SIZE : source.iconSize();
+            if (iconSize < 14 || iconSize > 40) throw invalid("会员图标尺寸须为 14 至 40 px");
+            normalized.add(new Tier(code, name, threshold.setScale(2), rate, null, iconKey, iconUrl, iconSize));
         }
         normalized.sort(Comparator.comparing(Tier::minSpend));
         if (normalized.get(0).minSpend().signum() != 0) throw invalid("最低会员等级门槛必须为 0 元");
@@ -54,7 +83,23 @@ public final class MembershipTierRules {
             if (normalized.get(i).discountRate().compareTo(normalized.get(i - 1).discountRate()) > 0)
                 throw invalid("会员等级越高，折扣率不能高于上一等级");
         }
+        for (int i = 0; i < normalized.size(); i++) {
+            Tier tier = normalized.get(i);
+            normalized.set(i, new Tier(tier.code(), tier.name(), tier.minSpend(), tier.discountRate(),
+                    i + 1, tier.iconKey(), tier.iconUrl(), tier.iconSize()));
+        }
         return List.copyOf(normalized);
+    }
+
+    /** Returns null for a historical media path without an explicit tenant segment. */
+    public static String iconTenant(String path) {
+        var match = ICON_PATH.matcher(path);
+        if (!match.matches()) throw invalid("会员图标须使用本站公开图片");
+        return match.group("tenant");
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     private static BusinessException invalid(String message) {

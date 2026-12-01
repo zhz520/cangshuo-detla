@@ -46,7 +46,11 @@ class MembershipControllerTest {
                 "[{\"code\":\"NORMAL\",\"name\":\"普通\",\"minSpend\":0,\"discountRate\":1},{\"code\":\"SILVER\",\"name\":\"白银\",\"minSpend\":500,\"discountRate\":0.98}]");
         var result = controller.current().getData();
         assertThat(result.get("netSpend")).isEqualTo(new java.math.BigDecimal("550.00"));
-        assertThat(((MembershipTierRules.Tier) result.get("tier")).code()).isEqualTo("SILVER");
+        var tier = (MembershipTierRules.Tier) result.get("tier");
+        assertThat(tier.code()).isEqualTo("SILVER");
+        assertThat(tier.rank()).isEqualTo(2);
+        assertThat(tier.iconKey()).isEqualTo("lv2");
+        assertThat(tier.iconSize()).isEqualTo(18);
     }
 
     @Test

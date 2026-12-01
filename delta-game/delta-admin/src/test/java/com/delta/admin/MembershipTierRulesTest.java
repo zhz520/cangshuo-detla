@@ -45,4 +45,27 @@ class MembershipTierRulesTest {
                 .isInstanceOfSatisfying(com.delta.common.exception.BusinessException.class,
                         error -> assertThat(error.getMessage()).contains("折扣率不能高于"));
     }
+
+    @Test
+    void rankedDefaultsUseEightIconsWithoutLimitingTheNumberOfTiers() {
+        String json = java.util.stream.IntStream.range(0, 10).mapToObj(i -> 9 - i)
+                .map(i -> String.format("{\"code\":\"TIER_%d\",\"name\":\"等级%d\",\"minSpend\":%d,\"discountRate\":1,\"rank\":88}", i, i, i))
+                .collect(java.util.stream.Collectors.joining(",", "[", "]"));
+        var tiers = MembershipTierRules.parseStrict(json);
+        assertThat(tiers).extracting(MembershipTierRules.Tier::rank).containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10);
+        assertThat(tiers).extracting(MembershipTierRules.Tier::iconKey)
+                .containsExactly("lv1", "lv2", "lv3", "lv4", "lv5", "lv6", "lv7", "lv8", "lv8", "lv8");
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "\"iconKey\":\"lv9\"", "\"iconSize\":13", "\"iconSize\":41",
+            "\"iconUrl\":\"https://example.invalid/icon.png\"", "\"iconUrl\":\"/file/private/wxpay/key.png\"",
+            "\"iconUrl\":\"/file/../2026/01/01/0123456789abcdef0123456789abcdef.png\""
+    })
+    void rejectsUnsafeBadgeSettings(String field) {
+        assertThatThrownBy(() -> MembershipTierRules.parseStrict(
+                "[{\"code\":\"A\",\"name\":\"甲\",\"minSpend\":0,\"discountRate\":1," + field + "}]"))
+                .isInstanceOf(com.delta.common.exception.BusinessException.class);
+    }
 }

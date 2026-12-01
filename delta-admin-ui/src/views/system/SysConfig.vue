@@ -84,9 +84,7 @@
         </template>
         <template v-for="tab in visitedEditors" :key="tab.id">
           <section v-show="active.id === tab.id" class="settings-special" :aria-label="tab.title">
-            <MembershipLevels v-if="tab.editor === 'membership'" :ref="instance => setEditor(tab.id, instance)" embedded
-              @dirty="editorDirty[tab.id] = $event" @busy="editorBusy[tab.id] = $event" @saved="markSaved(tab.id)" />
-            <Governance v-else-if="tab.editor === 'invitation'" fixed-kind="invitations" />
+            <Governance v-if="tab.editor === 'invitation'" fixed-kind="invitations" />
             <EmailNotifications v-else-if="tab.editor === 'email' && emailAvailable" :ref="instance => setEditor(tab.id, instance)" embedded
               @dirty="editorDirty[tab.id] = $event" @busy="editorBusy[tab.id] = $event" @saved="markSaved(tab.id)" />
             <div v-else-if="tab.editor === 'email'" class="settings-panel">
@@ -126,7 +124,6 @@ import { enabledPlatformFeatures, loadPlatformFeatureVisibility, platformFeature
 import { editableSystemConfigs } from '@/utils/system-config'
 import { configGroups, configTabs, configSection, configReadiness, defaultConfigTab, orderConfigFields } from '@/utils/config-sections'
 
-const MembershipLevels = defineAsyncComponent(() => import('@/views/marketing/MembershipLevels.vue'))
 const Governance = defineAsyncComponent(() => import('@/views/player/Governance.vue'))
 const EmailNotifications = defineAsyncComponent(() => import('@/views/system/EmailNotifications.vue'))
 
@@ -233,7 +230,7 @@ watch(active, tab => {
 
 const savingCurrent = computed(() => submitting.value || !!editorBusy[active.value.id])
 const showSaveBar = computed(() => active.value.editor
-  ? active.value.editor === 'membership' || (active.value.editor === 'email' && emailAvailable.value)
+  ? active.value.editor === 'email' && emailAvailable.value
   : displayedPanels.value.length > 0 && !loading.value && !loadError.value)
 function setEditor(id, instance) {
   if (instance) editorRefs.set(id, instance)

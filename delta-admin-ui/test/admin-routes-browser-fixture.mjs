@@ -48,7 +48,7 @@ const arrays = new Set([
 ])
 const objects = new Set([
   '/admin/cs-routing/ratings', '/admin/email-notifications/settings', '/admin/home/dashboard',
-  '/admin/identity-service/limits', '/admin/identity-service/settings', '/admin/invites', '/admin/membership',
+  '/admin/identity-service/limits', '/admin/identity-service/settings', '/admin/invites',
   '/admin/player-layout', '/admin/reward-grab/settings', '/admin/sms/settings', '/admin/statistics/income-daily',
   '/admin/statistics/player', '/admin/statistics/user', '/cs/analytics', '/cs/dashboard', '/cs/shift/status', '/system/roles'
 ])
@@ -59,6 +59,10 @@ export const seededSku = Object.freeze({ id: 910001, name: '合成基础规格',
 function read(pathname) {
   if (pathname === '/product/900001/skus') return ok([seededSku])
   if (arrays.has(pathname)) return ok([])
+  if (pathname === '/admin/membership') return ok({
+    enabled: true, tiers: [{ code: 'NORMAL', name: '普通会员', minSpend: 0, discountRate: 1,
+      rank: 1, iconKey: 'lv1', iconUrl: null, iconSize: 18 }], automaticIconCodes: ['NORMAL'],
+  })
   if (objects.has(pathname)) return ok({})
   if (pages.has(pathname)) return ok({ records: [], total: 0, current: 1, size: 10 })
   if (pathname === '/admin/wechat/custom-copy') return ok({ customCopy: {}, placeholders: [] })
@@ -73,7 +77,7 @@ function read(pathname) {
 }
 
 export async function session(browser, { h5 = false, theme = 'default', auth = 'admin',
-  scenario = 'normal', reduced = false, override, expectedAssetFailure } = {}) {
+  scenario = 'normal', reduced = false, override, expectedAssetFailure, base = origin } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false,
     reducedMotion: reduced ? 'reduce' : 'no-preference', viewport: h5 ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
   const issues = new Set()
@@ -82,11 +86,11 @@ export async function session(browser, { h5 = false, theme = 'default', auth = '
     if (location.origin !== origin || auth === 'anonymous') return
     localStorage.setItem('delta_admin_token', token)
     localStorage.setItem('delta_admin_user', JSON.stringify({ role: auth, adminId: 900001, nickname: 'QA' }))
-  }, { auth, origin, token: fixtureToken(auth) })
+  }, { auth, origin: base, token: fixtureToken(auth) })
   await ctx.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), p = url.pathname, method = req.method()
     try {
-      assert.equal(url.origin, origin, 'external request')
+      assert.equal(url.origin, base, 'external request')
       if (p.startsWith('/api/')) {
         const pathname = p.slice(4)
         let result = await override?.({ pathname, method, req })

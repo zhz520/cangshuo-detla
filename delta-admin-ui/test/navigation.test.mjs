@@ -80,7 +80,8 @@ test('settings editors have one administrator entry while customer service retai
     screen('/marketing/membership','会员等级',['admin'],{permission:'system.manage'}),
     screen('/system/email-notifications','邮件通知',['admin'],{permission:'system.manage'})
   ]
-  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true)), ['/system/config'])
+  assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true)), ['/marketing/membership', '/system/config'])
+  assert.equal(activeNavigationMenu('/marketing/membership', buildNavigation(routes,'admin',()=>true)), 'nav-marketing')
   assert.deepEqual(paths(buildNavigation(routes,'cs',p=>p==='player.manage')), ['/invitations'])
   assert.deepEqual(paths(buildNavigation(routes,'admin',p=>p==='player.manage')), ['/invitations'])
 })

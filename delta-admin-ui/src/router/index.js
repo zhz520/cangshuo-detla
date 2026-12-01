@@ -4,7 +4,7 @@ import {loadStaffPermissions,can,permissionFor} from '@/utils/staff-permissions'
 import { beginNavigation, finishNavigation, failNavigation } from '@/utils/loading-feedback'
 import { buildH5Routes, canonicalAdminPath, h5Path, h5RedirectTarget, isH5Path } from '@/utils/h5-route'
 import { navigationMotion } from '@/utils/navigation-motion'
-import { legacyConfigTabs } from '@/utils/config-sections'
+import { legacyConfigTabs, legacyMembershipTarget } from '@/utils/config-sections'
 
 const Layout = () => import('@/layout/index.vue')
 const H5Layout = () => import('@/layout/H5Layout.vue')
@@ -459,6 +459,12 @@ router.beforeEach(async (to, from, next) => {
   const h5Redirect = h5RedirectTarget(to, from)
   if (h5Redirect) {
     next(h5Redirect)
+    return
+  }
+
+  const membershipRedirect = legacyMembershipTarget(to)
+  if (membershipRedirect) {
+    next(membershipRedirect)
     return
   }
 
