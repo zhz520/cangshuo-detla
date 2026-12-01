@@ -75,7 +75,7 @@ function estimate(amount:unknown,rate:unknown){
       <RouterLink class="stack" :to="{ name:'player-order',params:{id:item.id} }">
         <span class="heading"><strong class="title">{{ item.productName || '服务订单' }}</strong><span class="state">{{ orderStatusLabel(item.status) }}</span></span>
         <span class="muted">{{ item.orderNo }}<template v-if="item.createdAt"> · {{ item.createdAt.replace('T',' ').slice(0,16) }}</template></span>
-        <MembershipBadge :tier="item.customerMembership" />
+        <MembershipBadge :tier="item.customerMembership" show-name />
         <span v-if="money(item.amount)" class="price">{{ money(item.amount) }}</span>
       </RouterLink>
       <div v-if="hall" class="hall-action">

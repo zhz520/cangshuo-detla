@@ -200,7 +200,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
           <span class="peer-badge" aria-hidden="true"><UiIcon :name="target==='CS'?'header-headset':'svc-user'" :size="19"/></span>
           <div>
             <h2>{{ conversation.targetName || '聊天记录' }}</h2>
-            <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" />
+            <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" show-name />
           </div>
         </div>
         <div class="chat-actions">
@@ -222,7 +222,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
               <span class="chat-card-text">
                 <span class="chat-card-kind">{{ item.type==='PRODUCT'?'查看商品':'查看订单' }}</span>
                 <strong class="chat-card-name">{{ card(item.content)?.name || card(item.content)?.id }}</strong>
-                <MembershipBadge v-if="role==='player' && item.type==='ORDER'" :tier="item.customerMembership" />
+                <MembershipBadge v-if="role==='player' && item.type==='ORDER'" :tier="item.customerMembership" show-name />
               </span>
               <UiIcon class="chat-card-next" name="ui-next" :size="16"/>
             </RouterLink>

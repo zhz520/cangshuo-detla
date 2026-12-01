@@ -17,7 +17,7 @@ defineEmits(['confirm','complaint'])
           <div class="person-info">
             <div class="person-label">下单用户</div>
             <div class="person-name">{{ orderDetail.userNickname || ('ID: ' + orderDetail.userId) }}</div>
-            <MembershipBadge :tier="orderDetail.customerMembership" />
+            <MembershipBadge :tier="orderDetail.customerMembership" show-name />
           </div>
         </div>
         <div class="person-arrow">→</div>

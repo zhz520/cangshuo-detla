@@ -38,7 +38,7 @@
         <el-table-column prop="userNickname" label="用户" min-width="110">
           <template #default="{ row }">
             <div>{{ row.userNickname || ('ID: ' + row.userId) }}</div>
-            <MembershipBadge :tier="row.customerMembership" />
+            <MembershipBadge :tier="row.customerMembership" show-name />
           </template>
         </el-table-column>
         <el-table-column prop="userPhone" label="客户手机号" width="120">
@@ -103,7 +103,7 @@
         <el-descriptions-item v-if="Number(detail.priceIncreaseRate)>0" label="打手涨价">{{ Number(detail.priceIncreaseRate) }}%（¥{{ detail.priceIncreaseAmount }}）</el-descriptions-item>
         <el-descriptions-item label="用户">
           <div>{{ detail.userNickname || ('ID: ' + detail.userId) }}</div>
-          <MembershipBadge :tier="detail.customerMembership" />
+          <MembershipBadge :tier="detail.customerMembership" show-name />
         </el-descriptions-item>
         <el-descriptions-item label="客户手机号">{{ detail.userPhone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="打手">{{ detail.playerName || (detail.playerId ? 'ID: ' + detail.playerId : '未指派') }}</el-descriptions-item>

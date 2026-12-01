@@ -24,7 +24,7 @@
               <span class="session-name">{{ s.targetName || '用户 #' + s.id }}</span>
               <span class="session-time">{{ (s.lastMessageAt || '').replace('T', ' ').slice(0, 19) }}</span>
             </div>
-            <MembershipBadge :tier="s.customerMembership" />
+            <MembershipBadge :tier="s.customerMembership" show-name />
             <div class="session-bottom">
               <span class="session-last-msg">{{ s.lastMessage || '暂无消息' }}</span>
               <span v-if="s.unreadCount > 0 && activeId !== s.id" class="unread-badge">{{ s.unreadCount > 99 ? '99+' : s.unreadCount }}</span>

@@ -29,7 +29,7 @@
         <el-table-column prop="orderNo" label="订单号" min-width="170">
           <template #default="{ row }">
             <div>{{ row.orderNo }}</div>
-            <MembershipBadge :tier="row.customerMembership" />
+            <MembershipBadge :tier="row.customerMembership" show-name />
           </template>
         </el-table-column>
         <el-table-column label="退款金额" width="110" align="right">
@@ -116,7 +116,7 @@
           <el-descriptions-item label="退款单号">{{ detail.refundNo }}</el-descriptions-item>
           <el-descriptions-item label="订单号">
             <div>{{ detail.orderNo }}</div>
-            <MembershipBadge :tier="detail.customerMembership" />
+            <MembershipBadge :tier="detail.customerMembership" show-name />
           </el-descriptions-item>
           <el-descriptions-item label="支付方式">{{ paymentMethodLabel(detail.paymentMethod) }}</el-descriptions-item>
           <el-descriptions-item label="申请原因">{{ detail.reason }}</el-descriptions-item>

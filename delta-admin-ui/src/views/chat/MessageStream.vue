@@ -41,7 +41,7 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
             <el-tag size="small">{{ orderStatusMap[card.status] || card.status }}</el-tag>
           </div>
           <div class="card-sub">{{ card.orderNo }}</div>
-          <MembershipBadge :tier="m.customerMembership" />
+          <MembershipBadge :tier="m.customerMembership" show-name />
         </div>
         <div class="card-actions">
           <el-tag size="small" type="warning" class="card-tag">订单</el-tag>

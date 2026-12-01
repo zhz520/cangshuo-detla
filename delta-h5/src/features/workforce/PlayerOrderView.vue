@@ -215,7 +215,7 @@ async function submitPrompt(){
           </button>
         </div>
         <span v-if="data.order.specInfo" class="spec-pill">{{ data.order.specInfo }}</span>
-        <MembershipBadge :tier="data.order.customerMembership" />
+        <MembershipBadge :tier="data.order.customerMembership" show-name />
       </header>
 
       <div v-if="data.order.amount!=null || data.order.settleAmount!=null" class="money-grid">
