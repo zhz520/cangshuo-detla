@@ -14,7 +14,7 @@ import GalleryPreview from '../../shared/GalleryPreview.vue'
 import PublicReviews from './PublicReviews.vue'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import { useRoute } from 'vue-router'
-import { getFlashSale } from './api'
+import { useProductFlashSale } from './useFlashSale'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
@@ -66,7 +66,13 @@ const limitLabel=computed(()=>{
   return ({1:'每账号限购一次',2:'每 7 天限购一次',3:'每月限购一次',4:'每 24 小时限购一次'} as Record<number,string>)[Number(product?.perUserLimitType)] ||
     (product?.perUserLimitEnabled===1&&product.perUserLimitCount?'每账号限购 '+product.perUserLimitCount+' 单':(product?.perUserLimitType!=null||product?.perUserLimitEnabled!=null?'不限购':''))
 })
-const flash=useScopedResource(()=>id.value?JSON.stringify([id.value,session.tokens.user]):'',s=>getFlashSale(id.value,s,session.tokens.user))
+const flash=useProductFlashSale(()=>id.value,()=>session.tokens.user,()=>route.query.flash)
+const checkoutQuery=computed(()=>{
+  const activityId=flash.active.value ? flash.data.value?.id : undefined
+  return activityId != null ? {flash:String(activityId)} : {
+    ...(player.value?{player:player.value}:{}),...(chosenSku.value?{sku:chosenSku.value}:{})
+  }
+})
 const galleryItems=computed(()=>productGallery(item.value?.images))
 // Detail fields always win. A clicked card may only fill the editorial shell while the real GET is pending.
 const teaser=computed(()=>!item.value && pending.value ? productTeaser(id.value) : undefined)
@@ -119,7 +125,7 @@ async function share(){
           <p v-if="heading?.subtitle" class="muted" data-product-text="subtitle">{{ heading.subtitle }}</p>
         </div>
         <div v-if="item" class="product-metrics">
-          <p v-if="flash.data.value?.active" class="price">秒杀 ¥{{displayPrice(flash.data.value.price)||'—'}}<small> · 剩余 {{remaining??'—'}} 份</small></p>
+          <p v-if="flash.active.value" class="price">秒杀 ¥{{displayPrice(flash.data.value?.price)||'—'}}<small> · 剩余 {{remaining??'—'}} 份</small></p>
           <p v-else-if="sku.data.value?.required && selectedSku" class="price">¥{{displayPrice(selectedSku.price)||'—'}}</p>
           <p v-else-if="sku.data.value?.required && startingPrice!=null" class="price">¥{{displayPrice(startingPrice)}} 起</p>
           <p v-else-if="sku.data.value && !sku.data.value.required && item.price != null" class="price">¥{{displayPrice(item.price)||'—'}}</p>
@@ -172,14 +178,18 @@ async function share(){
             <a v-if="external" class="button" :href="external" rel="noreferrer"><UiIcon name="header-headset"/>客服</a>
             <CustomerServiceButton v-else :product-id="id" label="客服" with-icon/>
           </template>
-          <ProductCart :line="{product:id,sku:chosenSku,player:flash.data.value?.active?'':player,title:item.name||'服务',spec:selectedSku?.name||''}"
+          <ProductCart :line="{product:id,sku:chosenSku,player:flash.active.value?'':player,title:item.name||'服务',spec:selectedSku?.name||''}"
             :checkout-enabled="policy.data.value?.order_purchase_enabled==='true'"
-            :addable="(!player||!!session.tokens.user) && policy.data.value?.order_purchase_enabled==='true' && skuReady && !flash.data.value?.active"/>
+            :addable="(!player||!!session.tokens.user) && policy.data.value?.order_purchase_enabled==='true' && skuReady && !flash.active.value && !flash.blocked.value"/>
         </div>
         <div class="purchase-main">
-      <p v-if="policy.data.value?.order_purchase_enabled==='true' && flash.data.value?.active && (remaining===0 || flash.data.value.claimed===true)" class="muted">{{ flash.data.value?.claimed?'本账号已参加本场秒杀':'本场秒杀已售罄' }}</p>
+      <p v-if="policy.data.value?.order_purchase_enabled==='true' && flash.active.value && (remaining===0 || flash.data.value?.claimed===true)" class="muted">{{ flash.data.value?.claimed?'本账号已参加本场秒杀':'本场秒杀已售罄' }}</p>
+      <button v-else-if="policy.data.value?.order_purchase_enabled==='true' && flash.error.value" type="button" class="button" @click="flash.reload">重试确认购买状态</button>
+      <p v-else-if="policy.data.value?.order_purchase_enabled==='true' && flash.blocked.value" class="muted">
+        {{ !flash.data.value?'正在确认购买状态':flash.data.value.state==='UPCOMING'?'秒杀尚未开始':'当前不是该秒杀活动的购买时段' }}
+      </p>
       <RouterLink v-else-if="policy.data.value?.order_purchase_enabled==='true' && skuReady" class="button primary"
-        :to="{name:'checkout',params:{id},query:{...(player&&!flash.data.value?.active?{player}:{}),...(chosenSku?{sku:chosenSku}:{})}}">立即购买</RouterLink>
+        :to="{name:'checkout',params:{id},query:checkoutQuery}">{{ flash.active.value?'立即抢购':'立即购买' }}</RouterLink>
       <button v-else-if="policy.data.value?.order_purchase_enabled==='true'" disabled class="button">{{ sku.data.value?.required?(availableSkus.length?'请选择可售规格':'暂无可售规格'):'正在确认规格' }}</button>
       <template v-else-if="policy.data.value?.order_contact_purchase_enabled === 'true'">
         <a v-if="external" class="button primary" :href="external" rel="noreferrer">联系客服购买</a>

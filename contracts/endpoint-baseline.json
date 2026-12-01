@@ -282,6 +282,12 @@
     "path": "/admin/membership/"
   },
   {
+    "controller": "MembershipAdminController",
+    "handler": "uploadIcon",
+    "method": "POST",
+    "path": "/admin/membership/icon"
+  },
+  {
     "controller": "AdminRuntimeMetricsController",
     "handler": "runtime",
     "method": "GET",
@@ -2728,6 +2734,12 @@
     "handler": "active",
     "method": "GET",
     "path": "/product/flash-sale/active"
+  },
+  {
+    "controller": "FlashSaleController",
+    "handler": "home",
+    "method": "GET",
+    "path": "/product/flash-sale/home"
   },
   {
     "controller": "ProductController",

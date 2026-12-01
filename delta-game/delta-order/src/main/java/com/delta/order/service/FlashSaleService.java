@@ -2,7 +2,6 @@ package com.delta.order.service;
 
 import com.delta.common.exception.BusinessException;
 import com.delta.common.tenant.LeasedTenantJobs;
-import com.delta.common.utils.Money;
 import com.delta.product.service.ProductSkuService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,20 +15,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.*;
+
+import static com.delta.order.service.FlashSaleRules.*;
 
 @Service
 public class FlashSaleService {
-    private static final ZoneId SALE_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int MANUAL_OVERRIDE = -1;
-    private static final java.time.format.DateTimeFormatter WALL_TIME =
-            java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss");
     private static final String PRODUCT_ROWS = """
             SELECT f.*,p.name AS product_name,p.status AS product_status,p.flash_sale_auto_status AS auto_status
             FROM product p LEFT JOIN flash_sale_activity f ON p.id=f.product_id
@@ -59,23 +53,6 @@ public class FlashSaleService {
 
     public record Offer(long activityId, BigDecimal price, long endsAtMs, long serverNow) {}
     public record Reservation(long activityId, long userId, BigDecimal price) {}
-    private record ProductState(int status, Integer autoStatus) {
-        boolean manual() { return autoStatus != null && autoStatus != status; }
-    }
-    private record Activity(long id, long productId, String name, String productName, BigDecimal price,
-                            int totalStock, int remainingStock, LocalDateTime startsAt, LocalDateTime endsAt,
-                            boolean enabled, boolean sync, LocalDateTime createdAt) {
-        boolean open(LocalDateTime now) { return enabled && !now.isBefore(startsAt) && now.isBefore(endsAt); }
-        boolean pending(LocalDateTime now) { return enabled && now.isBefore(endsAt); }
-        String status(LocalDateTime now) {
-            if (!enabled) return "DISABLED";
-            if (now.isBefore(startsAt)) return "UPCOMING";
-            if (!now.isBefore(endsAt)) return "ENDED";
-            return remainingStock <= 0 ? "SOLD_OUT" : "LIVE";
-        }
-    }
-    private record Listing(Activity activity, ProductState product) {}
-
     public boolean hasClaim(long orderId) {
         return !jdbc.queryForList("SELECT id FROM flash_sale_claim WHERE order_id=? LIMIT 1", Long.class, orderId).isEmpty();
     }
@@ -109,15 +86,15 @@ public class FlashSaleService {
         Activity previous = id == null ? null : readLockedActivity(id, oldProduct);
         var productActivities = activities(productId);
         LocalDateTime checkedAt = now();
-        if (enabled && product.status != 1 && !sync)
+        if (enabled && product.status() != 1 && !sync)
             throw new BusinessException(400, "秒杀商品已下架");
         if (enabled) {
             if (!skus.manage(productId).isEmpty()) throw new BusinessException(409, "已配置规格的商品不能启用秒杀");
-            if (productActivities.stream().anyMatch(a -> !Objects.equals(a.id, id) && a.enabled &&
-                    startsAt.isBefore(a.endsAt) && a.startsAt.isBefore(endsAt)))
+            if (productActivities.stream().anyMatch(a -> !Objects.equals(a.id(), id) && a.enabled() &&
+                    startsAt.isBefore(a.endsAt()) && a.startsAt().isBefore(endsAt)))
                 throw new BusinessException(409, "该商品已有时间重叠的秒杀活动");
             if (endsAt.isAfter(checkedAt) && productActivities.stream().anyMatch(a ->
-                    !Objects.equals(a.id, id) && a.pending(checkedAt) && a.sync != sync))
+                    !Objects.equals(a.id(), id) && a.pending(checkedAt) && a.sync() != sync))
                 throw new BusinessException(409, "同一商品未结束的活动须使用相同的上下架设置");
         }
         long savedId;
@@ -136,7 +113,7 @@ public class FlashSaleService {
         } else {
             if (!oldProduct.equals(productId) && hasParticipants(id))
                 throw new BusinessException(409, "已有用户参与，不能更换商品");
-            int consumed = previous.totalStock - previous.remainingStock;
+            int consumed = previous.totalStock() - previous.remainingStock();
             if (stock < consumed) throw new BusinessException(409, "库存不能低于已占用名额");
             jdbc.update("""
                     UPDATE flash_sale_activity SET name=?,product_id=?,price=?,total_stock=?,remaining_stock=?,
@@ -147,7 +124,7 @@ public class FlashSaleService {
         }
 
         LocalDateTime now = now();
-        boolean previousManaged = previous != null && previous.sync && previous.enabled;
+        boolean previousManaged = previous != null && previous.sync() && previous.enabled();
         if (!oldProduct.equals(productId))
             reconcileLocked(oldProduct, locked.get(oldProduct), now, previousManaged, false);
         reconcileLocked(productId, product, now, previousManaged && !enabled && sync && oldProduct.equals(productId),
@@ -162,7 +139,7 @@ public class FlashSaleService {
         Activity previous = readLockedActivity(id, productId);
         if (hasParticipants(id)) throw new BusinessException(409, "已有用户参与过该活动，不能删除，可停用");
         jdbc.update("DELETE FROM flash_sale_activity WHERE id=?", id);
-        reconcileLocked(productId, product, now(), previous.sync && previous.enabled, false);
+        reconcileLocked(productId, product, now(), previous.sync() && previous.enabled(), false);
     }
 
     public Map<String, Object> activeForProduct(Long productId, Long userId) {
@@ -172,9 +149,9 @@ public class FlashSaleService {
         List<Activity> activities = rows.stream().map(Listing::activity).filter(Objects::nonNull).toList();
         Activity open = activities.stream().filter(a -> a.open(now)).findFirst().orElse(null);
         Activity display = open != null ? open : activities.stream().filter(a -> a.pending(now)).findFirst()
-                .orElseGet(() -> activities.stream().filter(a -> a.enabled).reduce((a, b) -> b).orElse(null));
+                .orElseGet(() -> activities.stream().filter(a -> a.enabled()).reduce((a, b) -> b).orElse(null));
         Map<String, Object> result = display == null ? new LinkedHashMap<>() : fields(display, now);
-        ProductState product = rows.isEmpty() ? null : rows.get(0).product;
+        ProductState product = rows.isEmpty() ? null : rows.get(0).product();
         boolean visible = open != null && available(product, open);
         result.put("productId", productId);
         result.put("active", visible);
@@ -183,9 +160,9 @@ public class FlashSaleService {
         result.putIfAbsent("state", "NONE");
         if (open != null && !visible) result.put("state", "UNAVAILABLE");
         activities.stream().filter(Activity::enabled)
-                .flatMap(a -> java.util.stream.Stream.of(a.startsAt, a.endsAt)).filter(now::isBefore)
+                .flatMap(a -> java.util.stream.Stream.of(a.startsAt(), a.endsAt())).filter(now::isBefore)
                 .min(Comparator.naturalOrder()).ifPresent(next -> result.put("nextTransitionAt", epoch(next)));
-        if (userId != null && visible) result.put("claimed", claimed(open.id, userId));
+        if (userId != null && visible) result.put("claimed", claimed(open.id(), userId));
         return result;
     }
 
@@ -199,7 +176,7 @@ public class FlashSaleService {
             Activity activity = activity(rs);
             ProductState product = product(rs);
             Map<String, Object> item = fields(activity, now);
-            item.put("published", product.status == 1);
+            item.put("published", product.status() == 1);
             return item;
         }, now, now);
         return Map.of("serverNow", epoch(now), "items", entries);
@@ -243,19 +220,19 @@ public class FlashSaleService {
                 throw new BusinessException(409, "该商品仅在秒杀活动开放时可购买");
             return null;
         }
-        if (claimed(open.id, userId)) throw new BusinessException(409, "该账号已参加过本次秒杀");
+        if (claimed(open.id(), userId)) throw new BusinessException(409, "该账号已参加过本次秒杀");
         LocalDateTime reservedAt = now();
         int stock = jdbc.update("""
                 UPDATE flash_sale_activity SET remaining_stock=remaining_stock-1
                 WHERE id=? AND status=1 AND remaining_stock>0 AND starts_at<=? AND ends_at>?
-                """, open.id, reservedAt, reservedAt);
+                """, open.id(), reservedAt, reservedAt);
         if (stock == 0) throw new BusinessException(409, "秒杀名额已抢完或活动已结束");
         try {
-            jdbc.update("INSERT INTO flash_sale_claim(activity_id,user_id,price,status) VALUES(?,?,?,'RESERVED')", open.id, userId, open.price);
+            jdbc.update("INSERT INTO flash_sale_claim(activity_id,user_id,price,status) VALUES(?,?,?,'RESERVED')", open.id(), userId, open.price());
         } catch (org.springframework.dao.DuplicateKeyException error) {
             throw new BusinessException(409, "该账号已参加过本次秒杀");
         }
-        return new Reservation(open.id, userId, open.price);
+        return new Reservation(open.id(), userId, open.price());
     }
 
     public void attachOrder(Reservation reservation, Long orderId) {
@@ -293,24 +270,24 @@ public class FlashSaleService {
                                  boolean removedEnabledActivity, boolean optedOut) {
         if (product == null) return;
         List<Activity> activities = activities(productId);
-        Integer marker = product.autoStatus;
-        boolean futureSync = activities.stream().anyMatch(a -> a.sync && a.pending(now));
-        if (!futureSync && (optedOut || removedEnabledActivity || activities.stream().noneMatch(a -> a.sync && a.enabled))) {
+        Integer marker = product.autoStatus();
+        boolean futureSync = activities.stream().anyMatch(a -> a.sync() && a.pending(now));
+        if (!futureSync && (optedOut || removedEnabledActivity || activities.stream().noneMatch(a -> a.sync() && a.enabled()))) {
             if (marker != null) {
-                int status = removedEnabledActivity && !optedOut ? 0 : product.status;
+                int status = removedEnabledActivity && !optedOut ? 0 : product.status();
                 jdbc.update("UPDATE product SET status=?,flash_sale_auto_status=NULL WHERE id=?", status, productId);
             }
             return;
         }
         if (!futureSync && marker == null) return; // historical activities never acquire ownership
-        int target = activities.stream().anyMatch(a -> a.sync && a.open(now)) ? 1 : 0;
-        if (product.status == 0 && product.manual()) {
+        int target = activities.stream().anyMatch(a -> a.sync() && a.open(now)) ? 1 : 0;
+        if (product.status() == 0 && product.manual()) {
             // Never automatically republish a product that an operator manually took down.
             if (marker != MANUAL_OVERRIDE)
                 jdbc.update("UPDATE product SET flash_sale_auto_status=? WHERE id=?", MANUAL_OVERRIDE, productId);
             return;
         }
-        if (marker == null || marker != target || product.status != target)
+        if (marker == null || marker != target || product.status() != target)
             jdbc.update("UPDATE product SET status=?,flash_sale_auto_status=? WHERE id=?", target, target, productId);
     }
 
@@ -352,10 +329,6 @@ public class FlashSaleService {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    private static ProductState product(ResultSet rs) throws SQLException {
-        return new ProductState(rs.getInt("product_status"), rs.getObject("auto_status", Integer.class));
-    }
-
     private Long activityProduct(long id) {
         return jdbc.queryForList("SELECT product_id FROM flash_sale_activity WHERE id=?", Long.class, id).stream()
                 .findFirst().orElseThrow(() -> new BusinessException(404, "秒杀活动不存在"));
@@ -367,7 +340,7 @@ public class FlashSaleService {
                 """, (rs, n) -> activity(rs), id);
         if (rows.isEmpty()) throw new BusinessException(404, "秒杀活动不存在");
         Activity activity = rows.get(0);
-        if (activity.productId != expectedProduct) throw new BusinessException(409, "秒杀活动已变更，请刷新后重试");
+        if (activity.productId() != expectedProduct) throw new BusinessException(409, "秒杀活动已变更，请刷新后重试");
         return activity;
     }
 
@@ -380,91 +353,8 @@ public class FlashSaleService {
                 activityId, userId).isEmpty();
     }
 
-    private static boolean purchaseRestricted(List<Activity> activities, ProductState product, LocalDateTime now) {
-        return activities.stream().anyMatch(a -> a.sync && a.enabled &&
-                (a.pending(now) || (product != null && product.autoStatus != null)));
-    }
-
-    private static boolean available(ProductState product, Activity open) {
-        return product != null && (product.status == 1 || (open.sync && !product.manual()));
-    }
-
-    private static Activity activity(ResultSet rs) throws SQLException {
-        long id = rs.getLong("id");
-        if (rs.wasNull()) return null;
-        return new Activity(id, rs.getLong("product_id"), rs.getString("name"), rs.getString("product_name"),
-                rs.getBigDecimal("price"), rs.getInt("total_stock"), rs.getInt("remaining_stock"),
-                rs.getObject("starts_at", LocalDateTime.class), rs.getObject("ends_at", LocalDateTime.class),
-                rs.getInt("status") == 1, rs.getInt("sync_product_status") == 1,
-                rs.getObject("created_at", LocalDateTime.class));
-    }
-
     private LocalDateTime now() {
         return LocalDateTime.ofInstant(clock.instant(), SALE_ZONE);
     }
 
-    private static long epoch(LocalDateTime time) { return time.atZone(SALE_ZONE).toInstant().toEpochMilli(); }
-
-    private static Map<String, Object> fields(Activity a, LocalDateTime now) {
-        Map<String, Object> row = new LinkedHashMap<>();
-        row.put("id", a.id);
-        row.put("name", a.name);
-        row.put("productId", a.productId);
-        row.put("productName", a.productName);
-        row.put("price", a.price);
-        row.put("totalStock", a.totalStock);
-        row.put("remainingStock", a.remainingStock);
-        row.put("startsAt", a.startsAt.format(WALL_TIME));
-        row.put("endsAt", a.endsAt.format(WALL_TIME));
-        row.put("startsAtMs", epoch(a.startsAt));
-        row.put("endsAtMs", epoch(a.endsAt));
-        row.put("serverNow", epoch(now));
-        row.put("state", a.status(now));
-        row.put("enabled", a.enabled);
-        row.put("syncProductStatus", a.sync);
-        row.put("createdAt", a.createdAt);
-        return row;
-    }
-
-    private static boolean flag(Map<String, Object> body, String name) { return Boolean.TRUE.equals(body.get(name)); }
-
-    private static Long positiveLong(Object value, String message) {
-        try {
-            long result = Long.parseLong(String.valueOf(value));
-            if (result <= 0) throw new NumberFormatException();
-            return result;
-        } catch (IllegalArgumentException error) { throw new BusinessException(400, message); }
-    }
-
-    private static int integer(Object value, int min, int max, String message) {
-        try {
-            int result = Integer.parseInt(String.valueOf(value));
-            if (result < min || result > max) throw new NumberFormatException();
-            return result;
-        } catch (IllegalArgumentException error) { throw new BusinessException(400, message); }
-    }
-
-    private static BigDecimal decimal(Object value, String message) {
-        try {
-            BigDecimal result = new BigDecimal(String.valueOf(value)).setScale(2, RoundingMode.UNNECESSARY);
-            if (result.signum() <= 0 || result.compareTo(new BigDecimal("1000000")) > 0) throw new NumberFormatException();
-            return Money.positive(result);
-        } catch (IllegalArgumentException | ArithmeticException error) { throw new BusinessException(400, message); }
-    }
-
-    private static LocalDateTime time(Object value, String message) {
-        try {
-            LocalDateTime parsed = LocalDateTime.parse(String.valueOf(value));
-            if (parsed.getNano() != 0) throw new java.time.DateTimeException("seconds precision required");
-            return parsed;
-        } catch (java.time.DateTimeException error) {
-            throw new BusinessException(400, message + "，格式为 yyyy-MM-ddTHH:mm:ss");
-        }
-    }
-
-    private static String required(Object value, String message, int max) {
-        String result = value == null ? "" : String.valueOf(value).trim();
-        if (result.isBlank() || result.length() > max) throw new BusinessException(400, message);
-        return result;
-    }
 }
