@@ -15211,6 +15211,39 @@
         }
       }
     },
+    "/admin/review/references" : {
+      "get" : {
+        "tags" : [ "admin-review-controller" ],
+        "operationId" : "references",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListAdminReviewReference"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/review/list" : {
       "get" : {
         "tags" : [ "admin-review-controller" ],
@@ -25865,6 +25898,35 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Rules"
+          }
+        }
+      },
+      "AdminReviewReference" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RListAdminReviewReference" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReviewReference"
+            }
           }
         }
       },

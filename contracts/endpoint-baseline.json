@@ -739,6 +739,12 @@
   },
   {
     "controller": "AdminReviewController",
+    "handler": "references",
+    "method": "GET",
+    "path": "/admin/review/references"
+  },
+  {
+    "controller": "AdminReviewController",
     "handler": "delete",
     "method": "DELETE",
     "path": "/admin/review/{id}"

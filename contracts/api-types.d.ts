@@ -57,6 +57,11 @@ export interface AdminPasswordChangeRequest {
   confirmation?: string
 }
 
+export interface AdminReviewReference {
+  id?: string
+  name?: string
+}
+
 export interface AdminReviewWriteRequest {
   productId: number
   playerId: number
@@ -1678,6 +1683,12 @@ export interface RJsonNode {
   code?: number
   msg?: string
   data?: JsonNode
+}
+
+export interface RListAdminReviewReference {
+  code?: number
+  msg?: string
+  data?: AdminReviewReference[]
 }
 
 export interface RListBanner {

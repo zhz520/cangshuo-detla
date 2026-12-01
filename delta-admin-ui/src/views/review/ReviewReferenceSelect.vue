@@ -43,9 +43,9 @@ async function search(keyword) {
   try {
     const { data } = await searchReviewReference(props.kind, term.value)
     if (job !== sequence) return
-    rows.value = (data?.records ?? []).flatMap(row => {
+    rows.value = (Array.isArray(data) ? data : []).flatMap(row => {
       const id = reviewId(row.id)
-      return id ? [{ id, label: format(id, props.kind === 'product' ? row.name : row.nickname) }] : []
+      return id ? [{ id, label: format(id, row.name) }] : []
     })
   } catch {
     if (job === sequence) error.value = true

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.29.0",
-  "inputDigest": "sha256:479ee317f57bfc7ec691cc7286b39a1e3a0908df1408e59bc80f8968a11cbaa3",
+  "inputDigest": "sha256:c1b56574546dca91daa1cbdb06fc25564dd4851927340dc258e58688817cf2ae",
   "counts": {
     "modules": 19,
     "controllers": 122,
@@ -75,7 +75,7 @@
         {
           "name": "AdminReviewController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminReviewController.java",
-          "endpoints": 5
+          "endpoints": 6
         },
         {
           "name": "AdminRuntimeMetricsController",
@@ -675,7 +675,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 63,
+      "mainJavaCount": 64,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -2403,8 +2403,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 579,
-    "operations": 579,
-    "schemas": 334
+    "endpoints": 580,
+    "operations": 580,
+    "schemas": 336
   }
 }

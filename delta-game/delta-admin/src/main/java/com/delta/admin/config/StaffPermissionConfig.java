@@ -47,6 +47,7 @@ public class StaffPermissionConfig implements WebMvcConfigurer {
             else if(path.startsWith("/system/")&&!Set.of("/system/config/site","/system/banner/active","/system/notice/active","/system/maintenance/status").contains(path)&&!path.startsWith("/system/content/key/")&&!path.startsWith("/system/quick-reply"))permission="system.manage";
             // Any new privileged route must opt in explicitly. Read-only order/catalog
             // surfaces used by the CS app remain available under their existing grants.
+            else if(path.equals("/admin/review")||path.startsWith("/admin/review/"))return true; // ADMIN/CS + tenant checks.
             else if(path.startsWith("/admin/"))permission="system.manage";
             if(permission!=null)permissions.require(permission);return true;
         }

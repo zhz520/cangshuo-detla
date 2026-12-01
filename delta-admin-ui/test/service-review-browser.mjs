@@ -28,10 +28,13 @@ try {
     const rows = [{ ...legacy }], writes = [], queries = []
     let uploads = 0
     const { page, ctx, issues } = await session(browser, { h5, auth: role, theme, override: ({ pathname, method, req }) => {
-      if (pathname === '/cs/permissions' && h5) return ok(['order.read', 'order.manage', 'player.manage', 'user.read'])
-      if (method === 'GET' && pathname === '/cs/product/list') return ok(pageData([product]))
-      if (method === 'GET' && pathname === '/cs/player/list') return ok(pageData([player]))
-      if (method === 'GET' && pathname === '/cs/user/list') return ok(pageData([user]))
+      if (pathname === '/cs/permissions' && h5) return ok([])
+      if (method === 'GET' && pathname === `${prefix}/references`) {
+        const kind = new URL(req.url()).searchParams.get('kind')
+        const choices = { product, player, user }
+        const choice = choices[kind]
+        return ok(choice ? [{ id: choice.id, name: choice.name ?? choice.nickname }] : [])
+      }
       if (method === 'GET' && pathname === `${prefix}/list`) {
         const query = Object.fromEntries(new URL(req.url()).searchParams)
         queries.push(query)

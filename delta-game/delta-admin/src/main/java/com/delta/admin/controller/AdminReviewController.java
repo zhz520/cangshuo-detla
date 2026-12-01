@@ -3,6 +3,7 @@ package com.delta.admin.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.R;
 import com.delta.order.dto.AdminReviewFilter;
+import com.delta.order.dto.AdminReviewReference;
 import com.delta.order.dto.AdminReviewWriteRequest;
 import com.delta.order.dto.ReviewView;
 import com.delta.order.service.ReviewService;
@@ -41,6 +42,12 @@ public class AdminReviewController {
                                    LocalDateTime endTime) {
         return R.ok(reviewService.adminReviews(
                 new AdminReviewFilter(productId, playerId, rating, anonymous, keyword, startTime, endTime), pageNum, pageSize));
+    }
+
+    @GetMapping("/references")
+    public R<List<AdminReviewReference>> references(@RequestParam String kind,
+                                                    @RequestParam(required = false) String keyword) {
+        return R.ok(reviewService.adminReferences(kind, keyword));
     }
 
     @PostMapping

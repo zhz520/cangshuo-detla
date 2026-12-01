@@ -13,6 +13,7 @@ import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantRegistry;
 import com.delta.common.utils.ImageListUtils;
 import com.delta.order.dto.AdminReviewFilter;
+import com.delta.order.dto.AdminReviewReference;
 import com.delta.order.dto.AdminReviewWriteRequest;
 import com.delta.order.dto.PublicReview;
 import com.delta.order.dto.PublicReviewRow;
@@ -73,11 +74,7 @@ public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> impleme
                 || (filter.startTime() != null && filter.endTime() != null && filter.startTime().isAfter(filter.endTime()))) {
             throw new BusinessException(400, "评价筛选条件无效");
         }
-        String keyword = present(filter.keyword());
-        if (keyword != null) {
-            if (keyword.length() > 100) throw new BusinessException(400, "关键词过长");
-            keyword = "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
-        }
+        String keyword = queryKeyword(filter.keyword());
         var page = baseMapper.selectViews(reviewPage(pageNum, pageSize), filter, keyword);
         var tiers = memberships.find(page.getRecords().stream().map(ReviewView::getUserId).filter(Objects::nonNull).toList());
         for (ReviewView row : page.getRecords()) {
@@ -98,6 +95,33 @@ public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> impleme
                 .eq(Review::getUserId, SecurityUtils.getUserId())
                 .gt(Review::getOrderId, 0)
                 .orderByDesc(Review::getCreatedAt));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminReviewReference> adminReferences(String kind, String keyword) {
+        requireStaff();
+        String escaped = queryKeyword(keyword);
+        Long id = null;
+        String input = present(keyword);
+        if (input != null && input.matches("[0-9]{1,19}")) {
+            try { id = Long.valueOf(input); } catch (NumberFormatException ignored) { /* not a valid ID */ }
+        }
+        var rows = switch (kind) {
+            case "product" -> baseMapper.productReferences(escaped, id);
+            case "player" -> baseMapper.playerReferences(escaped, id);
+            case "user" -> baseMapper.userReferences(escaped, id);
+            default -> throw new BusinessException(400, "评价关联类型无效");
+        };
+        return rows.stream().map(row -> new AdminReviewReference(Long.toString(row.id()),
+                BuyerPrivacy.maskPhone(row.name()))).toList();
+    }
+
+    private static String queryKeyword(String value) {
+        String keyword = present(value);
+        if (keyword == null) return null;
+        if (keyword.length() > 100) throw new BusinessException(400, "关键词过长");
+        return "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
     }
 
     @Override

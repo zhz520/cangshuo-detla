@@ -73,6 +73,7 @@ class PlayerDirectoryIntegrationTest {
     @Import({AdminPlayerController.class,AdminPlayerLevelController.class,PlayerController.class,PublicPlayerChatController.class,FileController.class,PlayerLevelService.class,PlayerDirectoryService.class,PublicPlayerController.class,PlayerReviewController.class,AdminReviewController.class,ReviewController.class,
             PlayerDirectoryLayoutController.class,PlayerDirectoryLayoutService.class,
             SecurityConfig.class,JwtAuthenticationFilter.class,AuthenticationEntryPointImpl.class,AccessDeniedHandlerImpl.class,
+            com.delta.admin.config.StaffPermissionConfig.class,
             GlobalExceptionHandler.class,PlayerServiceImpl.class,ReviewServiceImpl.class,
             com.delta.common.membership.CustomerMembershipQuery.class})
     static class Config {
@@ -237,7 +238,15 @@ class PlayerDirectoryIntegrationTest {
             mvc.perform(post("/admin/review/batch-delete").with(role(denied,7)).contentType("application/json")
                             .content("{\"ids\":[9]}")).andExpect(status().isForbidden());
         }
+        org.mockito.Mockito.doThrow(new com.delta.common.exception.BusinessException(403, "no broader grants"))
+                .when(permissions).require("system.manage");
         for (String staff : List.of("ADMIN","CS")) {
+            mvc.perform(get("/admin/review/references").with(role(staff,7)).param("kind","product").param("keyword","12"))
+                    .andExpect(jsonPath("$.data[0].id").value("12"))
+                    .andExpect(jsonPath("$.data[0].name").value("第二个商品"));
+            mvc.perform(get("/admin/review/references").with(role(staff,7)).param("kind","user").param("keyword","7"))
+                    .andExpect(jsonPath("$.data[0].id").value("7"))
+                    .andExpect(jsonPath("$.data[0].phone").doesNotExist());
             mvc.perform(post("/admin/review").with(role(staff,7)).contentType("application/json").content(body))
                     .andExpect(jsonPath("$.code").value(200));
             Long id = jdbc.queryForObject("SELECT MAX(id) FROM review", Long.class);

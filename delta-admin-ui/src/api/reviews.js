@@ -9,8 +9,6 @@ export const adminReviewUpdate = (id, data) => request({ url: reviewUrl(id), met
 export const adminReviewDelete = id => request({ url: reviewUrl(id), method: 'delete' })
 export const adminReviewBatchDelete = ids => request({ url: `${base}/batch-delete`, method: 'post', data: { ids } })
 
-// Use staff catalog routes so disabled products and players can still be found.
-const referencePaths = { product: '/cs/product/list', player: '/cs/player/list', user: '/cs/user/list' }
 export const searchReviewReference = (kind, keyword) => request({
-  url: referencePaths[kind], method: 'get', params: { pageNum: 1, pageSize: 20, keyword: keyword || undefined }, silent: true
+  url: `${base}/references`, method: 'get', params: { kind, keyword: keyword || undefined }, silent: true
 })

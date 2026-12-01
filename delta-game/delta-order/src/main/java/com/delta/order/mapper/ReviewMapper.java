@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 @Mapper
 public interface ReviewMapper extends BaseMapper<Review> {
@@ -66,6 +67,30 @@ public interface ReviewMapper extends BaseMapper<Review> {
     Page<ReviewView> selectViews(Page<ReviewView> page, @Param("f") AdminReviewFilter filter,
                                  @Param("keyword") String keyword);
 
+    @Select("""
+            SELECT id, name AS name
+            FROM product WHERE deleted=0
+              AND (#{keyword} IS NULL OR name LIKE #{keyword} ESCAPE '!' OR id=#{id})
+            ORDER BY id DESC LIMIT 20
+            """)
+    List<ReferenceRow> productReferences(@Param("keyword") String keyword, @Param("id") Long id);
+
+    @Select("""
+            SELECT id, nickname AS name
+            FROM player WHERE deleted=0
+              AND (#{keyword} IS NULL OR nickname LIKE #{keyword} ESCAPE '!' OR id=#{id})
+            ORDER BY id DESC LIMIT 20
+            """)
+    List<ReferenceRow> playerReferences(@Param("keyword") String keyword, @Param("id") Long id);
+
+    @Select("""
+            SELECT id, nickname AS name
+            FROM `user` WHERE deleted=0 AND status=1 AND COALESCE(is_guest,0)=0
+              AND (#{keyword} IS NULL OR nickname LIKE #{keyword} ESCAPE '!' OR id=#{id})
+            ORDER BY id DESC LIMIT 20
+            """)
+    List<ReferenceRow> userReferences(@Param("keyword") String keyword, @Param("id") Long id);
+
     @Select("SELECT id FROM `user` WHERE id=#{id} AND status=1 AND deleted=0 AND COALESCE(is_guest,0)=0")
     Long findCustomer(long id);
 
@@ -106,6 +131,8 @@ public interface ReviewMapper extends BaseMapper<Review> {
               AND target_type='review' AND target_id=#{id}
             """)
     void revokeLegacyAuthorReceipt(long id);
+
+    record ReferenceRow(long id, String name) {}
 
     record RatingStats(BigDecimal average, int reviewCount) {}
 }
