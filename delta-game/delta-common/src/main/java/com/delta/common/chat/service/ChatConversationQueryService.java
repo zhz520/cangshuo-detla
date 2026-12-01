@@ -3,6 +3,9 @@ package com.delta.common.chat.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.chat.domain.entity.ChatSession;
+import com.delta.common.chat.domain.entity.ChatMessage;
+import com.delta.common.chat.mapper.ChatMessageMapper;
+import com.delta.common.exception.BusinessException;
 import com.delta.common.chat.mapper.ChatSessionMapper;
 import com.delta.common.chat.util.ChatParticipantId;
 import com.delta.common.domain.PageQuery;
@@ -18,6 +21,7 @@ import org.springframework.stereotype.Service;
 public class ChatConversationQueryService {
 
     private final ChatSessionMapper sessionMapper;
+    private final ChatMessageMapper chatMessageMapper;
     private final CrossModuleMapper crossModuleMapper;
     private final ChatMembershipViews membershipViews;
 
@@ -51,5 +55,50 @@ public class ChatConversationQueryService {
             }
         }
         s.setUnreadCount(crossModuleMapper.selectUnreadCount(s.getId(), "CS"));
+    }
+
+    public Page<ChatSession> pageLegacyCsSessions(long staffId, PageQuery query) {
+        long encodedCs = ChatParticipantId.encodeCs(staffId);
+        LambdaQueryWrapper<ChatSession> w = new LambdaQueryWrapper<ChatSession>()
+                .and(q -> q.eq(ChatSession::getId1, encodedCs).or().eq(ChatSession::getId2, encodedCs))
+                .orderByDesc(ChatSession::getLastMessageAt);
+        Page<ChatSession> page = sessionMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        for (ChatSession s : page.getRecords()) {
+            enrichLegacySession(s);
+        }
+        membershipViews.enrichSessions(page.getRecords(), encodedCs);
+        return page;
+    }
+
+    public Page<ChatMessage> pageLegacyCsMessages(long staffId, boolean admin, Long sessionId, PageQuery query) {
+        ChatSession session = sessionMapper.selectById(sessionId);
+        long encodedCs = ChatParticipantId.encodeCs(staffId);
+        if (session == null || (!Long.valueOf(encodedCs).equals(session.getId1())
+                && !Long.valueOf(encodedCs).equals(session.getId2()))) {
+            throw new BusinessException(403, "无权查看该会话消息");
+        }
+        LambdaQueryWrapper<ChatMessage> w = new LambdaQueryWrapper<ChatMessage>()
+                .eq(ChatMessage::getSessionId, sessionId)
+                .orderByAsc(ChatMessage::getCreatedAt);
+        var page = chatMessageMapper.selectPage(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        membershipViews.enrichCards(page.getRecords(), session, encodedCs, admin);
+        return page;
+    }
+
+    private void enrichLegacySession(ChatSession s) {
+        Long id1 = s.getId1();
+        Long id2 = s.getId2();
+        String name1 = id1 != null ? crossModuleMapper.selectNicknameByEncodedId(id1) : null;
+        String name2 = id2 != null ? crossModuleMapper.selectNicknameByEncodedId(id2) : null;
+        s.setTargetName((name1 != null ? name1 : "ID:" + id1) + " / " + (name2 != null ? name2 : "ID:" + id2));
+        String lastType = crossModuleMapper.selectLastMessageType(s.getId());
+        if (lastType != null) {
+            switch (lastType) {
+                case "IMAGE" -> s.setLastMessage("[图片]");
+                case "PRODUCT" -> s.setLastMessage("[商品]");
+                case "ORDER" -> s.setLastMessage("[订单]");
+                default -> s.setLastMessage(crossModuleMapper.selectLastMessageContent(s.getId()));
+            }
+        }
     }
 }

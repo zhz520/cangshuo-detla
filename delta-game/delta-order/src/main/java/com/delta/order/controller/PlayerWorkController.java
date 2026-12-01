@@ -30,7 +30,7 @@ public class PlayerWorkController {
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
     private final OrderProgressService orderProgressService;
-    private final com.delta.common.mapper.CrossModuleMapper crossModuleMapper;
+    private final com.delta.order.service.OrderViewService orderViews;
     private final com.delta.common.membership.CustomerMembershipQuery memberships;
 
     @GetMapping("/{id}")
@@ -43,21 +43,19 @@ public class PlayerWorkController {
                 .eq(OrderPlayer::getStatus,"ACCEPTED"))>0;
         boolean available="PAID".equals(order.getStatus()) && order.getPlayerId()==null
                 && (order.getDesignatedPlayerId()==null || playerId.equals(order.getDesignatedPlayerId()))
-                && (order.getRequestedPlayerLevelId()==null || order.getRequestedPlayerLevelId().equals(crossModuleMapper.selectPlayerLevel(playerId)))
+                && (order.getRequestedPlayerLevelId()==null || order.getRequestedPlayerLevelId().equals(orderViews.playerLevel(playerId)))
                 && !OrderAcceptanceRefund.blocks(order, orderService);
         if(!primary&&!teammate&&!available) return R.fail(404,"订单不存在");
         fillPlayerMembership(java.util.List.of(order));
         if(available || "ASSIGNED".equals(order.getStatus())) {
             hideFulfillmentDetails(order);
         } else {
-            order.setUserNickname(crossModuleMapper.selectUserNickname(order.getUserId()));
-            order.setUserAvatar(crossModuleMapper.selectUserAvatar(order.getUserId()));
+            orderViews.fillBuyerNameAndAvatar(order);
             sanitizeFulfillment(order);
             order.setTeammates(orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,id).eq(OrderPlayer::getRole,"TEAMMATE")));
             LocalDateTime now = LocalDateTime.now();
             order.getTeammates().forEach(op -> {
-                op.setNickname(crossModuleMapper.selectPlayerNickname(op.getPlayerId()));
-                op.setAvatar(crossModuleMapper.selectPlayerAvatar(op.getPlayerId()));
+                orderViews.enrichTeammate(op);
                 if ("INVITED".equals(op.getStatus()) && op.getInviteDeadline() != null && !op.getInviteDeadline().isAfter(now))
                     op.setStatus("EXPIRED");
             });
@@ -76,7 +74,7 @@ public class PlayerWorkController {
                 .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST)
                 .and(w -> w.isNull(Order::getDesignatedPlayerId).or().eq(Order::getDesignatedPlayerId,playerId))
                 .and(w -> w.isNull(Order::getRequestedPlayerLevelId).or()
-                        .eq(Order::getRequestedPlayerLevelId,crossModuleMapper.selectPlayerLevel(playerId)))
+                        .eq(Order::getRequestedPlayerLevelId,orderViews.playerLevel(playerId)))
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page=orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
         fillPlayerMembership(page.getRecords());

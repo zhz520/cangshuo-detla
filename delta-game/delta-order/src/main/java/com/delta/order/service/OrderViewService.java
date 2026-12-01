@@ -43,6 +43,15 @@ public class OrderViewService {
         fillCs(order);
     }
 
+    public Integer playerLevel(long playerId) {
+        return crossModuleMapper.selectPlayerLevel(playerId);
+    }
+
+    public void fillBuyerNameAndAvatar(Order order) {
+        order.setUserNickname(crossModuleMapper.selectUserNickname(order.getUserId()));
+        order.setUserAvatar(crossModuleMapper.selectUserAvatar(order.getUserId()));
+    }
+
     public void enrichTeammate(OrderPlayer teammate) {
         teammate.setNickname(crossModuleMapper.selectPlayerNickname(teammate.getPlayerId()));
         teammate.setAvatar(crossModuleMapper.selectPlayerAvatar(teammate.getPlayerId()));
