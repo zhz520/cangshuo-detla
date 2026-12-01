@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import UiIcon from "../../shared/UiIcon.vue"
-import { computed,ref,watch } from 'vue'
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import TechSupportFooter from './TechSupportFooter.vue'
 import SettingsGroup from './SettingsGroup.vue'
@@ -17,10 +18,12 @@ import { orderTabs } from '../order/order-tabs'
 import { getProfile } from './api'
 import { useStorefrontSite } from '../../app/site'
 import { safeReturn } from '../../app/legacy'
+import AccountUid from './AccountUid.vue'
+import { membershipPresentation } from './membershipPresentation'
+import './membershipTheme.css'
 
 const session=useSession(),route=useRoute()
 const {data:site}=useStorefrontSite()
-const defaultAvatar=computed(()=>site.value?.site_logo || '/static/images/delta-default-avatar.png')
 const token=()=>route.name==='account'?session.tokens.user:''
 const member=useScopedResource(token,s=>membership(token(),s))
 const application=useScopedResource(token,s=>playerApplication(token(),s))
@@ -37,14 +40,7 @@ const identityStatus=useScopedResource(
 const showIdentityReminder=computed(()=>!!identityStatus.data.value?.available && identityStatus.data.value.status!=='APPROVED')
 const shortcutIcons={pending:'order-pending',active:'order-progress',completed:'order-done',aftersale:'order-after',all:'menu-order'}
 const orderShortcuts=orderTabs.slice(1)
-const copied=ref('')
-watch(token,()=>{copied.value=''},{flush:'sync'})
-async function copyUid(){
-  const owner=token(),uid=profile.data.value?.id
-  if(!uid)return
-  try{await navigator.clipboard.writeText(String(uid));if(token()===owner)copied.value='UID 已复制'}
-  catch{if(token()===owner)copied.value='可长按 UID 复制'}
-}
+const details=computed(()=>member.data.value && membershipPresentation(member.data.value))
 const accountLinks=[
   { icon:'menu-heart',label:'我的收藏',to:'/account/library' },
   { icon:'menu-coupon',label:'优惠券',to:'/account/coupons' },
@@ -64,18 +60,25 @@ function accountAmount() {
     <RouterLink class="header-action" aria-label="设置" to="/account/services"><UiIcon name="header-settings"/></RouterLink>
   </Teleport>
   <div class="account-page">
-  <section class="account-head" aria-label="账号">
-    <RouterLink class="profile" :to="session.tokens.user?'/account/profile':loginHere">
-      <MediaImage class="portrait" :src="profile.data.value?.avatar || defaultAvatar"/>
-      <strong>{{ session.tokens.user ? profile.data.value?.nickname || '个人资料' : '登录账号' }}</strong>
-      <span class="chevron" aria-hidden="true"><UiIcon name="ui-next" :size="16"/></span>
-    </RouterLink>
-    <button v-if="profile.data.value?.id" class="uid" @click="copyUid" aria-label="复制 UID">UID: {{ profile.data.value.id }} <UiIcon name="svc-copy" :size="14"/></button>
-    <div v-if="allowedPlayer || (member.data.value?.enabled && member.data.value.tier?.name)" class="identities">
-      <RouterLink v-if="allowedPlayer" class="identity-pill player-pill" to="/work/player"><UiIcon name="ui-badge-check" :size="14"/><span>{{ playerOnly() && playerProfile.data.value?.nickname ? playerProfile.data.value.nickname+' · 认证打手' : '认证打手' }}</span></RouterLink>
-      <RouterLink v-if="member.data.value?.enabled && member.data.value.tier?.name" class="identity-pill member-pill" to="/account/membership"><UiIcon name="svc-member" :size="14"/><span>{{ member.data.value.tier.name }}</span></RouterLink>
+  <section class="card account-head account-tier-tone" :data-tier-tone="details?.tone" aria-label="账号">
+    <AvatarImage class="portrait account-tier-avatar" :src="profile.data.value?.avatar || playerProfile.data.value?.avatar" eager/>
+    <div class="profile-copy">
+      <div class="profile-name">
+        <RouterLink class="profile-link" :to="session.tokens.user?'/account/home':loginHere">
+          {{ session.tokens.user ? profile.data.value?.nickname || '个人主页' : '登录账号' }}
+        </RouterLink>
+        <span v-if="details" class="account-tier-name">
+          <MembershipBadge :tier="details.tier"/><span>{{ details.tier.name }}</span>
+        </span>
+      </div>
+      <div v-if="profile.data.value?.id != null || allowedPlayer" class="profile-meta">
+        <AccountUid v-if="profile.data.value?.id != null" :id="profile.data.value.id"/>
+        <span v-if="allowedPlayer" class="verified">
+          <UiIcon name="ui-badge-check" :size="16"/>{{ playerOnly() && playerProfile.data.value?.nickname ? playerProfile.data.value.nickname+' · 认证打手' : '认证打手' }}
+        </span>
+      </div>
     </div>
-    <small v-if="copied" role="status">{{copied}}</small>
+    <UiIcon class="chevron" name="ui-next" :size="16"/>
   </section>
   <section class="balance-panel" aria-label="账户余额">
     <RouterLink :to="gated('/wallet')"><span>账户余额</span><strong>{{ accountAmount() }}</strong></RouterLink>
@@ -119,24 +122,20 @@ function accountAmount() {
 <style scoped>
 .account-page { display:grid; gap:var(--ui-space-5); min-width:0; }
 .account-head {
-  display: grid; grid-template-columns: 64px minmax(0,1fr) auto; column-gap: var(--ui-space-3);
-  padding: var(--ui-space-2) var(--ui-space-1) var(--ui-space-1); align-items: center;
+  position:relative; isolation:isolate; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center; gap:var(--ui-space-3); padding:var(--ui-space-3) var(--ui-space-4);
 }
-.profile {
-  grid-area: 1 / 1 / 3 / -1; display: grid; grid-template-columns: 64px minmax(0,1fr) auto; grid-template-rows: 1fr 1fr; column-gap: inherit;
-  align-items: center; min-height: 68px;
-}
-@supports (grid-template-rows: subgrid) { .profile { grid-template-columns: subgrid; grid-template-rows: subgrid; } }
-.portrait { grid-area: 1 / 1 / 3 / 2; width: 64px; aspect-ratio: 1; border-radius: 50%; }
-.profile strong { grid-area: 1 / 2 / 3 / 3; font-size: 1.1875rem; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-.account-head:has(.uid) .profile strong { grid-row: 1; align-self: end; }
-.chevron { grid-area: 1 / 3 / 3 / 4; display: inline-flex; color: var(--muted); opacity: .65; }
-.uid {
-  position: relative; grid-area: 2 / 2; justify-self: start; align-self: start;
-  display: inline-flex; align-items: center; gap: var(--ui-space-1); min-height: var(--ui-touch); max-width: 100%;
-  padding: 0; border: 0; background: none; color: var(--muted); font-size: .8125rem; overflow-wrap: anywhere;
-}
-.account-head small { grid-column: 2 / -1; color: var(--muted); }
+.portrait { width:clamp(44px,13vw,52px); aspect-ratio:1; border-radius:50%; }
+.profile-copy { min-inline-size:0; }
+.profile-name, .profile-meta { display:flex; align-items:center; flex-wrap:wrap; column-gap:var(--ui-space-2); }
+.profile-link { font-size:1.125rem; font-weight:700; line-height:1.3; overflow-wrap:anywhere; min-inline-size:0; }
+.profile-link::after { content:""; position:absolute; inset:0; border-radius:var(--ui-radius-lg); }
+.profile-link:focus-visible::after { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--ui-radius-lg); }
+.profile-meta { color:var(--muted); font-size:var(--ui-font-caption); }
+.profile-meta :deep(.uid-control) { position:relative; }
+.verified { display:inline-flex; align-items:center; gap:var(--ui-space-1); min-inline-size:0; overflow-wrap:anywhere; }
+.verified .ui-icon { flex:none; }
+.chevron { color:var(--muted); }
 .identity-prompt { display: flex; align-items: center; gap: 10px; padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-lg); font-size: .875rem; font-weight: 550; color: var(--text); }
 .identity-prompt > span { flex: 1; }
 .identity-prompt .prompt-next { color: var(--muted); opacity: .7; }
@@ -154,13 +153,6 @@ function accountAmount() {
 .order-shortcuts { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .order-shortcuts > a { display: grid; place-content: center; justify-items: center; gap: var(--ui-space-2); color: var(--text); font-size: .8125rem; font-weight: 500; text-align: center; min-height: 72px; }
 .order-shortcuts > a :deep(.ui-icon) { color: var(--text); }
-.identities { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-block-start: 4px; }
-.identity-pill {
-  display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 4px 10px;
-  border-radius: var(--ui-radius-pill); font-size: .75rem; font-weight: 600; overflow-wrap: anywhere;
-}
-.player-pill { background: var(--accent); color: var(--on-accent); }
-.member-pill { background: var(--ui-subtle); color: var(--text); }
 .player-studio { display: grid; gap: var(--ui-space-2); padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-lg); }
 .studio-link { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--ui-space-3); min-height: 52px; }
 .studio-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--ui-subtle); color: var(--text); }

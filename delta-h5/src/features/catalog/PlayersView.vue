@@ -13,7 +13,7 @@ import { contactURL } from '../order/checkout'
 import { getPlayerCategories } from './api'
 import { usePublicResource } from '../../shared/useResource'
 import { rememberSharedMedia } from '../../shared/sharedMedia'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 
 const route=useRoute(),router=useRouter()
@@ -113,7 +113,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
       <template v-for="player in results" :key="player.id">
         <article v-if="player.id" class="roster-row">
           <RouterLink class="player-link" :to="{name:'player',params:{id:player.id}}" @click.capture="rememberSharedMedia">
-            <MediaImage class="directory-avatar" :src="player.avatar || '/static/images/delta-default-avatar.png'" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
+            <AvatarImage class="directory-avatar" :src="player.avatar" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
             <div class="player-copy"><strong>{{player.nickname}}</strong>
               <small v-if="player.avgRating!=null || player.orderCount!=null || player.gameLevel"><span v-if="player.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{player.avgRating}}</span><span v-if="player.orderCount!=null">{{player.orderCount}} 单</span><span v-if="player.gameLevel">{{player.gameLevel}}</span></small>
               <div v-if="player.levelName||player.skillTags||player.serviceTypes||player.voiceUrl" class="tags"><span v-if="player.levelName">{{player.levelName}}</span><span v-for="tag in [...new Set([...playerLabels(player.skillTags),...playerLabels(player.serviceTypes),...(player.voiceUrl?['语音介绍']:[])])].filter(tag=>tag!==player.levelName)" :key="tag">{{tag}}</span></div>

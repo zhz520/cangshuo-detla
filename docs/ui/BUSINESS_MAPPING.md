@@ -50,6 +50,7 @@
 | `/login/bind-phone` | [PhoneBindingView.vue](../../delta-h5/src/features/account/PhoneBindingView.vue) | 账号与身份 |
 | `/account/wechat-notifications` | [WechatNoticeView.vue](../../delta-h5/src/features/account/WechatNoticeView.vue) | 账号与身份 |
 | `/account/security` | [SecurityView.vue](../../delta-h5/src/features/account/SecurityView.vue) | 账号与身份 |
+| `/account/home` | [UserHomeView.vue](../../delta-h5/src/features/account/UserHomeView.vue) | 账号与身份 |
 | `/account/profile` | [ProfileView.vue](../../delta-h5/src/features/account/ProfileView.vue) | 账号与身份 |
 | `/account/privacy` | [PrivacyView.vue](../../delta-h5/src/features/account/PrivacyView.vue) | 账号与身份 |
 | `/account/library` | [LibraryView.vue](../../delta-h5/src/features/account/LibraryView.vue) | 收藏、会员与邀请 |

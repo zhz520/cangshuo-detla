@@ -6,7 +6,7 @@ import CatalogScreen from './app/CatalogScreen.vue'
 import { useCatalogRetention } from './app/catalogRetention'
 import { navigationStyle,useTabPresentation } from './app/tabPresentation'
 import { refreshTheme,themeStorageChanged } from './app/theme'
-import { useStorefrontSite } from './app/site'
+import { storefrontAvatar,useStorefrontSite } from './app/site'
 import { createHomeResource,homeKey } from './app/homeResource'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { links,playerLinks } from './app/routes'
@@ -32,6 +32,7 @@ provide(homeKey,home)
 // aggregate owns the title and flags afterward, including its retry path.
 const store=useStorefrontSite(()=>!!currentRoute.value.name && currentRoute.value.name!=='home')
 const site=computed(()=>visibleHome() ? home.data.value?.site??store.data.value : store.data.value)
+provide(storefrontAvatar,computed(()=>site.value?.site_logo))
 const directoryDisabled=computed(()=>(visibleHome() && !home.data.value?.site) || site.value?.player_directory_enabled==='false')
 const playerShell=computed(()=>!!session.tokens.player&&typeof currentRoute.value.meta.playerTab==='number')
 const visibleLinks=computed(()=>playerShell.value?playerLinks:links.filter(link=>!directoryDisabled.value||link.to!=='/players'))

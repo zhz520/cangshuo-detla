@@ -4,7 +4,7 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import { usePublicResource } from '../../shared/useResource'
 import { useShellUnread } from './shellUnread'
 import { request } from '../../integrations/http'
@@ -105,7 +105,7 @@ function displayTime(raw?:string){
       <p v-if="!pending && !error && data?.length === 0" class="empty">暂无会话</p>
       <p v-if="unreadOnly && data?.length && !unreadThreads.length" class="empty" role="status">没有未读会话</p>
       <RouterLink v-for="item in visibleThreads" :key="item.id" class="conversation" :to="{name:role==='player'?'player-conversation':'conversation',params:{id:item.id}}">
-        <MediaImage class="avatar" :src="item.avatar || '/static/images/delta-default-avatar.png'"/>
+        <AvatarImage class="avatar" :src="item.avatar"/>
         <span class="summary"><strong>{{ item.targetName || '会话' }}</strong><small>{{ item.lastMessage || '暂无消息' }}</small><em v-if="role==='user'&&chatTargetType(item)==='CS'&&item.status==='CLOSED'&&!item.rating">待评价</em></span>
         <span class="indicators"><time v-if="item.lastMessageAt">{{ displayTime(item.lastMessageAt) }}</time>
           <span v-if="Number(item.unreadCount)>0" class="unread" :aria-label="item.unreadCount+'条未读'">{{ Number(item.unreadCount)>99?'99+':item.unreadCount }}</span>

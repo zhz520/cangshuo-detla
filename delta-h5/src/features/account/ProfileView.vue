@@ -6,7 +6,7 @@ import { useSession } from '../../integrations/session'
 import { request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { uploadPublicImage } from '../../shared/publicImage'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { getProfile } from './api'
 const session=useSession()
@@ -45,7 +45,7 @@ async function save(){
   <form v-if="data" class="profile-form" @submit.prevent="save">
     <section class="card avatar-stage" aria-label="头像设置">
       <div class="avatar-ring">
-        <MediaImage :src="avatar || '/static/images/delta-default-avatar.png'" alt="当前头像" class="avatar" />
+        <AvatarImage :src="avatar" alt="当前头像" class="avatar" />
         <span class="camera-badge" aria-hidden="true"><UiIcon name="ui-camera" :size="15"/></span>
       </div>
       <label class="button avatar-upload">

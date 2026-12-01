@@ -7,6 +7,7 @@ import { positiveId,request } from '../../integrations/http'
 import { imageList } from '../../shared/publicImage'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 type Review={id:string|number;userNickname?:string;userAvatar?:string;rating?:number;content?:string;createdAt?:string;images?:string;productName?:string}
 const props=defineProps<{subject:'player'|'product';id:string;count?:number}>()
 const {rows,pending,error,more,load}=usePagedList<Review>(()=>props.subject+':'+props.id,(pageNum,signal)=>
@@ -24,7 +25,7 @@ async function preview(urls:string[],at:number,trigger:EventTarget|null){
   <section class="card stack" aria-label="服务评价">
     <div class="heading"><h2>服务评价 <small v-if="count">({{count}})</small></h2><button v-if="subject==='product'&&(rows.length>1||more)" class="review-more" @click="expanded=!expanded">{{expanded?'收起':'查看全部'}}<UiIcon v-if="!expanded" name="ui-next" :size="14"/></button></div>
     <article class="review-entry" v-for="row in visible" :key="row.id">
-      <MediaImage class="review-avatar" :src="row.userAvatar || '/static/images/delta-default-avatar.png'"/>
+      <AvatarImage class="review-avatar" :src="row.userAvatar"/>
       <div class="review-copy"><div class="heading"><strong>{{row.userNickname||'用户'}}</strong><time>{{row.createdAt?.slice(0,10)}}</time></div>
         <p v-if="row.rating && Number.isFinite(Number(row.rating))" class="rating" :aria-label="row.rating+' 分'"><UiIcon v-for="n in Math.max(0,Math.min(5,Math.round(row.rating)))" :key="n" name="svc-star" :size="14"/>　{{row.rating}}</p>
         <p>{{row.content}}</p>

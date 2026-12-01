@@ -10,6 +10,7 @@ import { getPlayer } from './api'
 import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import UiIcon from '../../shared/UiIcon.vue'
 import { useStorefrontSite } from '../../app/site'
 import PlayerFollow from './PlayerFollow.vue'
@@ -83,7 +84,7 @@ async function chat(){
           </p>
         </div>
         <div class="profile-head">
-          <MediaImage class="hero-avatar" :src="data.avatar || '/static/images/delta-default-avatar.png'" eager :data-shared-media="'player:'+id" data-shared-end="hero"/>
+          <AvatarImage class="hero-avatar" :src="data.avatar" eager :data-shared-media="'player:'+id" data-shared-end="hero"/>
           <div class="identity">
             <div class="name-row">
               <h2>{{data.nickname}}</h2>

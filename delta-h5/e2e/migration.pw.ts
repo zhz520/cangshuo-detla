@@ -308,7 +308,7 @@ test('existing official login callback exchanges its ticket once and clears it f
   const assertAccount=async()=>{
     await expect(page).toHaveURL(/\/account$/)
     const profile=page.getByRole('link',{name:'回调验收客户'})
-    await expect(profile).toBeVisible();await expect(profile).toHaveAttribute('href','/account/profile')
+    await expect(profile).toBeVisible();await expect(profile).toHaveAttribute('href','/account/home')
   }
   await assertAccount();const beforeReload=profiles
   await page.reload();await assertAccount()

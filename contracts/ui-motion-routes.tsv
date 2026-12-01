@@ -1,6 +1,7 @@
 surface	route	view	purpose	roleOrFixture	themes	host	caseKey
 account	/account	delta-h5/src/features/account/AccountView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account
 account	/account/coupons	delta-h5/src/features/account/BenefitsView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/coupons
+account	/account/home	delta-h5/src/features/account/UserHomeView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/home
 account	/account/identity	delta-h5/src/features/account/IdentityView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/identity
 account	/account/invites	delta-h5/src/features/account/BenefitsView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/invites
 account	/account/library	delta-h5/src/features/account/LibraryView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/library

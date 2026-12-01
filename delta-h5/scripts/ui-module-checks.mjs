@@ -8,7 +8,7 @@ export const modules = {
   account: {
     label: '认证、个人资料与权益', risk: 'P0 · 身份与隐私',
     verify: '微信/手机号登录与绑定分开；核验前不提交，失败可重试；收藏与关注切换不串列表，注销须二次确认；实名材料不可公开。权益展示以服务端为准。',
-    specs: ['audit-accounts', 'migration', 'regulated', 'remaining', 'legacy-layout'],
+    specs: ['account-home', 'audit-accounts', 'migration', 'regulated', 'remaining', 'legacy-layout'],
   },
   chat: {
     label: '消息、会话与公告', risk: 'P1 · 角色与未读状态',

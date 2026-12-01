@@ -1,0 +1,15 @@
+.account-tier-tone { --tier-accent:var(--line); }
+.account-tier-tone[data-tier-tone="1"] { --tier-accent:var(--muted); }
+.account-tier-tone[data-tier-tone="2"] { --tier-accent:#8b9eb4; }
+.account-tier-tone[data-tier-tone="3"] { --tier-accent:#c99020; }
+.account-tier-tone[data-tier-tone="4"] { --tier-accent:#58a7c2; }
+.account-tier-tone[data-tier-tone="5"] { --tier-accent:#9d74d0; }
+.account-tier-tone[data-tier-tone="6"] { --tier-accent:#d5a854; }
+.account-tier-tone[data-tier-tone] .account-tier-avatar {
+  box-shadow:0 0 0 2px var(--tier-accent);
+}
+
+.account-tier-name {
+  display:inline-flex; align-items:center; gap:var(--ui-space-1); min-inline-size:0;
+  font-size:var(--ui-font-caption); font-weight:650; overflow-wrap:anywhere;
+}

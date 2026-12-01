@@ -33,9 +33,9 @@ onMounted(()=>void refreshTheme(true))
 const confirming=ref(false),{data:site}=useStorefrontSite()
 const staffLogin=computed(()=>staffDestination(site.value?.staff_web_url,location.origin))
 watch(()=>[session.tokens.user,session.tokens.guest],()=>{confirming.value=false},{flush:'sync'})
+const accountItems=[['编辑资料','/account/profile','svc-user'],['账号与安全','/account/security','ui-shield'],['实名认证','/account/identity','svc-identity'],['隐私与注销','/account/privacy','ui-lock']] as const
 const sections=[
   {title:'权益与资产',items:[['余额与流水','/wallet','svc-wallet'],['会员等级','/account/membership','svc-member'],['优惠券','/account/coupons','menu-coupon'],['邀请好友','/account/invites','svc-share'],['消费排行','/display','category-challenge']]},
-  {title:'账号与安全',items:[['账号与安全','/account/security','ui-shield'],['实名认证','/account/identity','svc-identity'],['隐私与注销','/account/privacy','ui-lock']]},
   {title:'通知设置',items:[['通知','/inbox','header-bell'],['公众号通知','/account/wechat-notifications','svc-wechat']]},
   {title:'服务与记录',items:[['收藏与关注','/account/library','menu-heart'],['投诉记录','/complaints','menu-review'],['游客订单','/orders/lookup','menu-order'],['入驻申请与进度','/work/player/apply','svc-player']]},
   {title:'关于',items:[['用户协议','/legal/terms','ui-doc'],['隐私政策','/legal/privacy','ui-lock'],['关于我们','/legal/about','svc-info']]},
@@ -53,6 +53,9 @@ async function out(){
 </script>
 <template>
   <div class="settings-page">
+    <SettingsGroup title="账号与安全">
+      <SettingsRow v-for="[label,url,icon] in accountItems" :key="url" :icon="icon" :label="label" :to="url"/>
+    </SettingsGroup>
     <SettingsGroup v-if="options.length" title="外观与偏好">
       <div class="appearance-row">
         <span class="appearance-label">显示主题</span>

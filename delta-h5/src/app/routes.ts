@@ -33,6 +33,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/login/bind-phone', name: 'bind-phone', component: () => import('../features/account/PhoneBindingView.vue'), meta: { title: '绑定手机号' } },
   { path: '/account/wechat-notifications', name: 'wechat-notice', component: () => import('../features/account/WechatNoticeView.vue'), meta: { title: '公众号消息通知' } },
   { path: '/account/security', name: 'account-security', component: () => import('../features/account/SecurityView.vue'), meta: { title: '账号与安全' } },
+  { path: '/account/home', name: 'account-home', component: () => import('../features/account/UserHomeView.vue'), meta:{title:'个人主页'} },
   { path: '/account/profile', name: 'profile', component: () => import('../features/account/ProfileView.vue'), meta:{title:'编辑资料'} },
   { path: '/account/privacy', name: 'account-privacy', component: () => import('../features/account/PrivacyView.vue'), meta:{title:'隐私与注销'} },
   { path: '/account/library', name: 'library', component: () => import('../features/account/LibraryView.vue'), meta:{title:'收藏与关注'} },

@@ -29,6 +29,7 @@ const cases:Record<string,string> = {
   'conversation-by-order':'登录查看聊天',
   inbox:'登录查看通知',
   account:'登录账号',
+  'account-home':'登录后查看个人主页',
   login:'暂未启用登录方式',
   'bind-phone':'绑定已过期',
   'wechat-notice':'登录后绑定',

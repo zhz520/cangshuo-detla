@@ -8,7 +8,7 @@ import { useOrderActor } from '../../integrations/session'
 import { getOrderList } from './api'
 import { getProfile } from '../account/api'
 import { useScopedResource } from '../../shared/useScopedResource'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 const {role,token:actorToken}=useOrderActor()
 const route=useRoute(),tab=computed(()=>orderTab(route.query.tab))
@@ -63,7 +63,7 @@ onUnmounted(() => job?.abort())
         <RouterLink class="stack" :to="{ name:'order', params:{ id:item.id } }">
           <span class="order-main"><strong class="title">{{ item.productName }}</strong><strong v-if="amount(item.amount)" class="price">{{ amount(item.amount) }}</strong></span>
           <span class="ord-pair"><span class="ord-metadata">{{ item.orderNo }}</span><span class="order-state">{{ orderStatusLabel(item.status) }}</span></span>
-          <span v-if="item.playerName" class="player-summary"><MediaImage :src="item.playerAvatar" class="small-avatar" />{{ item.playerName }}</span>
+          <span v-if="item.playerName" class="player-summary"><AvatarImage :src="item.playerAvatar" class="small-avatar" />{{ item.playerName }}</span>
         </RouterLink>
         <footer class="order-foot">
           <span class="order-total"><time v-if="item.createdAt" class="muted">{{ item.createdAt.replace('T',' ').slice(0,16) }}</time></span>

@@ -6,7 +6,7 @@ import { request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 const route=useRoute(),session=useSession(),tab=ref<'rank'|'feed'>(route.query.tab==='feed'?'feed':'rank')
 type Privacy={spendRankVisible:boolean;purchaseFeedConsent:boolean}
 type DisplayRow={avatar?:string;nickname?:string;spend?:string|number;product_name?:string}
@@ -42,7 +42,7 @@ async function save(){
   <ol v-if="publicRows.data.value?.enabled && publicRows.data.value.items.length" class="card public-list" :aria-label="tab==='rank'?'消费排名':'购买动态'">
     <li v-for="(item,index) in publicRows.data.value.items" :key="index" class="row">
       <span v-if="tab==='rank'" class="position" aria-hidden="true">{{index+1}}</span>
-      <MediaImage v-if="tab==='rank'" :src="item.avatar" class="avatar" />
+      <AvatarImage v-if="tab==='rank'" :src="item.avatar" class="avatar" />
       <div><h2>{{ item.nickname || '匿名玩家' }}</h2><p>{{ tab==='rank'?'本月净消费 ¥'+(item.spend??'—'):'购买了 '+(item.product_name||'服务') }}</p></div>
     </li>
   </ol>

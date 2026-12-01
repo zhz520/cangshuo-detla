@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UiIcon from '../../shared/UiIcon.vue'
 import { nextTick,onScopeDispose,ref,shallowRef,watch } from 'vue'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import ProductCards from './ProductCards.vue'
 import type { PublicPlayerVO } from './api-types'
 import { onBeforeRouteLeave,useRouter } from 'vue-router'
@@ -68,7 +68,7 @@ onScopeDispose(()=>{++epoch;job?.abort()})
 <template>
   <section class="booking" aria-label="选择预约服务">
     <header class="profile-summary">
-      <MediaImage class="avatar" :src="player.avatar||'/static/images/delta-default-avatar.png'" eager/>
+      <AvatarImage class="avatar" :src="player.avatar" eager/>
       <div><small>指定打手</small><h2>{{player.nickname || ('打手 '+id)}}</h2>
         <p>{{[player.levelName,'可预约'].filter(Boolean).join(' · ')}}</p></div>
       <RouterLink replace @click.capture="returnToProfile" :to="{name:'player',params:{id}}" aria-label="查看打手主页">主页<UiIcon name="ui-next" :size="14"/></RouterLink>

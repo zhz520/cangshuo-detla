@@ -5,7 +5,7 @@ import { useNoticeCounts } from '../chat/useNoticeCounts'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
 import UiIcon from '../../shared/UiIcon.vue'
-import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { ApiError } from '../../integrations/http'
 import { revokeSession } from '../account/api'
@@ -68,7 +68,7 @@ async function quit() {
     <template v-if="data && session.tokens.player">
       <section class="card duty" aria-label="打手身份与接单状态">
         <header class="player-head">
-          <MediaImage :src="data.avatar || '/static/images/delta-default-avatar.png'" class="portrait" />
+          <AvatarImage :src="data.avatar" class="portrait" />
           <div class="player-meta">
             <div class="name-line">
               <h2>{{ data.nickname || '打手工作台' }}</h2>

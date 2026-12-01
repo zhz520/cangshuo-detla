@@ -197,6 +197,7 @@ const inventory = [
     ['ConfirmPrompt / RecoveryPanel','需确认的会话写操作必须由拥有者检查身份与当前目标；取消默认聚焦且不写入。维护与失效深链共用恢复布局，只有维护状态双清才回首页。'],
     ['AccessEntry','用在受限业务页面的登录/工作台入口；必须传原页面的 to 与对应身份文案，保留原守卫和键盘导航。这个组件不是鉴权或业务数据加载器。'],
     ['LoadFeedback','传 pending / error / empty；仅 retry 事件触发原请求。无内容才显示整块骨架，追加和后台刷新不盖住已有行。'],
+    ['AvatarImage','头像缺失或加载失败时用本站站标，再回退包内默认头像；商品、封面和凭证不使用头像回退。'],
     ['MediaImage / GalleryPreview','MediaImage 接收 src、alt、eager；调用处先预留比例。GalleryPreview 接收 urls 和 label，open(index) 展示当前图，保留 Esc 和左右键。不要另造展示 URL 或把敏感媒体存入跨用户缓存。'],
     ['按钮 / Tabs / 过滤','操作用 button，跳转用 RouterLink / 安全链接。使用 .button、.primary 和真实 disabled、aria-pressed 或 aria-current；切换不能吞掉筛选条件。'],
     ['列表 / 卡片 / 表单','使用 .stack、.card、.control、.check 与原生输入；稳定 key 按业务 ID。不把卡中按钮变成整卡点击，不把表单验证移到视觉层。'],

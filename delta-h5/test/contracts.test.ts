@@ -33,6 +33,11 @@ describe('legacy migration', () => {
     expect(legacyDestination('/', '', '#/pages-player/invite/teammate?orderId=12&replacedTeammateId=8')).toBe('/work/player/orders/12/invite?replace=8')
     expect(legacyDestination('/', '', '#/pages-player/order/detail?id=..')).toBe('/unavailable')
   })
+  it('allows the personal home login return without its transient credentials', () => {
+    expect(safeReturn('/account/home?token=fixture&code=fixture&tab=summary#fragment')).toBe('/account/home?tab=summary')
+    expect(safeReturn('/account/home/other')).toBe('/')
+    expect(safeReturn('//external.test/account/home')).toBe('/')
+  })
   it('never returns to an external route or leaks a ticket', () => {
     expect(safeReturn('//external.test/a')).toBe('/')
     expect(safeReturn('/\\external.test')).toBe('/')

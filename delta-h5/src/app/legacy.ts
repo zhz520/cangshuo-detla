@@ -129,7 +129,7 @@ export function safeReturn(raw: unknown): string {
   if (url.origin !== 'https://local.invalid') return '/'
   const dest = legacyDestination(url.pathname, url.search, url.hash) ?? (url.pathname + url.search)
   const testPath = dest.split('?')[0]
-  if (!/^\/(?:catalog|inbox|display|players(?:\/[1-9][0-9]{0,18})?|(?:products|checkout(?:\/repeat)?)\/[1-9][0-9]{0,18}|orders(?:\/[1-9][0-9]{0,18}(?:\/pay)?)?|reviews\/new|complaints(?:\/(?:new|[1-9][0-9]{0,18}))?|messages(?:\/(?:by-order\/)?[1-9][0-9]{0,18})?|wallet(?:\/recharge)?|account(?:\/(?:wechat-notifications|security|identity|profile|privacy|library|services|membership|coupons|invites))?|work\/(?:player(?:\/apply)?|tasks))?$/.test(testPath)) return '/'
+  if (!/^\/(?:catalog|inbox|display|players(?:\/[1-9][0-9]{0,18})?|(?:products|checkout(?:\/repeat)?)\/[1-9][0-9]{0,18}|orders(?:\/[1-9][0-9]{0,18}(?:\/pay)?)?|reviews\/new|complaints(?:\/(?:new|[1-9][0-9]{0,18}))?|messages(?:\/(?:by-order\/)?[1-9][0-9]{0,18})?|wallet(?:\/recharge)?|account(?:\/(?:wechat-notifications|security|identity|home|profile|privacy|library|services|membership|coupons|invites))?|work\/(?:player(?:\/apply)?|tasks))?$/.test(testPath)) return '/'
   const sanitized = new URL(dest, 'https://local.invalid')
   for (const key of ['ticket', 'wechat_ticket', 'code', 'state', 'token']) sanitized.searchParams.delete(key)
   return sanitized.pathname + sanitized.search

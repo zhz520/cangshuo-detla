@@ -6,6 +6,7 @@ import { positiveId,request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 type Row={id:number|string;name?:string;nickname?:string;coverImage?:string;avatar?:string;status?:number;price?:number|string}
 const session=useSession(),tab=ref<'favorites'|'follows'>('favorites'),page=ref(1)
 const remove=ref<Row>(),busy=ref(false),issue=ref('')
@@ -34,7 +35,8 @@ async function unfollow(){
     <LoadFeedback :pending="pending" :error="error" :empty="data?.records.length===0" @retry="reload" />
     <section v-if="data?.records.length" class="card library-list" :aria-label="tab==='favorites'?'收藏列表':'关注列表'">
     <article v-for="row in data.records" :key="row.id" class="library-entry">
-      <MediaImage :src="row.coverImage || row.avatar" class="cover" />
+      <AvatarImage v-if="tab==='follows'" :src="row.coverImage || row.avatar" class="cover" />
+      <MediaImage v-else :src="row.coverImage || row.avatar" class="cover" />
       <RouterLink v-if="tab==='follows' || row.status===1" class="title" :to="{name:tab==='favorites'?'product':'player',params:{id:row.id}}">{{ row.name || row.nickname }}</RouterLink>
       <h2 v-else>{{ row.name }}（已下架）</h2>
       <p v-if="row.price!=null">¥{{ row.price }}</p>

@@ -8,6 +8,7 @@ import { imageList,uploadPublicImage } from '../../shared/publicImage'
 import { safeImage } from '../../shared/media'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
 import VoiceEditor from './VoiceEditor.vue'
 const session=useSession(),auth=(token:string)=>({role:'player' as const,token})
 type Homepage={id:number|string;status:string;nickname?:string;avatar?:string;coverImage?:string;introduction?:string;story?:string;albumImages?:string[];voiceUrl?:string;voiceDuration?:number}
@@ -61,7 +62,7 @@ async function save(){
     </section>
     <form class="stack" @submit.prevent="save">
       <section class="card stack" aria-label="打手资料">
-        <MediaImage v-if="form.avatar" :src="form.avatar" alt="头像" class="avatar" />
+        <AvatarImage :src="form.avatar" alt="头像" class="avatar" />
         <label class="control">头像<input type="file" accept="image/jpeg,image/png,image/webp" :disabled="busy||submitted" @change="attach('avatar',$event)"></label>
         <label class="control">昵称<input v-model="form.nickname" maxlength="32" required :disabled="busy||submitted"></label>
       </section>
