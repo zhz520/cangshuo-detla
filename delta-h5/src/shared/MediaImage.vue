@@ -4,7 +4,10 @@ import { safeImage } from './media'
 const props = defineProps<{ src?: string; alt?: string; eager?: boolean; fallbacks?: readonly (string | undefined)[] }>()
 const rejected = ref(new Set<string>())
 const candidates = computed(() => [...new Set([props.src,...(props.fallbacks ?? [])].map(safeImage).filter(Boolean))])
-watch(candidates, () => { rejected.value = new Set() }, { flush:'sync' })
+watch(candidates, next => {
+  // A late logo or another changed fallback must not retry the same broken URL.
+  for (const candidate of rejected.value) if (!next.includes(candidate)) rejected.value.delete(candidate)
+}, { flush:'sync' })
 const url = computed(() => candidates.value.find(candidate => !rejected.value.has(candidate)) ?? '')
 const image=ref<HTMLImageElement>(), loaded=ref(false), reveal=ref(false), portrait=ref(false)
 let started=performance.now()

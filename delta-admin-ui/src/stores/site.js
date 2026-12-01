@@ -1,12 +1,14 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import request from '@/utils/request'
+import { cacheAdminTitle } from '@/utils/site-title'
 
 export const useSiteStore = defineStore('site', () => {
   const siteName = ref('护航代练')
   const subtitle = ref('专业游戏代练平台')
   const logo = ref('')
   const adminTitle = ref('护航管理后台')
+  const browserTitle = ref()
   const productDetailMedia = ref('')
   const loaded = ref(false)
   const loading = ref(false)
@@ -24,6 +26,7 @@ export const useSiteStore = defineStore('site', () => {
       if (data.site_subtitle) subtitle.value = data.site_subtitle
       if (data.site_logo) logo.value = data.site_logo
       if (data.site_admin_title) adminTitle.value = data.site_admin_title
+      browserTitle.value = cacheAdminTitle(data)
       productDetailMedia.value = data.product_detail_media ?? ''
       loaded.value = true
     }).catch(() => {
@@ -32,5 +35,5 @@ export const useSiteStore = defineStore('site', () => {
     return pending
   }
 
-  return { siteName, subtitle, logo, adminTitle, productDetailMedia, loaded, loading, error, fetchSiteConfig }
+  return { siteName, subtitle, logo, adminTitle, browserTitle, productDetailMedia, loaded, loading, error, fetchSiteConfig }
 })

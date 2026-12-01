@@ -31,10 +31,16 @@ public class ChatMembershipViews {
     }
 
     public void enrichSessions(List<ChatSession> sessions, long viewer) {
+        enrichSessions(sessions, viewer, true);
+    }
+
+    public void enrichSessions(List<ChatSession> sessions, long viewer, boolean realViewer) {
         Map<ChatSession, Long> customers = new java.util.IdentityHashMap<>();
         for (ChatSession session : sessions) {
+            session.setTargetUserId(null);
+            session.setCustomerMembership(null);
             Long id = customerId(session, viewer);
-            if (id != null) customers.put(session, id);
+            if (realViewer && id != null) customers.put(session, id);
         }
         boolean player = ChatParticipantId.isPlayer(viewer);
         // A direct chat can be created without an order. Only established order participants
@@ -42,20 +48,25 @@ public class ChatMembershipViews {
         if (player && !customers.isEmpty()) {
             var allowed = new java.util.HashSet<>(jdbc.queryForList(
                     "SELECT DISTINCT o.user_id FROM `order` o WHERE o.deleted=0 AND o.user_id IN (:customers)"
+                            + " AND o.status IN ('ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS','COMPLETED','CONFIRMED','REVIEWED','DISPUTED','ARBITRATED')"
                             + PLAYER_ORDER_SCOPE,
                     Map.of("customers", customers.values().stream().distinct().toList(),
                             "viewer", ChatParticipantId.getRawId(viewer)), Long.class));
             customers.values().removeIf(id -> !allowed.contains(id));
         }
+        var active = memberships.activeCustomerIds(customers.values());
+        customers.values().removeIf(id -> !active.contains(id));
         var tiers = memberships.find(customers.values());
         customers.forEach((session, customer) -> {
             CustomerMembership tier = tiers.get(customer);
+            session.setTargetUserId(customer.toString());
             if (tier != null)
-                session.setCustomerMembership(player ? tier.forPlayer() : tier);
+                session.setCustomerMembership(ChatParticipantId.isCs(viewer) ? tier : tier.forPlayer());
         });
     }
 
     public void enrichCards(List<ChatMessage> messages, ChatSession session, long viewer, boolean admin) {
+        if (!ChatParticipantId.isPlayer(viewer) && !ChatParticipantId.isCs(viewer)) return;
         Long customer = customerId(session, viewer);
         if (customer == null) return;
         Map<ChatMessage, Long> cards = new java.util.IdentityHashMap<>();
@@ -83,7 +94,6 @@ public class ChatMembershipViews {
     }
 
     private static Long customerId(ChatSession session, long viewer) {
-        if (!ChatParticipantId.isPlayer(viewer) && !ChatParticipantId.isCs(viewer)) return null;
         Long target = Long.valueOf(viewer).equals(session.getId1()) ? session.getId2()
                 : Long.valueOf(viewer).equals(session.getId2()) ? session.getId1() : null;
         return target != null && ChatParticipantId.isUser(target) ? ChatParticipantId.getRawId(target) : null;

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.28.0",
-  "inputDigest": "sha256:0d07a10312f151e5c240e5d603af8a1745c84a9230508a21afa521f5e4b694b4",
+  "catalogVersion": "1.28.1",
+  "inputDigest": "sha256:cef1aa4cd2ad46d631b73bcd47310964d25e758c19d5ed0e085ddff1352691cd",
   "counts": {
     "modules": 19,
-    "controllers": 121,
+    "controllers": 122,
     "adminViews": 82,
     "adminRoutes": 71,
-    "h5Pages": 65,
+    "h5Pages": 66,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 173,
-    "adminTests": 73,
-    "h5Tests": 66
+    "backendTests": 175,
+    "adminTests": 74,
+    "h5Tests": 68
   },
   "modules": [
     {
@@ -140,6 +140,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/ProductSkuIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapSnapshotTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/PublicUserHomeIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RefundDecisionAuthorizationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RewardGrabIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ScheduledTaskStatisticsSqlTest.java",
@@ -673,7 +674,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 58,
+      "mainJavaCount": 61,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -710,6 +711,7 @@
         "delta-game/delta-order/src/test/java/com/delta/order/controller/ComplaintAttachmentControllerTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/entity/ComplaintSerializationTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/ComplaintAttachmentTokenCodecTest.java",
+        "delta-game/delta-order/src/test/java/com/delta/order/service/CustomerOrderQueriesTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/impl/ComplaintAttachmentServiceImplTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/impl/ComplaintServiceImplTest.java",
         "delta-game/delta-order/src/test/java/com/delta/order/service/impl/OrderCreationSnapshotTest.java"
@@ -989,7 +991,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 46,
+      "mainJavaCount": 49,
       "controllers": [
         {
           "name": "AppHomeController",
@@ -1014,6 +1016,11 @@
         {
           "name": "PublicBootstrapController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/PublicBootstrapController.java",
+          "endpoints": 1
+        },
+        {
+          "name": "PublicUserHomeController",
+          "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/PublicUserHomeController.java",
           "endpoints": 1
         },
         {
@@ -1974,6 +1981,7 @@
       "delta-admin-ui/test/refund-decisions-browser.mjs",
       "delta-admin-ui/test/request-client.test.mjs",
       "delta-admin-ui/test/sensitive-word-admin.test.mjs",
+      "delta-admin-ui/test/site-title.test.mjs",
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
       "delta-admin-ui/test/staff-local-reads.test.mjs",
@@ -2033,6 +2041,7 @@
       "/players/:id(\\\\d+)",
       "/products/:id(\\\\d+)",
       "/reviews/new",
+      "/users/:id(\\\\d+)",
       "/wallet",
       "/wallet/recharge",
       "/work/player",
@@ -2106,6 +2115,7 @@
       "delta-h5/e2e/progressive-home.pw.ts",
       "delta-h5/e2e/proof-motion.pw.ts",
       "delta-h5/e2e/public-home-bootstrap.pw.ts",
+      "delta-h5/e2e/public-user-identity.pw.ts",
       "delta-h5/e2e/reference-layout.pw.ts",
       "delta-h5/e2e/regulated.pw.ts",
       "delta-h5/e2e/remaining.pw.ts",
@@ -2126,6 +2136,7 @@
       "delta-h5/test/player-hall-refresh.test.ts",
       "delta-h5/test/product-detail-media.test.ts",
       "delta-h5/test/ready-home-handoff.test.ts",
+      "delta-h5/test/site-title.test.ts",
       "delta-h5/test/ui-v3-contract.test.ts",
       "delta-h5/test/user-session-expiry.test.ts"
     ]
@@ -2375,8 +2386,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 575,
-    "operations": 575,
-    "schemas": 326
+    "endpoints": 576,
+    "operations": 576,
+    "schemas": 332
   }
 }

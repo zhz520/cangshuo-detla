@@ -1,16 +1,18 @@
 import type { Order, PageOrder } from '../../../../contracts/api-types'
 import { positiveId, request } from '../../integrations/http'
 import type { CustomerRole } from '../../integrations/session'
+import type { PublicUserIdentity } from '../../shared/publicUser'
+export type CustomerOrder = Order & { playerUserId?: PublicUserIdentity['userId'] }
 export type SitePayment = {
   wx_pay_enabled?: string
   wx_pay_official_enabled?: string
   wx_pay_h5_enabled?: string
 }
 export const getOrder = (id: string, token: string, signal?: AbortSignal, role: CustomerRole='user') =>
-  request<Order>('/order/' + positiveId(id), { role, token, signal })
+  request<CustomerOrder>('/order/' + positiveId(id), { role, token, signal })
 export const getSitePayment = () => request<SitePayment>('/system/config/site')
 export const getOrderList = (pageNum: number, token: string, signal?: AbortSignal, role: CustomerRole='user',status?:string) =>
-  request<PageOrder>('/order/my', { role, token, signal, query:{ pageNum, pageSize:20, status } })
+  request<Omit<PageOrder, 'records'> & { records?: CustomerOrder[] }>('/order/my', { role, token, signal, query:{ pageNum, pageSize:20, status } })
 export const getWallet = (token: string) => request<{balance?: number|string}>('/user/wallet', { role: 'user', token })
 export const balancePay = (id: string, token: string) =>
   request<unknown>('/pay/balance/' + positiveId(id), { method: 'POST', role:'user', token, body:{} })

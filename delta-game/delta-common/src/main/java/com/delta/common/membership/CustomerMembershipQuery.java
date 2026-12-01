@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Only accepts customer IDs obtained from an already authorized read, never directly from a request. */
 @Service
@@ -24,7 +25,7 @@ public class CustomerMembershipQuery {
     }
 
     public Map<Long, CustomerMembership> find(Collection<Long> customerIds) {
-        List<Long> ids = customerIds.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
+        List<Long> ids = validIds(customerIds);
         if (ids.isEmpty()) return Collections.emptyMap();
 
         Map<String, String> config = new HashMap<>();
@@ -63,6 +64,20 @@ public class CustomerMembershipQuery {
             result.put(rs.getLong("id"), chosen);
         });
         return result;
+    }
+
+    /** Identity opt-in/authorization is the caller's responsibility; only real current accounts can be linked. */
+    public Set<Long> activeCustomerIds(Collection<Long> customerIds) {
+        var ids = validIds(customerIds);
+        if (ids.isEmpty()) return Set.of();
+        return Set.copyOf(jdbc.queryForList("""
+                SELECT id FROM `user`
+                WHERE id IN (:ids) AND status=1 AND deleted=0 AND COALESCE(is_guest,0)=0
+                """, Map.of("ids", ids), Long.class));
+    }
+
+    private static List<Long> validIds(Collection<Long> ids) {
+        return ids.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
     }
 
     private static List<CustomerMembership> displayTiers(String raw) {

@@ -19,6 +19,8 @@ it('server-rendered category reserves the same dimensions as its hydration seed'
     categories:[{id:1,name:'本地分类',icon:'/static/category-icons/headset.svg',iconSize:37}]}
   const doc=await renderHome({template,bootstrap})
   const markup=doc.match(/<template id="delta-home-markup">([\s\S]*?)<\/template>/)?.[1] ?? ''
+  // The initial SSR HTML must use the same rounded component, not a separate square placeholder.
+  expect(markup).toMatch(/<span\b[^>]*class="[^"]*\bcategory-art\b[^"]*"[^>]*>\s*<img[^>]+headset\.svg/)
   expect(markup).toMatch(/<span\b[^>]*style="[^"]*width:\s*37px;\s*height:\s*37px;?[^"]*"[^>]*>\s*<img[^>]+headset\.svg/)
   const seed=doc.match(/<script type="application\/json" id="delta-home-state">([^<]+)<\/script>/)![1]
   expect(JSON.parse(seed).categories[0].iconSize).toBe(37)

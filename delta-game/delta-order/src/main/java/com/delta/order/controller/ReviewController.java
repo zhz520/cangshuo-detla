@@ -8,6 +8,7 @@ import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Review;
 import com.delta.order.dto.ReviewCreateRequest;
+import com.delta.order.dto.PublicReview;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.delta.order.service.ReviewService;
@@ -38,16 +39,12 @@ public class ReviewController {
     }
 
     @GetMapping("/product/{productId}")
-    public R<Page<Review>> byProduct(@PathVariable Long productId, PageQuery query) {
-        return R.ok(reviewService.page(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<Review>().eq(Review::getProductId, productId)
-                        .orderByDesc(Review::getCreatedAt)));
+    public R<Page<PublicReview>> byProduct(@PathVariable Long productId, PageQuery query) {
+        return R.ok(reviewService.publicReviews(null, productId, query.getPageNum(), query.getPageSize()));
     }
 
     @GetMapping("/player/{playerId}")
-    public R<Page<Review>> byPlayer(@PathVariable Long playerId, PageQuery query) {
-        return R.ok(reviewService.page(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<Review>().eq(Review::getPlayerId, playerId)
-                        .orderByDesc(Review::getCreatedAt)));
+    public R<Page<PublicReview>> byPlayer(@PathVariable Long playerId, PageQuery query) {
+        return R.ok(reviewService.publicReviews(playerId, null, query.getPageNum(), query.getPageSize()));
     }
 }

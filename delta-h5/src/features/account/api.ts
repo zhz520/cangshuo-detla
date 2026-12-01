@@ -1,5 +1,5 @@
 import type { H5LoginRequest, LoginResponse, PasswordLoginRequest, PasswordResetRequest } from '../../../../contracts/api-types'
-import { request, type Role } from '../../integrations/http'
+import { positiveId, request, type Role } from '../../integrations/http'
 
 export type Policy = { primaryMethod?: string; phoneEnabled?: boolean; passwordEnabled?: boolean; wechatEnabled?: boolean; available?: boolean; reason?: string }
 export type SmsStart = { phone: string; captchaId: string; captchaCode: string }
@@ -23,8 +23,21 @@ export const startWechatLogin = (returnTo: string, invite?: string) =>
   request<{ authorizeUrl: string }>(base + '/wechat/start', { query: { returnTo, invite } })
 export const exchangeWechatTicket = (ticket: string) => post<TicketResult>('/wechat/exchange', { ticket })
 const userAuth = (token?: string) => token ? { role: 'user' as const, token } : {}
-export type Profile = { id:number|string; nickname?:string; avatar?:string; phone?:string }
+export type Profile = { id:number|string; uid?:string; nickname?:string; avatar?:string; phone?:string }
 export const getProfile = (token:string,signal?:AbortSignal) => request<Profile>('/user/profile',{...userAuth(token),signal})
+export type PublicUserHome = {
+  id: number|string
+  nickname?: string
+  avatar?: string
+  membership?: { code: string; name: string; rank: number; iconKey?: string; iconUrl?: string; iconSize?: number } | null
+  verifiedPlayer?: boolean
+  playerId?: number|string|null
+  reviewCount?: number
+  joinedAt?: string|null
+}
+export const getPublicUserHome = (id:string, signal?:AbortSignal) =>
+  request<PublicUserHome>('/app/users/' + positiveId(id) + '/home', { signal })
+
 const phoneBindingPost = <T>(suffix: string, body: object, token?: string) =>
   request<T>(base + '/wechat/phone/' + suffix, { method:'POST', body, ...userAuth(token) })
 export const sendPhoneBindingCode = (ticket: string, body: SmsStart, token?: string) =>

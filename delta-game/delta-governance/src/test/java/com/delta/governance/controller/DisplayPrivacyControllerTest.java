@@ -44,5 +44,16 @@ class DisplayPrivacyControllerTest {
         var updated = controller.current().getData();
         assertThat(updated.get("spendRankVisible")).isEqualTo(true);
         assertThat(updated.get("purchaseFeedConsent")).isEqualTo(true);
+        assertThat(updated.get("spendRankPublicProfile")).isEqualTo(false);
+    }
+
+    @Test
+    void publicLinkRequiresExplicitConsentAndOldRankToggleDowngradesIt() {
+        controller.update(Map.of("spendRankPublicProfile", true));
+        assertThat(controller.current().getData().get("spendRankPublicProfile")).isEqualTo(true);
+        controller.update(Map.of("purchaseFeedConsent", true));
+        assertThat(controller.current().getData().get("spendRankPublicProfile")).isEqualTo(true);
+        controller.update(Map.of("spendRankVisible", true));
+        assertThat(controller.current().getData().get("spendRankPublicProfile")).isEqualTo(false);
     }
 }

@@ -228,6 +228,7 @@ export interface ChatSession {
   updatedAt?: string
   id?: number
   customerMembership?: CustomerMembership | PlayerBadge
+  targetUserId?: string
   id1?: number
   id2?: number
   status?: string
@@ -594,7 +595,8 @@ export interface Order {
   id?: number
   orderNo?: string
   orderSource?: string
-  userId?: number
+  userId?: unknown
+  playerUserId?: string
   customerMembership?: CustomerMembership | PlayerBadge
   productId?: number
   productName?: string
@@ -954,6 +956,20 @@ export interface PagePublicPlayerVO {
   orders?: OrderItem[]
   optimizeCountSql?: PagePublicPlayerVO
   searchCount?: PagePublicPlayerVO
+  optimizeJoinOfCountSql?: boolean
+  maxLimit?: number
+  countId?: string
+  pages?: number
+}
+
+export interface PagePublicReview {
+  records?: PublicReview[]
+  total?: number
+  size?: number
+  current?: number
+  orders?: OrderItem[]
+  optimizeCountSql?: PagePublicReview
+  searchCount?: PagePublicReview
   optimizeJoinOfCountSql?: boolean
   maxLimit?: number
   countId?: string
@@ -1424,6 +1440,15 @@ export interface ProgressRequest {
   images?: string
 }
 
+export interface PublicBadge {
+  code?: string
+  name?: string
+  rank?: number
+  iconKey?: string
+  iconUrl?: string
+  iconSize?: number
+}
+
 export interface PublicBootstrap {
   site?: Record<string, string>
   banners?: BannerCard[]
@@ -1463,6 +1488,31 @@ export interface PublicPlayerVO {
   isOnline?: number
   followerCount?: number
   following?: boolean
+}
+
+export interface PublicReview {
+  id?: string
+  rating?: number
+  content?: string
+  images?: string
+  createdAt?: string
+  anonymous?: boolean
+  userId?: string
+  userNickname?: string
+  userAvatar?: string
+  customerMembership?: PublicBadge
+  productName?: string
+}
+
+export interface PublicUserHome {
+  id?: string
+  nickname?: string
+  avatar?: string
+  membership?: PublicBadge
+  playerId?: string
+  verifiedPlayer?: boolean
+  reviewCount?: number
+  joinedAt?: string
 }
 
 export interface PublishedSku {
@@ -1932,6 +1982,12 @@ export interface RPagePublicPlayerVO {
   data?: PagePublicPlayerVO
 }
 
+export interface RPagePublicReview {
+  code?: number
+  msg?: string
+  data?: PagePublicReview
+}
+
 export interface RPageQuickReply {
   code?: number
   msg?: string
@@ -2050,6 +2106,12 @@ export interface RPublicPlayerVO {
   code?: number
   msg?: string
   data?: PublicPlayerVO
+}
+
+export interface RPublicUserHome {
+  code?: number
+  msg?: string
+  data?: PublicUserHome
 }
 
 export interface RRefundRequest {
@@ -2325,6 +2387,7 @@ export interface ReviewCreateRequest {
   rating: number
   content: string
   images?: string
+  anonymous?: boolean
 }
 
 export interface ReviewRequest {
@@ -2781,6 +2844,7 @@ export interface UserProfileVO {
   phone?: string
   balance?: number
   unreadMessageCount?: number
+  uid?: string
 }
 
 export interface UserRequest {

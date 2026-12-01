@@ -36,6 +36,9 @@ describe('legacy migration', () => {
   it('allows the personal home login return without its transient credentials', () => {
     expect(safeReturn('/account/home?token=fixture&code=fixture&tab=summary#fragment')).toBe('/account/home?tab=summary')
     expect(safeReturn('/account/home/other')).toBe('/')
+    expect(safeReturn('/users/9007199254740993?token=fixture&tab=summary')).toBe('/users/9007199254740993?tab=summary')
+    expect(safeReturn('/users/012')).toBe('/')
+    expect(safeReturn('/users/12/settings')).toBe('/')
     expect(safeReturn('//external.test/account/home')).toBe('/')
   })
   it('never returns to an external route or leaks a ticket', () => {

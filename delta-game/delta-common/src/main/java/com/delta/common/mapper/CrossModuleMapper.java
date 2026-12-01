@@ -163,6 +163,14 @@ public interface CrossModuleMapper {
     @Select("SELECT u.id FROM `user` u JOIN player p ON p.openid=u.openid AND p.deleted=0 WHERE p.id=#{playerId} AND u.deleted=0 LIMIT 1")
     Long selectUserIdByPlayerId(@Param("playerId") Long playerId);
 
+    @Select("""
+            SELECT u.id FROM `user` u JOIN player p ON p.openid=u.openid AND p.deleted=0
+            WHERE p.id=#{playerId} AND p.status='ACTIVE' AND u.status=1 AND u.deleted=0
+              AND u.openid<>'' AND COALESCE(u.is_guest,0)=0
+            LIMIT 1
+            """)
+    Long selectPublicUserIdByPlayerId(@Param("playerId") Long playerId);
+
     @Update("UPDATE player SET is_online = 1, last_online_at = NOW() WHERE id = #{playerId}")
     int setPlayerOnline(@Param("playerId") Long playerId);
 

@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.delta.common.event.BusinessEvent;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +23,7 @@ public class ReviewSubmissionService {
     private final OrderService orderService;
     private final ApplicationEventPublisher eventPublisher;
     private final com.delta.common.security.service.RateLimitService limits;
+    private final JdbcTemplate jdbc;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.delta.common.moderation.TextModerationService moderation;
 
@@ -57,8 +59,12 @@ public class ReviewSubmissionService {
         review.setPlayerId(order.getPlayerId());
         review.setProductId(order.getProductId());
         review.setImages(ImageListUtils.normalizeLocal(review.getImages(), 9));
-        review.setCreatedAt(LocalDateTime.now());
-        reviewService.save(review);
+        review.setCreatedAt(LocalDateTime.now().withNano(0));
+        if (!reviewService.save(review)) throw new IllegalStateException("Could not persist review");
+        boolean publicAuthor = Boolean.FALSE.equals(request.anonymous());
+        if (publicAuthor && (review.getId() == null
+                || jdbc.update(ReviewAuthorConsent.RECORD_SQL, userId, review.getId(), review.getCreatedAt()) != 1))
+            throw new IllegalStateException("Could not persist review author consent");
 
         // 4. 更新订单状态→REVIEWED
         orderService.markReviewed(order.getId());
@@ -70,7 +76,8 @@ public class ReviewSubmissionService {
         if (order.getPlayerId() != null) {
             // 7. 通知主接打手收到新评价
             eventPublisher.publishEvent(new BusinessEvent(this, "NEW_REVIEW",
-                    "PLAYER", order.getPlayerId(), order.getId(), "您收到一条新评价，评分: " + review.getRating()));
+                    "PLAYER", order.getPlayerId(), publicAuthor ? order.getId() : null,
+                    publicAuthor ? "您收到一条新评价，评分: " + review.getRating() : "您收到一条新评价"));
         }
 
         return R.ok();

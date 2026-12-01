@@ -1,6 +1,13 @@
 /* Classic, same-origin entry: also runs with the Vue entry or a route chunk still in flight.
  * The warm hint is paint only. It never supplies switch options, identity or API data. */
 (() => {
+  // SSR already has this request's title. Only the static shell needs a warm hint.
+  if (!document.documentElement.hasAttribute('data-home-ssr')) {
+    try {
+      const title = (localStorage.getItem('delta-h5:site-title:' + location.host) || '').trim()
+      if (title) document.title = title
+    } catch { /* Storage is optional. */ }
+  }
   // Fetch compiled view code, not tenant data. Never warm the storefront for callbacks
   // or deep links; the age gate remains the only path to mounting the actual home view.
   const home=document.currentScript?.dataset.homeModule

@@ -19,6 +19,18 @@ public class Order {
     private Integer archived;
     private Long userId;
     @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private String publicBuyerId;
+    @com.baomidou.mybatisplus.annotation.TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String playerUserId;
+
+    @com.fasterxml.jackson.annotation.JsonGetter("userId")
+    public Object userIdForView() {
+        return publicBuyerId != null ? publicBuyerId : userId;
+    }
+    @TableField(exist = false)
     @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private com.delta.common.membership.CustomerMembershipBadge customerMembership;

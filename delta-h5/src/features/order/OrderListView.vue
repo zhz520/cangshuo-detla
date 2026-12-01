@@ -5,10 +5,12 @@ import { useRoute } from 'vue-router'
 import { orderTab,orderTabs,orderStatusLabel,canRepeatOrder,canContactPlayer } from './order-tabs'
 import type { Order } from '../../../../contracts/api-types'
 import { useOrderActor } from '../../integrations/session'
-import { getOrderList } from './api'
+import { getOrderList, type CustomerOrder } from './api'
 import { getProfile } from '../account/api'
 import { useScopedResource } from '../../shared/useScopedResource'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
+import { publicUserHome } from '../../shared/publicUser'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 const {role,token:actorToken}=useOrderActor()
 const route=useRoute(),tab=computed(()=>orderTab(route.query.tab))
@@ -22,7 +24,7 @@ const directStatus=computed(()=>tab.value.statuses.length===1?tab.value.statuses
 const visible=computed(()=> items.value.filter(item => tab.value.statuses.length===0 ||
   tab.value.statuses.some(status=>status===item.status)))
 
-const items = shallowRef<Order[]>([])
+const items = shallowRef<CustomerOrder[]>([])
 const next = ref(1), ended = ref(false), pending = ref(false), error = ref('')
 let job: AbortController | undefined
 async function load() {
@@ -67,6 +69,8 @@ onUnmounted(() => job?.abort())
         </RouterLink>
         <footer class="order-foot">
           <span class="order-total"><time v-if="item.createdAt" class="muted">{{ item.createdAt.replace('T',' ').slice(0,16) }}</time></span>
+          <PublicUserLink v-if="role==='user' && item.playerName && publicUserHome({userId:item.playerUserId})" :identity="{userId:item.playerUserId}"
+            :aria-label="'查看'+item.playerName+'的主页'">主页</PublicUserLink>
           <nav v-if="ownerActions(item)" class="order-actions" aria-label="订单操作">
             <RouterLink v-if="canRepeatOrder(item.status)" class="button" :to="{name:'checkout-repeat',params:{id:item.id}}">再次下单</RouterLink>
             <RouterLink v-if="canContactPlayer(item.status,item.playerId)" class="button" :to="{name:'conversation-by-order',params:{id:item.id}}">聊天</RouterLink>

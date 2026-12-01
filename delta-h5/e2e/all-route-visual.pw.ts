@@ -44,6 +44,7 @@ for (const width of [320,375,390,414,440,1024]) for(let i=0;i<routes.length;i+=8
       const site={player_directory_enabled:'false',order_purchase_enabled:'true'}
       const data=p==='/api/public/bootstrap'?homeBootstrap({site}):p.endsWith('/config/site')?site:
         p.startsWith('/api/app/display/')?{items:[]}:
+        p==='/api/app/users/17/home'?{id:'17',nickname:'矩阵公开用户'}:
         p.endsWith('/app/product/17')?{product:{id:17,name:'矩阵双人服务',price:36},categoryName:'测试分类'}:
         p.endsWith('/product/list')?{records:[],pages:1}:[]
       return r.fulfill({json:{code:200,data}})

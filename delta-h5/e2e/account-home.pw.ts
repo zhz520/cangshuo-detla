@@ -15,7 +15,8 @@ async function isolate(page:Page, origin:string, options:{
   iconKey?:string; iconUrl?:string; iconSize?:number
 } = {}) {
   const problems:string[] = [], saved:unknown[] = [], uploads:string[] = [], assetRequests:string[] = []
-  let owner = { id:800123, nickname:'隔离测试用户', avatar:options.avatar ?? '' }
+  const publicReads:string[] = [], privateReads:string[] = []
+  let owner = { id:800123, uid:'800123', nickname:'隔离测试用户', avatar:options.avatar ?? '' }
   const rank = options.rank ?? 3
   const tier = {code:'FIXTURE',name:rank >= 6 ? '曜黑流金' : '本级会员',rank,
     iconKey:options.iconKey,iconUrl:options.iconUrl,iconSize:options.iconSize ?? 22,discountRate:0.95,minSpend:100}
@@ -24,7 +25,10 @@ async function isolate(page:Page, origin:string, options:{
     if (location.origin === origin && signIn) localStorage.setItem('delta-h5:session:'+location.host+':user','fixture-c')
   }, { origin, signIn:options.signIn })
   await page.routeWebSocket('**/*', socket => {
-    if (new URL(socket.url()).host !== new URL(origin).host) problems.push('unexpected socket origin')
+    const url = new URL(socket.url())
+    const aliasDevHmr = !!options.alias && url.host === new URL(options.alias).host
+      && url.searchParams.has('token') && !url.pathname.startsWith('/api/')
+    if (url.host !== new URL(origin).host && !aliasDevHmr) problems.push('unexpected socket origin')
   })
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
@@ -57,6 +61,18 @@ async function isolate(page:Page, origin:string, options:{
       if (path.endsWith('/login-policy')) return ok({available:false})
       return ok([])
     }
+    const publicHomeId = path.match(/^\/api\/app\/users\/(\d+)\/home$/)?.[1]
+    if (publicHomeId) {
+      if (auth || req.method() !== 'GET') return reject()
+      publicReads.push(publicHomeId)
+      if (publicHomeId === '9007199254740993') return ok({
+        id:publicHomeId,nickname:'公开会员昵称',avatar:defaultAvatar,
+        membership:{code:'FIXTURE',name:'公开等级',rank:7,iconKey:'lv7',iconSize:28},
+        verifiedPlayer:true,playerId:'117',reviewCount:3,joinedAt:'2025-11-24',
+      })
+      if (publicHomeId === String(owner.id)) return ok({id:publicHomeId,nickname:owner.nickname,avatar:owner.avatar})
+      return route.fulfill({status:404,json:{code:404,msg:'用户不存在或已不可用'}})
+    }
     if (alias || !options.signIn || auth !== 'Bearer fixture-c') return reject()
     if (path === '/api/common/file/upload' && req.method() === 'POST') {
       uploads.push(req.headers()['content-type'] ?? '')
@@ -69,6 +85,7 @@ async function isolate(page:Page, origin:string, options:{
       return ok(null)
     }
     if (req.method() !== 'GET') return reject()
+    privateReads.push(path)
     if (path === '/api/user/profile') return ok(owner)
     if (path === '/api/user/membership') return ok(membership)
     if (path === '/api/player/apply/status') return ok({registered:true,status:'ACTIVE'})
@@ -85,7 +102,7 @@ async function isolate(page:Page, origin:string, options:{
     return reject()
   })
   page.on('pageerror', e => problems.push(e.message))
-  return {problems, saved, uploads, assetRequests}
+  return {problems, saved, uploads, assetRequests, publicReads, privateReads}
 }
 
 test('个人主页冷入口不读私有资料，登录回跳删除临时参数', async ({page,baseURL}) => {
@@ -231,3 +248,45 @@ for (const [theme,width,height,motion] of [
     expect(problems).toEqual([])
   })
 }
+
+
+test('公开用户主页支持无凭证冷开和刷新，只展示公开等级、站标、评价数与加入日期', async ({page,baseURL}) => {
+  const {problems,publicReads,privateReads} = await isolate(page,baseURL!)
+  await page.setViewportSize({width:320,height:720})
+  await page.goto('/users/9007199254740993')
+  const identity = page.getByRole('region',{name:'账号身份'})
+  for (let i=0;i<2;i++) {
+    await expect(identity.getByRole('heading',{name:'公开会员昵称'})).toBeVisible()
+    await expect(identity.getByText('公开等级')).toBeVisible()
+    await expect(identity.locator('.membership-badge')).toHaveAttribute('width','28')
+    await expect(identity.getByRole('link',{name:'认证打手'})).toHaveAttribute('href','/players/117')
+    await expect(identity.locator('.avatar img')).toHaveAttribute('src',siteLogo)
+    await expect(identity.getByRole('button',{name:'复制 UID'})).toHaveText('UID 9007199254740993')
+    await expect(identity.getByText('公开评价')).toBeVisible()
+    await expect(identity.locator('time')).toHaveAttribute('datetime','2025-11-24')
+    await expect(page.getByRole('link',{name:'编辑资料'})).toHaveCount(0)
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    if (!i) await page.reload()
+  }
+  await page.goto('/users/711')
+  await expect(page.getByRole('alert')).toContainText('用户不存在或已不可用')
+  await expect(identity).toHaveCount(0)
+  expect(privateReads).toEqual([])
+  expect(publicReads).toEqual(['9007199254740993','9007199254740993','711'])
+  expect(problems).toEqual([])
+})
+
+test('仅本人可通过对应公开链接查看编辑入口和私有升级进度', async ({page,baseURL}) => {
+  const {problems,privateReads} = await isolate(page,baseURL!,{signIn:true})
+  await page.goto('/users/9007199254740993')
+  await expect(page.getByRole('heading',{name:'公开会员昵称'})).toBeVisible()
+  await expect.poll(()=>privateReads.includes('/api/user/profile')).toBe(true)
+  await expect(page.getByRole('link',{name:'编辑资料'})).toHaveCount(0)
+  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  expect(privateReads).not.toContain('/api/user/membership')
+  await page.goto('/users/800123')
+  await expect(page.getByRole('link',{name:'编辑资料'})).toHaveAttribute('href','/account/profile')
+  await expect(page.getByRole('progressbar',{name:'会员升级进度'})).toHaveAttribute('value','50')
+  expect(problems).toEqual([])
+})

@@ -30,7 +30,7 @@ admin-h5	/h5/marketing	-	redirect:/h5/marketing/coupons	destination	default|neum
 admin-h5	/h5/marketing/coupons	@/views/marketing/Coupons.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/coupons
 admin-h5	/h5/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/flash-sales
 admin-h5	/h5/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/invites
-admin-h5	/h5/marketing/membership	@/views/marketing/MembershipLevels.vue	redirect:system/config?tab=membership	admin&admin	default|neumorphism|dark	destination	h5:/h5/marketing/membership
+admin-h5	/h5/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/membership
 admin-h5	/h5/material-review	@/views/player/Governance.vue	function-page	admin|cs	default|neumorphism|dark	layout	h5:/h5/material-review
 admin-h5	/h5/order	-	redirect:/h5/order/list	destination	default|neumorphism|dark	destination	h5:redirect:/h5/order
 admin-h5	/h5/order/list	@/views/order/OrderList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	h5:/h5/order/list
@@ -103,7 +103,7 @@ admin-pc	/marketing	-	redirect:/marketing/coupons	destination	default|neumorphis
 admin-pc	/marketing/coupons	@/views/marketing/Coupons.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/coupons
 admin-pc	/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/flash-sales
 admin-pc	/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/invites
-admin-pc	/marketing/membership	@/views/marketing/MembershipLevels.vue	redirect:system/config?tab=membership	admin&admin	default|neumorphism|dark	destination	pc:/marketing/membership
+admin-pc	/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/membership
 admin-pc	/material-review	@/views/player/Governance.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/material-review
 admin-pc	/order	-	redirect:/order/list	destination	default|neumorphism|dark	destination	pc:redirect:/order
 admin-pc	/order/list	@/views/order/OrderList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	pc:/order/list
@@ -183,6 +183,7 @@ customer	/players	delta-h5/src/features/catalog/PlayersView.vue	function-page	us
 customer	/players/:id(\d+)	delta-h5/src/features/catalog/PlayerView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/players/:id(\d+)
 customer	/products/:id(\d+)	delta-h5/src/features/catalog/ProductView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/products/:id(\d+)
 customer	/reviews/new	delta-h5/src/features/order/ReviewView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/reviews/new
+customer	/users/:id(\d+)	delta-h5/src/features/account/UserHomeView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/users/:id(\d+)
 customer	/wallet	delta-h5/src/features/wallet/WalletView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/wallet
 customer	/wallet/recharge	delta-h5/src/features/wallet/RechargeView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/wallet/recharge
 work	/work/player	delta-h5/src/features/workforce/PlayerHomeView.vue	function-page	player	default|neumorphism|dark	vue-h5	customer:/work/player

@@ -30,6 +30,7 @@ const cases:Record<string,string> = {
   inbox:'登录查看通知',
   account:'登录账号',
   'account-home':'登录后查看个人主页',
+  'public-user-home':'矩阵公开用户',
   login:'暂未启用登录方式',
   'bind-phone':'绑定已过期',
   'wechat-notice':'登录后绑定',

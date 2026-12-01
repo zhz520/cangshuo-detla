@@ -7,6 +7,7 @@ import { useCatalogRetention } from './app/catalogRetention'
 import { navigationStyle,useTabPresentation } from './app/tabPresentation'
 import { refreshTheme,themeStorageChanged } from './app/theme'
 import { storefrontAvatar,useStorefrontSite } from './app/site'
+import { DEFAULT_SITE_TITLE,cacheSiteTitle,siteTitle,storefrontBrowserTitle } from './app/siteTitle'
 import { createHomeResource,homeKey } from './app/homeResource'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { links,playerLinks } from './app/routes'
@@ -76,11 +77,21 @@ const shellElement=ref<HTMLElement>()
 const inboxRole=()=>playerShell.value?'player':'user'
 const unread=provideShellUnread(inboxRole,()=>shellElement.value&&(tab.value!==null||currentRoute.value.name==='services')
   ?session.tokens[inboxRole()]:'')
-const title = computed(() => router.currentRoute.value.name==='player' && router.currentRoute.value.query.book==='1'?'预约服务':String(router.currentRoute.value.meta.title ?? '电竞服务'))
-const siteName = computed(() => String(site.value?.site_name || 'Delta 电竞').trim() || 'Delta 电竞')
-watch([() => currentRoute.value.name, title, siteName], ([name, page]) => {
-  if(!import.meta.env.SSR)document.title = name === 'home' ? siteName.value : `${page} · ${siteName.value}`
-}, { immediate: true, flush: 'post' })
+const pageTitle = computed(() => currentRoute.value.name === 'player' && currentRoute.value.query.book === '1'
+  ? '预约服务' : String(currentRoute.value.meta.title ?? ''))
+const title = computed(() => pageTitle.value || DEFAULT_SITE_TITLE)
+if (!import.meta.env.SSR) {
+  // Keep the static, cached or server-rendered title until there is a successful site read.
+  const brand = ref(document.title)
+  watch(site, config => {
+    if (!config) return
+    brand.value = siteTitle(config.site_name)
+    cacheSiteTitle(config.site_name)
+  }, { immediate: true })
+  watch([() => currentRoute.value.name, pageTitle, brand], ([name, page, siteName]) => {
+    document.title = storefrontBrowserTitle(name === 'home', page, siteName)
+  }, { immediate: true, flush: 'post' })
+}
 const {motion,pendingTab,notice,returnTo,tabTarget,selectTab,clear}=useTabPresentation(router,()=>!!session.tokens.player)
 const catalog=useCatalogRetention(router,()=>!Object.values(session.tokens).some(Boolean))
 watch(()=>session.tokens,()=>{clear();catalog.identityChanged()},{deep:true,flush:'sync'})

@@ -63,12 +63,22 @@ class CustomerMembershipReadTest {
         var unrelatedBuyer = room(ChatParticipantId.encodeUser(8), ChatParticipantId.encodePlayer(88));
         int sessionBefore = ds.opens.get();
         views.enrichSessions(List.of(room, otherRoom, userRoom, unrelatedBuyer), viewer);
-        assertThat(ds.opens.get() - sessionBefore).isEqualTo(3);
+        assertThat(ds.opens.get() - sessionBefore).isEqualTo(4);
         assertThat(room.getCustomerMembership()).isNotNull();
+        assertThat(room.getTargetUserId()).isEqualTo("7");
         views.enrichSessions(List.of(unrelatedBuyer), ChatParticipantId.encodePlayer(88));
         assertThat(unrelatedBuyer.getCustomerMembership()).isNull();
+        assertThat(unrelatedBuyer.getTargetUserId()).isNull();
         assertThat(otherRoom.getCustomerMembership()).isNull();
         assertThat(userRoom.getCustomerMembership()).isNull();
+        views.enrichSessions(List.of(userRoom), ChatParticipantId.encodeUser(7), false);
+        assertThat(userRoom.getTargetUserId()).isNull();
+        views.enrichSessions(List.of(userRoom), ChatParticipantId.encodeUser(7), true);
+        assertThat(userRoom.getTargetUserId()).isEqualTo("8");
+        var guestRoom = room(ChatParticipantId.encodeUser(9), ChatParticipantId.encodeCs(5));
+        views.enrichSessions(List.of(guestRoom), ChatParticipantId.encodeCs(5));
+        assertThat(guestRoom.getTargetUserId()).isNull();
+        assertThat(guestRoom.getCustomerMembership()).isNull();
 
         var primary = card("21");
         var teammate = card("22");
@@ -128,10 +138,10 @@ class CustomerMembershipReadTest {
         var jdbc = new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE sys_config(config_key VARCHAR(32), config_value VARCHAR(255))");
         jdbc.update("INSERT INTO sys_config VALUES('membership.enabled', ?)", String.valueOf(enabled));
-        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY, deleted INT, is_guest INT)");
-        jdbc.execute("INSERT INTO `user` VALUES(7,0,0),(8,0,0),(9,0,1),(10,1,0)");
-        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY, user_id BIGINT, player_id BIGINT, cs_id BIGINT, deleted INT)");
-        jdbc.execute("INSERT INTO `order` VALUES(21,7,3,5,0),(22,7,4,6,0),(23,7,4,NULL,0),(24,8,3,NULL,0),(25,7,3,NULL,1)");
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY, deleted INT, is_guest INT, status INT DEFAULT 1)");
+        jdbc.execute("INSERT INTO `user`(id,deleted,is_guest) VALUES(7,0,0),(8,0,0),(9,0,1),(10,1,0)");
+        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY, user_id BIGINT, player_id BIGINT, cs_id BIGINT, deleted INT, status VARCHAR(20) DEFAULT 'ACCEPTED')");
+        jdbc.execute("INSERT INTO `order`(id,user_id,player_id,cs_id,deleted) VALUES(21,7,3,5,0),(22,7,4,6,0),(23,7,4,NULL,0),(24,8,3,NULL,0),(25,7,3,NULL,1)");
         jdbc.execute("CREATE TABLE order_player(order_id BIGINT, player_id BIGINT, role VARCHAR(16), status VARCHAR(16))");
         jdbc.execute("INSERT INTO order_player VALUES(22,3,'TEAMMATE','ACCEPTED'),(23,3,'TEAMMATE','INVITED')");
         jdbc.execute("CREATE TABLE payment(order_id BIGINT, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16))");

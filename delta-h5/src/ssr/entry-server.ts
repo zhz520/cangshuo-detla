@@ -7,12 +7,14 @@ import {createAppRouter} from '../app/routes'
 import {loadHomeView} from '../app/homeViewCode'
 import {initialHomeKey,singleHome} from './initialHome'
 import {projectHome} from './projectHome'
+import {DEFAULT_SITE_TITLE,siteTitle} from '../app/siteTitle'
 // Import route code, not router state, catalog data or HTML.
 export const prepareRenderer = async ():Promise<void> => { await loadHomeView() }
 function once(template:string,marker:string,text:string){
   if(template.split(marker).length!==2)throw Error('Incompatible SSR client template: '+marker)
   return template.replace(marker,()=>text)
 }
+const escapeTitle = (text:string) => text.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 export async function renderHome({template,bootstrap,publicOrigin}:{template:string;bootstrap:unknown;publicOrigin?:string}):Promise<string>{
   const value=projectHome(bootstrap,publicOrigin)
   const router=createAppRouter(createMemoryHistory()), app=createSSRApp(App)
@@ -30,6 +32,7 @@ export async function renderHome({template,bootstrap,publicOrigin}:{template:str
   if(!css.some(x=>x.includes('/HomeView-')))throw Error('Missing real homepage styles')
   const json=JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
   let doc=once(template,'<html lang="zh-CN">','<html lang="zh-CN" data-home-ssr>')
+  doc=doc.replace('<title>'+DEFAULT_SITE_TITLE+'</title>',()=>'<title>'+escapeTitle(siteTitle(value.site.site_name))+'</title>')
   doc=once(doc,'</head>',css.map(url=>'<link rel="stylesheet" href="'+url+'" crossorigin>').join('')+'</head>')
   doc=once(doc,'<!-- home-ssr-slot -->','<template id="delta-home-markup">'+html+'</template><script type="application/json" id="delta-home-state">'+json+'</script>')
   return once(doc,'<!-- home-ssr-admission -->','<script src="/ssr-home-admit.js"></script>')

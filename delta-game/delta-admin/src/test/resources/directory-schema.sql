@@ -1,4 +1,7 @@
 DROP TABLE IF EXISTS review;
+DROP TABLE IF EXISTS operation_log;
+CREATE TABLE operation_log(id BIGINT AUTO_INCREMENT PRIMARY KEY,module VARCHAR(50),operation VARCHAR(50),
+ operator_type VARCHAR(20),operator_id BIGINT,target_type VARCHAR(50),target_id BIGINT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 DROP TABLE IF EXISTS order_player;
 CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20));
 DROP TABLE IF EXISTS player;
@@ -25,7 +28,7 @@ CREATE TABLE review (
  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE product (id BIGINT PRIMARY KEY, avg_rating DECIMAL(3,2) DEFAULT 0, review_count INT DEFAULT 0);
-CREATE TABLE `user` (id BIGINT PRIMARY KEY, nickname VARCHAR(64), avatar VARCHAR(512), password VARCHAR(100), auth_version BIGINT DEFAULT 0, is_guest TINYINT DEFAULT 0, deleted INT DEFAULT 0);
+CREATE TABLE `user` (id BIGINT PRIMARY KEY, nickname VARCHAR(64), avatar VARCHAR(512), password VARCHAR(100), auth_version BIGINT DEFAULT 0, is_guest TINYINT DEFAULT 0, status INT DEFAULT 1, deleted INT DEFAULT 0);
 CREATE TABLE `order` (id BIGINT PRIMARY KEY, order_no VARCHAR(64),user_id BIGINT,player_id BIGINT,
  product_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 INSERT INTO player(id,nickname,level,status,real_name,phone,openid,introduction,avg_rating) VALUES

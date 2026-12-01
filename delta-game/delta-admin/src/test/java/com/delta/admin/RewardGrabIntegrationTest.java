@@ -156,9 +156,11 @@ class RewardGrabIntegrationTest {
         mvc.perform(get("/player/work/my").param("status", "CONFIRMED").with(role("PLAYER",1)))
                 .andExpect(jsonPath("$.data.records.length()").value(1))
                 .andExpect(jsonPath("$.data.records[0].id").value(100))
-                .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2));
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2))
+                    .andExpect(jsonPath("$.data.records[0].userId").value("7"));
         mvc.perform(get("/player/work/100").with(role("PLAYER",1)))
                 .andExpect(jsonPath("$.data.customerMembership.rank").value(2))
+                .andExpect(jsonPath("$.data.userId").value("7"))
                 .andExpect(jsonPath("$.data.customerMembership.minSpend").doesNotExist())
                 .andExpect(jsonPath("$.data.gameAccount").value("PLAYABLE_ACCOUNT"))
                 .andExpect(jsonPath("$.data.contact").doesNotExist())

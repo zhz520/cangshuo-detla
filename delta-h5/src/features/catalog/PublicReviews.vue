@@ -8,13 +8,18 @@ import { imageList } from '../../shared/publicImage'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
-type Review={id:string|number;userNickname?:string;userAvatar?:string;rating?:number;content?:string;createdAt?:string;images?:string;productName?:string}
+import PublicUserLink from '../../shared/PublicUserLink.vue'
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
+import { isHiddenIdentity, publicUserHome, type PublicUserIdentity } from '../../shared/publicUser'
+type Review=PublicUserIdentity & {id:string|number;userNickname?:string;userAvatar?:string;rating?:number;content?:string;createdAt?:string;images?:string;productName?:string}
 const props=defineProps<{subject:'player'|'product';id:string;count?:number}>()
 const {rows,pending,error,more,load}=usePagedList<Review>(()=>props.subject+':'+props.id,(pageNum,signal)=>
   request((props.subject==='player'?'/app/players/'+positiveId(props.id)+'/reviews':'/order/review/product/'+positiveId(props.id)),
     {signal,query:{pageNum,pageSize:10}}),10)
 const expanded=ref(false),gallery=ref<InstanceType<typeof GalleryPreview>>(),pictures=ref<string[]>([])
 const visible=computed(()=>props.subject==='player'||expanded.value?rows.value:rows.value.slice(0,1))
+const isPublicAuthor = (row:Review) => row.anonymous === false && !isHiddenIdentity(row.isGuest)
+const canLinkAuthor = (row:Review) => isPublicAuthor(row) && Boolean(publicUserHome(row))
 async function preview(urls:string[],at:number,trigger:EventTarget|null){
   pictures.value=urls
   await nextTick()
@@ -25,8 +30,17 @@ async function preview(urls:string[],at:number,trigger:EventTarget|null){
   <section class="card stack" aria-label="服务评价">
     <div class="heading"><h2>服务评价 <small v-if="count">({{count}})</small></h2><button v-if="subject==='product'&&(rows.length>1||more)" class="review-more" @click="expanded=!expanded">{{expanded?'收起':'查看全部'}}<UiIcon v-if="!expanded" name="ui-next" :size="14"/></button></div>
     <article class="review-entry" v-for="row in visible" :key="row.id">
-      <AvatarImage class="review-avatar" :src="row.userAvatar"/>
-      <div class="review-copy"><div class="heading"><strong>{{row.userNickname||'用户'}}</strong><time>{{row.createdAt?.slice(0,10)}}</time></div>
+      <PublicUserLink class="review-portrait" :identity="isPublicAuthor(row) ? row : undefined"
+        :aria-label="canLinkAuthor(row) ? '查看'+(row.userNickname || '用户')+'的主页' : undefined">
+        <AvatarImage class="review-avatar" :src="isPublicAuthor(row) ? row.userAvatar : undefined"/>
+      </PublicUserLink>
+      <div class="review-copy"><div class="heading">
+        <PublicUserLink :identity="isPublicAuthor(row) ? row : undefined">
+          <strong>{{ isPublicAuthor(row) ? row.userNickname || '用户' : '匿名用户' }}</strong>
+        </PublicUserLink>
+        <MembershipBadge v-if="isPublicAuthor(row)" :tier="row.customerMembership" show-name />
+        <time v-if="isPublicAuthor(row) && row.createdAt">{{row.createdAt.slice(0,10)}}</time>
+      </div>
         <p v-if="row.rating && Number.isFinite(Number(row.rating))" class="rating" :aria-label="row.rating+' 分'"><UiIcon v-for="n in Math.max(0,Math.min(5,Math.round(row.rating)))" :key="n" name="svc-star" :size="14"/>　{{row.rating}}</p>
         <p>{{row.content}}</p>
         <p v-if="subject==='player' && row.productName" class="muted">{{row.productName}}</p>
@@ -46,7 +60,8 @@ h2 small, time, .review-more { font-weight: 400; color: var(--muted); font-size:
 .review-more { min-height: 44px; color: var(--text); }
 .feedback-error { border-radius: 0; box-shadow: none; }
 .review-entry { display: grid; grid-template-columns: 36px minmax(0,1fr); gap: var(--ui-space-3); padding-block-start: var(--ui-space-2); }
-.review-avatar { aspect-ratio: 1; border-radius: var(--ui-radius-pill); }
+.review-portrait { align-self:start; inline-size:100%; }
+.review-avatar { width:100%; aspect-ratio:1; border-radius:var(--ui-radius-pill); }
 .review-copy { min-width: 0; font-size: .875rem; overflow-wrap: anywhere; }
 .review-copy .heading { flex-wrap: wrap; gap: var(--ui-space-1); }
 .review-copy p { margin-block-start: var(--ui-space-1); }

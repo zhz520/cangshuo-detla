@@ -27,6 +27,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { loadingFeedback } from '@/utils/loading-feedback'
 import { useSiteStore } from '@/stores/site'
+import { adminBrowserTitle } from '@/utils/site-title'
 import { getPublicTheme } from '@/api/platform'
 const siteStore = useSiteStore()
 const route = useRoute()
@@ -71,8 +72,9 @@ async function applyTheme() {
     }
   }
 }
-watch(() => [route.meta.title, siteStore.adminTitle], ([title, brand]) => {
-  document.title = title ? `${title} - ${brand}` : brand
+const entryTitle = document.title
+watch(() => [route.meta.title, siteStore.browserTitle], ([title, brand]) => {
+  document.title = adminBrowserTitle(title, brand ?? entryTitle)
 }, { immediate: true })
 onUnmounted(() => {
   window.removeEventListener('delta:theme-changed', applyTheme)

@@ -6,12 +6,15 @@ function amount(value:unknown) {
   return Number.isFinite(number) ? number : undefined
 }
 
+export function membershipTone(rank: number | undefined): number {
+  return typeof rank === 'number' && Number.isInteger(rank) && rank > 0 ? Math.min(rank,6) : 1
+}
+
 /** Display backend tiers and their spending interval; never infer eligibility or a discount. */
 export function membershipPresentation(member:Membership) {
   const tier = member.enabled && member.tier?.name ? member.tier : undefined
   if (!tier) return
-  const rank = tier.rank ?? 1
-  const tone = Number.isInteger(rank) && rank > 0 ? Math.min(rank,6) : 1
+  const tone = membershipTone(tier.rank)
   const rate = amount(tier.discountRate)
   const discount = rate != null && rate > 0 && rate <= 1
     ? (rate === 1 ? '无折扣' : (rate * 10).toFixed(2).replace(/\.?0+$/,'') + ' 折') : undefined

@@ -36,7 +36,7 @@ async function unfollow(){
     <section v-if="data?.records.length" class="card library-list" :aria-label="tab==='favorites'?'收藏列表':'关注列表'">
     <article v-for="row in data.records" :key="row.id" class="library-entry">
       <AvatarImage v-if="tab==='follows'" :src="row.coverImage || row.avatar" class="cover" />
-      <MediaImage v-else :src="row.coverImage || row.avatar" class="cover" />
+      <MediaImage v-else :src="row.coverImage" class="cover" />
       <RouterLink v-if="tab==='follows' || row.status===1" class="title" :to="{name:tab==='favorites'?'product':'player',params:{id:row.id}}">{{ row.name || row.nickname }}</RouterLink>
       <h2 v-else>{{ row.name }}（已下架）</h2>
       <p v-if="row.price!=null">¥{{ row.price }}</p>

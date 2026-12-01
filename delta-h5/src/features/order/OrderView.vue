@@ -14,6 +14,8 @@ import { canRepeatOrder,orderStatusLabel } from './order-tabs'
 import { displayPrice } from '../../shared/displayPrice'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import OrderAfterSales from './OrderAfterSales.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
 const route = useRoute(),{role,token}=useOrderActor(),id=String(route.params.id)
 const {data:order,pending,error,reload}=useScopedResource(()=>route.name==='order'&&String(route.params.id)===id&&token.value?JSON.stringify([role.value,token.value]):'',
   signal=>getOrder(id,token.value,signal,role.value))
@@ -66,7 +68,9 @@ async function designate(){
       <p class="muted">订单号：{{ order.orderNo }}</p>
       <p v-if="order.specInfo">规格：{{ order.specInfo }}</p>
       <PriceBreakdown :price="order"/>
-      <p v-if="order.playerName">接单员：{{ order.playerName }}</p>
+      <p v-if="order.playerName"><PublicUserLink class="order-player" :identity="role==='user' ? {userId:order.playerUserId} : undefined">
+        <AvatarImage :src="order.playerAvatar" class="player-avatar" />接单员：{{ order.playerName }}
+      </PublicUserLink></p>
       <p v-if="order.createdAt" class="muted">创建时间：{{ order.createdAt }}</p>
       <p v-if="order.completeTime" class="muted">完成时间：{{ order.completeTime }}</p>
       <dl v-if="details.length" class="order-fields">
@@ -82,6 +86,8 @@ async function designate(){
 .order-receipt summary{font-weight:700;cursor:pointer;line-height:var(--ui-touch)}
 .order-receipt{display:block;padding-block:var(--ui-space-1)}
 .order-receipt[open]{padding-block-end:var(--ui-space-4)}
+.order-player{display:inline-flex;align-items:center;gap:var(--ui-space-2)}
+.player-avatar{width:2rem;aspect-ratio:1;flex:none;border-radius:50%}
 .order-controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr))}
 .order-controls > :not(.button){grid-column:1/-1}
 .order-fields{margin:0;display:grid;grid-template-columns: minmax(4rem,1fr) minmax(0,2fr);gap:var(--ui-space-2)}

@@ -1326,6 +1326,12 @@
     "path": "/app/product/{id}/skus"
   },
   {
+    "controller": "PublicUserHomeController",
+    "handler": "home",
+    "method": "GET",
+    "path": "/app/users/{id}/home"
+  },
+  {
     "controller": "LogoutController",
     "handler": "logout",
     "method": "POST",

@@ -1,14 +1,14 @@
 import type { CustomerMembershipBadge } from '../../components/membership/customerMembership'
+import type { PublicUserIdentity } from '../../shared/publicUser'
 import { positiveId, request, type Role } from '../../integrations/http'
 export type Id = string | number
 export type Page<T> = { records: T[]; pages: number | string }
 export type Profile = { id: Id; nickname?: string; isOnline: number; status: string; levelName?: string; avatar?:string; balance?: string | number }
 export type Member = { id: Id; orderId: Id; playerId: Id; orderNo?: string; nickname?: string; fromNickname?: string; toNickname?: string; status: string; replacesParticipantId?: Id; splitType?: string; splitAmount?: number|string }
-export type ServiceOrder = {
+export type ServiceOrder = PublicUserIdentity & {
   id: Id; orderNo?: string; productName?: string; createdAt?:string; status: string; playerId?: Id; gameAccount?: string;
   contact?: string; remark?: string; amount?: string | number; requiredPlayerCount?:number; teammates?: Member[]
-  customerMembership?: CustomerMembershipBadge
-  specInfo?:string;extraFields?:unknown;userNickname?:string;settleAmount?:number|string;commissionRate?:number|string
+  specInfo?:string;extraFields?:unknown;userNickname?:string;userAvatar?:string;settleAmount?:number|string;commissionRate?:number|string
 }
 export type Progress = { id: Id; type: string; content?: string; images?: string; createdAt?: string }
 export type Candidate = { id: Id; nickname: string; levelName?: string; activeOrders?: number }

@@ -40,10 +40,7 @@ public class CustomerOrderQueries {
         Order order = orderService.getById(id);
         requireOwner(order);
         if (order != null) {
-            if (order.getPlayerId() != null) {
-                order.setPlayerName(crossModuleMapper.selectPlayerNickname(order.getPlayerId()));
-                order.setPlayerAvatar(crossModuleMapper.selectPlayerAvatar(order.getPlayerId()));
-            }
+            fillPlayerInfo(List.of(order));
             if (order.getUserId() != null) {
                 order.setUserNickname(crossModuleMapper.selectUserNickname(order.getUserId()));
                 order.setUserAvatar(crossModuleMapper.selectUserAvatar(order.getUserId()));
@@ -56,10 +53,15 @@ public class CustomerOrderQueries {
 
     private void fillPlayerInfo(java.util.List<Order> orders) {
         if (orders == null) return;
+        boolean signedInCustomer = "USER".equals(SecurityUtils.getUserType());
         for (Order o : orders) {
             if (o.getPlayerId() != null) {
                 o.setPlayerName(crossModuleMapper.selectPlayerNickname(o.getPlayerId()));
                 o.setPlayerAvatar(crossModuleMapper.selectPlayerAvatar(o.getPlayerId()));
+                if (signedInCustomer) {
+                    Long playerUserId = crossModuleMapper.selectPublicUserIdByPlayerId(o.getPlayerId());
+                    if (playerUserId != null) o.setPlayerUserId(playerUserId.toString());
+                }
             }
         }
     }

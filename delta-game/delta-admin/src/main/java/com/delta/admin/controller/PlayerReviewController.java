@@ -4,12 +4,10 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
-import com.delta.order.dto.ReviewView;
+import com.delta.order.dto.PublicReview;
 import com.delta.order.entity.Order;
-import com.delta.order.mapper.ReviewMapper;
+import com.delta.order.service.ReviewService;
 import com.delta.order.service.OrderService;
-import com.delta.player.entity.Player;
-import com.delta.player.service.PlayerService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -19,17 +17,16 @@ import java.util.List;
 @RequestMapping("/app/players/{playerId}")
 @RequiredArgsConstructor
 public class PlayerReviewController {
-    private final PlayerService playerService;
     private final com.delta.player.service.PlayerDirectoryService directory;
-    private final ReviewMapper reviewMapper;
+    private final ReviewService reviewService;
     private final OrderService orderService;
 
     @GetMapping("/reviews")
-    public R<Page<ReviewView>> reviews(@PathVariable Long playerId,
+    public R<Page<PublicReview>> reviews(@PathVariable Long playerId,
                                       @RequestParam(defaultValue = "1") int pageNum,
                                       @RequestParam(defaultValue = "10") int pageSize) {
         directory.requireVisible(playerId);
-        return R.ok(reviewMapper.selectViews(new Page<>(Math.max(1,pageNum),Math.min(50,Math.max(1,pageSize))),playerId));
+        return R.ok(reviewService.publicReviews(playerId, null, pageNum, pageSize));
     }
 
     @GetMapping("/reviewable-orders")

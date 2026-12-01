@@ -5,10 +5,13 @@ import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
+import { publicUserHome } from '../../shared/publicUser'
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import { usePublicResource } from '../../shared/useResource'
 import { useShellUnread } from './shellUnread'
 import { request } from '../../integrations/http'
-import { chatTargetType,getConversations, markRead, type Conversation } from './api'
+import { chatPublicUser, chatTargetType,getConversations, markRead, type Conversation } from './api'
 import { useChatLive } from './realtime'
 import CustomerServiceButton from './CustomerServiceButton.vue'
 
@@ -20,6 +23,10 @@ const data = shallowRef<Conversation[]>(), pending = ref(false), error = ref('')
 const unreadOnly = ref(false)
 const unreadThreads = computed(() => data.value?.filter(item => Number(item.unreadCount) > 0) ?? [])
 const visibleThreads = computed(() => unreadOnly.value ? unreadThreads.value : data.value)
+const threadRows = computed(() => visibleThreads.value?.map(item => {
+  const identity = chatPublicUser(item)
+  return { item, identity: identity && publicUserHome(identity) ? identity : undefined }
+}))
 let current: AbortController | undefined, markingJob:AbortController | undefined
 let debounce:ReturnType<typeof setTimeout> | undefined
 const marking=ref(false), feedback=ref('')
@@ -104,13 +111,16 @@ function displayTime(raw?:string){
       <p v-if="feedback" role="status">{{ feedback }}</p>
       <p v-if="!pending && !error && data?.length === 0" class="empty">暂无会话</p>
       <p v-if="unreadOnly && data?.length && !unreadThreads.length" class="empty" role="status">没有未读会话</p>
-      <RouterLink v-for="item in visibleThreads" :key="item.id" class="conversation" :to="{name:role==='player'?'player-conversation':'conversation',params:{id:item.id}}">
-        <AvatarImage class="avatar" :src="item.avatar"/>
-        <span class="summary"><strong>{{ item.targetName || '会话' }}</strong><small>{{ item.lastMessage || '暂无消息' }}</small><em v-if="role==='user'&&chatTargetType(item)==='CS'&&item.status==='CLOSED'&&!item.rating">待评价</em></span>
-        <span class="indicators"><time v-if="item.lastMessageAt">{{ displayTime(item.lastMessageAt) }}</time>
-          <span v-if="Number(item.unreadCount)>0" class="unread" :aria-label="item.unreadCount+'条未读'">{{ Number(item.unreadCount)>99?'99+':item.unreadCount }}</span>
-        </span><b class="arrow" aria-hidden="true"><UiIcon name="ui-next" :size="16"/></b>
-      </RouterLink>
+      <div v-for="{item,identity} in threadRows" :key="item.id" class="conversation-row">
+        <RouterLink class="conversation" :to="{name:role==='player'?'player-conversation':'conversation',params:{id:item.id}}">
+          <AvatarImage class="avatar" :src="item.avatar"/>
+          <span class="summary"><strong>{{ item.targetName || '会话' }}</strong><MembershipBadge v-if="role==='player'" :tier="item.customerMembership" show-name /><small>{{ item.lastMessage || '暂无消息' }}</small><em v-if="role==='user'&&chatTargetType(item)==='CS'&&item.status==='CLOSED'&&!item.rating">待评价</em></span>
+          <span class="indicators"><time v-if="item.lastMessageAt">{{ displayTime(item.lastMessageAt) }}</time>
+            <span v-if="Number(item.unreadCount)>0" class="unread" :aria-label="item.unreadCount+'条未读'">{{ Number(item.unreadCount)>99?'99+':item.unreadCount }}</span>
+          </span><b class="arrow" aria-hidden="true"><UiIcon name="ui-next" :size="16"/></b>
+        </RouterLink>
+        <PublicUserLink v-if="identity" :identity="identity" class="thread-profile" :aria-label="'查看'+(item.targetName||'用户')+'的主页'">主页</PublicUserLink>
+      </div>
     </template>
   </section>
 </template>
@@ -146,6 +156,8 @@ function displayTime(raw?:string){
 .chat-tools button { justify-content: center; min-height: 44px; min-width: 44px; padding-inline: var(--ui-space-1); gap: var(--ui-space-1); font-size: .8125rem; color: var(--text); background: none; border: 0; }
 .chat-tools button:disabled { color: var(--muted); opacity: .55; }
 .conversation { grid-template-columns: 48px minmax(0,1fr) auto auto; padding-block:var(--ui-space-3); }
+.conversation-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--ui-space-2); align-items: center; }
+.thread-profile { justify-content: center; min-inline-size: var(--ui-touch); }
 .avatar { width: 48px; aspect-ratio: 1; border-radius: 50%; }
 .summary { min-width: 0; }
 .summary strong { overflow-wrap: anywhere; }

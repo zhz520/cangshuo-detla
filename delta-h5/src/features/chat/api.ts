@@ -1,10 +1,11 @@
 import type { CustomerMembershipBadge } from '../../components/membership/customerMembership'
+import type { PublicUserIdentity } from '../../shared/publicUser'
 import { positiveId, request } from '../../integrations/http'
 
-export interface Conversation {
+export interface Conversation extends Omit<PublicUserIdentity, 'userId'> {
   id: number | string
   targetName?: string
-  customerMembership?: CustomerMembershipBadge
+  targetUserId?: number | string | null
   avatar?: string
   lastMessage?: string
   lastMessageAt?: string
@@ -16,6 +17,12 @@ export interface Conversation {
 }
 export function chatTargetType(room:Conversation|undefined){
   return room?.targetType || ({1:'USER',2:'PLAYER',3:'CS'} as Record<number,string>)[Math.floor(Number(room?.targetId)/1_000_000_000)]
+}
+export function chatPublicUser(room: Conversation | undefined): PublicUserIdentity | undefined {
+  if (room && chatTargetType(room) === 'USER') {
+    // USER and GUEST share the encoded targetId range; only use the public projection.
+    return { userId: room.targetUserId, anonymous: room.anonymous, isGuest: room.isGuest }
+  }
 }
 export interface Message {
   id: number | string

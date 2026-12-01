@@ -47,7 +47,7 @@ public class ChatController {
         for (ChatSession s : all) {
             chatAccessService.enrichSession(s, myEncodedId);
         }
-        membershipViews.enrichSessions(all, myEncodedId);
+        membershipViews.enrichSessions(all, myEncodedId, !"GUEST".equals(SecurityUtils.getUserType()));
         return R.ok(all);
     }
 
@@ -71,7 +71,7 @@ public class ChatController {
             return R.fail(404,"对方账号不存在");
         ChatSession s = chatService.findOrCreate(id1, id2);
         chatAccessService.enrichSession(s, myEncodedId);
-        membershipViews.enrichSessions(List.of(s), myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId, !"GUEST".equals(SecurityUtils.getUserType()));
         return R.ok(s);
     }
 
@@ -94,7 +94,7 @@ public class ChatController {
         ChatSession s = chatService.findOrCreate(encoded1, encoded2);
         if (!isSessionMember(s, myEncodedId)) return R.fail("无权限查看该会话");
         chatAccessService.enrichSession(s, myEncodedId);
-        membershipViews.enrichSessions(List.of(s), myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId, !"GUEST".equals(SecurityUtils.getUserType()));
         return R.ok(s);
     }
 
@@ -106,7 +106,7 @@ public class ChatController {
         long myEncodedId = getMyEncodedId(chatRole);
         if (!isSessionMember(s, myEncodedId)) return R.fail("无权限查看该会话");
         chatAccessService.enrichSession(s, myEncodedId);
-        membershipViews.enrichSessions(List.of(s), myEncodedId);
+        membershipViews.enrichSessions(List.of(s), myEncodedId, !"GUEST".equals(SecurityUtils.getUserType()));
         return R.ok(s);
     }
 

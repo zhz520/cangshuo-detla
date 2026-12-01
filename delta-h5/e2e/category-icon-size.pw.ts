@@ -3,17 +3,28 @@ import {test, fixtureApi} from './apiFixture'
 import {homeBootstrap} from './fixtures/homeBootstrap'
 
 const icon='/static/category-icons/headset.svg'
+const uploadedIcon='/file/test-category-art.svg'
 const roots=[
   {id:1,name:'小图标',icon,iconSize:24,hasChildren:false},
-  {id:2,name:'大图标分类',icon,iconSize:80,hasChildren:true},
+  {id:2,name:'大图标分类',icon:uploadedIcon,iconSize:80,hasChildren:true},
   {id:3,name:'默认图标',hasChildren:false},
 ]
 const child={id:4,name:'子分类',icon,iconSize:37}
-async function square(link:Locator, size:number, selector='img'){
-  const art=link.locator(selector)
+async function square(link:Locator, size:number, {fallback=false, filter='none'}={}){
+  const art=link.locator(fallback?'svg':'img')
   await expect(art).toBeVisible()
-  if(selector==='img') await expect.poll(()=>art.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
   const expected=size+'px'
+  if(!fallback){
+    await expect.poll(()=>art.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
+    await expect(art).toHaveCSS('border-radius','20%')
+    await expect(art).toHaveCSS('object-fit','contain')
+    await expect(art).toHaveCSS('filter',filter)
+    const frame=link.locator('.category-art')
+    await expect(frame).toHaveCSS('border-radius','20%')
+    await expect(frame).toHaveCSS('overflow','hidden')
+    await expect(frame).toHaveCSS('width',expected)
+    await expect(frame).toHaveCSS('height',expected)
+  }
   await expect(art).toHaveCSS('width',expected)
   await expect(art).toHaveCSS('height',expected)
   expect(await art.evaluate(el=>{
@@ -22,8 +33,10 @@ async function square(link:Locator, size:number, selector='img'){
   })).toBe(true)
 }
 
-for(const theme of ['default','dark','neumorphism'])test('分类图标实际宽高与窄屏布局 · '+theme, async({page})=>{
+for(const theme of ['default','dark','neumorphism'])test('分类图标实际圆角、宽高与窄屏布局 · '+theme, async({page})=>{
   await page.setViewportSize({width:320,height:700})
+  await page.route('**'+uploadedIcon,r=>r.fulfill({contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><path fill="#2968db" d="M0 0h120v80H0z"/></svg>'}))
   await fixtureApi(page,route=>{
     const p=new URL(route.request().url()).pathname
     const data=p==='/api/public/bootstrap'?homeBootstrap({categories:roots}):
@@ -37,14 +50,15 @@ for(const theme of ['default','dark','neumorphism'])test('分类图标实际宽�
   const home=page.locator('.home-categories')
   const byName=(section:Locator,name:string)=>section.getByRole('link',{name,exact:true})
   const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)
-  await square(byName(home,roots[0].name),24)
+  const libraryFilter=theme==='dark'?'brightness(0) invert(1)':'none'
+  await square(byName(home,roots[0].name),24,{filter:libraryFilter})
   await square(byName(home,roots[1].name),80)
-  await square(byName(home,roots[2].name),56,'svg')
+  await square(byName(home,roots[2].name),56,{fallback:true})
   expect(await fits()).toBe(true)
   await byName(home,roots[1].name).click()
   const rail=page.getByRole('navigation',{name:'筛选分类'})
-  await square(byName(rail,roots[0].name),24)
+  await square(byName(rail,roots[0].name),24,{filter:libraryFilter})
   await square(byName(rail,roots[1].name),80)
-  await square(byName(page.getByRole('navigation',{name:'子分类'}),child.name),37)
+  await square(byName(page.getByRole('navigation',{name:'子分类'}),child.name),37,{filter:libraryFilter})
   expect(await fits()).toBe(true)
 })

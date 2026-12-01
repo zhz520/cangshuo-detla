@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import MembershipBadge from '../../components/membership/MembershipBadge.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
 import { orderStatusLabel } from '../order/order-tabs'
 import { memberStatusLabel } from './member-status'
 import UiIcon from '../../shared/UiIcon.vue'
@@ -231,7 +233,10 @@ async function submitPrompt(){
 
       <div v-if="data.held && !offer" class="buyer-card">
         <div class="buyer-head">
-          <span class="buyer-id"><UiIcon name="svc-user" :size="17"/><span>{{ data.order.userNickname ? '下单用户：' + data.order.userNickname : '客户交付信息' }}</span></span>
+          <PublicUserLink v-if="data.order.userNickname || data.order.userId" class="buyer-id" :identity="data.order">
+            <AvatarImage :src="data.order.userAvatar" class="buyer-avatar" /><span>{{ data.order.userNickname ? '下单用户：'+data.order.userNickname : '下单用户' }}</span>
+          </PublicUserLink>
+          <span v-else class="buyer-id"><UiIcon name="svc-user" :size="17"/>客户交付信息</span>
           <RouterLink v-if="data.isPrimary" class="button chat-user-btn" :to="{name:'player-conversation-by-order',params:{id}}">
             <UiIcon name="ui-chat" :size="15"/>联系下单用户
           </RouterLink>
@@ -384,6 +389,7 @@ async function submitPrompt(){
 .buyer-card { display: grid; gap: var(--ui-space-2); padding: 12px 14px; border-radius: 14px; background: var(--ui-subtle); }
 .buyer-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
 .buyer-id { display: inline-flex; align-items: center; gap: 6px; font-size: .875rem; font-weight: 600; }
+.buyer-avatar { width: 2rem; aspect-ratio: 1; flex: none; border-radius: var(--ui-radius-pill); }
 .chat-user-btn { min-height: 36px; padding: 5px 12px; border-radius: var(--ui-radius-pill); background: var(--surface); font-size: .8125rem; }
 .field-rows { display: grid; gap: 8px; }
 .field-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--surface); }

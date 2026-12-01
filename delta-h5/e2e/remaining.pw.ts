@@ -53,7 +53,7 @@ test('a confirmed order can be evaluated with the customer identity, not the pla
     if(p.endsWith('/order/11'))return ok(r,{id:11,status:reviewed?'REVIEWED':'CONFIRMED',productName:'测试完成单'})
     if(p.endsWith('/progress')||p.endsWith('/refunds'))return ok(r,[])
     if(p.endsWith('/review')){
-      expect(r.request().postDataJSON()).toEqual({orderId:'11',rating:4,content:'测试评价',images:''})
+      expect(r.request().postDataJSON()).toEqual({orderId:'11',rating:4,content:'测试评价',images:'',anonymous:true})
       reviewed=true;writes++;return ok(r,null)
     }
     return r.fulfill({status:404,json:{code:404}})

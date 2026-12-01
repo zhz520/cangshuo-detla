@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import MembershipBadge from '../../components/membership/MembershipBadge.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
+import { publicUserHome } from '../../shared/publicUser'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed,ref,watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -78,6 +80,7 @@ function estimate(amount:unknown,rate:unknown){
         <MembershipBadge :tier="item.customerMembership" show-name />
         <span v-if="money(item.amount)" class="price">{{ money(item.amount) }}</span>
       </RouterLink>
+      <PublicUserLink v-if="!hall && publicUserHome(item)" :identity="item">查看下单用户主页</PublicUserLink>
       <div v-if="hall" class="hall-action">
         <span v-if="estimate(item.amount,item.commissionRate)" class="stack">
           <strong>预计到手 {{ estimate(item.amount,item.commissionRate) }}</strong>

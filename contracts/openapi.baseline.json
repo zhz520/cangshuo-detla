@@ -12187,7 +12187,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RPageReview"
+                  "$ref" : "#/components/schemas/RPagePublicReview"
                 }
               }
             }
@@ -12221,7 +12221,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RPageReview"
+                  "$ref" : "#/components/schemas/RPagePublicReview"
                 }
               }
             }
@@ -14116,6 +14116,32 @@
         }
       }
     },
+    "/app/users/{id}/home" : {
+      "get" : {
+        "tags" : [ "public-user-home-controller" ],
+        "operationId" : "home_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPublicUserHome"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app/product/{id}" : {
       "get" : {
         "tags" : [ "app-product-controller" ],
@@ -14315,7 +14341,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RPageReviewView"
+                  "$ref" : "#/components/schemas/RPagePublicReview"
                 }
               }
             }
@@ -14434,7 +14460,7 @@
     "/app/home" : {
       "get" : {
         "tags" : [ "app-home-controller" ],
-        "operationId" : "home_2",
+        "operationId" : "home_3",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -20016,9 +20042,10 @@
           "orderSource" : {
             "type" : "string"
           },
-          "userId" : {
-            "type" : "integer",
-            "format" : "int64"
+          "userId" : { },
+          "playerUserId" : {
+            "type" : "string",
+            "readOnly" : true
           },
           "customerMembership" : {
             "oneOf" : [ {
@@ -20535,6 +20562,9 @@
             "type" : "string",
             "maxLength" : 4096,
             "minLength" : 0
+          },
+          "anonymous" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "content", "orderId", "rating" ]
@@ -20901,6 +20931,10 @@
             }, {
               "$ref" : "#/components/schemas/PlayerBadge"
             } ],
+            "readOnly" : true
+          },
+          "targetUserId" : {
+            "type" : "string",
             "readOnly" : true
           },
           "id1" : {
@@ -21858,6 +21892,9 @@
           "unreadMessageCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "uid" : {
+            "type" : "string"
           }
         }
       },
@@ -23904,6 +23941,140 @@
           }
         }
       },
+      "PagePublicReview" : {
+        "type" : "object",
+        "properties" : {
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicReview"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "current" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderItem"
+            },
+            "writeOnly" : true
+          },
+          "optimizeCountSql" : {
+            "$ref" : "#/components/schemas/PagePublicReview",
+            "writeOnly" : true
+          },
+          "searchCount" : {
+            "$ref" : "#/components/schemas/PagePublicReview",
+            "writeOnly" : true
+          },
+          "optimizeJoinOfCountSql" : {
+            "type" : "boolean",
+            "writeOnly" : true
+          },
+          "maxLimit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "writeOnly" : true
+          },
+          "countId" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PublicBadge" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "iconKey" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "iconSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "PublicReview" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "anonymous" : {
+            "type" : "boolean"
+          },
+          "userId" : {
+            "type" : "string"
+          },
+          "userNickname" : {
+            "type" : "string"
+          },
+          "userAvatar" : {
+            "type" : "string"
+          },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/PublicBadge"
+          },
+          "productName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RPagePublicReview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PagePublicReview"
+          }
+        }
+      },
       "PageReview" : {
         "type" : "object",
         "properties" : {
@@ -25028,6 +25199,51 @@
           }
         }
       },
+      "PublicUserHome" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "type" : "string"
+          },
+          "membership" : {
+            "$ref" : "#/components/schemas/PublicBadge"
+          },
+          "playerId" : {
+            "type" : "string"
+          },
+          "verifiedPlayer" : {
+            "type" : "boolean"
+          },
+          "reviewCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "joinedAt" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RPublicUserHome" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PublicUserHome"
+          }
+        }
+      },
       "AppProductDetailVO" : {
         "type" : "object",
         "properties" : {
@@ -25258,115 +25474,6 @@
           }
         }
       },
-      "PageReviewView" : {
-        "type" : "object",
-        "properties" : {
-          "records" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ReviewView"
-            }
-          },
-          "total" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "current" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "orders" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/OrderItem"
-            },
-            "writeOnly" : true
-          },
-          "optimizeCountSql" : {
-            "$ref" : "#/components/schemas/PageReviewView",
-            "writeOnly" : true
-          },
-          "searchCount" : {
-            "$ref" : "#/components/schemas/PageReviewView",
-            "writeOnly" : true
-          },
-          "optimizeJoinOfCountSql" : {
-            "type" : "boolean",
-            "writeOnly" : true
-          },
-          "maxLimit" : {
-            "type" : "integer",
-            "format" : "int64",
-            "writeOnly" : true
-          },
-          "countId" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
-          "pages" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        }
-      },
-      "RPageReviewView" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "msg" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/PageReviewView"
-          }
-        }
-      },
-      "ReviewView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "playerId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "playerName" : {
-            "type" : "string"
-          },
-          "rating" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "content" : {
-            "type" : "string"
-          },
-          "images" : {
-            "type" : "string"
-          },
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "userNickname" : {
-            "type" : "string"
-          },
-          "userAvatar" : {
-            "type" : "string"
-          },
-          "productName" : {
-            "type" : "string"
-          }
-        }
-      },
       "RListReviewableOrder" : {
         "type" : "object",
         "properties" : {
@@ -25560,6 +25667,115 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Rules"
+          }
+        }
+      },
+      "PageReviewView" : {
+        "type" : "object",
+        "properties" : {
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "current" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderItem"
+            },
+            "writeOnly" : true
+          },
+          "optimizeCountSql" : {
+            "$ref" : "#/components/schemas/PageReviewView",
+            "writeOnly" : true
+          },
+          "searchCount" : {
+            "$ref" : "#/components/schemas/PageReviewView",
+            "writeOnly" : true
+          },
+          "optimizeJoinOfCountSql" : {
+            "type" : "boolean",
+            "writeOnly" : true
+          },
+          "maxLimit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "writeOnly" : true
+          },
+          "countId" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RPageReviewView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageReviewView"
+          }
+        }
+      },
+      "ReviewView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "userNickname" : {
+            "type" : "string"
+          },
+          "userAvatar" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
           }
         }
       },

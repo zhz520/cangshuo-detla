@@ -50,6 +50,7 @@ public class PlayerWorkController {
         if(available || "ASSIGNED".equals(order.getStatus())) {
             hideFulfillmentDetails(order);
         } else {
+            fillPublicBuyerIds(java.util.List.of(order));
             orderViews.fillBuyerNameAndAvatar(order);
             sanitizeFulfillment(order);
             order.setTeammates(orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,id).eq(OrderPlayer::getRole,"TEAMMATE")));
@@ -109,6 +110,7 @@ public class PlayerWorkController {
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
         fillPlayerMembership(page.getRecords());
+        fillPublicBuyerIds(page.getRecords());
         page.getRecords().forEach(order -> {
             hideFulfillmentDetails(order);
             hidePrivateBuyerFields(order);
@@ -124,6 +126,24 @@ public class PlayerWorkController {
         }
     }
 
+    private void fillPublicBuyerIds(java.util.List<Order> orders) {
+        var accepted = orders.stream().filter(order -> canShowBuyer(order.getStatus())).toList();
+        var active = memberships.activeCustomerIds(accepted.stream().map(Order::getUserId).toList());
+        accepted.forEach(order -> {
+            Long id = order.getUserId();
+            if (id != null && active.contains(id)) order.setPublicBuyerId(id.toString());
+            else order.setCustomerMembership(null);
+        });
+    }
+
+    private static boolean canShowBuyer(String status) {
+        return switch (status == null ? "" : status) {
+            case "ACCEPTED", "WAITING_TEAMMATE", "IN_PROGRESS", "COMPLETED", "CONFIRMED", "REVIEWED",
+                 "DISPUTED", "ARBITRATED" -> true;
+            default -> false;
+        };
+    }
+
     private static void hideFulfillmentDetails(Order order) {
         order.setGameAccount(null);
         order.setContact(null);
@@ -137,6 +157,7 @@ public class PlayerWorkController {
         // Fulfillment details remain visible after acceptance; contact info stays in staff views.
         order.setContact(null);
         order.setUserNickname(BuyerPrivacy.maskPhone(order.getUserNickname()));
+        order.setUserAvatar(BuyerPrivacy.publicAvatar(order.getUserAvatar()));
         order.setGameAccount(BuyerPrivacy.maskPhone(order.getGameAccount()));
         order.setRemark(BuyerPrivacy.maskPhone(order.getRemark()));
         order.setExtraFields(BuyerPrivacy.maskPhone(order.getExtraFields()));

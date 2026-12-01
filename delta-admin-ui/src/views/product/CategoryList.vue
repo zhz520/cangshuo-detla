@@ -32,7 +32,7 @@
         </el-table-column>
         <el-table-column prop="icon" label="图标" width="90">
           <template #default="{ row }">
-            <el-image lazy v-if="row.icon" :src="iconPreview(row.icon)" style="width:50px;height:50px" fit="contain" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
+            <el-image lazy v-if="row.icon" class="category-art" :src="iconPreview(row.icon)" style="width:50px;height:50px" fit="contain" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" width="80" />
@@ -72,7 +72,7 @@
         <el-form-item label="图标">
           <div class="icon-editor">
             <div class="icon-current">
-              <el-image v-if="form.icon" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" fit="contain" />
+              <el-image v-if="form.icon" class="category-art" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" fit="contain" />
               <span v-else>未设置</span>
             </div>
             <div class="icon-actions">
@@ -246,7 +246,9 @@ onMounted(fetchData)
   margin-top: 4px;
 }
 .icon-editor { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
-.icon-current { width: 80px; height: 80px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: #f5f6f7; color: #aaa; font-size: 12px; overflow: hidden; }
+.icon-current { width: 80px; height: 80px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 20%; background: var(--app-surface-soft); color: var(--app-text-regular); font-size: 12px; }
+.category-art { border-radius: 20%; overflow: hidden; }
+.category-art :deep(.el-image__inner) { border-radius: inherit; }
 .icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .icon-library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .icon-library-intro { margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #f6f7f8; color: #777; font-size: 12px; line-height: 1.6; }

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import MembershipBadge from '../../components/membership/MembershipBadge.vue'
+import AvatarImage from '../../shared/AvatarImage.vue'
+import PublicUserLink from '../../shared/PublicUserLink.vue'
 import UiIcon from '../../shared/UiIcon.vue'
 import { choice as vChoice } from "../../shared/choice"
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
@@ -12,7 +14,7 @@ import { ApiError, positiveId } from '../../integrations/http'
 import MediaImage from '../../shared/MediaImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { uploadPublicImage } from '../../shared/publicImage'
-import { chatTargetType, endConversation, getConversation, getMessages, getOrderConversation, markRead, rateConversation, remindBySms, sendMessage, type Conversation, type Message } from './api'
+import { chatPublicUser, chatTargetType, endConversation, getConversation, getMessages, getOrderConversation, markRead, rateConversation, remindBySms, sendMessage, type Conversation, type Message } from './api'
 import { useChatLive } from './realtime'
 import { getProducts,records } from '../catalog/api'
 import { getOrderList } from '../order/api'
@@ -197,9 +199,10 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
     <section v-if="conversation" class="thread" aria-label="聊天会话">
       <header class="card chat-head">
         <div class="chat-peer">
-          <span class="peer-badge" aria-hidden="true"><UiIcon :name="target==='CS'?'header-headset':'svc-user'" :size="19"/></span>
+          <span v-if="target==='CS' && !conversation.avatar" class="peer-badge" aria-hidden="true"><UiIcon name="header-headset" :size="19"/></span>
+          <AvatarImage v-else class="peer-badge" :src="conversation.avatar" eager />
           <div>
-            <h2>{{ conversation.targetName || '聊天记录' }}</h2>
+            <h2><PublicUserLink :identity="chatPublicUser(conversation)">{{ conversation.targetName || '聊天记录' }}</PublicUserLink></h2>
             <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" show-name />
           </div>
         </div>

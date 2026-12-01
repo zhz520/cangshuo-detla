@@ -73,7 +73,8 @@ class PlayerDirectoryIntegrationTest {
     @Import({AdminPlayerController.class,AdminPlayerLevelController.class,PlayerController.class,PublicPlayerChatController.class,FileController.class,PlayerLevelService.class,PlayerDirectoryService.class,PublicPlayerController.class,PlayerReviewController.class,AdminReviewController.class,ReviewController.class,
             PlayerDirectoryLayoutController.class,PlayerDirectoryLayoutService.class,
             SecurityConfig.class,JwtAuthenticationFilter.class,AuthenticationEntryPointImpl.class,AccessDeniedHandlerImpl.class,
-            GlobalExceptionHandler.class,PlayerServiceImpl.class,ReviewServiceImpl.class})
+            GlobalExceptionHandler.class,PlayerServiceImpl.class,ReviewServiceImpl.class,
+            com.delta.common.membership.CustomerMembershipQuery.class})
     static class Config {
         @Bean MybatisPlusInterceptor pagination() {
             MybatisPlusInterceptor plugin=new MybatisPlusInterceptor();
@@ -159,10 +160,40 @@ class PlayerDirectoryIntegrationTest {
     }
 
     @Test void reviewListExcludesDeletedAndMasksIdentity() throws Exception {
-        mvc.perform(get("/app/players/1/reviews")).andExpect(jsonPath("$.data.total").value(1))
-                .andExpect(jsonPath("$.data.records[0].userNickname").value("张**"))
-                .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
-                .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist());
+        jdbc.update("UPDATE review SET images='/file/legacy-identifiable' WHERE id=9");
+        jdbc.update("INSERT INTO operation_log(module,operation,operator_type,operator_id,target_type,target_id,created_at) "
+                + "SELECT 'review-privacy','PUBLISH_AUTHOR','USER',8,'review',id,created_at FROM review WHERE id=9");
+        for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
+            mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.records[0].anonymous").value(true))
+                    .andExpect(jsonPath("$.data.records[0].userNickname").value("匿名用户"))
+                    .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].authorId").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].customerMembership").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].userAvatar").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].createdAt").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].images").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist());
+        }
+    }
+
+    @Test void onlyExplicitPublicationLinksTheReviewAndRemovalFailsClosed() throws Exception {
+        Order order=new Order();order.setId(100L);order.setUserId(7L);order.setPlayerId(1L);order.setProductId(11L);order.setStatus("CONFIRMED");
+        when(orders.getOne(any())).thenReturn(order);
+        mvc.perform(post("/order/review").with(role("USER",7)).contentType("application/json")
+                    .content("{\"orderId\":100,\"rating\":5,\"content\":\"配合很好\",\"anonymous\":false}"))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM operation_log WHERE operator_id=7 AND operation='PUBLISH_AUTHOR'",Long.class)).isOne();
+        for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
+            mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(2))
+                    .andExpect(jsonPath("$.data.records[?(@.anonymous == false)].userId").value(org.hamcrest.Matchers.contains("7")))
+                    .andExpect(jsonPath("$.data.records[?(@.anonymous == false)].userNickname").value(org.hamcrest.Matchers.contains("张同学")))
+                    .andExpect(jsonPath("$.data.records[?(@.anonymous == true)].userId").isEmpty())
+                    .andExpect(jsonPath("$.data.records[*].orderId").isEmpty());
+        }
+        jdbc.update("DELETE FROM operation_log WHERE operation='PUBLISH_AUTHOR'");
+        mvc.perform(get("/order/review/product/11")).andExpect(jsonPath("$.data.records[*].userId").isEmpty())
+                .andExpect(jsonPath("$.data.records[?(@.anonymous == true)]").value(org.hamcrest.Matchers.hasSize(2)));
     }
 
     @Test void onlyAdminsCanDeleteAndDeletingLastReviewResetsBothRatings() throws Exception {
