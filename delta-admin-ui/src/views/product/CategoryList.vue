@@ -32,7 +32,7 @@
         </el-table-column>
         <el-table-column prop="icon" label="图标" width="90">
           <template #default="{ row }">
-            <el-image lazy v-if="row.icon" class="category-art" :src="iconPreview(row.icon)" style="width:50px;height:50px" fit="contain" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
+            <el-image lazy v-if="row.icon" class="category-art" :src="iconPreview(row.icon)" style="width:50px;height:50px" :fit="iconFit(row.icon)" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" width="80" />
@@ -72,7 +72,7 @@
         <el-form-item label="图标">
           <div class="icon-editor">
             <div class="icon-current">
-              <el-image v-if="form.icon" class="category-art" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" fit="contain" />
+              <el-image v-if="form.icon" class="category-art" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" :fit="iconFit(form.icon)" />
               <span v-else>未设置</span>
             </div>
             <div class="icon-actions">
@@ -163,6 +163,7 @@ const iconGroups = [
 ]
 const iconLabels = { 'shield-check':'护航','headset':'陪玩','chart':'训练','trophy':'挑战','sword':'对战','target':'精准','users':'组队','clock':'限时','gift':'福利','star':'精选','medal':'荣誉','compass':'探索','gamepad':'游戏','crown':'会员','flame':'热门','rocket':'极速','keyboard':'键鼠','mouse':'鼠标','monitor':'设备','chat':'会话','wallet':'钱包','heart':'喜欢','ranking':'排行','calendar':'预约','tag':'标签','pin':'位置' }
 const iconPreview = icon => icon || ''
+const iconFit = icon => icon?.startsWith('/static/category-icons/') ? 'contain' : 'cover'
 function chooseIcon(name) { form.icon = '/static/category-icons/' + name + '.svg'; iconLibraryVisible.value = false }
 const rules = { name: [{ required: true, message: '请输入名称', trigger: 'blur' }] }
 
@@ -247,8 +248,8 @@ onMounted(fetchData)
 }
 .icon-editor { display: flex; align-items: flex-start; gap: 14px; width: 100%; }
 .icon-current { width: 80px; height: 80px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 20%; background: var(--app-surface-soft); color: var(--app-text-regular); font-size: 12px; }
-.category-art { border-radius: 20%; overflow: hidden; }
-.category-art :deep(.el-image__inner) { border-radius: inherit; }
+.category-art { border-radius: 22%; overflow: hidden; }
+.category-art :deep(.el-image__inner) { width: 100%; height: 100%; border-radius: inherit; }
 .icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .icon-library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .icon-library-intro { margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #f6f7f8; color: #777; font-size: 12px; line-height: 1.6; }

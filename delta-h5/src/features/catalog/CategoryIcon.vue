@@ -13,8 +13,9 @@ const edge=computed(()=>categoryIconSize(props.size))
   <UiIcon v-else-if="fallback" :name="fallback" :size="edge"/>
 </template>
 <style scoped>
-.category-art { flex:none; border-radius:20%; overflow:hidden; background:none; }
-.category-art :deep(img) { border-radius:inherit; object-fit:contain; }
+.category-art { flex:none; border-radius:22%; overflow:hidden; background:none; }
+.category-art:not(.library-icon) :deep(img) { width:100%; height:100%; object-fit:cover; border-radius:inherit; }
+.library-icon :deep(img) { object-fit:contain; }
 :root[data-theme=dark] .library-icon :deep(img) { filter:brightness(0) invert(1); }
 @media (prefers-color-scheme:dark) {
   :root:not([data-theme]) .library-icon :deep(img) { filter:brightness(0) invert(1); }

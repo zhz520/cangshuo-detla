@@ -10,17 +10,20 @@ const roots=[
   {id:3,name:'默认图标',hasChildren:false},
 ]
 const child={id:4,name:'子分类',icon,iconSize:37}
-async function square(link:Locator, size:number, {fallback=false, filter='none'}={}){
+async function square(link:Locator, size:number, {fallback=false, filter='none', crop=false}={}){
   const art=link.locator(fallback?'svg':'img')
   await expect(art).toBeVisible()
   const expected=size+'px'
   if(!fallback){
     await expect.poll(()=>art.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0)
-    await expect(art).toHaveCSS('border-radius','20%')
-    await expect(art).toHaveCSS('object-fit','contain')
+    await expect(art).toHaveCSS('object-fit',crop?'cover':'contain')
+    if(crop){
+      await expect(art).toHaveCSS('border-radius','22%')
+      expect(await art.evaluate(el=>[(el as HTMLImageElement).naturalWidth,(el as HTMLImageElement).naturalHeight])).toEqual([120,80])
+    }
     await expect(art).toHaveCSS('filter',filter)
     const frame=link.locator('.category-art')
-    await expect(frame).toHaveCSS('border-radius','20%')
+    await expect(frame).toHaveCSS('border-radius','22%')
     await expect(frame).toHaveCSS('overflow','hidden')
     await expect(frame).toHaveCSS('width',expected)
     await expect(frame).toHaveCSS('height',expected)
@@ -52,13 +55,13 @@ for(const theme of ['default','dark','neumorphism'])test('分类图标实际圆�
   const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)
   const libraryFilter=theme==='dark'?'brightness(0) invert(1)':'none'
   await square(byName(home,roots[0].name),24,{filter:libraryFilter})
-  await square(byName(home,roots[1].name),80)
+  await square(byName(home,roots[1].name),80,{crop:true})
   await square(byName(home,roots[2].name),56,{fallback:true})
   expect(await fits()).toBe(true)
   await byName(home,roots[1].name).click()
   const rail=page.getByRole('navigation',{name:'筛选分类'})
   await square(byName(rail,roots[0].name),24,{filter:libraryFilter})
-  await square(byName(rail,roots[1].name),80)
+  await square(byName(rail,roots[1].name),80,{crop:true})
   await square(byName(page.getByRole('navigation',{name:'子分类'}),child.name),37,{filter:libraryFilter})
   expect(await fits()).toBe(true)
 })
