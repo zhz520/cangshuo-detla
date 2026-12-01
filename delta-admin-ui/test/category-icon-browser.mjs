@@ -46,6 +46,14 @@ try {
       row={...row,icon:uploaded}
       await page.reload()
       await roundedImage(thumb,50,{uploaded:true})
+      await thumb.locator('img').click()
+      await viewer.locator('img').waitFor({state:'visible'})
+      assert.deepEqual(await viewer.locator('img').evaluate(async img=>{
+        await img.decode()
+        return [img.naturalWidth,img.naturalHeight,img.clientWidth/img.clientHeight]
+      }),[160,80,2],'full-size preview must keep the original aspect ratio')
+      await viewer.locator('.el-image-viewer__close').click()
+      await viewer.waitFor({state:'hidden'})
       const edit=page.getByRole('button',{name:'编辑',exact:true})
       const dialog=page.getByRole('dialog',{name:'编辑分类'})
       const spin=dialog.locator('.el-slider input')

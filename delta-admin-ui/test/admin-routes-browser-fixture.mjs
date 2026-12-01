@@ -52,7 +52,7 @@ const objects = new Set([
   '/admin/player-layout', '/admin/reward-grab/settings', '/admin/sms/settings', '/admin/statistics/income-daily',
   '/admin/statistics/player', '/admin/statistics/user', '/cs/analytics', '/cs/dashboard', '/cs/shift/status', '/system/roles'
 ])
-const pages = new Set(['/admin/chat/message/list', '/admin/chat/session/list', '/admin/player/deposits',
+const pages = new Set(['/admin/chat/message/list', '/admin/chat/session/list', '/admin/player/deposits', '/admin/review/list',
   '/admin/rewards', '/cs/deposit-refunds/list'])
 // Admin management GET returns a row array (not the published catalog envelope).
 export const seededSku = Object.freeze({ id: 910001, name: '合成基础规格', price: 48, stock: 9, enabled: true, revision: 1 })

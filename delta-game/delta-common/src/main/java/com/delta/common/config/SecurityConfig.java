@@ -97,6 +97,10 @@ public class SecurityConfig {
                 .requestMatchers("/product/**", "/app/product/**").hasRole("ADMIN")
                 // 聊天记录: 管理员和客服均可查看
                 .requestMatchers("/admin/chat/**").hasAnyRole("ADMIN", "CS")
+                .requestMatchers(HttpMethod.GET, "/admin/review/list").hasAnyRole("ADMIN", "CS")
+                .requestMatchers(HttpMethod.POST, "/admin/review", "/admin/review/batch-delete").hasAnyRole("ADMIN", "CS")
+                .requestMatchers(HttpMethod.PUT, "/admin/review/{id}").hasAnyRole("ADMIN", "CS")
+                .requestMatchers(HttpMethod.DELETE, "/admin/review/{id}").hasAnyRole("ADMIN", "CS")
                 // 角色权限控制: /admin/** 和 /system/** 仅管理员可访问
                 .requestMatchers(HttpMethod.POST,"/admin/order/*/refund").hasAnyRole("ADMIN","CS")
                 .requestMatchers("/admin/**").hasRole("ADMIN")

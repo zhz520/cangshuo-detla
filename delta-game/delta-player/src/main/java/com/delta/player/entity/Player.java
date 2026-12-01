@@ -35,6 +35,8 @@ public class Player extends BaseEntity {
     private Integer voiceDuration;
     private String proofImages;
     private String serviceTypes;
+    // The review transaction owns this cache; profile updates may hold a stale snapshot.
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private BigDecimal avgRating;
     private Integer orderCount;
     private BigDecimal completeRate;

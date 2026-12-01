@@ -20,7 +20,9 @@ DIR = "deploy/migration/mysql/"
 STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V004__obsolete_keys.sql",
          "V005__ops_team.sql", "V006__ops_chat.sql", "V007__ops_staff_session.sql",
          "V008__legacy_119_alignment.sql", "V009__order_operations.sql",
-         "V010__vip_home_seckill.sql")
+         "V010__vip_home_seckill.sql", "V011__review_public_anonymous.sql")
+REVIEW_FLAG_MARKER = "-- V011: normalize an existing review flag, preserving established 0 and 1"
+REVIEW_FLAG_SHA256 = "5f5c1c45c0436dc3eaa4bbb8f7502c98c9ca4c17d2a62213a964426a71017df1"
 LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
 # The V010 data-only suffix is reviewed and pinned independently of the generated registry.
 LEGAL_DEFAULTS_SHA256 = "8458e859ad376bcc312b0a74cb056120c32ddafbc78ee01f7f25d278cbe2c9c2"
@@ -143,6 +145,10 @@ def contract(root=ROOT):
             sql, sep, defaults = sql.partition("\n" + LEGAL_DEFAULTS_MARKER + "\n")
             if not sep or hashlib.sha256(defaults.strip().encode("utf-8")).hexdigest() != LEGAL_DEFAULTS_SHA256:
                 raise ValueError("unreviewed legal content backfill: " + file)
+        if file.endswith("V011__review_public_anonymous.sql"):
+            sql, sep, normalize = sql.partition("\n" + REVIEW_FLAG_MARKER + "\n")
+            if not sep or hashlib.sha256(normalize.strip().encode("utf-8")).hexdigest() != REVIEW_FLAG_SHA256:
+                raise ValueError("unreviewed existing review flag normalization: " + file)
         body = re.sub(r"(?m)^--[^\n]*\n|^SET NAMES utf8mb4;\s*", "", sql).strip()
         if file.endswith("V009__order_operations.sql"):
             if not body.endswith(CHAT_REMIND_DEFAULT):

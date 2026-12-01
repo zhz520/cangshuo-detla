@@ -83,6 +83,7 @@ class PlayerDirectoryIntegrationTest {
     }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @MockBean com.delta.common.tenant.TenantRegistry tenants;
     @MockBean TokenService tokens;
     @MockBean PlayerWalletService wallets;
     @MockBean OrderService orders;
@@ -102,6 +103,15 @@ class PlayerDirectoryIntegrationTest {
 
     @org.junit.jupiter.api.BeforeEach
     void authenticatedReviewerFixture() {
+        jdbc.execute("ALTER TABLE review ADD anonymous TINYINT NOT NULL DEFAULT 0");
+        jdbc.execute("ALTER TABLE review ADD display_nickname VARCHAR(100)");
+        jdbc.execute("ALTER TABLE player ADD review_count INT NOT NULL DEFAULT 0");
+        jdbc.execute("ALTER TABLE product ADD name VARCHAR(100)");
+        jdbc.execute("ALTER TABLE product ADD deleted TINYINT NOT NULL DEFAULT 0");
+        jdbc.update("UPDATE player SET review_count=1 WHERE id=1");
+        jdbc.update("DELETE FROM sys_config WHERE config_key IN ('site_logo','membership.enabled')");
+        jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES('site_logo','/logo.png')");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL)");
         var actor = new com.delta.system.entity.Admin();
         actor.setId(1L);
         actor.setStatus(1);
@@ -159,52 +169,135 @@ class PlayerDirectoryIntegrationTest {
                 .andExpect(jsonPath("$.code").value(403));
     }
 
-    @Test void reviewListExcludesDeletedAndMasksIdentity() throws Exception {
+    @Test void historicalReviewsDefaultPublicAndAnonymousOnlyShowsSiteLogo() throws Exception {
+        jdbc.update("UPDATE `user` SET nickname=? WHERE id=7", "体验客户 13900000000");
+        jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES('membership.enabled','true')");
         jdbc.update("UPDATE review SET images='/file/legacy-identifiable' WHERE id=9");
-        jdbc.update("INSERT INTO operation_log(module,operation,operator_type,operator_id,target_type,target_id,created_at) "
-                + "SELECT 'review-privacy','PUBLISH_AUTHOR','USER',8,'review',id,created_at FROM review WHERE id=9");
+        for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
+            mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.records[0].anonymous").value(false))
+                    .andExpect(jsonPath("$.data.records[0].userId").value("7"))
+                    .andExpect(jsonPath("$.data.records[0].userNickname").value("体验客户 ****"))
+                    .andExpect(jsonPath("$.data.records[0].userAvatar").value("/logo.png"))
+                    .andExpect(jsonPath("$.data.records[0].customerMembership").isMap())
+                    .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist());
+        }
+        jdbc.update("UPDATE review SET anonymous=1 WHERE id=9");
         for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
             mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(1))
                     .andExpect(jsonPath("$.data.records[0].anonymous").value(true))
                     .andExpect(jsonPath("$.data.records[0].userNickname").value("匿名用户"))
+                    .andExpect(jsonPath("$.data.records[0].userAvatar").value("/logo.png"))
                     .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
-                    .andExpect(jsonPath("$.data.records[0].authorId").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].customerMembership").doesNotExist())
-                    .andExpect(jsonPath("$.data.records[0].userAvatar").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].createdAt").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].images").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist());
         }
     }
 
-    @Test void onlyExplicitPublicationLinksTheReviewAndRemovalFailsClosed() throws Exception {
-        Order order=new Order();order.setId(100L);order.setUserId(7L);order.setPlayerId(1L);order.setProductId(11L);order.setStatus("CONFIRMED");
-        when(orders.getOne(any())).thenReturn(order);
-        mvc.perform(post("/order/review").with(role("USER",7)).contentType("application/json")
-                    .content("{\"orderId\":100,\"rating\":5,\"content\":\"配合很好\",\"anonymous\":false}"))
-                .andExpect(jsonPath("$.code").value(200));
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM operation_log WHERE operator_id=7 AND operation='PUBLISH_AUTHOR'",Long.class)).isOne();
-        for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
-            mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(2))
-                    .andExpect(jsonPath("$.data.records[?(@.anonymous == false)].userId").value(org.hamcrest.Matchers.contains("7")))
-                    .andExpect(jsonPath("$.data.records[?(@.anonymous == false)].userNickname").value(org.hamcrest.Matchers.contains("张同学")))
-                    .andExpect(jsonPath("$.data.records[?(@.anonymous == true)].userId").isEmpty())
-                    .andExpect(jsonPath("$.data.records[*].orderId").isEmpty());
+    @Test void submissionStoresDefaultFalseAndExplicitAnonymousWithoutReceipts() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            long orderId = 100L + i;
+            Order order = new Order();
+            order.setId(orderId); order.setUserId(7L); order.setPlayerId(1L);
+            order.setProductId(11L); order.setStatus("CONFIRMED");
+            when(orders.getOne(any())).thenReturn(order);
+            String flag = i == 0 ? "" : ",\"anonymous\":" + (i == 2);
+            mvc.perform(post("/order/review").with(role("USER",7)).contentType("application/json")
+                        .content("{\"orderId\":" + orderId + ",\"rating\":5,\"content\":\"配合很好\"" + flag + "}"))
+                    .andExpect(jsonPath("$.code").value(200));
+            assertThat(jdbc.queryForObject("SELECT anonymous FROM review WHERE order_id=?", Integer.class, orderId))
+                    .isEqualTo(i == 2 ? 1 : 0);
         }
-        jdbc.update("DELETE FROM operation_log WHERE operation='PUBLISH_AUTHOR'");
-        mvc.perform(get("/order/review/product/11")).andExpect(jsonPath("$.data.records[*].userId").isEmpty())
-                .andExpect(jsonPath("$.data.records[?(@.anonymous == true)]").value(org.hamcrest.Matchers.hasSize(2)));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM operation_log WHERE operation='PUBLISH_AUTHOR'", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT review_count FROM player WHERE id=1", Integer.class)).isEqualTo(4);
+        mvc.perform(get("/order/review/product/11")).andExpect(jsonPath("$.data.total").value(4))
+                .andExpect(jsonPath("$.data.records[?(@.anonymous == false)].userId")
+                        .value(org.hamcrest.Matchers.contains("7","7","7")))
+                .andExpect(jsonPath("$.data.records[?(@.anonymous == true)].userId").isEmpty());
     }
 
-    @Test void onlyAdminsCanDeleteAndDeletingLastReviewResetsBothRatings() throws Exception {
-        mvc.perform(delete("/admin/review/9")).andExpect(jsonPath("$.code").value(401));
-        mvc.perform(delete("/admin/review/9").with(role("USER",7))).andExpect(jsonPath("$.code").value(403));
-        mvc.perform(delete("/admin/review/9").with(role("CS",7))).andExpect(jsonPath("$.code").value(403));
-        mvc.perform(delete("/admin/review/9").with(role("ADMIN",1))).andExpect(jsonPath("$.code").value(200));
-        assertThat(jdbc.queryForObject("SELECT deleted FROM review WHERE id=9",Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT avg_rating FROM player WHERE id=1",Double.class)).isZero();
-        assertThat(jdbc.queryForObject("SELECT review_count FROM product WHERE id=11",Integer.class)).isZero();
-        mvc.perform(get("/app/players/1/reviews")).andExpect(jsonPath("$.data.total").value(0));
+    @Test void adminAndCsCanManageReviewsAndMoveBothCachedRatings() throws Exception {
+        jdbc.update("INSERT INTO product(id,name) VALUES(12,'第二个商品')");
+        String paths = "/file/2026/11/20/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.png,"
+                + "/file/2026/11/20/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.jpg";
+        String body = """
+                {"productId":11,"playerId":1,"displayNickname":"运营展示名","rating":2,
+                 "content":"合成评价-100%%","images":"[\\"%s\\",\\"%s\\"]","createdAt":"2026-11-20T12:34:56"}
+                """.formatted((Object[]) paths.split(","));
+        for (String denied : List.of("USER","PLAYER")) {
+            mvc.perform(get("/admin/review/list").with(role(denied,7)))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(post("/admin/review").with(role(denied,7)).contentType("application/json").content(body))
+                    .andExpect(jsonPath("$.code").value(403));
+            mvc.perform(put("/admin/review/9").with(role(denied,7)).contentType("application/json").content(body))
+                    .andExpect(jsonPath("$.code").value(403));
+            mvc.perform(delete("/admin/review/9").with(role(denied,7))).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(post("/admin/review/batch-delete").with(role(denied,7)).contentType("application/json")
+                            .content("{\"ids\":[9]}")).andExpect(status().isForbidden());
+        }
+        for (String staff : List.of("ADMIN","CS")) {
+            mvc.perform(post("/admin/review").with(role(staff,7)).contentType("application/json").content(body))
+                    .andExpect(jsonPath("$.code").value(200));
+            Long id = jdbc.queryForObject("SELECT MAX(id) FROM review", Long.class);
+            assertThat(jdbc.queryForObject("SELECT order_id FROM review WHERE id=?", Long.class, id)).isNegative();
+            assertThat(jdbc.queryForObject("SELECT user_id FROM review WHERE id=?", Long.class, id)).isZero();
+            assertRatings("player",1,2,3);
+            assertRatings("product",11,2,3);
+            mvc.perform(get("/admin/review/list").with(role(staff,7)).param("productId","11").param("playerId","1")
+                    .param("rating","2").param("anonymous","false").param("keyword","100%")
+                    .param("startTime","2026-11-20T12:00:00").param("endTime","2026-11-20T13:00:00"))
+                    .andExpect(jsonPath("$.data.total").value(1))
+                    .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist())
+                    .andExpect(jsonPath("$.data.records[0].userNickname").value("运营展示名"))
+                    .andExpect(jsonPath("$.data.records[0].images").value(paths));
+            String updated = """
+                    {"productId":12,"playerId":3,"userId":7,"rating":5,"content":"客服编辑","anonymous":true}
+                    """;
+            mvc.perform(put("/admin/review/" + id).with(role(staff,7)).contentType("application/json").content(updated))
+                    .andExpect(jsonPath("$.code").value(200));
+            assertThat(jdbc.queryForObject("SELECT images FROM review WHERE id=?", String.class, id)).isNull();
+            assertRatings("player",1,1,4);
+            assertRatings("product",11,1,4);
+            assertRatings("player",3,1,5);
+            assertRatings("product",12,1,5);
+            mvc.perform(post("/admin/review/batch-delete").with(role(staff,7)).contentType("application/json")
+                            .content("{\"ids\":[" + id + ",999999]}"))
+                    .andExpect(jsonPath("$.code").value(404));
+            assertRatings("player",3,1,5);
+            if ("CS".equals(staff)) {
+                mvc.perform(post("/admin/review/batch-delete").with(role(staff,7)).contentType("application/json")
+                                .content("{\"ids\":[" + id + "," + id + "]}"))
+                        .andExpect(jsonPath("$.code").value(200));
+            } else {
+                mvc.perform(delete("/admin/review/" + id).with(role(staff,7))).andExpect(jsonPath("$.code").value(200));
+            }
+            assertRatings("player",3,0,0);
+            assertRatings("product",12,0,0);
+            assertThat(jdbc.queryForList("SELECT operation FROM operation_log WHERE module='review' AND target_id=? "
+                    + "AND operator_type=? AND operator_id=7 ORDER BY id", String.class, id, staff))
+                    .containsExactly("新增评价","编辑评价","删除评价");
+        }
+    }
+
+    @Test void orderReviewCannotBeReboundAndAnonymizingRevokesOnlyItsLegacyReceipt() throws Exception {
+        jdbc.update("INSERT INTO operation_log(module,operation,operator_type,operator_id,target_type,target_id,created_at) "
+                + "SELECT 'review-privacy','PUBLISH_AUTHOR','USER',user_id,'review',id,created_at FROM review WHERE id IN(9,10)");
+        String update = "{\"productId\":11,\"playerId\":1,\"userId\":7,\"rating\":4,\"content\":\"评价\",\"anonymous\":true}";
+        mvc.perform(put("/admin/review/9").with(role("CS",7)).contentType("application/json").content(update.replace("userId\":7","userId\":8")))
+                .andExpect(jsonPath("$.code").value(400));
+        mvc.perform(put("/admin/review/9").with(role("CS",7)).contentType("application/json").content(update))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(jdbc.queryForObject("SELECT order_id FROM review WHERE id=9", Long.class)).isEqualTo(99L);
+        assertThat(jdbc.queryForList("SELECT operation FROM operation_log WHERE module='review-privacy' ORDER BY target_id",
+                String.class)).containsExactly("REVOKED_AUTHOR","PUBLISH_AUTHOR");
+    }
+
+    private void assertRatings(String table, long id, int count, double average) {
+        assertThat(jdbc.queryForObject("SELECT review_count FROM " + table + " WHERE id=?", Integer.class,id)).isEqualTo(count);
+        assertThat(jdbc.queryForObject("SELECT avg_rating FROM " + table + " WHERE id=?", Double.class,id)).isEqualTo(average);
     }
 
     @Test void onlyOwnerOfConfirmedOrderCanReviewAndRatingIsValidated() throws Exception {

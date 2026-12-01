@@ -39,9 +39,11 @@ public class Product extends BaseEntity {
     private Integer isRecommend;
     /** 所属热门推荐分类（isRecommend=1 时可选），为空则仅按 isRecommend 展示在「全部」 */
     private Long recommendCategoryId;
-    /** 商品平均评分 */
-    private java.math.BigDecimal avgRating;
-    /** 评价数量 */
+    /** 商品平均评分，仅由评价事务重算。 */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
+    private BigDecimal avgRating;
+    /** 评价数量，仅由评价事务重算。 */
+    @TableField(updateStrategy = FieldStrategy.NEVER)
     private Integer reviewCount;
     /** 商品级抽佣比例(0~1)，为null则使用系统默认 */
     private java.math.BigDecimal commissionRate;

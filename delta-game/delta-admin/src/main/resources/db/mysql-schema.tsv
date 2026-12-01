@@ -407,6 +407,7 @@ C	player	price_increase_rate	decimal(5,2)|no|-	deploy/migration/mysql/V002__addi
 C	player	proof_images	varchar(4096)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	player	real_name	varchar(32)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	player	reject_reason	varchar(255)|no|-	deploy/migration/mysql/V001__baseline.sql
+C	player	review_count	int|no|-	deploy/migration/mysql/V011__review_public_anonymous.sql
 C	player	service_types	varchar(500)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	player	skill_tags	varchar(500)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	player	status	varchar(20)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -656,9 +657,11 @@ C	refund_request_audit	operator_id	bigint|yes|-	deploy/migration/mysql/V001__bas
 C	refund_request_audit	operator_type	varchar(16)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	refund_request_audit	refund_request_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	refund_request_audit	to_status	varchar(32)|yes|-	deploy/migration/mysql/V001__baseline.sql
+C	review	anonymous	tinyint|no|-	deploy/migration/mysql/V011__review_public_anonymous.sql
 C	review	content	varchar(500)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	review	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	review	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
+C	review	display_nickname	varchar(100)|yes|-	deploy/migration/mysql/V011__review_public_anonymous.sql
 C	review	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	review	images	varchar(4096)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	review	order_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1251,6 +1254,7 @@ R	schema_migrations	mysql/V007	b216049171825129c95386745aa6677fd4c1eb1cb9ef56299
 R	schema_migrations	mysql/V008	87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e	deploy/migration/mysql/V008__legacy_119_alignment.sql
 R	schema_migrations	mysql/V009	d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b44f3c9c16878a42f	deploy/migration/mysql/V009__order_operations.sql
 R	schema_migrations	mysql/V010	6fa904949f4d016f9874fa1fdb5f4a8a100777c312155304f28c47b4d7153938	deploy/migration/mysql/V010__vip_home_seckill.sql
+R	schema_migrations	mysql/V011	2bf842ee8d044f993393765c4ff50a18c8db9575248a0a31bfb982037bc718e3	deploy/migration/mysql/V011__review_public_anonymous.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

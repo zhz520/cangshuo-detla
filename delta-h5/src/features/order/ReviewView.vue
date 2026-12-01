@@ -24,8 +24,8 @@ const {data,pending,error,reload}=useScopedResource(()=>session.tokens[role]&&ro
       {role,token,signal,query:{pageNum:page.value,pageSize:20}})}
   })
 const rating=ref(5),content=ref(''),images=ref<string[]>([]),busy=ref(false),issue=ref(''),unknown=ref(false)
-const publishIdentity=ref(false)
-watch(()=>session.tokens.user,()=>{publishIdentity.value=false},{flush:'sync'})
+const anonymous=ref(false)
+watch(()=>session.tokens.user,()=>{anonymous.value=false},{flush:'sync'})
 async function attach(event:Event){
   const el=event.target as HTMLInputElement,files=Array.from(el.files??[]),token=session.tokens.user
   el.value=''
@@ -46,7 +46,7 @@ async function save(){
   busy.value=true;issue.value=''
   try{
     await request('/order/review',{role:'user',token,method:'POST',body:{
-      orderId:positiveId(orderId),rating:rating.value,content:content.value.trim(),images:images.value.join(','),anonymous:!publishIdentity.value,
+      orderId:positiveId(orderId),rating:rating.value,content:content.value.trim(),images:images.value.join(','),anonymous:anonymous.value,
     }})
     if(token===session.tokens.user&&route.name===name) await router.replace({name:'order',params:{id:orderId}})
   }catch(err){
@@ -63,7 +63,10 @@ async function save(){
     <header class="review-grade"><h2>{{ data.order.productName }}</h2>
     <label class="control">评分<select v-choice v-model="rating" :disabled="busy"><option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option></select></label></header>
     <label class="control">评价内容<textarea v-model="content" maxlength="500" rows="4" required :disabled="busy||unknown"></textarea></label>
-    <label class="check review-identity"><input v-model="publishIdentity" type="checkbox" :disabled="busy||unknown">公开昵称与主页</label>
+    <div class="review-identity">
+      <label class="check"><input v-model="anonymous" type="checkbox" aria-describedby="review-anonymous-hint" :disabled="busy||unknown">匿名发布</label>
+      <p id="review-anonymous-hint" class="ord-metadata">勾选后，不显示你的昵称、头像、会员等级或主页链接。</p>
+    </div>
     <label class="control">评价图片（{{ images.length }}/6）<input type="file" multiple accept="image/jpeg,image/png,image/webp" :disabled="busy||unknown||images.length>=6" @change="attach"></label>
     <button v-for="(_,i) in images" :key="i" type="button" class="button" :disabled="busy||unknown" @click="images.splice(i,1)">移除图片 {{ i+1 }}</button>
     <button class="button primary" :disabled="busy||unknown||!content.trim()">提交评价</button>
@@ -85,6 +88,6 @@ async function save(){
 <style scoped>
 article{overflow-wrap:anywhere}
 .review-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(5rem,auto);align-items:center;gap:var(--ui-space-3)}
-.review-identity{min-height:var(--ui-touch)}
+.review-identity .check{min-block-size:var(--ui-touch)}
 </style>
 <style src="./order-layout.css"></style>

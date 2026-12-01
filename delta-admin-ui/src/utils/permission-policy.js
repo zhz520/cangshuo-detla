@@ -2,6 +2,8 @@ export function permissionFor(path) {
   if (/^\/product(?:\/|$)/.test(path)) return 'product.manage'
   if (['/platform/features', '/platform/themes', '/platform/updates'].includes(path)) return 'system.manage'
   if (/^\/system(?:\/|$)/.test(path)) return 'system.manage'
+  // Reviews are a staff-role surface, not access to the underlying orders.
+  if (path === '/order/reviews') return null
   if (/^\/order(?:\/|$)/.test(path)) return 'order.read'
   if (/^\/player(?:\/|$)/.test(path) || path === '/player-level') return 'player.manage'
   if (/^\/user(?:\/|$)/.test(path)) return 'user.read'

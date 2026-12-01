@@ -104,6 +104,12 @@ const desktopRoutes = [
         name: 'OrderList',
         component: () => import('@/views/order/OrderList.vue'),
         meta: { title: '订单列表', roles: ['admin', 'cs'] }
+      },
+      {
+        path: 'reviews',
+        name: 'ServiceReviewList',
+        component: () => import('@/views/review/ServiceReviewList.vue'),
+        meta: { title: '服务评价', icon: 'Star', roles: ['admin', 'cs'] }
       }
     ]
   },

@@ -45,12 +45,8 @@ export const adminPlayerBatchUnfreeze = ids => request.post('/admin/player/batch
 export function adminPlayerUpdate(id, data) {
   return request({ url: `/admin/player/${id}`, method: 'put', data })
 }
-export function adminReviewList(params) {
-  return request({ url: '/admin/review/list', method: 'get', params })
-}
-export function adminReviewDelete(id) {
-  return request({ url: `/admin/review/${id}`, method: 'delete' })
-}
+// Keep the existing player review dialog's imports working.
+export { adminReviewList, adminReviewDelete } from './reviews.js'
 export function csPlayerList(params, config = {}) {
   return request({ ...config, url: '/cs/player/list', method: 'get', params })
 }

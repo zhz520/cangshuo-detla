@@ -11,7 +11,7 @@ import com.delta.common.tenant.TenantProperties;
 import com.delta.common.tenant.TenantRegistry;
 import com.delta.common.tenant.TenantRequestFilter;
 import com.delta.common.tenant.TenantRoutingDataSource;
-import com.delta.order.service.ReviewAuthorConsent;
+
 import com.delta.user.controller.PublicUserHomeController;
 import com.delta.user.service.PublicUserHomeService;
 import org.junit.jupiter.api.Test;
@@ -140,9 +140,7 @@ class PublicUserHomeIntegrationTest {
                     + "openid VARCHAR(64),status INT,deleted INT,is_guest INT,phone VARCHAR(32),password VARCHAR(128))");
             db.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,openid VARCHAR(64),status VARCHAR(20),level INT,deleted INT)");
             db.execute("CREATE TABLE player_level(id INT PRIMARY KEY,status INT,deleted INT)");
-            db.execute("CREATE TABLE review(id BIGINT PRIMARY KEY,user_id BIGINT,deleted INT,created_at TIMESTAMP)");
-            db.execute("CREATE TABLE operation_log(module VARCHAR(50),operation VARCHAR(50),operator_type VARCHAR(20),"
-                    + "operator_id BIGINT,target_type VARCHAR(50),target_id BIGINT,created_at TIMESTAMP)");
+            db.execute("CREATE TABLE review(id BIGINT PRIMARY KEY,user_id BIGINT,deleted INT,anonymous TINYINT DEFAULT 0,created_at TIMESTAMP)");
             db.execute("CREATE TABLE sys_config(config_key VARCHAR(64),config_value VARCHAR(512))");
             db.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
             db.execute("CREATE TABLE payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL)");
@@ -156,10 +154,9 @@ class PublicUserHomeIntegrationTest {
                 db.update("INSERT INTO `user`(id,nickname,status,deleted,is_guest) VALUES(?,'仅 A 租户',1,0,0)",
                         Long.parseLong(A_ONLY_ID));
                 db.update("INSERT INTO `user`(id,status,deleted,is_guest) VALUES(2,0,0,0),(3,1,1,0),(4,0,1,0),(5,1,0,1)");
-                db.update("INSERT INTO review VALUES(1,?,0,TIMESTAMP '2026-11-23 14:22:55'),(2,?,0,TIMESTAMP '2026-11-23 14:22:55')",
-                        Long.parseLong(ID), Long.parseLong(ID));
-                db.update(ReviewAuthorConsent.RECORD_SQL, Long.parseLong(ID), 1,
-                        java.time.LocalDateTime.parse("2026-11-23T14:22:55"));
+                db.update("INSERT INTO review(id,user_id,deleted,created_at) VALUES(1,?,0,TIMESTAMP '2026-11-23 14:22:55')",
+                        Long.parseLong(ID));
+                db.update("INSERT INTO review VALUES(2,?,0,1,TIMESTAMP '2026-11-23 14:22:55')", Long.parseLong(ID));
             }
             return ds;
         }

@@ -43,10 +43,13 @@ class CanonicalSchemaTest(unittest.TestCase):
             self.assertIn(step["sha256"], sql)
         # V010 has exactly one reviewed data-only legal backfill suffix. All other steps
         # still reject standalone updates and upserts when running fresh or adopting a database.
-        migration = (schema.ROOT / schema.DIR / schema.STEPS[-1]).read_text("utf-8")
+        migration = (schema.ROOT / schema.DIR / schema.STEPS[9]).read_text("utf-8")
         data = migration.split(schema.LEGAL_DEFAULTS_MARKER, 1)[1].strip()
         self.assertEqual(sql.count(data), 1)
-        other = sql.replace(data, "", 1)
+        review = (schema.ROOT / schema.DIR / schema.STEPS[10]).read_text("utf-8")
+        normalize = review.split(schema.REVIEW_FLAG_MARKER, 1)[1].strip()
+        self.assertEqual(sql.count(normalize), 1)
+        other = sql.replace(data, "", 1).replace(normalize, "", 1)
         self.assertNotRegex(other, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
         self.assertNotIn("ON DUPLICATE KEY UPDATE", other)
         self.assertNotIn("delta_guard_adoption_scope", sql)
@@ -80,8 +83,7 @@ class CanonicalSchemaTest(unittest.TestCase):
                 schema.render(**args)
 
     def test_v010_isolated_upgrade_guards_all_predecessors_and_renders_one_receipt(self):
-        sql = schema.render(latest_only=True)
-        self.assertEqual(sql, schema.render(step_id="mysql/V010"))
+        sql = schema.render(step_id="mysql/V010")
         self.assertIn("delta_guard_complete_predecessors", sql)
         self.assertIn("'mysql/V009'))=9", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
@@ -97,11 +99,26 @@ class CanonicalSchemaTest(unittest.TestCase):
             folder.mkdir(parents=True)
             for name in schema.STEPS:
                 raw = (schema.ROOT / schema.DIR / name).read_bytes()
-                if name == schema.STEPS[-1]:
+                if name == schema.STEPS[9]:
                     raw += b"\nDELETE FROM content_config;\n"
                 (folder / name).write_bytes(raw)
             with self.assertRaisesRegex(ValueError, "unreviewed legal content backfill"):
                 schema.contract(root)
+
+    def test_v011_declaration_and_increment_do_not_replay_older_steps(self):
+        sql = schema.render(step_id="mysql/V011")
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V010'))=10", sql)
+        self.assertIn("SELECT 'mysql/V011'", sql)
+        self.assertNotIn(schema.LEGAL_DEFAULTS_MARKER, sql)
+        self.assertNotIn("ALTER TABLE `order`", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertIn("ADD COLUMN `anonymous` TINYINT NOT NULL DEFAULT 0", sql)
+        self.assertIn("C\treview\tanonymous\ttinyint|no|-", schema.contract())
+        self.assertIn("C\treview\tdisplay_nickname\tvarchar(100)|yes|-", schema.contract())
+        # Existing order reference and uniqueness still match the previous application's contract.
+        self.assertIn("C\treview\torder_id\tbigint|no|-", schema.contract())
+        self.assertIn("I\treview\tuk_order_id\tunique|order_id", schema.contract())
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

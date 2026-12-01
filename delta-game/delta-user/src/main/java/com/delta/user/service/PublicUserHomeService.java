@@ -4,7 +4,6 @@ import com.delta.common.customer.BuyerPrivacy;
 import com.delta.common.membership.CustomerMembershipQuery;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantRegistry;
-import com.delta.order.service.ReviewAuthorConsent;
 import com.delta.user.dto.PublicUserHome;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,8 +31,7 @@ public class PublicUserHomeService {
                         AND pl.status=1 AND pl.deleted=0
                         AND NOT EXISTS (SELECT 1 FROM sys_config c WHERE c.config_key='player.directory.enabled'
                                         AND LOWER(c.config_value)='false')) AS player_id,
-                       (SELECT COUNT(*) FROM review r WHERE r.user_id=u.id AND r.deleted=0 AND
-                """ + ReviewAuthorConsent.MATCH + """
+                       (SELECT COUNT(*) FROM review r WHERE r.user_id=u.id AND r.deleted=0 AND r.anonymous=0
                        ) AS review_count
                 FROM `user` u WHERE u.id=? AND u.status=1 AND u.deleted=0 AND COALESCE(u.is_guest,0)=0
                 """, (rs, rowNum) -> new Summary(

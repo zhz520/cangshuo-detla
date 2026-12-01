@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.28.2",
-  "inputDigest": "sha256:cef1aa4cd2ad46d631b73bcd47310964d25e758c19d5ed0e085ddff1352691cd",
+  "catalogVersion": "1.29.0",
+  "inputDigest": "sha256:479ee317f57bfc7ec691cc7286b39a1e3a0908df1408e59bc80f8968a11cbaa3",
   "counts": {
     "modules": 19,
     "controllers": 122,
-    "adminViews": 82,
-    "adminRoutes": 71,
+    "adminViews": 86,
+    "adminRoutes": 72,
     "h5Pages": 66,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 175,
-    "adminTests": 74,
+    "backendTests": 176,
+    "adminTests": 76,
     "h5Tests": 68
   },
   "modules": [
@@ -75,7 +75,7 @@
         {
           "name": "AdminReviewController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminReviewController.java",
-          "endpoints": 2
+          "endpoints": 5
         },
         {
           "name": "AdminRuntimeMetricsController",
@@ -142,6 +142,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapSnapshotTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicUserHomeIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RefundDecisionAuthorizationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/ReviewMySqlConcurrencyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RewardGrabIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ScheduledTaskStatisticsSqlTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SensitiveWordControllerTest.java",
@@ -674,7 +675,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 61,
+      "mainJavaCount": 63,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -1175,6 +1176,10 @@
       "delta-admin-ui/src/views/relay/RelayList.vue",
       "delta-admin-ui/src/views/replace/ReplaceList.vue",
       "delta-admin-ui/src/views/review/FulfillmentReview.vue",
+      "delta-admin-ui/src/views/review/ReviewImages.vue",
+      "delta-admin-ui/src/views/review/ReviewReferenceSelect.vue",
+      "delta-admin-ui/src/views/review/ServiceReviewEditor.vue",
+      "delta-admin-ui/src/views/review/ServiceReviewList.vue",
       "delta-admin-ui/src/views/statistics/IncomeDaily.vue",
       "delta-admin-ui/src/views/statistics/SettlementLedger.vue",
       "delta-admin-ui/src/views/system/AdminList.vue",
@@ -1268,6 +1273,7 @@
       "recommend-category",
       "record",
       "record/:id",
+      "reviews",
       "reward-grab",
       "roles",
       "routing",
@@ -1634,8 +1640,6 @@
           "adminPlayerUnfreeze",
           "adminPlayerUpdate",
           "adminPlayerUpdateStatus",
-          "adminReviewDelete",
-          "adminReviewList",
           "adminSetPlayerDepositAmount",
           "csPlayerAudit",
           "csPlayerDetail",
@@ -1657,7 +1661,6 @@
           "/admin/player-level/list",
           "/admin/player/deposits",
           "/admin/player/list",
-          "/admin/review/list",
           "/cs/player/list"
         ]
       },
@@ -1719,6 +1722,18 @@
           "approveRefund",
           "rejectRefund",
           "retryRefund"
+        ],
+        "urls": []
+      },
+      {
+        "module": "reviews.js",
+        "exports": [
+          "adminReviewBatchDelete",
+          "adminReviewCreate",
+          "adminReviewDelete",
+          "adminReviewList",
+          "adminReviewUpdate",
+          "searchReviewReference"
         ],
         "urls": []
       },
@@ -1981,6 +1996,8 @@
       "delta-admin-ui/test/refund-decisions-browser.mjs",
       "delta-admin-ui/test/request-client.test.mjs",
       "delta-admin-ui/test/sensitive-word-admin.test.mjs",
+      "delta-admin-ui/test/service-review-browser.mjs",
+      "delta-admin-ui/test/service-review.test.mjs",
       "delta-admin-ui/test/site-title.test.mjs",
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
@@ -2386,8 +2403,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 576,
-    "operations": 576,
-    "schemas": 332
+    "endpoints": 579,
+    "operations": 579,
+    "schemas": 334
   }
 }

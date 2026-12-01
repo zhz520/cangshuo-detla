@@ -200,6 +200,7 @@ def verify(connector, image=IMAGE):
             print("PASS: replay preserves synthetic custom data, receipt timestamps and historical receipt", flush=True)
             v009 = schema.render(step_id="mysql/V009")
             v010 = schema.render(step_id="mysql/V010")
+            v011 = schema.render(step_id="mysql/V011")
             increment = schema.render(step_id="mysql/V008")
             legal_keys = "'user_agreement','privacy_policy','about_us'"
             legal_complete = ("SELECT COUNT(*) FROM content_config WHERE config_key IN (" + legal_keys
@@ -207,8 +208,13 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
+            f.sql("DELETE FROM schema_migrations WHERE id='mysql/V011'; "
+                  "ALTER TABLE review DROP COLUMN anonymous, DROP COLUMN display_nickname; ALTER TABLE player DROP COLUMN review_count; "
+                  "INSERT INTO review (order_id,user_id,player_id,product_id,rating,content) "
+                  "VALUES (5501,1,1,1,5,'legacy-existing'); "
+                  "INSERT INTO player (id,openid,nickname) VALUES (1,'fixture-review','fixture')", db)
             additions = [line.split("\t") for line in schema.contract().splitlines()
-                         if line.endswith(schema.STEPS[-1])]
+                         if line.endswith(schema.STEPS[9])]
             for kind, table, name, _, _ in sorted(additions, reverse=True):
                 if kind not in {"C", "I"}:
                     continue
@@ -260,9 +266,25 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_snapshot, db), snapshot)
             assert_equal(f.sql("SELECT id,checksum,source,applied_at FROM schema_migrations "
                                "WHERE id LIKE 'mysql/%' ORDER BY id", db), receipts)
+            print("PASS: V010 predecessor guard, fresh defaults, missing/blank rows filled, exact custom bytes and replay retained",
+                  flush=True)
+            f.sql(v011, db, stage="V011 public-by-default upgrade")
+            assert_equal(f.sql("SELECT anonymous,content FROM review WHERE order_id=5501", db), "0\tlegacy-existing")
+            f.sql("INSERT INTO review (order_id,user_id,player_id,product_id,rating,content,anonymous) "
+                  "VALUES (5502,1,1,1,4,'new-anonymous',1)", db)
+            # An interrupted/partial upgrade shouldn't erase explicit anonymous selections.
+            f.sql("ALTER TABLE review MODIFY anonymous INT NULL DEFAULT NULL; "
+                  "UPDATE review SET anonymous=NULL WHERE order_id=5501", db)
+            for _ in range(2):
+                f.sql(v011, db, stage="V011 normalize and replay")
+            assert_equal(f.sql("SELECT GROUP_CONCAT(anonymous ORDER BY order_id) FROM review", db), "0,1")
+            assert_equal(f.sql("SELECT review_count FROM player WHERE id=1", db), "2")
+            assert_equal(f.sql("SELECT DATA_TYPE,IS_NULLABLE,COLUMN_DEFAULT FROM information_schema.columns "
+                               "WHERE table_schema=DATABASE() AND table_name='review' AND column_name='anonymous'", db),
+                         "tinyint\tNO\t0")
             validate(db)
             validate(db, exact=False)
-            print("PASS: V010 predecessor guard, fresh defaults, missing/blank rows filled, exact custom bytes and replay retained",
+            print("PASS: V011 historical reviews are public, explicit anonymity is preserved, and replay repairs schema drift",
                   flush=True)
             assert_equal(f.sql("SELECT COUNT(*) FROM admin WHERE phone_unique='111'", db), "1")
             f.sql("ALTER TABLE guest_checkout_profile MODIFY created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP", db)

@@ -721,6 +721,18 @@
   },
   {
     "controller": "AdminReviewController",
+    "handler": "create",
+    "method": "POST",
+    "path": "/admin/review/"
+  },
+  {
+    "controller": "AdminReviewController",
+    "handler": "batchDelete",
+    "method": "POST",
+    "path": "/admin/review/batch-delete"
+  },
+  {
+    "controller": "AdminReviewController",
     "handler": "list",
     "method": "GET",
     "path": "/admin/review/list"
@@ -729,6 +741,12 @@
     "controller": "AdminReviewController",
     "handler": "delete",
     "method": "DELETE",
+    "path": "/admin/review/{id}"
+  },
+  {
+    "controller": "AdminReviewController",
+    "handler": "update",
+    "method": "PUT",
     "path": "/admin/review/{id}"
   },
   {

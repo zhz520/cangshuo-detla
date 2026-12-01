@@ -16,6 +16,8 @@ public class Review {
     private Integer rating;
     private String content;
     private String images;
+    private Integer anonymous;
+    private String displayNickname;
     @TableLogic
     private Integer deleted;
     private LocalDateTime createdAt;

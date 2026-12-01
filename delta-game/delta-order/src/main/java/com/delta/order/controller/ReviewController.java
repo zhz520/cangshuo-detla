@@ -1,11 +1,11 @@
 package com.delta.order.controller;
 
 import com.delta.order.service.ReviewSubmissionService;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
-import com.delta.common.security.utils.SecurityUtils;
+
 import com.delta.order.entity.Review;
 import com.delta.order.dto.ReviewCreateRequest;
 import com.delta.order.dto.PublicReview;
@@ -31,11 +31,9 @@ public class ReviewController {
     }
 
     @GetMapping("/my")
+    @PreAuthorize("hasRole('USER')")
     public R<Page<Review>> myReviews(PageQuery query) {
-        Long userId = SecurityUtils.getUserId();
-        return R.ok(reviewService.page(new Page<>(query.getPageNum(), query.getPageSize()),
-                new LambdaQueryWrapper<Review>().eq(Review::getUserId, userId)
-                        .orderByDesc(Review::getCreatedAt)));
+        return R.ok(reviewService.myReviews(query.getPageNum(), query.getPageSize()));
     }
 
     @GetMapping("/product/{productId}")

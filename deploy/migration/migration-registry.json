@@ -335,6 +335,11 @@
       "id": "mysql/V010",
       "file": "deploy/migration/mysql/V010__vip_home_seckill.sql",
       "sha256": "6fa904949f4d016f9874fa1fdb5f4a8a100777c312155304f28c47b4d7153938"
+    },
+    {
+      "id": "mysql/V011",
+      "file": "deploy/migration/mysql/V011__review_public_anonymous.sql",
+      "sha256": "2bf842ee8d044f993393765c4ff50a18c8db9575248a0a31bfb982037bc718e3"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

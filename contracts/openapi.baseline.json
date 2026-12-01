@@ -2552,10 +2552,72 @@
         }
       }
     },
+    "/admin/review/{id}" : {
+      "put" : {
+        "tags" : [ "admin-review-controller" ],
+        "operationId" : "update_12",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReviewWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "admin-review-controller" ],
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/recommend-category" : {
       "put" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "update_12",
+        "operationId" : "update_13",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2705,7 +2767,7 @@
       },
       "delete" : {
         "tags" : [ "admin-player-controller" ],
-        "operationId" : "delete_1",
+        "operationId" : "delete_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2935,7 +2997,7 @@
     "/admin/player-level/{id}" : {
       "put" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "update_13",
+        "operationId" : "update_14",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2970,7 +3032,7 @@
       },
       "delete" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "delete_2",
+        "operationId" : "delete_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3389,7 +3451,7 @@
       },
       "put" : {
         "tags" : [ "identity-gateway-admin-controller" ],
-        "operationId" : "update_14",
+        "operationId" : "update_15",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3461,7 +3523,7 @@
     "/admin/flash-sales/{id}" : {
       "put" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "update_15",
+        "operationId" : "update_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3497,7 +3559,7 @@
       },
       "delete" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "delete_3",
+        "operationId" : "delete_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3605,7 +3667,7 @@
     "/admin/coupons/{id}" : {
       "put" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "update_16",
+        "operationId" : "update_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3643,7 +3705,7 @@
     "/admin/category-field" : {
       "put" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "update_17",
+        "operationId" : "update_18",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8832,6 +8894,62 @@
         }
       }
     },
+    "/admin/review" : {
+      "post" : {
+        "tags" : [ "admin-review-controller" ],
+        "operationId" : "create_5",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminReviewWriteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/review/batch-delete" : {
+      "post" : {
+        "tags" : [ "admin-review-controller" ],
+        "operationId" : "batchDelete_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchDelete"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/refunds/{id}/retry" : {
       "post" : {
         "tags" : [ "refund-controller" ],
@@ -9147,7 +9265,7 @@
     "/admin/player-level" : {
       "post" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "create_5",
+        "operationId" : "create_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9898,7 +10016,7 @@
       },
       "post" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10112,7 +10230,7 @@
       },
       "post" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11101,7 +11219,7 @@
       },
       "delete" : {
         "tags" : [ "admin-controller" ],
-        "operationId" : "delete_4",
+        "operationId" : "delete_5",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -11204,7 +11322,7 @@
       },
       "delete" : {
         "tags" : [ "product-controller" ],
-        "operationId" : "delete_5",
+        "operationId" : "delete_6",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -15116,12 +15234,58 @@
             "default" : 10
           }
         }, {
+          "name" : "productId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
           "name" : "playerId",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "name" : "rating",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "anonymous",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "startTime",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "endTime",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
           }
         } ],
         "responses" : {
@@ -15633,7 +15797,7 @@
       },
       "delete" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "delete_6",
+        "operationId" : "delete_7",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16512,7 +16676,7 @@
     "/user/game-info/{id}" : {
       "delete" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "delete_7",
+        "operationId" : "delete_8",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16557,7 +16721,7 @@
     "/system/sensitive-word/{id}" : {
       "delete" : {
         "tags" : [ "sensitive-word-controller" ],
-        "operationId" : "delete_8",
+        "operationId" : "delete_9",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16584,7 +16748,7 @@
     "/system/roles/{code}" : {
       "delete" : {
         "tags" : [ "staff-role-controller" ],
-        "operationId" : "delete_9",
+        "operationId" : "delete_10",
         "parameters" : [ {
           "name" : "code",
           "in" : "path",
@@ -16610,7 +16774,7 @@
     "/system/quick-reply/{id}" : {
       "delete" : {
         "tags" : [ "quick-reply-controller" ],
-        "operationId" : "delete_10",
+        "operationId" : "delete_11",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16637,7 +16801,7 @@
     "/system/notice/{id}" : {
       "delete" : {
         "tags" : [ "notice-controller" ],
-        "operationId" : "delete_11",
+        "operationId" : "delete_12",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16664,7 +16828,7 @@
     "/system/content/{id}" : {
       "delete" : {
         "tags" : [ "content-config-controller" ],
-        "operationId" : "delete_12",
+        "operationId" : "delete_13",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16691,7 +16855,7 @@
     "/system/banner/{id}" : {
       "delete" : {
         "tags" : [ "banner-controller" ],
-        "operationId" : "delete_13",
+        "operationId" : "delete_14",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16718,7 +16882,7 @@
     "/product/category/{id}" : {
       "delete" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "delete_14",
+        "operationId" : "delete_15",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16745,7 +16909,7 @@
     "/player/account/{id}" : {
       "delete" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "delete_15",
+        "operationId" : "delete_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16772,7 +16936,7 @@
     "/cs/category/{id}" : {
       "delete" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "delete_16",
+        "operationId" : "delete_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16799,7 +16963,7 @@
     "/admin/wechat/accounts/{id}" : {
       "delete" : {
         "tags" : [ "wechat-operations-controller" ],
-        "operationId" : "delete_17",
+        "operationId" : "delete_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -16879,33 +17043,6 @@
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RVoid"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/review/{id}" : {
-      "delete" : {
-        "tags" : [ "admin-review-controller" ],
-        "operationId" : "delete_18",
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         } ],
         "responses" : {
@@ -18515,6 +18652,52 @@
           }
         },
         "required" : [ "captchaAttempts", "captchaRefreshSeconds", "captchaSeconds", "feePercent", "maxAmount", "minAmount", "pairDailyLimit", "playerDailyLimit", "rewardEnabled", "userDailyLimit", "validDays" ]
+      },
+      "AdminReviewWriteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "displayNickname" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "content" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "images" : {
+            "type" : "string",
+            "maxLength" : 4096,
+            "minLength" : 0
+          },
+          "anonymous" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "content", "playerId", "productId", "rating" ]
       },
       "RecommendCategory" : {
         "type" : "object",
@@ -21321,6 +21504,21 @@
             "format" : "date-time"
           }
         }
+      },
+      "BatchDelete" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 100,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "ids" ]
       },
       "RefundDecisionRequest" : {
         "type" : "object",
@@ -25747,7 +25945,19 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productId" : {
             "type" : "integer",
             "format" : "int64"
           },
@@ -25768,6 +25978,9 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "displayNickname" : {
+            "type" : "string"
+          },
           "userNickname" : {
             "type" : "string"
           },
@@ -25776,6 +25989,12 @@
           },
           "productName" : {
             "type" : "string"
+          },
+          "anonymous" : {
+            "type" : "boolean"
+          },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/PublicBadge"
           }
         }
       },

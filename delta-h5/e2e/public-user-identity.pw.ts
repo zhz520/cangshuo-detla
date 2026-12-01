@@ -17,9 +17,10 @@ async function mockMedia(page: Page, paths: Record<string, boolean>) {
   return requested
 }
 
-test('公开评价的实名作者键盘可达，匿名、游客及历史评价都不展示身份', async ({page}) => {
+test('公开与已迁移历史评价可到达作者主页，匿名、游客和未知状态不展示身份', async ({page}) => {
   const requests = await mockMedia(page, { [logo]: true, [custom]: true })
   const authorId = '9007199254740993'
+  const historicalAuthorId = '51'
   const badge = { name:'会员测试等级', rank:2, iconKey:'lv2' }
   let homeRead = 0
   await fixtureApi(page, route => {
@@ -31,14 +32,17 @@ test('公开评价的实名作者键盘可达，匿名、游客及历史评价�
       { id:1, userId:authorId, userNickname:'公开评价者', userAvatar:custom, anonymous:false, customerMembership:badge, content:'公开评价内容' },
       { id:2, userId:2, userNickname:'不应出现的作者', userAvatar:'/file/hidden.png', anonymous:true, customerMembership:badge, content:'匿名评价内容' },
       { id:3, userId:3, userNickname:'游客作者', userAvatar:'/file/guest.png', anonymous:false, isGuest:1, content:'游客评价内容' },
-      { id:4, userId:4, userNickname:'旧版作者', userAvatar:'/file/legacy.png', content:'历史评价内容' },
+      { id:4, userId:historicalAuthorId, userNickname:'历史用户 139****1234', anonymous:0, customerMembership:{name:'历史会员',rank:1}, content:'历史评价内容' },
       { id:5, playerId:74, userNickname:'没有公开用户编号', anonymous:false, content:'没有用户 ID' },
+      { id:6, userId:6, userNickname:'状态未知的作者', userAvatar:'/file/unknown.png', content:'状态未知评价内容' },
+      { id:7, userId:7, userNickname:'数字匿名作者', userAvatar:'/file/numeric-hidden.png', anonymous:1, customerMembership:badge, content:'数字匿名评价内容' },
     ] })
     if (path === '/api/app/users/'+authorId+'/home') {
       expect(route.request().headers().authorization).toBeUndefined()
       homeRead++
       return ok({ id:authorId, nickname:'已到达公开主页' })
     }
+    if (path === '/api/app/users/'+historicalAuthorId+'/home') return ok({id:historicalAuthorId,nickname:'历史评价作者主页'})
     return ok([])
   })
   await page.goto('/players/74')
@@ -46,15 +50,29 @@ test('公开评价的实名作者键盘可达，匿名、游客及历史评价�
   const author = reviews.getByRole('link', { name:'公开评价者',exact:true })
   await expect(author).toHaveAttribute('href', '/users/'+authorId)
   await expect(reviews.getByText('会员测试等级')).toHaveCount(1)
-  await expect(reviews.getByText('匿名用户', {exact:true})).toHaveCount(3)
-  await expect(reviews.getByText(/不应出现的作者|游客作者|旧版作者/)).toHaveCount(0)
+  await expect(reviews.getByText('匿名用户', {exact:true})).toHaveCount(4)
+  for (const text of ['匿名评价内容','游客评价内容','状态未知评价内容','数字匿名评价内容']) {
+    const entry = reviews.getByRole('article').filter({has:page.getByText(text,{exact:true})})
+    await expect(entry.getByText('匿名用户',{exact:true})).toBeVisible()
+    await expect(entry.getByRole('link')).toHaveCount(0)
+    await expect(entry.getByText('会员测试等级')).toHaveCount(0)
+    await expect(entry.locator('img')).toHaveAttribute('src',logo)
+  }
   const portrait = reviews.getByRole('link',{name:'查看公开评价者的主页'})
   await expect(portrait).toHaveAttribute('href', '/users/'+authorId)
-  await expect(reviews.getByRole('link')).toHaveCount(2)
+  await expect(reviews.getByRole('link')).toHaveCount(4)
+  await expect(reviews.getByText(/不应出现的作者|游客作者|状态未知的作者|数字匿名作者/)).toHaveCount(0)
+  const history = reviews.getByRole('article').filter({hasText:'历史评价内容'})
+  const historyName = history.getByRole('link',{name:'历史用户 139****1234',exact:true})
+  await expect(historyName).toHaveAttribute('href','/users/'+historicalAuthorId)
+  await expect(history.getByRole('link',{name:'查看历史用户 139****1234的主页'})).toHaveAttribute('href','/users/'+historicalAuthorId)
+  await expect(history.getByText('历史会员',{exact:true})).toBeVisible()
+  await expect(history.locator('img')).toHaveAttribute('src',logo)
   const publicReview = reviews.getByRole('article').filter({hasText:'公开评价内容'})
   await expect(publicReview.locator('img')).toHaveAttribute('src', custom)
   await expect(publicReview.locator('[data-media-state]')).toHaveAttribute('data-media-state','ready')
-  for (const pathname of ['/file/hidden.png', '/file/guest.png', '/file/legacy.png']) expect(requests).not.toContain(pathname)
+  for (const pathname of ['/file/hidden.png','/file/guest.png','/file/unknown.png','/file/numeric-hidden.png'])
+    expect(requests).not.toContain(pathname)
   expect(homeRead).toBe(0)
   for (let step = 0; step < 25 && !await author.evaluate(el=>el===document.activeElement); step++) await page.keyboard.press('Tab')
   await expect(author).toBeFocused()
@@ -66,6 +84,10 @@ test('公开评价的实名作者键盘可达，匿名、游客及历史评价�
   await expect(author).toBeVisible()
   await portrait.click()
   await expect(page).toHaveURL('/users/'+authorId)
+  await page.goBack()
+  await historyName.click()
+  await expect(page).toHaveURL('/users/'+historicalAuthorId)
+  await expect(page.getByRole('heading',{name:'历史评价作者主页'})).toBeVisible()
 })
 
 test('商品评价的公开作者也可点击到对应主页', async ({page}) => {
@@ -195,7 +217,13 @@ test('打手会话和订单保留原链接，只用公开买家 ID 新增独立�
   await expect(page.getByRole('link',{name:/下单用户：/})).toHaveAttribute('href','/users/91')
 })
 
-for (const publish of [false,true]) test(`提交评价${publish?'明确选择公开':'默认匿名'}`, async ({page}) => {
+for (const anonymous of [false,true]) test(`提交评价${anonymous?'勾选匿名':'默认公开'}`, async ({page}) => {
+  if (anonymous) {
+    await page.setViewportSize({width:667,height:375})
+    await page.emulateMedia({colorScheme:'dark',reducedMotion:'reduce'})
+  } else {
+    await page.setViewportSize({width:375,height:667})
+  }
   await page.addInitScript(() => localStorage.setItem('delta-h5:session:'+location.host+':user','fixture-user'))
   const submissions: unknown[] = []
   await fixtureApi(page, route => {
@@ -208,12 +236,23 @@ for (const publish of [false,true]) test(`提交评价${publish?'明确选择公
     }
     return ok([])
   })
+  if (anonymous) await page.route('**/api/system/config/theme',route=>route.fulfill({
+    json:{code:200,data:{id:'dark',userSwitchEnabled:'false'}},
+  }))
   await page.goto('/reviews/new?orderId=11')
-  const option = page.getByRole('checkbox',{name:'公开昵称与主页'})
+  if (anonymous) await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
+  const option = page.getByRole('checkbox',{name:'匿名发布'})
   await expect(option).not.toBeChecked()
-  if (publish) await option.check()
+  await expect(option).toHaveAccessibleDescription('勾选后，不显示你的昵称、头像、会员等级或主页链接。')
+  await expect(page.getByText('勾选后，不显示你的昵称、头像、会员等级或主页链接。')).toBeVisible()
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true)
+  if (anonymous) {
+    await option.focus()
+    await page.keyboard.press('Space')
+    await expect(option).toBeChecked()
+  }
   await page.getByLabel('评价内容').fill('测试评价')
   await page.getByRole('button',{name:'提交评价'}).click()
   await expect(page).toHaveURL('/orders/11')
-  expect(submissions).toEqual([{orderId:'11',rating:5,content:'测试评价',images:'',anonymous:!publish}])
+  expect(submissions).toEqual([{orderId:'11',rating:5,content:'测试评价',images:'',anonymous}])
 })

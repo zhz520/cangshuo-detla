@@ -17,9 +17,18 @@ const {rows,pending,error,more,load}=usePagedList<Review>(()=>props.subject+':'+
   request((props.subject==='player'?'/app/players/'+positiveId(props.id)+'/reviews':'/order/review/product/'+positiveId(props.id)),
     {signal,query:{pageNum,pageSize:10}}),10)
 const expanded=ref(false),gallery=ref<InstanceType<typeof GalleryPreview>>(),pictures=ref<string[]>([])
-const visible=computed(()=>props.subject==='player'||expanded.value?rows.value:rows.value.slice(0,1))
-const isPublicAuthor = (row:Review) => row.anonymous === false && !isHiddenIdentity(row.isGuest)
-const canLinkAuthor = (row:Review) => isPublicAuthor(row) && Boolean(publicUserHome(row))
+const visible=computed(()=>(props.subject==='player'||expanded.value?rows.value:rows.value.slice(0,1))
+  .map(row=>({row,author:publicAuthor(row)})))
+
+function publicAuthor(row:Review){
+  // Historic reviews are explicitly public after migration; never infer consent from a user ID alone.
+  if ((row.anonymous!==false && row.anonymous!==0 && row.anonymous!=='0') || isHiddenIdentity(row.isGuest)) return
+  const identity={userId:row.userId}
+  return {
+    identity, hasHome:Boolean(publicUserHome(identity)), nickname:row.userNickname || '用户',
+    avatar:row.userAvatar, membership:row.customerMembership,
+  }
+}
 async function preview(urls:string[],at:number,trigger:EventTarget|null){
   pictures.value=urls
   await nextTick()
@@ -29,17 +38,17 @@ async function preview(urls:string[],at:number,trigger:EventTarget|null){
 <template>
   <section class="card stack" aria-label="服务评价">
     <div class="heading"><h2>服务评价 <small v-if="count">({{count}})</small></h2><button v-if="subject==='product'&&(rows.length>1||more)" class="review-more" @click="expanded=!expanded">{{expanded?'收起':'查看全部'}}<UiIcon v-if="!expanded" name="ui-next" :size="14"/></button></div>
-    <article class="review-entry" v-for="row in visible" :key="row.id">
-      <PublicUserLink class="review-portrait" :identity="isPublicAuthor(row) ? row : undefined"
-        :aria-label="canLinkAuthor(row) ? '查看'+(row.userNickname || '用户')+'的主页' : undefined">
-        <AvatarImage class="review-avatar" :src="isPublicAuthor(row) ? row.userAvatar : undefined"/>
+    <article class="review-entry" v-for="{row,author} in visible" :key="row.id">
+      <PublicUserLink class="review-portrait" :identity="author?.identity"
+        :aria-label="author?.hasHome ? '查看'+author.nickname+'的主页' : undefined">
+        <AvatarImage class="review-avatar" :src="author?.avatar"/>
       </PublicUserLink>
       <div class="review-copy"><div class="heading">
-        <PublicUserLink :identity="isPublicAuthor(row) ? row : undefined">
-          <strong>{{ isPublicAuthor(row) ? row.userNickname || '用户' : '匿名用户' }}</strong>
+        <PublicUserLink :identity="author?.identity">
+          <strong>{{ author?.nickname ?? '匿名用户' }}</strong>
         </PublicUserLink>
-        <MembershipBadge v-if="isPublicAuthor(row)" :tier="row.customerMembership" show-name />
-        <time v-if="isPublicAuthor(row) && row.createdAt">{{row.createdAt.slice(0,10)}}</time>
+        <MembershipBadge v-if="author" :tier="author.membership" show-name />
+        <time v-if="author && row.createdAt">{{row.createdAt.slice(0,10)}}</time>
       </div>
         <p v-if="row.rating && Number.isFinite(Number(row.rating))" class="rating" :aria-label="row.rating+' 分'"><UiIcon v-for="n in Math.max(0,Math.min(5,Math.round(row.rating)))" :key="n" name="svc-star" :size="14"/>　{{row.rating}}</p>
         <p>{{row.content}}</p>

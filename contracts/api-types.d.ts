@@ -57,6 +57,18 @@ export interface AdminPasswordChangeRequest {
   confirmation?: string
 }
 
+export interface AdminReviewWriteRequest {
+  productId: number
+  playerId: number
+  userId?: number
+  displayNickname?: string
+  rating: number
+  content: string
+  images?: string
+  anonymous?: boolean
+  createdAt?: string
+}
+
 export interface AppProductDetailVO {
   product?: Product
   categoryName?: string
@@ -116,6 +128,10 @@ export interface Batch {
 export interface BatchCategoryRequest {
   ids?: number[]
   categoryId?: number
+}
+
+export interface BatchDelete {
+  ids: number[]
 }
 
 export interface BatchIdsRequest {
@@ -2397,15 +2413,21 @@ export interface ReviewRequest {
 
 export interface ReviewView {
   id?: number
+  orderId?: number
+  userId?: number
   playerId?: number
+  productId?: number
   playerName?: string
   rating?: number
   content?: string
   images?: string
   createdAt?: string
+  displayNickname?: string
   userNickname?: string
   userAvatar?: string
   productName?: string
+  anonymous?: boolean
+  customerMembership?: PublicBadge
 }
 
 export interface ReviewableOrder {

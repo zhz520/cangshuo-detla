@@ -56,9 +56,6 @@ public interface CrossModuleMapper {
     @Select("SELECT avatar FROM player WHERE id = #{playerId}")
     String selectPlayerAvatar(@Param("playerId") Long playerId);
 
-    @Update("UPDATE player SET avg_rating = (SELECT COALESCE(AVG(rating),0) FROM review WHERE player_id = #{playerId} AND deleted = 0) WHERE id = #{playerId}")
-    int updatePlayerAvgRating(@Param("playerId") Long playerId);
-
     @Select("SELECT COUNT(*) FROM complaint WHERE player_id = #{playerId} AND status IN ('PENDING','PROCESSING')")
     Long selectPendingComplaintCount(@Param("playerId") Long playerId);
 

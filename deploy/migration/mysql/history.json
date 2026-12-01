@@ -11,7 +11,8 @@
     "V007__ops_staff_session.sql",
     "V008__legacy_119_alignment.sql",
     "V009__order_operations.sql",
-    "V010__vip_home_seckill.sql"
+    "V010__vip_home_seckill.sql",
+    "V011__review_public_anonymous.sql"
   ],
   "policy": "Legacy files remain byte-preserved public artifacts, not another apply order. On an existing database take and verify a tenant-local backup and match prior receipts/data semantics below before explicit adoption. Never infer a historical data backfill from DDL. Address reported drift before starting the new application. Roll back the application and restore the verified backup when a data migration must be undone; do not delete new tables or reverse customer data in place.",
   "artifacts": [

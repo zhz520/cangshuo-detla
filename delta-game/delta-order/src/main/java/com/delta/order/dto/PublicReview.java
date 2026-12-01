@@ -3,7 +3,7 @@ package com.delta.order.dto;
 import com.delta.common.membership.CustomerMembership.PublicBadge;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
-/** No order identifier, customer data from the review entity, or anonymous author metadata. */
+/** Public projection. An anonymous row has no author identifier or badge; its avatar is site branding. */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record PublicReview(String id, Integer rating, String content, String images, String createdAt,
                            boolean anonymous, String userId, String userNickname, String userAvatar,
