@@ -73,7 +73,7 @@ public class ProductSkuService {
                 if(input.revision!=null) throw new BusinessException(400,"新规格不能指定版本");
                 if(rows(productId,true).size()>=50) throw new BusinessException(400,"每件商品最多 50 条规格");
                 // The product lock is shared with flash-sale configuration and the order transaction.
-                if (!jdbc.queryForList("SELECT id FROM flash_sale_activity WHERE product_id=? AND status=1 AND ends_at>=CURRENT_TIMESTAMP FOR UPDATE",Long.class,productId).isEmpty())
+                if (!jdbc.queryForList("SELECT id FROM flash_sale_activity WHERE product_id=? AND status=1 AND ends_at>CURRENT_TIMESTAMP FOR UPDATE",Long.class,productId).isEmpty())
                     throw new BusinessException(409,"请先停用该商品的秒杀活动，再配置规格");
                 jdbc.update("INSERT INTO product_sku(product_id,name,price,available_stock,enabled) VALUES(?,?,?,?,?)",
                         productId,name,input.price,input.stock,input.enabled);

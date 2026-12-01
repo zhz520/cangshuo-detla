@@ -1,6 +1,7 @@
 package com.delta.order.service.impl;
 
 import com.delta.common.chat.service.ChatSessionService;
+import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.order.SkuStock;
 import com.delta.common.security.service.VerificationService;
@@ -98,6 +99,17 @@ class OrderCreationSnapshotTest {
         assertThat(saved.getGameAccount()).isEmpty();
         assertThat(saved.getRemark()).isEmpty();
         assertThat(saved.getContact()).isEmpty();
+    }
+
+    @Test
+    void expiredFlashIntentCannotTurnIntoAnEqualPriceOrdinaryOrder() {
+        request.setFlashActivityId(17L);
+        assertThatThrownBy(() -> service.createOrder(1L, request))
+                .isInstanceOfSatisfying(BusinessException.class, error -> {
+                    assertThat(error.getCode()).isEqualTo(409);
+                    assertThat(error.getMessage()).contains("秒杀活动已变化或结束");
+                });
+        verify(service,never()).save(any(Order.class));
     }
 
     @Test

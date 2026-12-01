@@ -10,6 +10,9 @@ public class OrderQuote {
     private Long skuId;
     private String skuName;
     private boolean flashSale;
+    private Long flashActivityId;
+    private Long flashEndsAtMs;
+    private Long serverNow;
     private Long designatedPlayerId;
     private Integer playerLevelId;
     private String playerLevelName;

@@ -5,6 +5,7 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.service.FlashSaleService;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -18,10 +19,19 @@ public class FlashSaleController {
     private final FlashSaleService service;
 
     @GetMapping("/product/flash-sale/active")
-    public R<Map<String, Object>> active(@RequestParam Long productId) {
+    public R<Map<String, Object>> active(@RequestParam Long productId, HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store, private");
         Long userId = null;
-        try { userId = SecurityUtils.getUserId(); } catch (BusinessException ignored) {}
+        try {
+            if ("USER".equalsIgnoreCase(SecurityUtils.getRole())) userId = SecurityUtils.getUserId();
+        } catch (BusinessException ignored) {}
         return R.ok(service.activeForProduct(productId, userId));
+    }
+
+    @GetMapping("/product/flash-sale/home")
+    public R<Map<String, Object>> home(HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        return R.ok(service.home());
     }
 
     @GetMapping("/admin/flash-sales")

@@ -65,13 +65,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Order createOrder(Long userId, CreateOrderRequest req) {
         return createPending(PendingOrderCheckout.online(userId), req);
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Order createManualOrder(Long userId, CreateOrderRequest req, Long adminId) {
         return createPending(PendingOrderCheckout.manual(userId, adminId), req);
     }
@@ -80,12 +80,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Long userId = checkout.userId();
         checkout.validateRequest(req, jdbc, sysConfigService);
         // Serialize checkout with the first SKU publication and SKU/flash-sale edits.
+        if (flashSale != null) flashSale.prepareProductForOrder(req.getProductId());
         skus.lockForOrder(req.getProductId());
         Product product = productService.getById(req.getProductId());
         if (product == null) throw new BusinessException("商品不存在");
         if (product.getStatus() != 1) throw new BusinessException("商品已下架");
         Long assignedCsId = csRouting == null ? null : csRouting.resolveForProduct(product.getId());
         com.delta.order.dto.OrderQuote quote=orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true);
+        if (req.getFlashActivityId() != null && !req.getFlashActivityId().equals(quote.getFlashActivityId()))
+            throw new BusinessException(409, "秒杀活动已变化或结束，请返回商品页");
+        if (quote.isFlashSale() && !jdbc.queryForList(
+                "SELECT id FROM `user` WHERE id=? AND is_guest=1", Long.class, userId).isEmpty())
+            throw new BusinessException(403, "请登录正式账号后参加秒杀");
         LocalDateTime now = LocalDateTime.now();
 
         // 1.1 限购校验：按商品设置的周期限制重复购买
@@ -93,8 +99,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
         // 2. 重新核算商品价与打手涨价，绝不信任客户端传入的金额或比例。
         BigDecimal serverPrice = checkout.acceptedPrice(req, quote);
-        var flashReservation = flashSale == null || quote.getSkuId()!=null ? null : flashSale.reserveIfActive(userId, req.getProductId());
-        if(quote.isFlashSale()!=(flashReservation!=null) || flashReservation!=null && quote.getBaseAmount().compareTo(flashReservation.price())!=0)
+        var flashReservation = flashSale == null ? null : flashSale.reserveIfActive(userId, req.getProductId());
+        if (quote.isFlashSale() != (flashReservation != null) || flashReservation != null &&
+                (!Long.valueOf(flashReservation.activityId()).equals(quote.getFlashActivityId()) ||
+                        quote.getBaseAmount().compareTo(flashReservation.price()) != 0))
             throw new BusinessException(409,"秒杀状态已变化，请重新核对报价");
 
         // 3. 构建订单

@@ -46,18 +46,19 @@ public class OrderPricingService {
         if(playerId!=null && levelId!=null) throw new BusinessException(400,"指定打手和指定等级不能同时选择");
         Product product=products.getById(productId);
         if(product==null) throw new BusinessException(404,"商品不存在");
-        if(!Integer.valueOf(1).equals(product.getStatus())) throw new BusinessException(400,"商品已下架");
-        if(skuId!=null && skuId<=0) throw new BusinessException(400,"请选择有效的商品规格");
-        var sku=skus.purchasable(productId,skuId,lockSku);
-        BigDecimal flashPrice = flashSale == null || sku!=null ? null : flashSale.activePrice(productId, userId);
-        if (flashPrice != null) {
-            if (playerId != null || levelId != null || couponId != null)
-                throw new BusinessException(400, "秒杀商品不支持指定打手、等级或优惠券叠加");
+        var offer = flashSale == null ? null : flashSale.offer(productId, userId);
+        if (offer != null) {
+            if (playerId != null || levelId != null || couponId != null || skuId != null)
+                throw new BusinessException(400, "秒杀商品不支持指定打手、等级、规格或优惠券叠加");
+            BigDecimal flashPrice = offer.price();
             OrderQuote quote = new OrderQuote();
             quote.setProductId(productId);
             quote.setProductName(product.getName());
             quote.setBaseAmount(flashPrice);
             quote.setFlashSale(true);
+            quote.setFlashActivityId(offer.activityId());
+            quote.setFlashEndsAtMs(offer.endsAtMs());
+            quote.setServerNow(offer.serverNow());
             quote.setPriceIncreaseRate(BigDecimal.ZERO);
             quote.setPriceIncreaseAmount(BigDecimal.ZERO);
             quote.setMemberTier(null);
@@ -67,6 +68,9 @@ public class OrderPricingService {
             quote.setAmount(flashPrice);
             return quote;
         }
+        if(!Integer.valueOf(1).equals(product.getStatus())) throw new BusinessException(400,"商品已下架");
+        if(skuId!=null && skuId<=0) throw new BusinessException(400,"请选择有效的商品规格");
+        var sku=skus.purchasable(productId,skuId,lockSku);
         BigDecimal base=Money.positive(sku==null?product.getPrice():sku.price()).setScale(2,RoundingMode.UNNECESSARY);
         PlayerPriceConfig config=null;
         if(playerId!=null) {

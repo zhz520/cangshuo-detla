@@ -10,6 +10,8 @@ public class CreateOrderRequest {
     private Long productId;
     @Positive
     private Long skuId;
+    @Positive
+    private Long flashActivityId;
     @Size(max=2000)
     private String specInfo;
     @NotNull @DecimalMin("0.01") @DecimalMax("1000000") @Digits(integer=7,fraction=2)

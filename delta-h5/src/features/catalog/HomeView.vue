@@ -19,10 +19,14 @@ import { usePublicResource } from '../../shared/useResource'
 import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ProductCards from './ProductCards.vue'
+import { displayPrice } from '../../shared/displayPrice'
+import { useHomeFlashSales } from './useFlashSale'
 const home=useHomeResource()
 const categories=computed(()=>home.data.value?.categories)
 const brand=computed(()=>home.data.value?.site)
 const router=useRouter(),route=useRoute(), search=ref('')
+const {items:flashSales}=useHomeFlashSales(()=>route.name==='home')
+const flashTime=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
 // Only public facet IDs and sort modes belong to this browser history entry.
 // Do not retain the search field, a response or a component instance.
 const previous=router.options.history.state
@@ -230,6 +234,25 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
     <RouterLink :to="{name:'display',query:{tab:'feed'}}">{{ purchase.nickname }} 已购买 {{ purchase.product_name }} <UiIcon name="ui-next" :size="16"/></RouterLink>
     <button class="button" aria-label="关闭购买动态" @click="hidden=true"><UiIcon name="ui-close" :size="16"/></button>
   </aside>
+  <section v-if="flashSales.length" class="section" aria-labelledby="flash-heading">
+    <div class="heading"><h2 id="flash-heading">限时秒杀</h2></div>
+    <ul class="flash-list">
+      <li v-for="sale in flashSales" :key="sale.id" class="flash-card">
+        <div class="flash-copy">
+          <strong>{{ sale.productName }}</strong>
+          <span v-if="sale.state==='UPCOMING'" class="muted">{{ flashTime.format(sale.startsAtMs) }} 开抢</span>
+          <span v-else-if="sale.state==='SOLD_OUT'" class="muted">已售罄</span>
+          <span v-else-if="!sale.published" class="muted">上架中</span>
+          <span v-else class="muted">{{ flashTime.format(sale.endsAtMs) }} 结束 · 剩余 {{ sale.remainingStock }} 份</span>
+        </div>
+        <div class="flash-cta">
+          <strong class="price">¥{{ displayPrice(sale.price) }}</strong>
+          <RouterLink v-if="sale.state==='LIVE' && sale.published" class="button primary"
+            :to="{name:'product',params:{id:sale.productId},query:{flash:String(sale.id)}}" :aria-label="'查看秒杀：'+sale.productName">查看</RouterLink>
+        </div>
+      </li>
+    </ul>
+  </section>
   <section class="section" aria-labelledby="featured-heading">
     <div class="heading featured-head">
       <h2 id="featured-heading" :class="{ 'sr-title':Array.isArray(groups)&&groups.length }">推荐服务</h2>
@@ -257,6 +280,12 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
 </template>
 
 <style scoped>
+.flash-list { list-style:none; padding:0; margin:0; display:grid; gap:var(--ui-space-2); }
+.flash-card { display:flex; justify-content:space-between; gap:var(--ui-space-3); padding:var(--ui-space-3); border-radius:var(--ui-radius-lg); background:var(--surface); }
+.flash-copy,.flash-cta { display:grid; align-content:center; gap:var(--ui-space-1); min-width:0; }
+.flash-copy { overflow-wrap:anywhere; }
+.flash-cta { justify-items:end; white-space:nowrap; }
+.flash-cta .button { min-height:44px; }
 .storefront-hero { --store-banner-ratio:2.2; gap: var(--ui-space-2); margin: 0; min-width: 0; }
 .banner-strip, .head-topics { display: flex; min-width: 0; gap: var(--ui-space-2); overflow-x: auto; }
 .carousel{min-width:0;position:relative}

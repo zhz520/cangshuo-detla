@@ -14,6 +14,10 @@ export interface Quote {
   productName: string
   skuId?: number | string
   skuName?: string
+  flashSale?: boolean
+  flashActivityId?: number | string
+  flashEndsAtMs?: number
+  serverNow?: number
   amount: number | string
   designatedPlayerId?: number | string
   playerLevelId?: number | string
@@ -63,7 +67,7 @@ export const saveForm = (categoryId:string, label:string, savedFields:Record<str
   request('/user/game-info/dynamic',{role:'user',token,method:'POST',signal,body:{categoryId:positiveId(categoryId),label,savedFields}})
 export const getQuote = (productId: string, couponId: string, token: string, signal: AbortSignal, selection:PlayerSelection={},skuId='') =>
   request<Quote>('/order/quote', { query: { productId: positiveId(productId), couponId: couponId ? positiveId(couponId) : undefined, ...selection,skuId:skuId?positiveId(skuId):undefined }, role: 'user', token, signal })
-export const createOrder = (token: string, body: PlayerSelection & { productId: string; amount: string; extraFields: Record<string, string>; couponId?: string; specInfo?: string; skuId?:string }) =>
+export const createOrder = (token: string, body: PlayerSelection & { productId: string; amount: string; extraFields: Record<string, string>; couponId?: string; specInfo?: string; skuId?:string; flashActivityId?:string }) =>
   request<Order>('/order', { method: 'POST', role: 'user', token, body })
 
 export function money(value: number | string) {

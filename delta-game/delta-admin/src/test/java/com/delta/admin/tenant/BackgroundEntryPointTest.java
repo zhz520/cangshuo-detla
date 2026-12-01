@@ -20,7 +20,7 @@ class BackgroundEntryPointTest {
     private static final Set<String> LEASED = Set.of("IdentityVerificationCleanup.clearAbandonedDrafts",
             "WechatTemplateSetupJobs.tick", "WechatTemplateSetupJobs.checkSchemeUpdates",
             "NotificationDeliveryJobs.pollWechat", "NotificationDeliveryJobs.pollSms", "NotificationDeliveryJobs.pollEmail",
-            "FlashSaleService.releaseExpired", "WxPaymentRecoveryTask.recover", "WithdrawNotifyTask.execute",
+            "FlashSaleService.releaseExpired", "FlashSaleService.syncVisibility", "WxPaymentRecoveryTask.recover", "WithdrawNotifyTask.execute",
             "TeammateTimeoutTask.execute", "TeammateInviteTimeoutTask.execute", "StatisticsTask.execute",
             "OrderAutoCompleteTask.execute", "OrderAutoCancelTask.execute", "PendingIncomeReleaseTask.run");
     private static final Set<String> EVENTS = Set.of("EmailNotificationService.onBusinessEvent",

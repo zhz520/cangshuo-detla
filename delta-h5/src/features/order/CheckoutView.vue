@@ -27,6 +27,27 @@ const cart=useCart()
 // A named-player booking must never turn into guest checkout or platform dispatch.
 const booking=computed(()=>entryName==='checkout' && Object.hasOwn(route.query,'player'))
 const entryName=route.name, repeat=entryName==='checkout-repeat'
+const requestedFlash=computed(()=>entryName==='checkout' && Object.hasOwn(route.query,'flash'))
+const flashIntent=ref('')
+const flashExpired=ref(false)
+let flashTimer: ReturnType<typeof setTimeout> | undefined
+let flashDeadline=0
+function setQuote(result?: Quote) {
+  clearTimeout(flashTimer)
+  flashDeadline=0
+  flashExpired.value=false
+  quote.value=result
+  if (result?.flashSale && result.flashEndsAtMs !== undefined && result.serverNow !== undefined) {
+    const remaining=result.flashEndsAtMs-result.serverNow
+    flashDeadline=performance.now()+remaining
+    const advance=()=>{
+      const wait=flashDeadline-performance.now()
+      if(wait<=0)flashExpired.value=true
+      else flashTimer=setTimeout(advance,Math.min(wait,2_147_483_647))
+    }
+    advance()
+  }
+}
 const cartOwner=useScopedResource(()=>route.name===entryName&&route.query.cart==='1'?session.tokens.user:'',s=>getProfile(session.tokens.user,s))
 const entryId=computed(()=>route.name===entryName?String(route.params.id):'')
 const id=ref(''), spec=ref(''), category=ref('')
@@ -60,7 +81,7 @@ const identityReminder = computed(() =>
   identityMode.value === 'REMIND' && !!identityState.value?.available && identityState.value.status !== 'APPROVED'
 )
 const couponRedeemEnabled = computed(() => config.value?.coupon_redeem_enabled !== 'false')
-const quotedAmount = computed(() => quote.value ? money(quote.value.amount) : '')
+const quotedAmount = computed(() => quote.value && !flashExpired.value ? money(quote.value.amount) : '')
 const guest=ref({phone:'',lookupCode:''}), consent=ref(false)
 const guestAllowed=computed(()=>!!config.value && config.value.order_guest_checkout_enabled==='true' && identityMode.value!=='REQUIRED' && !!paymentChannel(config.value,navigator.userAgent))
 
@@ -69,7 +90,7 @@ async function load() {
   const token = session.tokens.user, entry=entryId.value
   id.value='';spec.value='';category.value='';skuId.value='';skuCatalog.value=undefined;selectedReset()
   config.value = undefined; identityState.value = undefined; fields.value = []; values.value = Object.create(null)
-  couponOptions.value = []; couponId.value = ''; quote.value = undefined; quoteError.value = ''
+  couponOptions.value = []; couponId.value = ''; setQuote(); quoteError.value = ''; flashIntent.value=''
   pending.value = false; quoting.value = false; error.value = ''
   if(!entry || (repeat&&!token))return
   const job = boot = new AbortController(), signal = job.signal
@@ -79,7 +100,11 @@ async function load() {
     if (signal.aborted) return
     config.value = policy
     const mode = String(policy.identity_prompt_mode || 'OFF').toUpperCase()
-    if (signal.aborted || !allowed.value || (!token&&(booking.value||!guestAllowed.value))) return
+    if (signal.aborted || !allowed.value || (!token&&(booking.value||requestedFlash.value||!guestAllowed.value))) return
+    if (requestedFlash.value) {
+      if (typeof route.query.flash !== 'string') throw new Error('秒杀活动无效，请返回商品页')
+      flashIntent.value=positiveId(route.query.flash)
+    }
     if (token && ['REMIND', 'REQUIRED'].includes(mode)) {
       try {
         identityState.value = await fetchIdentity(token, signal)
@@ -159,23 +184,29 @@ async function saveCurrent(){
   finally{if(!signal.aborted)saveBusy.value=false}
 }
 function verifyQuote(result:Quote,productId:string,selected:PlayerSelection,chosenSku:string){
+  const activity=result.flashSale ? positiveId(result.flashActivityId ?? '') : ''
+  if ((flashIntent.value && activity!==flashIntent.value) ||
+      (activity && (!Number.isFinite(result.flashEndsAtMs) || !Number.isFinite(result.serverNow) ||
+        result.flashEndsAtMs!<=result.serverNow!)))
+    throw new Error('秒杀活动已变化或结束，请返回商品页')
   if(String(result.productId)!==productId || money(result.amount)==='0.00' ||
      String(result.skuId??'')!==chosenSku ||
      String(result.designatedPlayerId??'')!==(selected.designatedPlayerId??'') ||
      String(result.playerLevelId??'')!==(selected.playerLevelId??'')) throw new Error('未取得匹配当前选择的有效报价')
+  if (activity) flashIntent.value=activity
 }
 async function refreshQuote() {
   quotingJob?.abort()
   const signal = (quotingJob = new AbortController()).signal
   const token = session.tokens.user, productId = id.value, selected=selection.value,key=quoteKey.value,chosenSku=skuId.value
-  quoteError.value='';quote.value=undefined;quoting.value=false
+  quoteError.value='';setQuote();quoting.value=false
   if(!productId||!validSku.value||(booking.value && selected.designatedPlayerId!==route.query.player))return
   quoting.value=true
   try {
     const result=await getQuote(productId,couponId.value,token,signal,selected,chosenSku)
     if(signal.aborted || key!==quoteKey.value)return
     verifyQuote(result,productId,selected,chosenSku)
-    quote.value = result
+    setQuote(result)
   } catch (err) {
     if (!signal.aborted) quoteError.value = err instanceof Error ? err.message : '价格暂不可用'
   } finally {
@@ -183,8 +214,8 @@ async function refreshQuote() {
   }
 }
 async function submit() {
-  const token = session.tokens.user, productId = id.value, amount = quotedAmount.value
-  if ((!token&&(booking.value||!guestAllowed.value)) || !productId || !allowed.value || !amount || !validSku.value || pending.value || quoting.value || submitting.value || uncertain.value || error.value) return
+  const token = session.tokens.user, productId = id.value, amount = quotedAmount.value, acceptedFlash=flashIntent.value
+  if (flashExpired.value || (flashDeadline && performance.now()>=flashDeadline) || (!token&&(booking.value||flashIntent.value||!guestAllowed.value)) || !productId || !allowed.value || !amount || !validSku.value || pending.value || quoting.value || submitting.value || uncertain.value || error.value) return
   const proof={phone:guest.value.phone.trim(),lookupCode:guest.value.lookupCode.trim()}
   if(!token&&(!validGuest(proof)||!consent.value)){submitFeedback.value='请填写手机号和查单码，并同意用户协议及隐私政策';return}
   const extraFields=formValues()
@@ -199,14 +230,14 @@ async function submit() {
     const current=await getQuote(productId,chosenCoupon,token,signal,selected,chosenSku)
     if(signal.aborted || token!==session.tokens.user || key!==quoteKey.value)return
     try{verifyQuote(current,productId,selected,chosenSku)}
-    catch(err){quote.value=undefined;throw err}
+    catch(err){setQuote();throw err}
     const freshAmount=money(current.amount)
-    quote.value = current
-    if (freshAmount !== amount) {
-      submitFeedback.value = '价格已变化，请核对新金额后重新提交'; return
+    setQuote(current)
+    if (freshAmount !== amount || flashIntent.value !== acceptedFlash) {
+      submitFeedback.value = '报价已变化，请核对后重新提交'; return
     }
     sent = true
-    const body = { productId, amount, extraFields, ...selected, couponId: chosenCoupon || undefined, skuId:chosenSku||undefined,specInfo:chosenSku?undefined:spec.value||undefined }
+    const body = { productId, amount, extraFields, ...selected, flashActivityId:flashIntent.value||undefined, couponId: chosenCoupon || undefined, skuId:chosenSku||undefined,specInfo:chosenSku?undefined:spec.value||undefined }
     let createdId:string
     if(token)createdId=positiveId((await createOrder(token,body)).id!)
     else{
@@ -233,9 +264,9 @@ async function submit() {
   } finally { submitting.value = false }
 }
 
-watch([entryId,()=>route.query.player,()=>route.query.spec,()=>route.query.sku,()=>session.tokens.user],load,{immediate:true,flush:'sync'})
+watch([entryId,()=>route.query.player,()=>route.query.spec,()=>route.query.sku,()=>route.query.flash,()=>session.tokens.user],load,{immediate:true,flush:'sync'})
 watch(quoteKey,()=>{if(id.value && allowed.value && !pending.value)void refreshQuote()},{flush:'post'})
-onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',lookupCode:''};consent.value=false })
+onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abort();guest.value={phone:'',lookupCode:''};consent.value=false })
 </script>
 
 <template>
@@ -247,7 +278,7 @@ onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',
       <a v-if="contactOnly && external" class="button" :href="external" rel="noreferrer">联系客服</a>
       <CustomerServiceButton v-else-if="contactOnly" :product-id="repeat ? undefined : entryId" />
     </section>
-    <RouterLink v-else-if="!session.tokens.user && (booking || !guestAllowed)" class="button primary" :to="{ name: 'login', query: { redirect: route.fullPath } }">{{ identityMode==='REQUIRED' && config.order_guest_checkout_enabled==='true' ? '请先登录并完成实名认证后下单' : '登录后下单' }}</RouterLink>
+    <RouterLink v-else-if="!session.tokens.user && (booking || requestedFlash || flashIntent || !guestAllowed)" class="button primary" :to="{ name: 'login', query: { redirect: route.fullPath } }">{{ identityMode==='REQUIRED' && config.order_guest_checkout_enabled==='true' ? '请先登录并完成实名认证后下单' : '登录后下单' }}</RouterLink>
     <section v-else-if="identityBlocked" class="card stack" aria-label="实名认证要求">
       <h2>请先完成实名认证</h2>
       <p>{{ identityState?.status === 'PENDING' ? '您的实名资料正在审核中，审核通过后即可下单。' : '当前站点要求完成实名认证后方可下单。' }}</p>
@@ -268,7 +299,7 @@ onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',
         <button v-if="quoteError" type="button" class="button" @click="load">重新读取规格和库存</button>
       </fieldset>
       <LoadFeedback :pending="quoting" :error="quoteError" @retry="refreshQuote" />
-      <section v-if="quote" class="stack quote-summary" aria-label="订单报价">
+      <section v-if="quote && !flashExpired" class="stack quote-summary" aria-label="订单报价">
         <header class="ord-hero"><h2>{{ quote.productName }}</h2>
           <p class="ord-hero-line quote-total">应付金额 <strong class="price">¥{{ quotedAmount }}</strong></p>
         </header>
@@ -280,7 +311,7 @@ onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',
       <section v-if="booking && picked" class="card stack" aria-label="指定打手"><h2>指定打手</h2>
         <RouterLink :to="{name:'player',params:{id:picked.id}}">{{ picked.nickname || ('打手 '+picked.id) }}</RouterLink>
       </section>
-      <fieldset v-else-if="session.tokens.user" class="card stack" :disabled="submitting || uncertain">
+      <fieldset v-else-if="session.tokens.user && !flashIntent" class="card stack" :disabled="submitting || uncertain">
         <legend>打手</legend>
         <label class="control">派单方式
           <select v-choice v-model="choice">
@@ -293,7 +324,7 @@ onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',
         <PlayerPicker v-if="picker" :token="session.tokens.user" :disabled="submitting || uncertain" @select="selectPlayer" />
         <p v-if="selectionHint" role="status">{{ selectionHint }}</p>
       </fieldset>
-      <label v-if="couponRedeemEnabled && couponOptions.length" class="card control">优惠券
+      <label v-if="!flashIntent && couponRedeemEnabled && couponOptions.length" class="card control">优惠券
         <select v-choice v-model="couponId" :disabled="submitting || uncertain">
           <option value="">不使用优惠券</option>
           <option v-for="item in couponOptions" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
@@ -330,11 +361,12 @@ onScopeDispose(() => { boot?.abort(); quotingJob?.abort();guest.value={phone:'',
         <nav class="cards" aria-label="协议"><RouterLink class="button" to="/legal/terms">用户协议</RouterLink><RouterLink class="button" to="/legal/privacy">隐私政策</RouterLink></nav>
         <nav class="cards"><RouterLink class="button" :to="{name:'guest-lookup'}">游客查单</RouterLink><RouterLink class="button" :to="{name:'login',query:{redirect:route.fullPath}}">已有账号，去登录</RouterLink></nav>
       </fieldset>
-      <p v-if="submitFeedback" role="alert">{{ submitFeedback }}</p>
+      <p v-if="flashExpired" role="status">秒杀活动已结束，请返回商品页。</p>
+      <p v-else-if="submitFeedback" role="alert">{{ submitFeedback }}</p>
       <RouterLink v-if="uncertain" class="button" :to="{ name: session.tokens.user?'orders':'guest-lookup' }">查我的订单</RouterLink>
       <footer v-else class="card ord-actions checkout-submit">
-        <span v-if="quote">本次应付 <strong class="price">¥{{ quotedAmount }}</strong></span>
-        <button type="submit" class="button primary" :disabled="!quote || !validSku || submitting || quoting">{{ submitting ? '提交中…' : '提交订单' }}</button>
+        <span v-if="quote && !flashExpired">本次应付 <strong class="price">¥{{ quotedAmount }}</strong></span>
+        <button type="submit" class="button primary" :disabled="!quote || flashExpired || !validSku || submitting || quoting">{{ submitting ? '提交中…' : '提交订单' }}</button>
       </footer>
     </form>
   </template>

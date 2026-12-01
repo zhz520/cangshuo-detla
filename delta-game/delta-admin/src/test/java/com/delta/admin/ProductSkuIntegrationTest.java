@@ -162,12 +162,12 @@ class ProductSkuIntegrationTest {
         assertThat(stockTables).hasSize(2);
         String stockSql=String.join("\n",stockTables);
         String extra="""
-                CREATE TABLE product(id BIGINT PRIMARY KEY,status INT NOT NULL,deleted INT NOT NULL DEFAULT 0,name VARCHAR(128));
-                INSERT INTO product VALUES(11,1,0,'SKU demo'),(12,1,0,'Other demo'),(13,1,0,'A standard product');
+                CREATE TABLE product(id BIGINT PRIMARY KEY,status INT NOT NULL,deleted INT NOT NULL DEFAULT 0,name VARCHAR(128),flash_sale_auto_status INT);
+                INSERT INTO product(id,status,deleted,name) VALUES(11,1,0,'SKU demo'),(12,1,0,'Other demo'),(13,1,0,'A standard product');
                 CREATE TABLE user_coupon(id BIGINT PRIMARY KEY,status VARCHAR(16),used_order_id BIGINT,expires_at DATETIME);
                 CREATE TABLE flash_sale_activity (
                   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80),product_id BIGINT,price DECIMAL(12,2),
-                  total_stock INT,remaining_stock INT,starts_at DATETIME,ends_at DATETIME,status INT,created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
+                  total_stock INT,remaining_stock INT,starts_at DATETIME,ends_at DATETIME,status INT,sync_product_status TINYINT DEFAULT 0,created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
                 CREATE TABLE flash_sale_claim (
                   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,activity_id BIGINT,user_id BIGINT,order_id BIGINT,
                   price DECIMAL(12,2),status VARCHAR(20),UNIQUE(activity_id,user_id));
