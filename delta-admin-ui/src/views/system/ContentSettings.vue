@@ -34,26 +34,25 @@
           <el-form-item label="页面名称/备注" prop="remark"><el-input v-model="form.remark" maxlength="255" placeholder="例如 用户隐私政策" /></el-form-item>
         </div>
         <el-form-item label="页面内容" prop="configValue">
-          <RichTextEditor v-model="form.configValue" :rows="14" />
+          <div class="content-draft">
+            <el-button v-if="template" native-type="button" plain :disabled="filling" @click="fillTemplate">填入默认模板</el-button>
+            <RichTextEditor v-model="form.configValue" label="页面内容" :rows="14" />
+          </div>
         </el-form-item>
       </el-form>
-      <template #footer><el-button :disabled="saving" @click="visible=false">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存</el-button></template>
+      <template #footer><el-button :disabled="saving" @click="visible=false">取消</el-button><el-button type="primary" :disabled="filling" :loading="saving" @click="save">保存</el-button></template>
     </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { addContentConfig, deleteContentConfig, getContentConfigList, updateContentConfig } from '@/api/system'
+import { isBlankContent, legalTemplates as presets } from './legal-templates'
 
-const presets = [
-  { key: 'user_agreement', label: '用户协议', remark: '用户协议' },
-  { key: 'privacy_policy', label: '隐私政策', remark: '隐私政策' },
-  { key: 'about_us', label: '关于我们', remark: '关于我们' }
-]
 const labels = Object.fromEntries(presets.map(item => [item.key, item.label]))
 const rows = ref([])
 const loading = ref(false)
@@ -61,8 +60,10 @@ const loadError = ref('')
 const saving = ref(false)
 const deleting = ref(false)
 const visible = ref(false)
+const filling = ref(false)
 const formRef = ref()
 const form = reactive({ id: null, configKey: '', configValue: '', remark: '' })
+const template = computed(() => presets.find(item => item.key === form.configKey))
 const rules = {
   configKey: [
     { required: true, message: '请输入内容键', trigger: 'blur' },
@@ -91,12 +92,29 @@ function openPreset(item) {
   if (loading.value || loadError.value) return
   const existing = rows.value.find(row => row.configKey === item.key)
   if (existing) return openEdit(existing)
-  Object.assign(form, { id: null, configKey: item.key, configValue: '', remark: item.remark })
+  Object.assign(form, { id: null, configKey: item.key, configValue: '', remark: item.label })
   visible.value = true
 }
 function openEdit(row) { Object.assign(form, { id: row.id, configKey: row.configKey, configValue: row.configValue || '', remark: row.remark || keyLabel(row.configKey) }); visible.value = true }
+async function fillTemplate() {
+  const item = template.value
+  const { id, configValue } = form
+  if (!item || filling.value || saving.value || configValue === item.html) return
+  filling.value = true
+  try {
+    if (!isBlankContent(configValue)) {
+      await ElMessageBox.confirm('这会替换当前编辑草稿，不会直接保存。', '替换草稿', {
+        type: 'warning', confirmButtonText: '填入模板', cancelButtonText: '保留草稿'
+      })
+    }
+    if (!visible.value || template.value !== item || form.id !== id || form.configValue !== configValue) return
+    form.configValue = item.html
+    ElMessage.info('已填入草稿，保存前请按本站实际情况补齐并核对')
+  } catch { /* The draft stays untouched when confirmation is dismissed. */ }
+  finally { filling.value = false }
+}
 async function save() {
-  if (!formRef.value || saving.value || deleting.value || loading.value) return
+  if (!formRef.value || filling.value || saving.value || deleting.value || loading.value) return
   saving.value = true
   try {
     await formRef.value.validate()
@@ -104,10 +122,7 @@ async function save() {
     saving.value = false
     return
   }
-  const content = String(form.configValue || '').trim()
-  const hasVisibleContent = content.replace(/<[^>]*>/g, '').trim().length > 0
-  const hasMedia = /<(img|hr|table)\b/i.test(content)
-  if (!content || (!hasVisibleContent && !hasMedia)) {
+  if (isBlankContent(form.configValue)) {
     saving.value = false
     return ElMessage.warning('页面内容不能为空')
   }
@@ -144,5 +159,7 @@ onMounted(load)
 .quick-keys { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
 .key-code { margin-top:3px; color:#909399; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:12px; }
 .form-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+.content-draft { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; width:100%; min-width:0; }
+.content-draft > .el-button { justify-self:start; }
 @media(max-width:768px){ .card-header{flex-direction:column;} .form-grid{grid-template-columns:1fr;} }
 </style>

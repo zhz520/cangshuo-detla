@@ -10,12 +10,21 @@ const route = useRoute()
 const contentKey = computed(() => route.name === 'terms' ? 'user_agreement' : route.name === 'about' ? 'about_us' : 'privacy_policy')
 const { data, pending, error, refresh } = usePublicResource(() => 'public:content:' + contentKey.value, key =>
   request<{ configValue?: string }>('/system/content/key/' + key.split(':').at(-1)!))
-const document = computed(() => richText(data.value?.configValue))
+const copy = computed(() => {
+  if (!data.value?.configValue) return ''
+  const html = richText(data.value.configValue)
+  const preview = document.createElement('template')
+  preview.innerHTML = html
+  // An editor can store blank paragraphs and NBSP entities. Check the
+  // sanitized, decoded content, not the presence of markup or unsafe URLs.
+  const hasContent = preview.content.textContent?.trim() || preview.content.querySelector('img[src], table')
+  return hasContent ? html : ''
+})
 </script>
 <template>
-  <LoadFeedback :pending="pending" :error="error" :empty="!document" @retry="refresh" />
-  <article v-if="document" class="card legal-document" :aria-label="String(route.meta.title)">
-    <div class="rich-text legal-copy" v-local-tables v-html="document"></div>
+  <LoadFeedback :pending="pending" :error="error" :empty="!copy" @retry="refresh" />
+  <article v-if="copy" class="card legal-document" :aria-label="String(route.meta.title)">
+    <div class="rich-text legal-copy" v-local-tables v-html="copy"></div>
   </article>
 </template>
 
