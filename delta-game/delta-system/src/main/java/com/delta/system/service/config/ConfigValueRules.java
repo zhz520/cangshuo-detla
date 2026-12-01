@@ -1,6 +1,7 @@
 package com.delta.system.service.config;
 
 import com.delta.common.exception.BusinessException;
+import com.delta.common.utils.ProductDetailMedia;
 
 import java.util.Set;
 
@@ -25,6 +26,7 @@ final class ConfigValueRules {
     }
 
     static String normalize(String key, String value) {
+        if (ProductDetailMedia.SITE_KEY.equals(key)) return ProductDetailMedia.validate(value);
         value = validatePaymentAndAccountRules(key, value);
         validateNotificationAndRiskRules(key, value);
         value = normalizeSiteLinks(key, value);

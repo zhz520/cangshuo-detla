@@ -26,6 +26,8 @@ public class Product extends BaseEntity {
     private String detail;
     private String coverImage;
     private String images;
+    /** Detail-only media configuration; null inherits the site. */
+    private String detailMedia;
     private BigDecimal price;
     @TableField(exist=false)
     private Boolean skuRequired;

@@ -28,6 +28,7 @@ export interface Quote {
 }
 export interface Coupon { id: number | string; name: string; status: string; expires_at?: string }
 export interface PurchasePolicy {
+  product_detail_media?: string
   order_purchase_enabled?: string
   order_contact_purchase_enabled?: string
   order_guest_checkout_enabled?: string

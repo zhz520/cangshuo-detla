@@ -1,6 +1,7 @@
 package com.delta.system.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.config.InstanceWebUrls;
 
@@ -46,7 +47,7 @@ public final class PublicSiteSettings {
             new Field("marketing.coupon.issue_enabled", "coupon_issue_enabled", "false"),
             new Field("marketing.coupon.redeem_enabled", "coupon_redeem_enabled", "true"));
     private static final List<String> READ_KEYS = Stream.concat(FIELDS.stream().map(Field::source),
-            Stream.of("settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
+            Stream.of(ProductDetailMedia.SITE_KEY, "settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
                     InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN)).distinct().toList();
     private static final List<String> OFFICIAL_REQUIREMENTS = List.of(
             "wx.pay.official-appid", "wx.pay.official-appsecret", "wx.pay.official-return-origin");
@@ -73,6 +74,7 @@ public final class PublicSiteSettings {
             String value = values.getOrDefault(field.source(), field.fallback());
             if (value != null) site.put(field.output(), value);
         }
+        site.put(ProductDetailMedia.PUBLIC_KEY, ProductDetailMedia.readDefault(values.get(ProductDetailMedia.SITE_KEY)));
         String commission = values.getOrDefault("settlement.commission_rate", "0.1");
         try {
             site.put("player_commission_rate", String.valueOf((int) Math.round(Double.parseDouble(commission) * 100)));
@@ -87,5 +89,12 @@ public final class PublicSiteSettings {
                         .apply("config_value REGEXP {0}", "\\S")) == OFFICIAL_REQUIREMENTS.size();
         site.put("wx_pay_official_enabled", Boolean.toString(officialReady));
         return site;
+    }
+
+    /** The detail response includes the current tenant default, without a second client request. */
+    public static String readProductDetailMedia(SysConfigService configs) {
+        SysConfig row = configs.getOne(new LambdaQueryWrapper<SysConfig>()
+                .select(SysConfig::getConfigValue).eq(SysConfig::getConfigKey, ProductDetailMedia.SITE_KEY));
+        return ProductDetailMedia.readDefault(row == null ? null : row.getConfigValue());
     }
 }

@@ -1,7 +1,9 @@
 package com.delta.product.service.impl;
 
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.common.utils.ImageListUtils;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.common.exception.BusinessException;
 import com.delta.product.entity.Product;
 import com.delta.product.enums.ProductLimitTypeEnum;
@@ -23,12 +25,19 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     @Override
     public boolean save(Product product) {
         normalizeProduct(product);
+        if ("".equals(product.getDetailMedia())) product.setDetailMedia(null);
         return super.save(product);
     }
 
     @Override
     public boolean updateById(Product product) {
         normalizeProduct(product);
+        // Omission leaves the current override intact; an explicit empty string restores inheritance.
+        if ("".equals(product.getDetailMedia())) {
+            product.setDetailMedia(null);
+            return update(product, new LambdaUpdateWrapper<Product>().eq(Product::getId, product.getId())
+                    .set(Product::getDetailMedia, null));
+        }
         return super.updateById(product);
     }
 
@@ -115,6 +124,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
 
             copy.setCoverImage(source.getCoverImage());
             copy.setImages(source.getImages());
+            copy.setDetailMedia(source.getDetailMedia());
             copy.setPrice(source.getPrice());
             copy.setStatus(0);
             copy.setSortOrder(source.getSortOrder());
@@ -163,6 +173,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         product.setServiceMethod(shortText(product.getServiceMethod(), 160, "服务方式"));
         product.setServiceNotice(shortText(product.getServiceNotice(), 300, "注意事项"));
         product.setImages(ImageListUtils.normalizeSafe(product.getImages(), 12));
+        if (product.getDetailMedia() != null && !product.getDetailMedia().isEmpty()) {
+            product.setDetailMedia(ProductDetailMedia.validate(product.getDetailMedia()));
+        }
         normalizePerUserLimit(product);
     }
 

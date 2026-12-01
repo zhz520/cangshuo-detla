@@ -18,6 +18,7 @@ import { getFlashSale } from './api'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
+import { detailMediaPresentation } from './detailMedia'
 import CollectionButton from './CollectionButton.vue'
 import { localTables as vLocalTables } from '../../shared/localTables'
 import { contactURL, getPurchasePolicy } from '../order/checkout'
@@ -71,6 +72,9 @@ const galleryItems=computed(()=>productGallery(item.value?.images))
 const teaser=computed(()=>!item.value && pending.value ? productTeaser(id.value) : undefined)
 const heading=computed(()=>item.value ?? teaser.value)
 const hero=computed(()=>safeImage(heading.value?.coverImage)||galleryItems.value[0]||'')
+// The detail GET carries the live default; the shared site response can fill the pending shell.
+const detailMedia=computed(()=>detailMediaPresentation(item.value?.detailMedia,
+  data.value?.detailMediaDefault ?? policy.data.value?.product_detail_media))
 const photoIndex=ref(0)
 function syncSlide(event:Event){
   const rail=event.currentTarget as HTMLElement,slide=rail.firstElementChild
@@ -101,11 +105,11 @@ async function share(){
     </div></Teleport>
     <section class="card product-showcase" aria-label="商品概览">
       <div class="gallery-window">
-        <div class="photo-rail" aria-label="商品图片" @scroll.passive="syncSlide">
-          <component :is="hero?'button':'div'" :disabled="hero && !item ? true : undefined" class="hero-slide" :aria-haspopup="item && hero?'dialog':undefined" :aria-label="item && hero?'预览商品主图':undefined" @click="item && hero && gallery?.open(0,$event.currentTarget)">
+        <div class="photo-rail" :data-media-mode="detailMedia.mode" :style="detailMedia.style" aria-label="商品图片" @scroll.passive="syncSlide">
+          <component :is="hero?'button':'div'" :disabled="hero && !item ? true : undefined" class="hero-slide" :class="{ 'is-current': photoIndex===0 }" :aria-haspopup="item && hero?'dialog':undefined" :aria-label="item && hero?'预览商品主图':undefined" @click="item && hero && gallery?.open(0,$event.currentTarget)">
             <MediaImage class="product-cover" :alt="item && !hero ? '暂无商品图片' : ''" :src="hero" :eager="true" :data-shared-media="photoIndex===0?'product:'+id:undefined" data-shared-end="hero"/>
           </component>
-          <button v-for="(url,i) in thumbnails" :key="url" class="hero-slide" aria-haspopup="dialog" :aria-label="'放大图库图片 '+(i+1)" @click="gallery?.open(photos.indexOf(url),$event.currentTarget)"><MediaImage class="product-cover" :src="url" alt="商品图片" :data-shared-media="photoIndex===i+1?'product:'+id:undefined" data-shared-end="hero"/></button>
+          <button v-for="(url,i) in thumbnails" :key="url" class="hero-slide" :class="{ 'is-current': photoIndex===i+1 }" aria-haspopup="dialog" :aria-label="'放大图库图片 '+(i+1)" @click="gallery?.open(photos.indexOf(url),$event.currentTarget)"><MediaImage class="product-cover" :src="url" alt="商品图片" :data-shared-media="photoIndex===i+1?'product:'+id:undefined" data-shared-end="hero"/></button>
         </div>
         <span v-if="photos.length>1" class="photo-count" aria-hidden="true">{{ photoIndex+1 }} / {{ photos.length }}</span>
       </div>
@@ -195,15 +199,20 @@ async function share(){
 .product-showcase { min-width:0; overflow:hidden; padding:0; }
 .gallery-window { position: relative; min-inline-size: 0; }
 .photo-count { position:absolute; inset:auto var(--ui-space-2) var(--ui-space-2) auto; color:white; background:rgb(0 0 0 / .65); border-radius:var(--ui-radius-pill); padding:2px var(--ui-space-2); font-size:.75rem; pointer-events:none; }
-/* Detail does not publish image dimensions. Reserve a banner from the first frame; never resize the page on decode. */
-.photo-rail { aspect-ratio: var(--ui-product-cover-ratio); scrollbar-width: none; display: flex; gap: var(--ui-space-2); overflow-x: auto; scroll-snap-type: x mandatory; }
-.hero-slide { touch-action:pan-x pan-y pinch-zoom; flex: 0 0 100%; min-width: 0; display: block; scroll-snap-align: center; border: 0; padding: 0; background: transparent; }
+.photo-rail { aspect-ratio: var(--detail-media-ratio, var(--ui-product-cover-ratio)); block-size: var(--detail-media-height, auto); max-block-size: var(--detail-media-max-height, none); scrollbar-width: none; display: flex; gap: var(--ui-space-2); overflow: auto hidden; scroll-snap-type: x mandatory; }
+.hero-slide { position:relative; touch-action:pan-x pan-y pinch-zoom; flex: 0 0 100%; min-width: 0; display: block; scroll-snap-align: center; border: 0; padding: 0; background: transparent; }
 .product-thumbnails { display:flex; gap:var(--ui-space-2); min-width:0; overflow-x:auto; scrollbar-width:none; margin-inline:var(--ui-space-4); padding-block:var(--ui-space-2) var(--ui-space-3); }
 .thumb { flex: 0 0 64px; background: none; padding: 0; border: 0; border-radius: var(--ui-radius-sm); }
 .thumb-image { width: 100%; aspect-ratio: 1; }
 .hero-slide:focus-visible { outline-offset: -3px; }
-.product-cover { width:100%; height:100%; aspect-ratio:inherit; border-radius:var(--ui-radius-lg) var(--ui-radius-lg) 0 0; }
-.product-cover :deep(img) { object-fit: cover; object-position: center; }
+.product-cover { width:100%; height:100%; aspect-ratio:auto; border-radius:var(--detail-media-radius, var(--ui-radius-lg) var(--ui-radius-lg) 0 0); }
+.product-cover :deep(img) { object-fit: var(--detail-media-fit, cover); object-position: var(--detail-media-align, center); }
+/* Original is the only mode allowed to grow on decode; the visible slide sets the height. */
+.photo-rail[data-media-mode="original"] { aspect-ratio:auto; }
+.photo-rail[data-media-mode="original"] .product-cover { height:auto; }
+.photo-rail[data-media-mode="original"] .product-cover:not([data-media-state="ready"]) { aspect-ratio:var(--ui-product-cover-ratio); }
+.photo-rail[data-media-mode="original"] .is-current .product-cover[data-media-state="ready"] :deep(img) { height:auto; }
+.photo-rail[data-media-mode="original"] .hero-slide:not(.is-current) .product-cover { position:absolute; inset:0; height:100%; }
 .product-intro { padding:var(--ui-space-4); display:grid; gap: var(--ui-space-2) var(--ui-space-3); }
 .summary-text { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
 .product-intro h2 { font-size: 1.125rem; font-weight: 700; }

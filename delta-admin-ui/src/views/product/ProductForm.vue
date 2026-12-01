@@ -48,7 +48,7 @@
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
                 <ImageUpload v-model="form.coverImage" />
-                <span class="form-tip">最佳比例 16:9（建议 1600×900，最低 960×540）。请把人物、商品和文字放在中间安全区；商品卡、列表缩略图和详情页统一按 16:9 居中裁切，原图仍保留。</span>
+                <span class="form-tip">商品卡建议 1600×900，主体留在中间安全区。详情页展示可单独设置，原图保留。</span>
               </div>
             </el-form-item>
             <el-form-item label="商品图片" class="image-form-item">
@@ -58,8 +58,12 @@
                   <el-button circle type="danger" size="small" class="img-del" @click="imageList.splice(idx, 1)">×</el-button>
                 </div>
                 <ImageUpload v-model="newImage" @update:model-value="onImageAdd" />
-                <div class="form-tip" style="flex-basis:100%">详情轮播最佳比例 16:9（建议 1600×900），最多 9 张；四边预留约 5% 安全区，避免圆角裁切主体。</div>
+                <div class="form-tip" style="flex-basis:100%">最多 9 张；使用裁切时建议四边预留约 5% 安全区。</div>
               </div>
+            </el-form-item>
+            <el-form-item label="详情图展示">
+              <ProductDetailMediaEditor v-model="form.detailMedia" inherit :disabled="submitting"
+                :default-value="site.productDetailMedia" :image="form.coverImage || imageList[0]" />
             </el-form-item>
             <el-form-item label="服务内容">
               <el-input v-model="form.serviceContent" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="例如：全程陪玩、指定段位、语音沟通" />
@@ -162,8 +166,11 @@ import { ElMessage } from 'element-plus'
 import ImageUpload from '@/components/ImageUpload.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import ProductSkuEditor from './ProductSkuEditor.vue'
+import ProductDetailMediaEditor from '@/components/ProductDetailMediaEditor.vue'
+import { useSiteStore } from '@/stores/site'
 import { thumbnailUrl } from '@/utils/image'
 const route = useRoute(), router = useRouter()
+const site = useSiteStore()
 const isEdit = computed(() => !!route.params.id)
 const pageLoading = ref(false), submitting = ref(false), formRef = ref(null), categoryTree = ref([]), recommendCategories = ref([])
 const limitTypeOptions = [
@@ -176,7 +183,7 @@ const limitTypeOptions = [
 const form = reactive({
   name: '', subtitle: '', categoryId: null, coverImage: '', serviceContent: '', serviceDuration: '', serviceMethod: '', serviceNotice: '', detail: '',
   price: null, status: 1, sortOrder: 0, isRecommend: 0, recommendCategoryId: null, commissionRate: null,
-  perUserLimitType: 0
+  perUserLimitType: 0, detailMedia: ''
 })
 const imageList = ref([])
 const newImage = ref('')
@@ -206,7 +213,7 @@ async function loadDetail() {
       serviceContent: p.serviceContent || '', serviceDuration: p.serviceDuration || '', serviceMethod: p.serviceMethod || '', serviceNotice: p.serviceNotice || '', detail: p.detail || p.description || '', price: p.price ?? null,
       status: p.status ?? 1, sortOrder: p.sortOrder || 0, isRecommend: p.isRecommend || 0,
       recommendCategoryId: p.recommendCategoryId ?? null, commissionRate: p.commissionRate ?? null,
-      perUserLimitType: normalizePerUserLimitType(p)
+      perUserLimitType: normalizePerUserLimitType(p), detailMedia: p.detailMedia ?? ''
     })
     // 兼容旧数据里的 JSON 数组字符串，提交时统一改为逗号分隔字符串
     if (p.images) {
@@ -242,6 +249,7 @@ function markParentsDisabled(nodes) {
 }
 
 onMounted(async () => {
+  void site.fetchSiteConfig(true)
   try {
     const [catRes, recRes] = await Promise.all([getCategoryTree(), getRecommendCategories()])
     categoryTree.value = markParentsDisabled(catRes.data || [])

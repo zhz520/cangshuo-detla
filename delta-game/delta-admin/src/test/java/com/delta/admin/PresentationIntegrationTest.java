@@ -7,12 +7,17 @@ import com.delta.common.exception.GlobalExceptionHandler;
 import com.delta.common.file.controller.ImageThumbnailController;
 import com.delta.common.file.service.impl.LocalFileServiceImpl;
 import com.delta.common.mapper.CrossModuleMapper;
+import com.delta.common.redis.service.RedisService;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.product.controller.ProductController;
 import com.delta.product.enums.ProductLimitTypeEnum;
 import com.delta.product.service.CategoryService;
 import com.delta.product.service.RecommendCategoryService;
 import com.delta.product.service.impl.ProductServiceImpl;
+import com.delta.system.controller.SysConfigController;
+import com.delta.system.service.impl.SysConfigServiceImpl;
 import com.delta.user.controller.AppProductController;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import org.mybatis.spring.annotation.MapperScan;
@@ -48,12 +53,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class PresentationIntegrationTest {
     @Configuration
     @EnableAutoConfiguration(excludeName={"com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure"})
-    @MapperScan({"com.delta.product.mapper","com.delta.common.mapper"})
-    @Import({ProductController.class, ProductServiceImpl.class, AppProductController.class, ImageThumbnailController.class, GlobalExceptionHandler.class})
+    @MapperScan({"com.delta.product.mapper","com.delta.common.mapper","com.delta.system.mapper"})
+    @Import({ProductController.class, ProductServiceImpl.class, AppProductController.class, ImageThumbnailController.class,
+        GlobalExceptionHandler.class, SysConfigController.class, SysConfigServiceImpl.class})
     static class Config {
         @Bean MybatisPlusInterceptor pagination() { var plugin=new MybatisPlusInterceptor(); plugin.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL)); return plugin; }
     }
     @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @MockBean RedisService redis;
     @org.springframework.boot.test.mock.mockito.MockBean com.delta.product.service.ProductSkuService skus;
     @Autowired JdbcTemplate jdbc;
     @Autowired CrossModuleMapper crossModuleMapper;
@@ -66,10 +74,13 @@ class PresentationIntegrationTest {
     @BeforeEach void setup() {
         ReflectionTestUtils.setField(thumbnails,"uploadPath",directory.toString());
         jdbc.execute("DROP TABLE IF EXISTS product");
-        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, service_content VARCHAR(512),service_duration VARCHAR(80),service_method VARCHAR(160),service_notice VARCHAR(300), detail CLOB, cover_image VARCHAR(512), images CLOB, price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, service_content VARCHAR(512),service_duration VARCHAR(80),service_method VARCHAR(160),service_notice VARCHAR(300), detail CLOB, cover_image VARCHAR(512), images CLOB, detail_media VARCHAR(256), price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
         jdbc.execute("INSERT INTO product(id,category_id,name,price,status,sort_order,sales_count,is_recommend,recommend_category_id,created_at) VALUES (1,7,'first',50,1,2,20,1,3,'2026-10-01'),(2,7,'second',10,1,1,80,1,3,'2026-10-02'),(3,8,'third',100,1,1,80,1,4,'2026-10-03'),(4,7,'hidden',1,0,0,999,1,3,'2026-10-04')");
         jdbc.execute("DROP TABLE IF EXISTS `order`");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_id BIGINT,status VARCHAR(32),created_at TIMESTAMP)");
+        jdbc.execute("DROP TABLE IF EXISTS sys_config");
+        jdbc.execute("CREATE TABLE sys_config(id BIGINT PRIMARY KEY, config_key VARCHAR(128) NOT NULL UNIQUE, config_value CLOB, config_name VARCHAR(128), value_type VARCHAR(20), config_group VARCHAR(64), remark VARCHAR(256), created_at TIMESTAMP, updated_at TIMESTAMP)");
+        jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (1,?,?)", ProductDetailMedia.SITE_KEY, ProductDetailMedia.DEFAULT);
     }
     @Test void allSortsUseActualDatabaseValuesAndStableTies() throws Exception {
         for (String[] item : new String[][]{{"sort","asc","3,2,1"},{"sales","desc","3,2,1"},{"newest","desc","3,2,1"},{"price","asc","2,1,3"},{"price","desc","3,1,2"}}) {
@@ -93,6 +104,64 @@ class PresentationIntegrationTest {
         mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.product.serviceDuration").value(""))
             .andExpect(jsonPath("$.data.product.serviceNotice").value("按时上线"));
         mvc.perform(put("/product").contentType("application/json").content("{\"id\":1,\"serviceNotice\":\""+ "长".repeat(301) +"\"}")).andExpect(jsonPath("$.code").value(400));
+    }
+
+    @Test void detailMediaOverrideRoundTripsAndClearsToNullWithoutChangingSiteDefault() throws Exception {
+        String contain = "{\"mode\":\"contain\"}";
+        String custom = "{\"mode\":\"custom\",\"ratio\":\"3:4\",\"maxHeight\":240,\"fit\":\"scale-down\",\"align\":\"top\",\"radius\":12}";
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.product_detail_media").value(ProductDetailMedia.DEFAULT));
+        mvc.perform(put("/system/config/batch").contentType("application/json")
+                .content(json.createArrayNode().add(json.createObjectNode().put("id", 1).put("configValue", contain)).toString()))
+                .andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.product_detail_media").value(contain));
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.detailMediaDefault").value(contain))
+                .andExpect(jsonPath("$.data.product.detailMedia").doesNotExist());
+        writeProductMedia(custom, 200);
+        mvc.perform(put("/product").contentType("application/json").content("{\"id\":1,\"subtitle\":\"Updated\"}"))
+                .andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.detailMediaDefault").value(contain))
+                .andExpect(jsonPath("$.data.product.detailMedia").value(custom));
+        mvc.perform(post("/product/batch/copy").contentType("application/json").content("{\"ids\":[1]}"))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(jdbc.queryForObject("SELECT detail_media FROM product WHERE name='first（副本）'", String.class)).isEqualTo(custom);
+        String original = "{\"mode\":\"original\"}";
+        mvc.perform(put("/system/config").contentType("application/json")
+                .content(json.createObjectNode().put("id", 1).put("configValue", original).toString()))
+                .andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.product_detail_media").value(original));
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.detailMediaDefault").value(original))
+                .andExpect(jsonPath("$.data.product.detailMedia").value(custom));
+        writeProductMedia("", 200);
+        assertThat(jdbc.queryForObject("SELECT detail_media FROM product WHERE id=1", String.class)).isNull();
+        mvc.perform(get("/app/product/1")).andExpect(jsonPath("$.data.detailMediaDefault").value(original))
+                .andExpect(jsonPath("$.data.product.detailMedia").doesNotExist());
+        mvc.perform(get("/app/product/4")).andExpect(jsonPath("$.code").value(500));
+        mvc.perform(get("/app/product/4")).andExpect(jsonPath("$.data").doesNotExist());
+    }
+
+    @Test void mediaRejectsInvalidValuesBeforeEitherWrite() throws Exception {
+        String custom = "{\"mode\":\"custom\",\"height\":160,\"fit\":\"cover\",\"align\":\"center\",\"radius\":12}";
+        for (String invalid : new String[]{"null", "{\"mode\":\"cover\",\"css\":\"background:url(x)\"}",
+                "{\"mode\":\"cover\",\"mode\":\"fill\"}", "{\"mode\":\"cover\"}{}",
+                custom.replace("160", "721"), custom.replace("160", "160.0"), custom.replace("160", "\"160\""),
+                custom.replace("160", "95"), custom.replace("160", "4294967296"), custom.replace("12", "-1"),
+                custom.replace("\"height\":160", "\"height\":160,\"ratio\":\"16:9\""),
+                custom.replace("\"height\":160", "\"height\":160,\"maxHeight\":120"),
+                custom.replace("\"height\":160", "\"ratio\":\"calc(1)\""),
+                custom.replace("\"center\"", "\"top 2px\""), custom.replace("\"cover\"", "\"initial\"")}) {
+            writeProductMedia(invalid, 400);
+            mvc.perform(put("/system/config").contentType("application/json")
+                    .content(json.createObjectNode().put("id", 1).put("configKey", "ignored.client.key")
+                            .put("configValue", invalid).toString())).andExpect(jsonPath("$.code").value(400));
+        }
+        assertThat(jdbc.queryForObject("SELECT detail_media FROM product WHERE id=1", String.class)).isNull();
+        assertThat(jdbc.queryForObject("SELECT config_value FROM sys_config WHERE id=1", String.class)).isEqualTo(ProductDetailMedia.DEFAULT);
+    }
+
+    private void writeProductMedia(String media, int code) throws Exception {
+        mvc.perform(put("/product").contentType("application/json")
+                .content(json.createObjectNode().put("id", 1).put("detailMedia", media).toString()))
+                .andExpect(jsonPath("$.code").value(code));
     }
 
     @Test void sortFiltersPaginationAndPublicStatusComposeCorrectly() throws Exception {

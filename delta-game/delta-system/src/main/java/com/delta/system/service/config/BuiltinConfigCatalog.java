@@ -1,6 +1,7 @@
 package com.delta.system.service.config;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.SysConfigService;
 
@@ -21,6 +22,8 @@ public final class BuiltinConfigCatalog {
     public void ensure(boolean wxPayEnabledFallback) {
         ensureDeliveryAndRisk();
         ensureSiteAndLogin();
+        defaults.ensure(ProductDetailMedia.SITE_KEY, "商品详情图展示", ProductDetailMedia.DEFAULT,
+                "detail-media", "前台展示", "");
         payments.ensure(wxPayEnabledFallback);
         ensureSms();
         payments.refreshLabels();

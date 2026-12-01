@@ -3,6 +3,21 @@ import assert from 'node:assert/strict'
 import {configGroupCounts,editableSystemConfigs,isSystemConfigVisible,orderedConfigGroups} from '../src/utils/system-config.js'
 
 import { configTabs, configSection, configReadiness, orderConfigFields } from '../src/utils/config-sections.js'
+import { detailMediaLabel, parseDetailMedia } from '../src/utils/product-detail-media.js'
+
+test('detail media is an editable display field with an explicit inheritance label', () => {
+  const key = 'display.product_detail_media'
+  assert.equal(configSection(key), 'product-media')
+  assert.ok(configTabs.find(tab => tab.id === 'display').panels.some(panel => panel.id === configSection(key)))
+  assert.equal(isSystemConfigVisible({ configKey: key, configGroup: '前台展示', valueType: 'detail-media' }), true)
+  assert.equal(detailMediaLabel(null), '全站默认')
+  assert.equal(detailMediaLabel('{"mode":"original"}'), '原图自适应')
+  const custom = { mode: 'custom', ratio: '3:4', maxHeight: 192, fit: 'scale-down', align: 'bottom', radius: 14 }
+  assert.deepEqual(parseDetailMedia(JSON.stringify(custom)), custom)
+  assert.equal(parseDetailMedia(JSON.stringify({ ...custom, css: 'initial' })), null)
+  assert.equal(parseDetailMedia(JSON.stringify({ ...custom, ratio: ['3:4'] })), null)
+  assert.equal(parseDetailMedia('{"mode":"custom","height":"100vw","fit":"cover","align":"center","radius":0}'), null)
+})
 
 test('account, age and payment keep their tabs; supplier secrets stay out of the generic config editor', () => {
   const tabFor = key => configTabs.find(tab => tab.panels.some(panel => panel.id === configSection(key)))?.id

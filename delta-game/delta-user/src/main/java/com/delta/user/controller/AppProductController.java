@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.product.entity.Category;
 import com.delta.product.entity.Product;
 import com.delta.product.service.CategoryService;
 import com.delta.product.service.ProductService;
 import com.delta.product.service.ProductSort;
+import com.delta.system.service.PublicSiteSettings;
+import com.delta.system.service.SysConfigService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AppProductController {
     private final ProductService productService;
     private final CategoryService categoryService;
+    private final SysConfigService sysConfigService;
 
     /**
      * 商品列表（支持分类筛选、排序、分页）
@@ -49,7 +53,9 @@ public class AppProductController {
         if (product == null || !Integer.valueOf(1).equals(product.getStatus())) {
             return R.fail("商品不存在");
         }
+        product.setDetailMedia(ProductDetailMedia.readOverride(product.getDetailMedia()));
         vo.setProduct(product);
+        vo.setDetailMediaDefault(PublicSiteSettings.readProductDetailMedia(sysConfigService));
 
         // 所属分类名称
         if (product.getCategoryId() != null) {
@@ -65,5 +71,6 @@ public class AppProductController {
     public static class AppProductDetailVO {
         private Product product;
         private String categoryName;
+        private String detailMediaDefault;
     }
 }

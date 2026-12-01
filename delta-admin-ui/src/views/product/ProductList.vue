@@ -31,6 +31,7 @@
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="图片" width="80"><template #default="{ row }"><el-image lazy v-if="row.coverImage" :src="thumbnailUrl(row.coverImage,160)" style="width:50px;height:50px;border-radius:8px" fit="cover" :preview-src-list="[row.coverImage]" preview-teleported /></template></el-table-column>
         <el-table-column prop="name" label="商品名称" min-width="180" show-overflow-tooltip />
+        <el-table-column label="详情图展示" width="112"><template #default="{ row }">{{ detailMediaLabel(row.detailMedia) }}</template></el-table-column>
         <el-table-column label="价格" width="120"><template #default="{ row }">{{ row.price != null ? '¥' + Number(row.price).toFixed(2) : '-' }}</template></el-table-column>
         <el-table-column label="分类" width="120"><template #default="{ row }">{{ getCategoryName(row.categoryId) }}</template></el-table-column>
         <el-table-column prop="salesCount" label="销量" width="80" />
@@ -78,6 +79,7 @@ import { useResponsive } from '@/utils/responsive'
 import Pagination from '@/components/Pagination.vue'
 import BatchActionBar from '@/components/BatchActionBar.vue'
 import { thumbnailUrl } from '@/utils/image'
+import { detailMediaLabel } from '@/utils/product-detail-media'
 
 const { isCompact } = useResponsive()
 const loading = ref(false), list = ref([]), total = ref(0), categories = ref([])

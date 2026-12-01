@@ -7,6 +7,7 @@ import com.delta.common.security.handler.AccessDeniedHandlerImpl;
 import com.delta.common.security.handler.AuthenticationEntryPointImpl;
 import com.delta.common.security.service.TokenService;
 import com.delta.common.tenant.*;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.product.controller.CategoryController;
 import com.delta.product.controller.ProductController;
 import com.delta.product.service.ProductSkuService;
@@ -200,15 +201,27 @@ class PublicBootstrapIntegrationTest {
                 "player_directory_enabled", "wx_pay_enabled", "wx_pay_miniapp_enabled", "wx_pay_h5_enabled", "wx_pay_official_enabled",
                 "chat_sms_remind_enabled", "age_confirmation_enabled", "notice_popup_every_visit", "tech_support_text", "tech_support_url", "staff_web_url",
                 "customer_web_url", "customer_service_mode", "customer_service_external_url", "customer_service_home_icon_visible",
-                "identity_prompt_mode", "order_cooperation_enabled", "coupon_issue_enabled", "coupon_redeem_enabled");
+                "identity_prompt_mode", "order_cooperation_enabled", "coupon_issue_enabled", "coupon_redeem_enabled",
+                ProductDetailMedia.PUBLIC_KEY);
         assertThat(site.path("player_commission_rate").textValue()).isEqualTo("35");
         assertThat(site.path("player_deposit_mode").textValue()).isEqualTo("NONE");
         assertThat(site.path("age_confirmation_enabled").textValue()).isEqualTo("true");
         assertThat(site.path("wx_pay_official_enabled").textValue()).isEqualTo("true");
+        assertThat(site.path(ProductDetailMedia.PUBLIC_KEY).textValue()).isEqualTo(ProductDetailMedia.DEFAULT);
         assertThat(snapshot.toString()).doesNotContain("not-a-credential", "not-for-clients", "detail-only text");
         TenantContext.runAs("alpha", () -> jdbc.update("UPDATE sys_config SET config_value=? WHERE config_key=?",
                 " \t ", "wx.pay.official-appsecret"));
         assertThat(home(A).at("/site/wx_pay_official_enabled").textValue()).isEqualTo("false");
+    }
+
+    @Test void detailMediaDefaultDoesNotCrossTenantBoundaries() throws Exception {
+        String original = "{\"mode\":\"original\"}";
+        TenantContext.runAs("alpha", () -> jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES (?,?)",
+                ProductDetailMedia.SITE_KEY, original));
+        assertThat(data(read(A, "/system/config/site")).path(ProductDetailMedia.PUBLIC_KEY).textValue()).isEqualTo(original);
+        assertThat(data(read(B, "/system/config/site")).path(ProductDetailMedia.PUBLIC_KEY).textValue())
+                .isEqualTo(ProductDetailMedia.DEFAULT);
+        assertThat(home(A).at("/site/" + ProductDetailMedia.PUBLIC_KEY).textValue()).isEqualTo(original);
     }
 
     @Test void onlyActiveBannersAndRootsWithAPublishedDirectChildFlagAreProjected() throws Exception {
