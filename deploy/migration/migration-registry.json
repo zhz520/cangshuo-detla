@@ -334,7 +334,7 @@
     {
       "id": "mysql/V010",
       "file": "deploy/migration/mysql/V010__vip_home_seckill.sql",
-      "sha256": "7da741b45d2f306fc6e8c94b29bd8682f03334470b2243a0017fd5ff8ad4b7fa"
+      "sha256": "6fa904949f4d016f9874fa1fdb5f4a8a100777c312155304f28c47b4d7153938"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

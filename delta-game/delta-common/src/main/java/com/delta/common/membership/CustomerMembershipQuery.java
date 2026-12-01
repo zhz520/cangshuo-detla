@@ -1,6 +1,5 @@
 package com.delta.common.membership;
 
-import com.alibaba.fastjson2.JSON;
 import com.delta.common.exception.BusinessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -67,14 +66,9 @@ public class CustomerMembershipQuery {
     }
 
     private static List<CustomerMembership> displayTiers(String raw) {
-        var tiers = MembershipTierRules.parseStrict(raw);
-        // Map the normalized contract, including any display fields supplied by Tier. Never read
-        // icon values from the unvalidated input. Threshold order is the one-based display rank.
-        return java.util.stream.IntStream.range(0, tiers.size()).mapToObj(i -> {
-            var tier = tiers.get(i);
-            var display = JSON.parseObject(JSON.toJSONString(tier));
-            return new CustomerMembership(tier.code(), tier.name(), tier.minSpend(), tier.discountRate(), i + 1,
-                    display.getString("iconKey"), display.getString("iconUrl"), display.getInteger("iconSize"));
-        }).toList();
+        return MembershipTierRules.parseStrict(raw).stream()
+                .map(tier -> new CustomerMembership(tier.code(), tier.name(), tier.minSpend(),
+                        tier.discountRate(), tier.rank(), tier.iconKey(), tier.iconUrl(), tier.iconSize()))
+                .toList();
     }
 }

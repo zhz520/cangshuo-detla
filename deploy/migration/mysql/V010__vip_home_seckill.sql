@@ -1,10 +1,6 @@
 -- Add promotion and product media settings, then seed only missing or blank legal pages.
 SET NAMES utf8mb4;
 
-SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='flash_sale_activity' AND column_name='exclusive_sale'), 'DO 0',
-  'ALTER TABLE `flash_sale_activity` ADD COLUMN `exclusive_sale` TINYINT NOT NULL DEFAULT 0');
-PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
-
 SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='flash_sale_activity' AND column_name='sync_product_status'), 'DO 0',
   'ALTER TABLE `flash_sale_activity` ADD COLUMN `sync_product_status` TINYINT NOT NULL DEFAULT 0');
 PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
