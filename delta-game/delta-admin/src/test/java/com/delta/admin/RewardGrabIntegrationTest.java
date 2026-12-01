@@ -153,8 +153,10 @@ class RewardGrabIntegrationTest {
                     .andExpect(jsonPath("$.data.records[0].contact").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].memberTier").doesNotExist());
         }
-        mvc.perform(get("/player/work/my").with(role("PLAYER",1)))
-                .andExpect(jsonPath("$.data.records[?(@.id == 100)].customerMembership.rank").value(List.of(2)));
+        mvc.perform(get("/player/work/my").param("status", "CONFIRMED").with(role("PLAYER",1)))
+                .andExpect(jsonPath("$.data.records.length()").value(1))
+                .andExpect(jsonPath("$.data.records[0].id").value(100))
+                .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2));
         mvc.perform(get("/player/work/100").with(role("PLAYER",1)))
                 .andExpect(jsonPath("$.data.customerMembership.rank").value(2))
                 .andExpect(jsonPath("$.data.customerMembership.minSpend").doesNotExist())

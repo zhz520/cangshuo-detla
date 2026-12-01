@@ -230,7 +230,7 @@ class ProductSkuIntegrationTest {
         assertThatThrownBy(()->pricing.quote(11L,null,null,7L,null,null,false)).hasMessageContaining("请选择商品规格");
         assertThatThrownBy(()->orders.createOrder(7L,request(11,other,"66.00"))).hasMessageContaining("规格不存在");
         assertThat(pricing.quote(13L,null,null,7L).getAmount()).isEqualByComparingTo("70.00");
-        assertThatThrownBy(()->flash.save(null,Map.of("productId",11,"name","活动","price",10,"stock",1,
+        assertThatThrownBy(()->flash.save(null,Map.of("productId",11,"name","活动","price",10,"stock",1,"enabled",true,
                 "startsAt",java.time.LocalDateTime.now().minusMinutes(1).withNano(0).toString(),
                 "endsAt",java.time.LocalDateTime.now().plusHours(1).withNano(0).toString())))
                 .hasMessageContaining("不能启用秒杀");

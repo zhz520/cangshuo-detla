@@ -3,6 +3,7 @@ CREATE TABLE admin(id BIGINT AUTO_INCREMENT PRIMARY KEY,username VARCHAR(64),pas
 ALTER TABLE admin ADD (phone VARCHAR(20) DEFAULT '', lock_time TIMESTAMP, auth_version BIGINT NOT NULL DEFAULT 0);
 CREATE TABLE staff_role(code VARCHAR(64) PRIMARY KEY,name VARCHAR(100),permissions TEXT NOT NULL,enabled INT DEFAULT 1);
 CREATE TABLE staff_role_member(admin_id BIGINT PRIMARY KEY,role_code VARCHAR(64) NOT NULL);
+DROP TABLE IF EXISTS payment;
 CREATE TABLE payment(id BIGINT AUTO_INCREMENT PRIMARY KEY,payment_no VARCHAR(32),order_id BIGINT,user_id BIGINT,biz_type VARCHAR(20),amount DECIMAL(10,2),pay_method VARCHAR(32),status VARCHAR(20),paid_at TIMESTAMP,refund_amount DECIMAL(10,2),refund_no VARCHAR(32),refund_time TIMESTAMP);
 DROP TABLE IF EXISTS refund_request;
 CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY,refund_no VARCHAR(40),order_id BIGINT,order_no VARCHAR(32),user_id BIGINT,payment_id BIGINT,amount DECIMAL(12,2),reason VARCHAR(500),status VARCHAR(32),order_status_before VARCHAR(32),requester_type VARCHAR(16),requester_id BIGINT,completed_at TIMESTAMP,active_order_id BIGINT);
