@@ -116,7 +116,7 @@ def main():
     parser.add_argument("--databases", default="delta_game,delta_742_game,delta_747_game")
     parser.add_argument("--containers", nargs="*", default=DEFAULT_CONTAINERS)
     args = parser.parse_args()
-    record = {"at": datetime.now(timezone.utc).isoformat(), "host": "103.38.82.146"}
+    record = {"at": datetime.now(timezone.utc).isoformat(), "host": "shared-runtime"}
     try:
         record["memory"] = memory()
         record["load"] = list(os.getloadavg())

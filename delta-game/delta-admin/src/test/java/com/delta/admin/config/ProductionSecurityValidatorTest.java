@@ -42,7 +42,7 @@ class ProductionSecurityValidatorTest {
                 "jwt-secret-that-is-longer-than-thirty-two-bytes",
                 "database-password",
                 "redis-password",
-                "http://103.38.82.146:7420,",
+                "http://192.0.2.10:7420,",
                 "identity-hash-pepper-that-is-longer-than-thirty-two-bytes",
                 "identity-encryption-key-that-is-longer-than-thirty-two-bytes");
 
