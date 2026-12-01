@@ -60,6 +60,7 @@ export interface AdminPasswordChangeRequest {
 export interface AppProductDetailVO {
   product?: Product
   categoryName?: string
+  detailMediaDefault?: string
 }
 
 export interface Authorization {
@@ -217,6 +218,7 @@ export interface ChatMessage {
   senderId?: number
   type?: string
   content?: string
+  customerMembership?: CustomerMembership | PlayerBadge
   isRead?: number
   createdAt?: string
 }
@@ -225,6 +227,7 @@ export interface ChatSession {
   createdAt?: string
   updatedAt?: string
   id?: number
+  customerMembership?: CustomerMembership | PlayerBadge
   id1?: number
   id2?: number
   status?: string
@@ -339,6 +342,7 @@ export interface Counts {
 export interface CreateOrderRequest {
   productId: number
   skuId?: number
+  flashActivityId?: number
   specInfo?: string
   amount: number
   gameAccount?: string
@@ -348,6 +352,14 @@ export interface CreateOrderRequest {
   playerLevelId?: number
   couponId?: number
   extraFields?: Record<string, string>
+}
+
+export interface CustomerMembership {
+  [key: string]: unknown
+}
+
+export interface CustomerMembershipBadge {
+  [key: string]: unknown
 }
 
 export interface CustomerRefundView {
@@ -583,6 +595,7 @@ export interface Order {
   orderNo?: string
   orderSource?: string
   userId?: number
+  customerMembership?: CustomerMembership | PlayerBadge
   productId?: number
   productName?: string
   specInfo?: string
@@ -683,6 +696,9 @@ export interface OrderQuote {
   skuId?: number
   skuName?: string
   flashSale?: boolean
+  flashActivityId?: number
+  flashEndsAtMs?: number
+  serverNow?: number
   designatedPlayerId?: number
   playerLevelId?: number
   playerLevelName?: string
@@ -1252,6 +1268,10 @@ export interface PlayerAdminUpdateRequest {
   realName?: string
 }
 
+export interface PlayerBadge {
+  [key: string]: unknown
+}
+
 export interface PlayerHomepageRequest {
   nickname?: string
   avatar?: string
@@ -1365,6 +1385,7 @@ export interface Product {
   detail?: string
   coverImage?: string
   images?: string
+  detailMedia?: string
   price?: number
   skuRequired?: boolean
   skuStartingPrice?: number
@@ -2218,6 +2239,7 @@ export interface RefundRequest {
   orderId?: number
   orderNo?: string
   userId?: number
+  customerMembership?: CustomerMembership
   paymentId?: number
   paymentMethod?: string
   amount?: number
@@ -2617,6 +2639,7 @@ export interface Task {
   urgent?: boolean
   unread?: boolean
   acknowledged?: boolean
+  customerMembership?: PlayerBadge
 }
 
 export interface TaskPage {

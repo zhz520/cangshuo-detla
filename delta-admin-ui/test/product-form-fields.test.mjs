@@ -11,8 +11,8 @@ test('product form edits service content and rich detail as separate fields', ()
   assert.match(form, /description: form\.detail/)
 })
 
-test('product upload guidance matches the 16:9 storefront rendering', () => {
-  assert.match(form, /最佳比例 16:9（建议 1600×900，最低 960×540）/)
-  assert.match(form, /商品卡、列表缩略图和详情页统一按 16:9 居中裁切/)
-  assert.match(form, /详情轮播最佳比例 16:9（建议 1600×900）/)
+test('upload guidance separates the cover and configurable detail media', () => {
+  assert.match(form, /商品封面推荐 16:9（建议 1600×900，最低 960×540）/)
+  assert.match(form, /详情图默认 16:9 居中裁切，可单独设置/)
+  assert.match(form, /<ProductDetailMediaEditor[^>]+v-model="form\.detailMedia"/)
 })

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.27.0",
-  "inputDigest": "sha256:1fb1bb27122d1665b21ef48838708423bfe2938bb67f1e641dc5a81e1e35cc36",
+  "catalogVersion": "1.28.0",
+  "inputDigest": "sha256:0d07a10312f151e5c240e5d603af8a1745c84a9230508a21afa521f5e4b694b4",
   "counts": {
     "modules": 19,
     "controllers": 121,
     "adminViews": 82,
     "adminRoutes": 71,
-    "h5Pages": 64,
+    "h5Pages": 65,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 172,
-    "adminTests": 72,
-    "h5Tests": 61
+    "backendTests": 173,
+    "adminTests": 73,
+    "h5Tests": 66
   },
   "modules": [
     {
@@ -116,6 +116,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/CouponRedemptionServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CsProfilePasswordTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CsRoutingServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/CustomerMembershipReadTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/EmailNotificationControllerIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/FlashSaleServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/GlobalExceptionHandlerTest.java",
@@ -241,7 +242,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 129,
+      "mainJavaCount": 135,
       "controllers": [
         {
           "name": "ChatController",
@@ -526,7 +527,7 @@
         {
           "name": "MembershipAdminController",
           "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/MembershipAdminController.java",
-          "endpoints": 2
+          "endpoints": 3
         },
         {
           "name": "MembershipController",
@@ -672,7 +673,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 57,
+      "mainJavaCount": 58,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -687,7 +688,7 @@
         {
           "name": "FlashSaleController",
           "file": "delta-game/delta-order/src/main/java/com/delta/order/controller/FlashSaleController.java",
-          "endpoints": 5
+          "endpoints": 6
         },
         {
           "name": "OrderController",
@@ -1495,13 +1496,15 @@
           "getMembershipConfig",
           "markInviteDebtRecovered",
           "saveMembershipConfig",
-          "updateCouponTemplate"
+          "updateCouponTemplate",
+          "uploadMembershipIcon"
         ],
         "urls": [
           "/admin/coupons",
           "/admin/coupons/records",
           "/admin/invites",
-          "/admin/membership"
+          "/admin/membership",
+          "/admin/membership/icon"
         ]
       },
       {
@@ -1947,6 +1950,7 @@
       "delta-admin-ui/test/latest-task.test.mjs",
       "delta-admin-ui/test/login-security.test.mjs",
       "delta-admin-ui/test/marketing-admin.test.mjs",
+      "delta-admin-ui/test/membership-browser.mjs",
       "delta-admin-ui/test/mobile-dashboard.test.mjs",
       "delta-admin-ui/test/mobile-layout-normalization.test.mjs",
       "delta-admin-ui/test/mobile-navigation.test.mjs",
@@ -1994,6 +1998,7 @@
       "/:pathMatch(.*)*",
       "/account",
       "/account/coupons",
+      "/account/home",
       "/account/identity",
       "/account/invites",
       "/account/library",
@@ -2057,6 +2062,7 @@
     ],
     "subPackages": [],
     "tests": [
+      "delta-h5/e2e/account-home.pw.ts",
       "delta-h5/e2e/admin-config-docking.pw.ts",
       "delta-h5/e2e/all-route-visual.pw.ts",
       "delta-h5/e2e/audit-accounts.pw.ts",
@@ -2074,6 +2080,7 @@
       "delta-h5/e2e/deep-order.pw.ts",
       "delta-h5/e2e/deep-recovery.pw.ts",
       "delta-h5/e2e/deep-workforce.pw.ts",
+      "delta-h5/e2e/flash-window.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
       "delta-h5/e2e/home-width.pw.ts",
       "delta-h5/e2e/independent-mobile.pw.ts",
@@ -2090,6 +2097,7 @@
       "delta-h5/e2e/player-booking-ux.pw.ts",
       "delta-h5/e2e/player-hall-refresh.pw.ts",
       "delta-h5/e2e/product-card-flight.pw.ts",
+      "delta-h5/e2e/product-detail-media.pw.ts",
       "delta-h5/e2e/product-home-notices.pw.ts",
       "delta-h5/e2e/product-rich-read.pw.ts",
       "delta-h5/e2e/product-ux-account-wallet.pw.ts",
@@ -2110,11 +2118,13 @@
       "delta-h5/e2e/ui-subpages.pw.ts",
       "delta-h5/e2e/user-session-expiry.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
+      "delta-h5/test/account-membership.test.ts",
       "delta-h5/test/bundled-media.test.ts",
       "delta-h5/test/category-icon-size.test.ts",
       "delta-h5/test/contracts.test.ts",
       "delta-h5/test/detail-entry.test.ts",
       "delta-h5/test/player-hall-refresh.test.ts",
+      "delta-h5/test/product-detail-media.test.ts",
       "delta-h5/test/ready-home-handoff.test.ts",
       "delta-h5/test/ui-v3-contract.test.ts",
       "delta-h5/test/user-session-expiry.test.ts"
@@ -2365,8 +2375,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 573,
-    "operations": 573,
-    "schemas": 323
+    "endpoints": 575,
+    "operations": 575,
+    "schemas": 326
   }
 }

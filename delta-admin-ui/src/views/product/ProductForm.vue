@@ -48,7 +48,7 @@
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
                 <ImageUpload v-model="form.coverImage" />
-                <span class="form-tip">商品卡建议 1600×900，主体留在中间安全区。详情页展示可单独设置，原图保留。</span>
+                <span class="form-tip">商品封面推荐 16:9（建议 1600×900，最低 960×540），主体留在中间安全区。详情图默认 16:9 居中裁切，可单独设置。</span>
               </div>
             </el-form-item>
             <el-form-item label="商品图片" class="image-form-item">

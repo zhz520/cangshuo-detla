@@ -9819,6 +9819,40 @@
         }
       }
     },
+    "/admin/membership/icon" : {
+      "post" : {
+        "tags" : [ "membership-admin-controller" ],
+        "operationId" : "uploadIcon",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/identity-service/packages/{id}/checkout" : {
       "post" : {
         "tags" : [ "identity-gateway-admin-controller" ],
@@ -11328,6 +11362,24 @@
         }
       }
     },
+    "/product/flash-sale/home" : {
+      "get" : {
+        "tags" : [ "flash-sale-controller" ],
+        "operationId" : "home",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/flash-sale/active" : {
       "get" : {
         "tags" : [ "flash-sale-controller" ],
@@ -11833,7 +11885,7 @@
     "/player/home" : {
       "get" : {
         "tags" : [ "player-home-controller" ],
-        "operationId" : "home",
+        "operationId" : "home_1",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -14382,7 +14434,7 @@
     "/app/home" : {
       "get" : {
         "tags" : [ "app-home-controller" ],
-        "operationId" : "home_1",
+        "operationId" : "home_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -17470,6 +17522,9 @@
           "images" : {
             "type" : "string"
           },
+          "detailMedia" : {
+            "type" : "string"
+          },
           "price" : {
             "type" : "number"
           },
@@ -19862,6 +19917,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "flashActivityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "specInfo" : {
             "type" : "string",
             "maxLength" : 2000,
@@ -19908,6 +19967,42 @@
         },
         "required" : [ "amount", "productId" ]
       },
+      "CustomerMembership" : {
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/CustomerMembershipBadge"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "code" : {
+              "type" : "string"
+            },
+            "name" : {
+              "type" : "string"
+            },
+            "minSpend" : {
+              "type" : "number"
+            },
+            "discountRate" : {
+              "type" : "number"
+            },
+            "rank" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "iconKey" : {
+              "type" : "string"
+            },
+            "iconUrl" : {
+              "type" : "string"
+            },
+            "iconSize" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        } ]
+      },
+      "CustomerMembershipBadge" : { },
       "Order" : {
         "type" : "object",
         "properties" : {
@@ -19924,6 +20019,14 @@
           "userId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "customerMembership" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CustomerMembership"
+            }, {
+              "$ref" : "#/components/schemas/PlayerBadge"
+            } ],
+            "readOnly" : true
           },
           "productId" : {
             "type" : "integer",
@@ -20174,6 +20277,32 @@
             "type" : "string"
           }
         }
+      },
+      "PlayerBadge" : {
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/CustomerMembershipBadge"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "name" : {
+              "type" : "string"
+            },
+            "rank" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "iconKey" : {
+              "type" : "string"
+            },
+            "iconUrl" : {
+              "type" : "string"
+            },
+            "iconSize" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        } ]
       },
       "ROrder" : {
         "type" : "object",
@@ -20524,6 +20653,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/CustomerMembership"
+          },
           "paymentId" : {
             "type" : "integer",
             "format" : "int64"
@@ -20763,6 +20895,14 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "customerMembership" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CustomerMembership"
+            }, {
+              "$ref" : "#/components/schemas/PlayerBadge"
+            } ],
+            "readOnly" : true
+          },
           "id1" : {
             "type" : "integer",
             "format" : "int64"
@@ -20853,6 +20993,14 @@
           },
           "content" : {
             "type" : "string"
+          },
+          "customerMembership" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CustomerMembership"
+            }, {
+              "$ref" : "#/components/schemas/PlayerBadge"
+            } ],
+            "readOnly" : true
           },
           "isRead" : {
             "type" : "integer",
@@ -21534,6 +21682,9 @@
           },
           "acknowledged" : {
             "type" : "boolean"
+          },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/PlayerBadge"
           }
         }
       },
@@ -23843,6 +23994,18 @@
           "flashSale" : {
             "type" : "boolean"
           },
+          "flashActivityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "flashEndsAtMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverNow" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "designatedPlayerId" : {
             "type" : "integer",
             "format" : "int64"
@@ -24872,6 +25035,9 @@
             "$ref" : "#/components/schemas/Product"
           },
           "categoryName" : {
+            "type" : "string"
+          },
+          "detailMediaDefault" : {
             "type" : "string"
           }
         }
