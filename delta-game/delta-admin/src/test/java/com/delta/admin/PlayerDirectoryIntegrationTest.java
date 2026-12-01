@@ -230,6 +230,8 @@ class PlayerDirectoryIntegrationTest {
         for (String denied : List.of("USER","PLAYER")) {
             mvc.perform(get("/admin/review/list").with(role(denied,7)))
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(get("/admin/review/references").param("kind","product").with(role(denied,7)))
+                    .andExpect(status().isForbidden());
             mvc.perform(post("/admin/review").with(role(denied,7)).contentType("application/json").content(body))
                     .andExpect(jsonPath("$.code").value(403));
             mvc.perform(put("/admin/review/9").with(role(denied,7)).contentType("application/json").content(body))
