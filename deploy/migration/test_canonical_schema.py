@@ -41,8 +41,14 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertLess(sql.index("delta_guard_review_legacy"), sql.index("CREATE TABLE IF NOT EXISTS \x60admin\x60"))
         for step in schema.plan():
             self.assertIn(step["sha256"], sql)
-        self.assertNotRegex(sql, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
-        self.assertNotIn("ON DUPLICATE KEY UPDATE", sql)
+        # V010 has exactly one reviewed data-only legal backfill suffix. All other steps
+        # still reject standalone updates and upserts when running fresh or adopting a database.
+        migration = (schema.ROOT / schema.DIR / schema.STEPS[-1]).read_text("utf-8")
+        data = migration.split(schema.LEGAL_DEFAULTS_MARKER, 1)[1].strip()
+        self.assertEqual(sql.count(data), 1)
+        other = sql.replace(data, "", 1)
+        self.assertNotRegex(other, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
+        self.assertNotIn("ON DUPLICATE KEY UPDATE", other)
         self.assertNotIn("delta_guard_adoption_scope", sql)
         self.assertIn("delta_guard_adoption_scope", schema.render(adopt=True))
         with self.assertRaises(ValueError):
@@ -61,9 +67,9 @@ class CanonicalSchemaTest(unittest.TestCase):
             schema.render(latest_only=True, adopt=True)
 
     def test_v009_only_requires_v008_and_does_not_replay_it(self):
-        sql = schema.render(latest_only=True)
-        self.assertEqual(sql, schema.render(step_id="mysql/V009"))
+        sql = schema.render(step_id="mysql/V009")
         self.assertIn("SELECT 'mysql/V009'", sql)
+        self.assertNotIn("SELECT 'mysql/V010'", sql)
         self.assertIn("delta_guard_complete_predecessors", sql)
         self.assertNotIn("ALTER TABLE `admin`", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
@@ -72,6 +78,30 @@ class CanonicalSchemaTest(unittest.TestCase):
                      {"step_id": "mysql/V009", "latest_only": True}):
             with self.assertRaises(ValueError):
                 schema.render(**args)
+
+    def test_v010_isolated_upgrade_guards_all_predecessors_and_renders_one_receipt(self):
+        sql = schema.render(latest_only=True)
+        self.assertEqual(sql, schema.render(step_id="mysql/V010"))
+        self.assertIn("delta_guard_complete_predecessors", sql)
+        self.assertIn("'mysql/V009'))=9", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertIn("SELECT 'mysql/V010'", sql)
+        for prior in ("delta_guard_admin_phone", "ALTER TABLE `order`", "chat.sms_remind.enabled"):
+            self.assertNotIn(prior, sql)
+        self.assertIn("content_config", sql)
+
+    def test_v010_canonical_contract_rejects_any_unreviewed_legal_mutation(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            folder = root / schema.DIR
+            folder.mkdir(parents=True)
+            for name in schema.STEPS:
+                raw = (schema.ROOT / schema.DIR / name).read_bytes()
+                if name == schema.STEPS[-1]:
+                    raw += b"\nDELETE FROM content_config;\n"
+                (folder / name).write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "unreviewed legal content backfill"):
+                schema.contract(root)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

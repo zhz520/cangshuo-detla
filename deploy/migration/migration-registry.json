@@ -330,6 +330,11 @@
       "id": "mysql/V009",
       "file": "deploy/migration/mysql/V009__order_operations.sql",
       "sha256": "d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b44f3c9c16878a42f"
+    },
+    {
+      "id": "mysql/V010",
+      "file": "deploy/migration/mysql/V010__vip_home_seckill.sql",
+      "sha256": "7da741b45d2f306fc6e8c94b29bd8682f03334470b2243a0017fd5ff8ad4b7fa"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

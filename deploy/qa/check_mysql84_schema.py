@@ -198,10 +198,29 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE applied_at='2002-01-02' AND source='CANONICAL'", db), str(len(schema.STEPS)))
             assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='old-record'", db), "1")
             print("PASS: replay preserves synthetic custom data, receipt timestamps and historical receipt", flush=True)
-            v009 = schema.render(latest_only=True)
+            v009 = schema.render(step_id="mysql/V009")
+            v010 = schema.render(step_id="mysql/V010")
             increment = schema.render(step_id="mysql/V008")
+            legal_keys = "'user_agreement','privacy_policy','about_us'"
+            legal_complete = ("SELECT COUNT(*) FROM content_config WHERE config_key IN (" + legal_keys
+                              + ") AND CHAR_LENGTH(config_value)>100")
+            assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
-            f.sql("DELETE FROM schema_migrations WHERE id='mysql/V009'; ALTER TABLE `order` DROP COLUMN deleted, "
+            # Only our isolated fixture simulates a V009 installation with mixed legal content.
+            additions = [line.split("\t") for line in schema.contract().splitlines()
+                         if line.endswith(schema.STEPS[-1])]
+            for kind, table, name, _, _ in sorted(additions, reverse=True):
+                if kind not in {"C", "I"}:
+                    continue
+                if not all(re.fullmatch(r"\w+", n) for n in (table, name)):
+                    raise RuntimeError("unexpected V010 fixture member")
+                f.sql(f"ALTER TABLE `{table}` DROP {'INDEX' if kind == 'I' else 'COLUMN'} `{name}`", db)
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V009','mysql/V010'); "
+                  "UPDATE content_config SET config_value='<h2>Fixture Custom</h2><p>retain bytes  </p>', "
+                  "remark='keep', updated_at='2002-01-02' WHERE config_key='user_agreement'; "
+                  "UPDATE content_config SET config_value=CONCAT('  ', CHAR(9,10,13), '  ') WHERE config_key='privacy_policy'; "
+                  "DELETE FROM content_config WHERE config_key='about_us'; "
+                  "ALTER TABLE `order` DROP COLUMN deleted, "
                   "DROP COLUMN order_source; ALTER TABLE wechat_notice_queue DROP INDEX idx_wechat_notice_refund, DROP COLUMN refund_request_id; "
                   "ALTER TABLE sms_notice_queue DROP INDEX idx_sms_notice_refund, DROP COLUMN refund_request_id; UPDATE sys_config SET config_value='false' "
                   "WHERE config_key='chat.sms_remind.enabled'; "
@@ -219,13 +238,32 @@ def verify(connector, image=IMAGE):
             f.sql("UPDATE admin SET phone='' WHERE username='fixture_b'", db)
             for _ in range(2):
                 f.sql(increment, db, stage="V008 only and safe replay")
+            f.sql(v010, db, reject="delta_guard_complete_predecessors", stage="V010 requires V009")
             for _ in range(2):
                 f.sql(v009, db, stage="V009 only and safe replay")
-                validate(db)
             assert_equal(f.sql("SELECT order_source,deleted,amount FROM `order` WHERE order_no='fixture-existing'", db),
                          "ONLINE\t0\t12.34")
             assert_equal(f.sql("SELECT config_value FROM sys_config WHERE config_key='chat.sms_remind.enabled'", db), "false")
             print("PASS: V009 requires V008, default columns + existing order and disabled SMS preserved", flush=True)
+            f.sql(v010, db, stage="V010 with existing, whitespace-only, and absent legal rows")
+            assert_equal(f.sql(legal_complete, db), "2")  # Existing custom text deliberately shorter.
+            legal_snapshot = ("SELECT id,config_key,HEX(config_value),HEX(remark),created_at,updated_at FROM content_config "
+                              f"WHERE config_key IN ({legal_keys}) ORDER BY config_key")
+            custom_id = f.sql("SELECT HEX(config_value),remark,updated_at FROM content_config "
+                              "WHERE config_key='user_agreement'", db)
+            want = "<h2>Fixture Custom</h2><p>retain bytes  </p>".encode().hex().upper()
+            assert_equal(custom_id, want + "\tkeep\t2002-01-02 00:00:00")
+            snapshot = f.sql(legal_snapshot, db)
+            receipts = f.sql("SELECT id,checksum,source,applied_at FROM schema_migrations "
+                             "WHERE id LIKE 'mysql/%' ORDER BY id", db)
+            f.sql(v010, db, stage="V010 safe replay")
+            assert_equal(f.sql(legal_snapshot, db), snapshot)
+            assert_equal(f.sql("SELECT id,checksum,source,applied_at FROM schema_migrations "
+                               "WHERE id LIKE 'mysql/%' ORDER BY id", db), receipts)
+            validate(db)
+            validate(db, exact=False)
+            print("PASS: V010 predecessor guard, fresh defaults, missing/blank rows filled, exact custom bytes and replay retained",
+                  flush=True)
             assert_equal(f.sql("SELECT COUNT(*) FROM admin WHERE phone_unique='111'", db), "1")
             f.sql("ALTER TABLE guest_checkout_profile MODIFY created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP", db)
             validate(db, exact=False)

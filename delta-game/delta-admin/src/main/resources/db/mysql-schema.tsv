@@ -166,6 +166,7 @@ C	email_notice_queue	status	varchar(32)|no|-	deploy/migration/mysql/V001__baseli
 C	email_notice_queue	subject	varchar(255)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	created_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	ends_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
+C	flash_sale_activity	exclusive_sale	tinyint|no|-	deploy/migration/mysql/V010__vip_home_seckill.sql
 C	flash_sale_activity	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	name	varchar(80)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	price	decimal(12,2)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -173,6 +174,7 @@ C	flash_sale_activity	product_id	bigint|no|-	deploy/migration/mysql/V001__baseli
 C	flash_sale_activity	remaining_stock	int|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	starts_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	status	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
+C	flash_sale_activity	sync_product_status	tinyint|no|-	deploy/migration/mysql/V010__vip_home_seckill.sql
 C	flash_sale_activity	total_stock	int|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_activity	updated_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	flash_sale_claim	activity_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -567,6 +569,8 @@ C	product	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	product	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	product	description	text|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	product	detail	mediumtext|yes|-	deploy/migration/mysql/V001__baseline.sql
+C	product	detail_media	varchar(256)|yes|-	deploy/migration/mysql/V010__vip_home_seckill.sql
+C	product	flash_sale_auto_status	tinyint|yes|-	deploy/migration/mysql/V010__vip_home_seckill.sql
 C	product	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	product	images	varchar(4096)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	product	is_recommend	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1030,6 +1034,7 @@ I	email_notice_queue	idx_email_notice_delivery	key|status,next_at	deploy/migrati
 I	email_notice_queue	uk_email_notice_event_recipient	unique|event_hash,recipient	deploy/migration/mysql/V001__baseline.sql
 I	flash_sale_activity	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	flash_sale_activity	idx_flash_sale_active	key|product_id,status,starts_at,ends_at	deploy/migration/mysql/V001__baseline.sql
+I	flash_sale_activity	idx_flash_sale_sync	key|sync_product_status,status,ends_at,product_id	deploy/migration/mysql/V010__vip_home_seckill.sql
 I	flash_sale_claim	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	flash_sale_claim	idx_flash_sale_claim_order	key|order_id,status	deploy/migration/mysql/V001__baseline.sql
 I	flash_sale_claim	uk_flash_sale_user	unique|activity_id,user_id	deploy/migration/mysql/V001__baseline.sql
@@ -1246,6 +1251,7 @@ R	schema_migrations	mysql/V006	5f05cabb54bd7e3607d5fa2367aff6506b1b54fc169caea45
 R	schema_migrations	mysql/V007	b216049171825129c95386745aa6677fd4c1eb1cb9ef5629961f53f8df4b60ef	deploy/migration/mysql/V007__ops_staff_session.sql
 R	schema_migrations	mysql/V008	87f45b97d0fc265bd72a83bcc8638ca221b213461d8a42f41b502e6c7fa48e6e	deploy/migration/mysql/V008__legacy_119_alignment.sql
 R	schema_migrations	mysql/V009	d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b44f3c9c16878a42f	deploy/migration/mysql/V009__order_operations.sql
+R	schema_migrations	mysql/V010	7da741b45d2f306fc6e8c94b29bd8682f03334470b2243a0017fd5ff8ad4b7fa	deploy/migration/mysql/V010__vip_home_seckill.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

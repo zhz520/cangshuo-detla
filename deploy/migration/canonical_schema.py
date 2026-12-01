@@ -19,7 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 DIR = "deploy/migration/mysql/"
 STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V004__obsolete_keys.sql",
          "V005__ops_team.sql", "V006__ops_chat.sql", "V007__ops_staff_session.sql",
-         "V008__legacy_119_alignment.sql", "V009__order_operations.sql")
+         "V008__legacy_119_alignment.sql", "V009__order_operations.sql",
+         "V010__vip_home_seckill.sql")
+LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
+# The V010 data-only suffix is reviewed and pinned independently of the generated registry.
+LEGAL_DEFAULTS_SHA256 = "8458e859ad376bcc312b0a74cb056120c32ddafbc78ee01f7f25d278cbe2c9c2"
 CHAT_REMIND_DEFAULT = """INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group,remark)
 SELECT 'chat.sms_remind.enabled','启用聊天短信提醒','true','boolean','短信配置','控制会话内的短信提醒，不影响登录验证码及其他短信通知'
 WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key='chat.sms_remind.enabled');"""
@@ -135,6 +139,10 @@ def contract(root=ROOT):
             if sql != legacy_alignment(root):
                 raise ValueError("unreviewed legacy alignment: " + file)
             continue  # All three objects are already declared by V001.
+        if file.endswith("V010__vip_home_seckill.sql"):
+            sql, sep, defaults = sql.partition("\n" + LEGAL_DEFAULTS_MARKER + "\n")
+            if not sep or hashlib.sha256(defaults.strip().encode("utf-8")).hexdigest() != LEGAL_DEFAULTS_SHA256:
+                raise ValueError("unreviewed legal content backfill: " + file)
         body = re.sub(r"(?m)^--[^\n]*\n|^SET NAMES utf8mb4;\s*", "", sql).strip()
         if file.endswith("V009__order_operations.sql"):
             if not body.endswith(CHAT_REMIND_DEFAULT):
