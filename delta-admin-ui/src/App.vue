@@ -38,6 +38,9 @@ const route = useRoute()
 const router = useRouter()
 const busy = computed(() => Boolean(loadingFeedback.destination) || loadingFeedback.requests > 0)
 const progressVisible = useDelayedBusy(busy)
+// The PC default stylesheet has no matching selectors in neumorphism or staff H5.
+// Loading it for those entries wastes the cold-start budget. Dark still builds on it.
+const defaultSkin = () => import('./styles/default-2026.css')
 const themeStyles = {
   dark: () => import('./styles/dark.css'),
   neumorphism: () => import('./styles/neumorphism.css')
@@ -50,11 +53,12 @@ async function applyTheme() {
   try {
     const response = await getPublicTheme()
     const id = response.data?.id
+    if (id !== 'neumorphism') await defaultSkin()
     if (Object.prototype.hasOwnProperty.call(themeStyles, id)) {
       await themeStyles[id]()
       active = id
     }
-  } catch { /* An unavailable theme falls back to the default skin. */ } finally {
+  } catch { if (request === themeRequest) await defaultSkin().catch(() => {}) } finally {
     if (request === themeRequest) {
       if (active) document.documentElement.setAttribute('data-theme', active)
       else document.documentElement.removeAttribute('data-theme')
