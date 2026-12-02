@@ -191,20 +191,33 @@ test('单个后台素材不显示指示器，没有弹窗的公告仍可从首�
   await expect(page.getByRole('dialog').getByText('请提前报名')).toBeVisible()
 })
 
-test('轮播按旧端间隔切换，可以暂停和恢复，动态减少时停止',async({page})=>{
-  const {invalid}=await setup(page)
+test('轮播只显示指示点；点选或滑动后重新计时，键盘焦点和减少动态仍暂停',async({page})=>{
+  const settings={...site,banner_transition:'fade',banner_interval_ms:'4500'}
+  const {invalid}=await setup(page,{'/public/bootstrap':home({site:settings}),'/system/config/site':settings})
   await page.clock.install()
   await page.goto('/')
-  const group=page.getByRole('group',{name:'活动轮播控制'})
-  const current=(n:number)=>expect(group.getByRole('button',{name:'查看第 '+n+' 张活动'})).toHaveAttribute('aria-current','true')
-  await current(1)
-  await page.clock.fastForward(4600);await current(2)
-  await group.getByRole('button',{name:'暂停轮播'}).click()
-  await page.clock.fastForward(10000);await current(2)
-  await group.getByRole('button',{name:'继续轮播'}).click()
-  await page.clock.fastForward(4600);await current(3)
-  await page.emulateMedia({reducedMotion:'reduce'});await expect(group.getByRole('button',{name:'暂停轮播'})).toHaveCount(0)
-  await page.clock.fastForward(10000);await current(3);expect(invalid).toEqual([])
+  const group=page.getByRole('group',{name:'活动轮播控制'}),rail=page.getByRole('region',{name:'活动'})
+  const dot=(n:number)=>group.getByRole('button',{name:'查看第 '+n+' 张活动'})
+  const current=(n:number)=>expect(dot(n)).toHaveAttribute('aria-current','true')
+  await expect(group.getByRole('button')).toHaveCount(banners.length)
+  await current(1);await page.clock.fastForward(3000)
+  await dot(2).tap();await current(2)
+  await page.clock.fastForward(2500);await current(2)
+  await page.clock.fastForward(2100);await current(3)
+  await page.clock.fastForward(3000)
+  await rail.evaluate(el=>{
+    const touch=(x:number)=>new Touch({identifier:1,target:el,clientX:x,clientY:80})
+    el.dispatchEvent(new TouchEvent('touchstart',{touches:[touch(50)]}))
+    el.dispatchEvent(new TouchEvent('touchend',{changedTouches:[touch(160)]}))
+  })
+  await current(2);await page.clock.fastForward(2500);await current(2)
+  await page.clock.fastForward(2100);await current(3)
+  await dot(3).focus();await page.clock.fastForward(10000);await current(3)
+  await page.getByRole('button',{name:'推荐分组'}).focus();await page.clock.fastForward(4600);await current(1)
+  const changed=page.evaluate(()=>new Promise<void>(resolve=>
+    matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change',()=>resolve(),{once:true})))
+  await page.emulateMedia({reducedMotion:'reduce'});await page.clock.runFor(50);await changed
+  await page.clock.fastForward(10000);await current(1);expect(invalid).toEqual([])
 })
 
 test('公告正文只保留允许的链接、图片和排版属性；特殊格式不放宽全站渲染',async({page})=>{

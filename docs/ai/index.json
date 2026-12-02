@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.33.0",
-  "inputDigest": "sha256:b554bcafd0d24b03832e47098681b8c9c097b5fa31e2a99e8036eb157c8dec83",
+  "catalogVersion": "1.33.1",
+  "inputDigest": "sha256:9e15a7a8f4545cfe1ee1b9587d472ab9ee290d6bbebe85e90353f3872843d96a",
   "counts": {
     "modules": 19,
     "controllers": 123,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 177,
     "adminTests": 81,
-    "h5Tests": 79
+    "h5Tests": 80
   },
   "modules": [
     {
@@ -2169,6 +2169,7 @@
       "delta-h5/e2e/wallet-hall-cards.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
       "delta-h5/test/account-membership.test.ts",
+      "delta-h5/test/banner-controls.test.ts",
       "delta-h5/test/bundled-media.test.ts",
       "delta-h5/test/category-icon-size.test.ts",
       "delta-h5/test/contracts.test.ts",

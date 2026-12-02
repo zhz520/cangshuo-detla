@@ -24,13 +24,13 @@ public class DisplayPrivacyService {
         var rows = jdbc.queryForList(
                 "SELECT spend_rank_visible,purchase_feed_consent,updated_at FROM display_privacy WHERE user_id=?", userId);
         if (rows.isEmpty()) return Map.of("spendRankVisible", true, "spendRankPublicProfile", false,
-                "purchaseFeedConsent", false);
+                "purchaseFeedConsent", true);
         Map<String, Object> row = rows.get(0);
         int rankMode = number(row.get("spend_rank_visible"));
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("spendRankVisible", rankMode == MASKED || rankMode == PUBLIC_PROFILE);
         result.put("spendRankPublicProfile", rankMode == PUBLIC_PROFILE);
-        result.put("purchaseFeedConsent", number(row.get("purchase_feed_consent")) == 1);
+        result.put("purchaseFeedConsent", row.get("purchase_feed_consent") == null || number(row.get("purchase_feed_consent")) == 1);
         result.put("updatedAt", row.get("updated_at"));
         return result;
     }
@@ -55,7 +55,7 @@ public class DisplayPrivacyService {
         if (updated == 0) {
             try {
                 jdbc.update("INSERT INTO display_privacy(user_id,spend_rank_visible,purchase_feed_consent) VALUES(?,?,?)",
-                        userId, rankMode == null || rankMode == -1 ? MASKED : rankMode, feedMode == null ? 0 : feedMode);
+                        userId, rankMode == null || rankMode == -1 ? MASKED : rankMode, feedMode == null ? 1 : feedMode);
             } catch (DuplicateKeyException race) {
                 updateExisting(userId, rankMode, feedMode);
             }

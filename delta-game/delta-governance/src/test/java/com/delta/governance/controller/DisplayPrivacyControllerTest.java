@@ -35,15 +35,18 @@ class DisplayPrivacyControllerTest {
     void clear() { SecurityContextHolder.clearContext(); }
 
     @Test
-    void missingRowUsesPrivateByDefaultAndUpdatesOnlyTheProvidedField() {
+    void missingRowDefaultsToMaskedFeedAndAnOptOutSurvivesRankUpdates() {
         var initial = controller.current().getData();
         assertThat(initial.get("spendRankVisible")).isEqualTo(true);
-        assertThat(initial.get("purchaseFeedConsent")).isEqualTo(false);
+        assertThat(initial.get("purchaseFeedConsent")).isEqualTo(true);
 
-        controller.update(Map.of("purchaseFeedConsent", true));
+        controller.update(Map.of("spendRankVisible", true));
+        assertThat(controller.current().getData().get("purchaseFeedConsent")).isEqualTo(true);
+        controller.update(Map.of("purchaseFeedConsent", false));
+        controller.update(Map.of("spendRankVisible", true));
         var updated = controller.current().getData();
         assertThat(updated.get("spendRankVisible")).isEqualTo(true);
-        assertThat(updated.get("purchaseFeedConsent")).isEqualTo(true);
+        assertThat(updated.get("purchaseFeedConsent")).isEqualTo(false);
         assertThat(updated.get("spendRankPublicProfile")).isEqualTo(false);
     }
 

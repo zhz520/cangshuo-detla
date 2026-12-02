@@ -25,7 +25,7 @@ class DisplayControllerTest {
         dataSource.setURL("jdbc:h2:mem:display-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,manual_membership_level_id BIGINT,nickname VARCHAR(64),avatar VARCHAR(512),is_guest INT,deleted INT DEFAULT 0,status INT DEFAULT 1)");
-        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP,product_id BIGINT DEFAULT 9)");
+        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP,product_id BIGINT DEFAULT 9,deleted INT DEFAULT 0)");
         jdbc.execute("CREATE TABLE product(id BIGINT PRIMARY KEY,status INT,deleted INT DEFAULT 0)");
         jdbc.update("INSERT INTO product(id,status) VALUES (9,1)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),paid_at TIMESTAMP,user_id BIGINT,biz_type VARCHAR(20) DEFAULT 'ORDER')");
@@ -92,7 +92,7 @@ class DisplayControllerTest {
     }
 
     @Test
-    void purchaseFeedUsesRealPaymentsMaskedTextAndOnlyAnAvailableProduct() {
+    void purchaseFeedUsesPaidOrdersAndHonorsPrivacyAndAvailableProducts() {
         var time = java.time.LocalDateTime.now().minusMinutes(3).withSecond(48).withNano(0);
         String image = "/file/2026/10/24/ab2defab2defab2defab2defab2defab.png";
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES (2,'小红',?,0)", image);
@@ -102,8 +102,7 @@ class DisplayControllerTest {
         jdbc.update("UPDATE `order` SET product_id=9007199254740993");
         jdbc.update("INSERT INTO payment(id,order_id,user_id,status,amount,paid_at) VALUES(1,11,2,'PAID',27,?)", time);
         when(configs.getConfigValue("display.purchase_feed.enabled", "false")).thenReturn("true");
-        assertThat(controller.feed(20).getData().items()).isEmpty();
-        jdbc.update("INSERT INTO display_privacy VALUES(2,2,1,CURRENT_TIMESTAMP)");
+        // No privacy row: show masked text only.
 
         var items = controller.feed(20).getData().items();
         assertThat(items).hasSize(1);
@@ -118,22 +117,26 @@ class DisplayControllerTest {
         jdbc.update("UPDATE `user` SET nickname=?,avatar='/file/.private/private.png'", "1" + "38" + "0000" + "0000");
         assertThat(controller.feed(20).getData().items().get(0).nickname()).isEqualTo("匿名玩家");
 
-        for (var consent : new Integer[]{2, 0, null}) {
-            jdbc.update("UPDATE display_privacy SET purchase_feed_consent=?", consent);
-            assertThat(controller.feed(20).getData().items()).isEmpty();
-        }
+        jdbc.update("INSERT INTO display_privacy VALUES(2,2,0,CURRENT_TIMESTAMP)");
+        assertThat(controller.feed(20).getData().items()).isEmpty();
         jdbc.update("UPDATE display_privacy SET purchase_feed_consent=1");
+        jdbc.update("DELETE FROM payment");
+        jdbc.update("UPDATE `user` SET is_guest=1,nickname='不应展示'");
+        assertThat(controller.feed(20).getData().items()).singleElement().satisfies(row ->
+                assertThat(row.nickname()).isEqualTo("匿名玩家"));
         for (String[] condition : new String[][]{
-                {"`user`", "is_guest=1", "is_guest=0"}, {"`user`", "status=0", "status=1"},
-                {"`user`", "deleted=1", "deleted=0"}, {"product", "status=0", "status=1"},
-                {"product", "deleted=1", "deleted=0"}, {"payment", "user_id=3", "user_id=2"},
-                {"payment", "status='PAYING'", "status='PAID'"}, {"payment", "biz_type='RECHARGE'", "biz_type='ORDER'"},
-                {"`order`", "status='CANCELLED'", "status='PAID'"}}) {
+                {"`user`", "status=0", "status=1"}, {"`user`", "deleted=1", "deleted=0"},
+                {"product", "status=0", "status=1"}, {"product", "deleted=1", "deleted=0"},
+                {"`order`", "deleted=1", "deleted=0"}, {"`order`", "status='CANCELLED'", "status='PAID'"}}) {
             jdbc.update("UPDATE " + condition[0] + " SET " + condition[1]);
             assertThat(controller.feed(20).getData().items()).as(condition[1]).isEmpty();
             jdbc.update("UPDATE " + condition[0] + " SET " + condition[2]);
         }
-        jdbc.update("UPDATE payment SET paid_at=?", time.minusHours(24));
+        jdbc.update("UPDATE `order` SET created_at=?", time.minusDays(31));
         assertThat(controller.feed(20).getData().items()).isEmpty();
+        for(int id=20;id<42;id++)
+            jdbc.update("INSERT INTO `order`(id,user_id,product_id,product_name,status,created_at) VALUES(?,2,9007199254740993,?,'CONFIRMED',?)",id,"商品"+id,time.minusDays(29));
+        assertThat(controller.feed(100).getData().items()).hasSize(20);
+        assertThat(controller.feed(1).getData().items().get(0).productName()).isEqualTo("商品41");
     }
 }

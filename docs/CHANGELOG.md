@@ -1,5 +1,9 @@
 # 版本与发布记录
 
+## 1.33.1 · 发布候选
+
+首页轮播去掉播放键；点选、滑动后重新计时，保留暂停条件。购买弹幕支持近 30 天已付订单，默认脱敏、可关闭。无迁移。
+
 ## 1.33.0 · 四客户已上线
 
 同源 Heavy 特粗字体、脱敏购买弹幕、秒杀倒计时与库存卡片、七项轮播设置。无需迁移；[四户验收](CURRENT_STATE.md)。
@@ -223,11 +227,11 @@ V008 补齐邀请索引和管理员生成列，仅兼容指定旧列，新库仍
 
 ## 1.22.1 · Per-account WeChat semantic field mapping
 
-Resolve signed keyword names and types against each authorized account's own template. Recheck affected semantic scenarios when a new signed revision arrives. Preserve manual mappings; export only keyword structure for operator-reviewed conversions.
+Resolve fields per account and signed revision; preserve manual mappings. Export structure only.
 
 
 ## Delta 1.22.0 · 页面切换与加载反馈（候选）
 
-统一管理端和 H5 页面切换、减少动态与错误重试；修复商品读取失败及押金退款页空态图片。保留既有通知、支付和租户配置行为。
+统一页面切换、减少动态与重试；修复商品读取及押金退款空态。
 
 更早的完整发布记录见受控历史归档。

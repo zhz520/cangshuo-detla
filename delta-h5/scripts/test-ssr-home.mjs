@@ -156,7 +156,7 @@ try{
     await expect(rail.locator('..')).toHaveAttribute('data-banner-transition',effect)
     await expect(slide.locator('img')).toHaveCSS('object-fit','contain')
     await expect(dots.getByRole('button',{name:'查看第 1 张活动'})).toHaveAttribute('aria-current','true')
-    await expect(dots.getByRole('button',{name:'暂停轮播'})).toHaveCount(0)
+    await expect(dots.getByRole('button')).toHaveCount(2)
     return rail.evaluate(el=>el.getBoundingClientRect().height)
    }
    await before(r)

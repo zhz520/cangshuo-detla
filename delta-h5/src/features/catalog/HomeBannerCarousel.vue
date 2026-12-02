@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref, watch } from 'vue'
 import type { BannerCard } from '../../../../contracts/api-types'
 import { legacyDestination, safeReturn } from '../../app/legacy'
-import UiIcon from '../../shared/UiIcon.vue'
 import HomeBannerContent from './HomeBannerContent.vue'
 import type { BannerSettings } from './bannerSettings'
 
@@ -25,7 +24,7 @@ const slides=computed(()=>props.items.map(item=>{
   const url=link(item),zoom=!url && (item.linkType==='none'||!(item.linkValue??'').trim())
   return {item,url,zoom,external:/^https?:\/\//i.test(url),label:zoom?'放大'+(item.title||'活动图片'):item.title||item.buttonText||'活动详情'}
 }))
-const rail=ref<HTMLElement>(),active=ref(0),paused=ref(false),visible=ref(false),reduced=ref(false),hover=ref(false),inside=ref(false)
+const rail=ref<HTMLElement>(),active=ref(0),touching=ref(false),interaction=ref(0),visible=ref(false),reduced=ref(false),hover=ref(false),inside=ref(false)
 const count=computed(()=>slides.value.length), native=computed(()=>props.settings.banner_transition==='slide')
 const loop=computed(()=>props.settings.banner_loop==='true'), autoplay=computed(()=>props.settings.banner_autoplay==='true')
 const dots=computed(()=>{
@@ -44,7 +43,7 @@ function setActive(index:number) {
   active.value=index
 }
 function go(index:number,manual=false){
-  if(manual)paused.value=true
+  if(manual)interaction.value++
   const el=rail.value, to=target(index)
   if(!el || to===active.value)return
   if(native.value){
@@ -61,9 +60,9 @@ function syncScroll(){
 // Native slide uses scroll-snap. Stacked modes only claim deliberate horizontal swipes;
 // vertical gestures keep scrolling the document and a plain tap follows the real link.
 let start:{x:number;y:number;index:number}|undefined, suppressClick=false
-function begin(x:number,y:number){start={x,y,index:active.value};suppressClick=false;paused.value=true}
+function begin(x:number,y:number){start={x,y,index:active.value};suppressClick=false;touching.value=true}
 function finish(x:number,y:number){
-  const from=start;start=undefined
+  const from=start;cancelTouch()
   if(!from)return
   const dx=x-from.x,dy=y-from.y
   if(Math.abs(dx)<32 || Math.abs(dx)<Math.abs(dy)*1.25)return
@@ -75,12 +74,9 @@ function consumeDragClick(event:MouseEvent){
   if(suppressClick && event.detail!==0){event.preventDefault();event.stopPropagation()}
   suppressClick=false
 }
-function touchStart(event:TouchEvent){const p=event.touches[0];if(p && event.touches.length===1)begin(p.clientX,p.clientY);else start=undefined}
+function cancelTouch(){start=undefined;touching.value=false}
+function touchStart(event:TouchEvent){const p=event.touches[0];if(p && event.touches.length===1)begin(p.clientX,p.clientY);else cancelTouch()}
 function touchEnd(event:TouchEvent){const p=event.changedTouches[0];if(p)finish(p.clientX,p.clientY)}
-function toggle(){
-  paused.value=!paused.value
-  if(!paused.value){inside.value=false;hover.value=false}
-}
 function environment(){visible.value=!document.hidden;reduced.value=matchMedia('(prefers-reduced-motion: reduce)').matches}
 onMounted(()=>{
   const motion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -94,9 +90,10 @@ watch([()=>props.items,()=>props.settings.banner_transition],async()=>{
   await nextTick()
   rail.value?.scrollTo({left:0,behavior:'instant'})
 })
-const canRotate=computed(()=>visible.value&&!reduced.value&&autoplay.value&&!paused.value&&!hover.value&&!inside.value&&
+const canRotate=computed(()=>visible.value&&!reduced.value&&autoplay.value&&!touching.value&&!hover.value&&!inside.value&&
   count.value>1&&(loop.value || active.value<count.value-1))
-watch([canRotate,()=>props.settings.banner_interval_ms],([enabled,interval],_,cleanup)=>{
+// Restart the full dwell time even when the current dot is selected again.
+watch([canRotate,()=>props.settings.banner_interval_ms,active,interaction],([enabled,interval],_,cleanup)=>{
   if(enabled){
     const timer=setInterval(()=>{if(!document.querySelector('dialog[open]'))go(active.value+1)},Number(interval))
     cleanup(()=>clearInterval(timer))
@@ -111,8 +108,8 @@ watch([canRotate,()=>props.settings.banner_interval_ms],([enabled,interval],_,cl
     @focusin="inside=true" @focusout="inside=!!$event.relatedTarget && ($event.currentTarget as HTMLElement).contains($event.relatedTarget as Node)">
     <div v-if="count" ref="rail" class="banner-strip" role="region" aria-label="活动" aria-roledescription="轮播" tabindex="0"
       @keydown.left.prevent="go(active-1,true)" @keydown.right.prevent="go(active+1,true)" @keydown.home.prevent="go(0,true)" @keydown.end.prevent="go(count-1,true)"
-      @scroll.passive="syncScroll" @touchstart.passive="touchStart" @touchend.passive="touchEnd" @touchcancel.passive="start=undefined"
-      @pointerdown="suppressClick=false;paused=true" @click.capture="consumeDragClick">
+      @scroll.passive="syncScroll" @touchstart.passive="touchStart" @touchend.passive="touchEnd" @touchcancel.passive="cancelTouch"
+      @pointerdown="suppressClick=false" @click.capture="consumeDragClick">
       <div v-for="({item,url,zoom,external,label},i) in slides" :key="item.id ?? i" class="banner"
         :data-active="i===active" :data-neighbor="i!==active && i===target(active+1)?'next':i!==active && i===target(active-1)?'prev':undefined"
         :inert="i!==active">
@@ -124,9 +121,8 @@ watch([canRotate,()=>props.settings.banner_interval_ms],([enabled,interval],_,cl
     </div>
     <RouterLink v-else class="fallback-banner" :class="{'awaiting-banner':pending}" aria-label="浏览服务分类" to="/catalog"/>
     <slot name="overlay"/>
-    <div v-if="count>1 && (dots.length || (autoplay && !reduced))" class="banner-controls" role="group" aria-label="活动轮播控制">
-      <button v-for="i in dots" :key="i" type="button" :aria-label="'查看第 '+(i+1)+' 张活动'" :aria-current="i===active?'true':undefined" @click="go(i,true)"><span/></button>
-      <button v-if="autoplay && !reduced && (loop || active<count-1)" class="rotation" type="button" :aria-label="paused?'继续轮播':'暂停轮播'" @click="toggle"><UiIcon :name="paused?'ui-play':'ui-pause'" :size="14"/></button>
+    <div v-if="count>1 && dots.length" class="banner-controls" role="group" aria-label="活动轮播控制">
+      <button v-for="i in dots" :key="i" type="button" :aria-label="'查看第 '+(i+1)+' 张活动'" :aria-current="i===active?'true':undefined" @mousedown.prevent @click="go(i,true)"><span/></button>
     </div>
   </div>
 </template>
@@ -157,9 +153,7 @@ watch([canRotate,()=>props.settings.banner_interval_ms],([enabled,interval],_,cl
 .banner-controls{position:absolute;z-index:2;inset-block-end:0;inset-inline:0;display:flex;justify-content:center;align-items:center;pointer-events:none}
 .banner-controls button{pointer-events:auto;display:grid;place-items:center;width:30px;min-height:36px;padding:0;border:0;background:transparent}
 .banner-controls button:focus-visible{outline-offset:-3px}
-.banner-controls button span,.rotation :deep(svg){border-radius:var(--ui-radius-pill);background:var(--surface);box-shadow:0 0 0 1px rgb(0 0 0 / .35)}
+.banner-controls button span{border-radius:var(--ui-radius-pill);background:var(--surface);box-shadow:0 0 0 1px rgb(0 0 0 / .35)}
 .banner-controls button span{width:6px;height:6px}
 .banner-controls [aria-current=true] span{width:16px}
-.rotation{color:var(--text)}
-.rotation :deep(svg){box-sizing:content-box;padding:3px}
 </style>
