@@ -1,7 +1,16 @@
 <script setup lang="ts">
-import { isEntryIcon } from './entryIcons'
-import sprite from './store-icons.svg?no-inline'
-defineProps<{name:string;size?:number}>()
+import { computed } from 'vue'
+import { iconDrawing } from './entryIcons'
+
+const props = defineProps<{name:string;size?:number}>()
+const drawing = computed(() => iconDrawing(props.name))
 </script>
-<template><svg class="ui-icon" :width="size??22" :height="size??22" aria-hidden="true" focusable="false"><use :href="(isEntryIcon(name)?'':sprite)+'#'+name"/></svg></template>
+
+<template>
+  <svg class="ui-icon" :data-icon="name" :data-icon-action="$attrs.onClick ? '' : undefined"
+    :width="size ?? 22" :height="size ?? 22" v-bind="drawing?.frame" aria-hidden="true" focusable="false">
+    <component v-for="(part,index) in drawing?.parts" :key="index" :is="part.tag" v-bind="part.attrs"/>
+  </svg>
+</template>
+
 <style scoped>.ui-icon{display:inline-block;vertical-align:middle;flex:none;color:inherit}</style>

@@ -5,6 +5,7 @@ import { positiveId,request } from '../../integrations/http'
 import { useSession } from '../../integrations/session'
 import { safeImage } from '../../shared/media'
 import { imageList } from '../../shared/publicImage'
+import VoicePlayerBar from '../../shared/VoicePlayerBar.vue'
 import PublicReviews from './PublicReviews.vue'
 import { getPlayer } from './api'
 import { useScopedResource } from '../../shared/useScopedResource'
@@ -33,18 +34,6 @@ const {data,pending,error,reload:refresh}=useScopedResource(()=>id.value?JSON.st
 const available=computed(()=>canBookPlayer(data.value,site.value?.order_purchase_enabled))
 const state=computed(()=>data.value?.isOnline==null?'':Number(data.value.isOnline)!==1?'离线':data.value.canOrder===false?'忙碌':'在线')
 const album=computed(()=>imageList(data.value?.albumImages))
-// Re-use the list's existing history entry; a direct profile visit has no list to restore.
-function directoryBack() {
-  const from=router.options.history.state.back
-  if(typeof from!=='string' || !/^\/players(?:\?|$)/.test(from)) return
-  const target=router.resolve(from)
-  if(target.name==='players' && !target.hash && Object.keys(target.query).every(k=>['q','level','online','sort'].includes(k))) return target.fullPath
-}
-function returnToList(event:MouseEvent) {
-  if(!directoryBack() || event.defaultPrevented || event.button!==0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)return
-  event.preventDefault()
-  router.back()
-}
 const expanded=ref(false),chatButton=ref<HTMLButtonElement>()
 watch([id,()=>session.tokens.user],()=>{expanded.value=false})
 // A login return may highlight the intended action, but a URL alone must never create a conversation.
@@ -111,15 +100,12 @@ async function chat(){
           <button v-if="data.story.length>160" class="text-action" :aria-expanded="expanded" @click="expanded=!expanded">{{expanded?'收起故事':'展开故事'}}<UiIcon name="ui-next" :size="15" :class="{open:expanded}"/></button>
         </div>
         <div v-if="voice" class="content-block voice-block">
-          <header class="content-heading"><UiIcon name="header-headset" :size="19"/><h3>语音介绍<small v-if="Number(data.voiceDuration)>0">{{data.voiceDuration}} 秒</small></h3></header>
-          <div class="voice-shell">
-            <audio :src="voice" controls preload="none" aria-label="打手语音介绍"/>
-          </div>
+          <header class="content-heading"><UiIcon name="header-headset" :size="19"/><h3>语音介绍</h3></header>
+          <VoicePlayerBar :src="voice" :duration="data.voiceDuration" label="打手语音介绍"/>
         </div>
         <PlayerAlbum v-if="album.length" :urls="album" flat/>
       </section>
       <PublicReviews :id="id" subject="player"/>
-      <RouterLink class="back-list-link" :to="directoryBack() || '/players'" @click.capture="returnToList"><UiIcon name="header-back" :size="16"/>返回打手列表</RouterLink>
       <footer class="profile-actions" aria-label="联系与预约">
         <p v-if="issue" role="alert">{{issue}}</p>
         <RouterLink v-if="!session.tokens.user" class="button" :to="{name:'login',query:{redirect:router.resolve({name:'player',params:{id},query:{intent:'chat'}}).fullPath}}">登录后联系打手</RouterLink>
@@ -166,13 +152,9 @@ async function chat(){
 .content-block{display:grid;gap:var(--ui-space-2)}
 .content-heading{display:flex;align-items:center;gap:var(--ui-space-2);color:var(--text)}
 .content-heading h3{font-size:1rem;font-weight:650;display:flex;align-items:baseline;gap:8px}
-.content-heading small{font-size:.78rem;font-weight:400;color:var(--muted)}
 .text-action{justify-self:start;display:inline-flex;align-items:center;gap:4px;min-height:var(--ui-touch);padding:0;border:0;background:none;color:var(--muted);font:inherit;font-size:.8125rem}
 .text-action .ui-icon{transform:rotate(90deg);transition:transform var(--ui-motion-fast) ease}.text-action .ui-icon.open{transform:rotate(-90deg)}
 .prose{white-space:pre-wrap;line-height:1.7}.clamped{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-.voice-shell{padding:10px 12px;border-radius:14px;background:var(--ui-subtle)}
-.player-detail audio{width:100%;max-width:100%;display:block}
-.back-list-link{justify-self:center;display:inline-flex;align-items:center;gap:4px;min-height:var(--ui-touch);padding:0 16px;border-radius:var(--ui-radius-pill);color:var(--muted);font-size:.875rem;font-weight:550}
 .profile-actions{position:sticky;bottom:0;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:var(--ui-space-2);margin-inline:calc(-1 * var(--ui-gutter));padding:var(--ui-space-2) var(--ui-gutter) max(env(safe-area-inset-bottom),var(--ui-space-2));background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .profile-actions p{grid-column:1/-1}.profile-actions .button{border-radius:var(--ui-radius-pill);min-height:46px}
 .profile-content :deep(.album-grid .media){border-radius:12px}

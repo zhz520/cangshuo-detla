@@ -1037,6 +1037,16 @@ export interface PageResult {
   pageSize?: number
 }
 
+export interface PageResultPublicPlayerCard {
+  total?: number
+  rows?: PublicPlayerCard[]
+}
+
+export interface PageResultPublicUserReview {
+  total?: number
+  rows?: PublicUserReview[]
+}
+
 export interface PageReview {
   records?: Review[]
   total?: number
@@ -1487,6 +1497,15 @@ export interface PublicCategorySummary {
   hasChildren?: boolean
 }
 
+export interface PublicPlayerCard {
+  playerId?: string
+  nickname?: string
+  avatar?: string
+  onlineStatus?: boolean
+  levelName?: string
+  avgRating?: number
+}
+
 export interface PublicPlayerVO {
   id?: number
   nickname?: string
@@ -1536,6 +1555,24 @@ export interface PublicUserHome {
   verifiedPlayer?: boolean
   reviewCount?: number
   joinedAt?: string
+  bio?: string
+  companionDays?: number
+  followingCount?: number
+  showReviews?: boolean
+  showFollows?: boolean
+  playerCard?: PublicPlayerCard
+}
+
+export interface PublicUserReview {
+  id?: string
+  rating?: number
+  content?: string
+  images?: string[]
+  createdAt?: string
+  productId?: string
+  productName?: string
+  playerId?: string
+  playerNickname?: string
 }
 
 export interface PublishedSku {
@@ -2033,6 +2070,18 @@ export interface RPageResult {
   code?: number
   msg?: string
   data?: PageResult
+}
+
+export interface RPageResultPublicPlayerCard {
+  code?: number
+  msg?: string
+  data?: PageResultPublicPlayerCard
+}
+
+export interface RPageResultPublicUserReview {
+  code?: number
+  msg?: string
+  data?: PageResultPublicUserReview
 }
 
 export interface RPageReview {
@@ -2872,10 +2921,21 @@ export interface UserGameInfo {
   createdAt?: string
 }
 
+export interface UserProfileUpdateRequest {
+  nickname?: string
+  avatar?: string
+  bio?: string
+  publicShowReviews?: boolean
+  publicShowFollows?: boolean
+}
+
 export interface UserProfileVO {
   id?: number
   nickname?: string
   avatar?: string
+  bio?: string
+  publicShowReviews?: boolean
+  publicShowFollows?: boolean
   phone?: string
   balance?: number
   unreadMessageCount?: number

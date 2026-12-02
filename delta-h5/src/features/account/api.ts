@@ -23,7 +23,18 @@ export const startWechatLogin = (returnTo: string, invite?: string) =>
   request<{ authorizeUrl: string }>(base + '/wechat/start', { query: { returnTo, invite } })
 export const exchangeWechatTicket = (ticket: string) => post<TicketResult>('/wechat/exchange', { ticket })
 const userAuth = (token?: string) => token ? { role: 'user' as const, token } : {}
-export type Profile = { id:number|string; uid?:string; nickname?:string; avatar?:string; phone?:string }
+export type ProfileEdits = { nickname:string; avatar:string; bio:string; publicShowReviews:boolean; publicShowFollows:boolean }
+export type Profile = Partial<ProfileEdits> & { id:number|string; uid?:string; phone?:string }
+export const updateProfile = (token:string, body:Partial<ProfileEdits>) =>
+  request<void>('/user/profile', { role:'user', token, method:'PUT', body })
+export type PublicPlayerCard = {
+  playerId:string; nickname:string; avatar?:string|null; onlineStatus:boolean
+  levelName?:string|null; avgRating?:number|null
+}
+export type HomeReview = {
+  id:string; rating?:number; content?:string; images?:string[]; createdAt?:string
+  productId?:string|null; productName?:string|null; playerId?:string|null; playerNickname?:string|null
+}
 export const getProfile = (token:string,signal?:AbortSignal) => request<Profile>('/user/profile',{...userAuth(token),signal})
 export type PublicUserHome = {
   id: number|string
@@ -32,11 +43,26 @@ export type PublicUserHome = {
   membership?: { code: string; name: string; rank: number; iconKey?: string; iconUrl?: string; iconSize?: number } | null
   verifiedPlayer?: boolean
   playerId?: number|string|null
-  reviewCount?: number
+  playerCard?: PublicPlayerCard|null
+  bio?: string|null
+  companionDays?: number
+  showReviews?: boolean
+  showFollows?: boolean
+  followingCount?: number|null
+  reviewCount?: number|null
   joinedAt?: string|null
 }
 export const getPublicUserHome = (id:string, signal?:AbortSignal) =>
   request<PublicUserHome>('/app/users/' + positiveId(id) + '/home', { signal })
+
+export const homePageSize = 10
+async function publicPage<T>(id:string, list:'reviews'|'follows', pageNum:number, signal:AbortSignal) {
+  const { rows, total } = await request<{rows:T[];total:number}>('/app/users/' + positiveId(id) + '/' + list,
+    { signal, query:{ pageNum, pageSize:homePageSize } })
+  return { records:rows, pages:Math.ceil(total/homePageSize) }
+}
+export const getHomeReviews = (id:string, page:number, signal:AbortSignal) => publicPage<HomeReview>(id,'reviews',page,signal)
+export const getHomeFollows = (id:string, page:number, signal:AbortSignal) => publicPage<PublicPlayerCard>(id,'follows',page,signal)
 
 const phoneBindingPost = <T>(suffix: string, body: object, token?: string) =>
   request<T>(base + '/wechat/phone/' + suffix, { method:'POST', body, ...userAuth(token) })

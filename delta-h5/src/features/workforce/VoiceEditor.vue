@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onScopeDispose,ref,watch } from 'vue'
+import VoicePlayerBar from '../../shared/VoicePlayerBar.vue'
 import { request } from '../../integrations/http'
 import { isLocalImage } from '../../shared/publicImage'
 const props=defineProps<{token:string;disabled:boolean;current:string}>()
@@ -97,7 +98,7 @@ onScopeDispose(discard)
     <p v-if="phase==='permission'" role="status">正在准备音频…</p>
     <button v-if="phase==='recording'" type="button" class="button" @click="stop">结束录音</button>
     <template v-if="preview">
-      <audio :src="preview" preload="metadata" controls aria-label="待上传语音试听"/>
+      <VoicePlayerBar :src="preview" :duration="duration" label="待上传语音试听"/>
       <button type="button" class="button primary" :disabled="phase==='upload'" @click="upload">{{ phase==='upload'?'上传中…':'使用这段语音' }}</button>
     </template>
     <button v-if="phase!=='idle'" type="button" class="button" @click="discard">取消语音操作</button>
@@ -106,5 +107,4 @@ onScopeDispose(discard)
 </template>
 <style scoped>
 fieldset{margin:0}
-audio{max-inline-size:100%}
 </style>

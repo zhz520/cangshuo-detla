@@ -767,6 +767,7 @@ C	transaction	user_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	transaction	user_type	varchar(20)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	auth_version	bigint|no|-	deploy/migration/mysql/V002__additions.sql
 C	user	avatar	varchar(512)|no|-	deploy/migration/mysql/V001__baseline.sql
+C	user	bio	varchar(160)|yes|-	deploy/migration/mysql/V013__public_user_home.sql
 C	user	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
@@ -776,6 +777,8 @@ C	user	openid	varchar(64)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	password	varchar(100)|yes|-	deploy/migration/mysql/V002__additions.sql
 C	user	phone	varchar(20)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	phone_unique	varchar(20)|yes|stored	deploy/migration/mysql/V001__baseline.sql
+C	user	public_show_follows	tinyint|no|-	deploy/migration/mysql/V013__public_user_home.sql
+C	user	public_show_reviews	tinyint|no|-	deploy/migration/mysql/V013__public_user_home.sql
 C	user	status	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	updated_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user_coupon	claimed_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1160,6 +1163,7 @@ I	review	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	review	idx_created_at	key|created_at	deploy/migration/mysql/V001__baseline.sql
 I	review	idx_player_id	key|player_id	deploy/migration/mysql/V001__baseline.sql
 I	review	idx_product_id	key|product_id	deploy/migration/mysql/V001__baseline.sql
+I	review	idx_review_public_author	key|user_id,anonymous,deleted,created_at,id	deploy/migration/mysql/V013__public_user_home.sql
 I	review	uk_order_id	unique|order_id	deploy/migration/mysql/V001__baseline.sql
 I	schema_migrations	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	sensitive_word	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
@@ -1257,6 +1261,7 @@ R	schema_migrations	mysql/V009	d9f6a3cdceed281cc1bad1d4140804b67b19f17c990e111b4
 R	schema_migrations	mysql/V010	6fa904949f4d016f9874fa1fdb5f4a8a100777c312155304f28c47b4d7153938	deploy/migration/mysql/V010__vip_home_seckill.sql
 R	schema_migrations	mysql/V011	2bf842ee8d044f993393765c4ff50a18c8db9575248a0a31bfb982037bc718e3	deploy/migration/mysql/V011__review_public_anonymous.sql
 R	schema_migrations	mysql/V012	eaeb5ca50c6519c66d788b0f4ebee796f6ed343e1b2d0fd2df5ab568d7952033	deploy/migration/mysql/V012__product_card_media.sql
+R	schema_migrations	mysql/V013	9b2781a86184cff96ac7d9c4da18c59060f1ea12661ee94de8ca0fec347eba5f	deploy/migration/mysql/V013__public_user_home.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

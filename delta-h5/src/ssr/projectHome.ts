@@ -1,3 +1,4 @@
+import {siteFont} from '../app/siteFont'
 import {categoryIconSize} from '../features/catalog/categoryIconSize'
 import {parseDetailMedia} from '../features/catalog/detailMedia'
 import type {HomeSnapshot} from './initialHome'
@@ -7,7 +8,7 @@ function record(v:unknown):Row{
   return v as Row
 }
 const fields={
-  site:['site_name','age_confirmation_enabled','player_directory_enabled','customer_service_home_icon_visible','customer_service_mode','customer_service_external_url','notice_popup_every_visit','product_card_media'],
+  site:['site_name','site_font_family','age_confirmation_enabled','player_directory_enabled','customer_service_home_icon_visible','customer_service_mode','customer_service_external_url','notice_popup_every_visit','product_card_media'],
   banners:['id','imageUrl','title','subtitle','buttonText','linkType','linkValue'],
   categories:['id','name','icon','iconSize','hasChildren'],
   products:['id','name','subtitle','coverImage','skuRequired','skuStartingPrice','minPrice','price','cardMedia'],
@@ -26,6 +27,7 @@ function pick(v:unknown,kind:keyof typeof fields,origin?:string){
   for(const k of fields[kind]){
     const x=Object.hasOwn(src,k)?src[k]:undefined
     if(k==='cardMedia'||k==='product_card_media'){const media=parseDetailMedia(x);if(media)out[k]=JSON.stringify(media);continue}
+    if(k==='site_font_family'){if(x!==undefined)out[k]=siteFont(x);continue}
     if(k==='iconSize'){out[k]=categoryIconSize(x);continue}
     if(x===undefined||x===null)continue
     const text=typeof x==='string'&&x.length<=8192

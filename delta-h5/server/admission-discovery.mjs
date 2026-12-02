@@ -5,7 +5,7 @@ const pre='<link rel="preload" as="script" href="/ssr-home-admit.js" fetchpriori
 export function prioritizeAdmission(html){
  const end=html.indexOf('</head>');if(end<0)return html
  const h=html.slice(0,end),body=html.slice(end)
- if(!h.includes('<html lang="zh-CN" data-home-ssr>')||!body.includes('<script src="/ssr-home-admit.js"></script>')||h.includes(pre))return html
+ if(!/<html lang="zh-CN" data-home-ssr(?: data-site-font="[a-z-]+")?>/.test(h)||!body.includes('<script src="/ssr-home-admit.js"></script>')||h.includes(pre))return html
  const styles=h.match(css),start=h.indexOf('<script ')
  if(!styles?.length||start<0||h.slice(0,start).includes('<link ')||h.match(/<link rel="stylesheet"/g)?.length!==styles.length)return html
  const before=h.slice(0,start),rest=h.slice(start).replace(css,'')

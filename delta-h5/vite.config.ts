@@ -1,8 +1,7 @@
 import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { bundledAvatars } from './scripts/bundled-avatars.ts'
-import { readFileSync } from 'node:fs'
-import { isEntryIcon } from './src/shared/entryIcons.ts'
+import { inlineStoreIcons } from './scripts/icon-parts.ts'
 import { fileURLToPath } from 'node:url'
 
 export default defineConfig(({ mode }) => {
@@ -12,18 +11,7 @@ export default defineConfig(({ mode }) => {
     : undefined
   return {
     define: { __VUE_PROD_DEVTOOLS__: false },
-    plugins: [vue(), bundledAvatars(), {
-      name: 'entry-icon-definitions',
-      transformIndexHtml(html) {
-        const sprite = readFileSync(new URL('./src/shared/store-icons.svg', import.meta.url), 'utf8')
-        const symbols = [...sprite.matchAll(/<symbol id="([^"]+)"[^>]*>[\s\S]*?<\/symbol>/g)]
-          .filter(([,id]) => id && isEntryIcon(id)).map(([symbol]) => symbol)
-        if (!symbols.length || !html.includes('<!-- entry-icon-definitions -->')) throw new Error('Missing entry icon library')
-        return html.replace('<!-- entry-icon-definitions -->',
-          '<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs>' +
-          symbols.join('') + '</defs></svg>')
-      },
-    }, {
+    plugins: [vue(), bundledAvatars(), inlineStoreIcons(), {
       name:'home-entry-hint',apply:'build',
       transformIndexHtml:{order:'post',handler(html,ctx){
         const early=Object.values(ctx.bundle??{}).find(asset=>asset.type==='chunk'&&asset.facadeModuleId?.replaceAll('\\','/').endsWith('/app/earlyPolicy.ts'))

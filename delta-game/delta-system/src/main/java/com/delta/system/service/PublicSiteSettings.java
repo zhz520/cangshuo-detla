@@ -5,6 +5,8 @@ import com.delta.common.utils.ProductDetailMedia;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.config.InstanceWebUrls;
 
+import com.delta.system.service.config.SiteFont;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +49,7 @@ public final class PublicSiteSettings {
             new Field("marketing.coupon.issue_enabled", "coupon_issue_enabled", "false"),
             new Field("marketing.coupon.redeem_enabled", "coupon_redeem_enabled", "true"));
     private static final List<String> READ_KEYS = Stream.concat(FIELDS.stream().map(Field::source),
-            Stream.of(ProductDetailMedia.SITE_KEY, ProductDetailMedia.CARD_SITE_KEY, "settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
+            Stream.of(SiteFont.KEY, ProductDetailMedia.SITE_KEY, ProductDetailMedia.CARD_SITE_KEY, "settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
                     InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN)).distinct().toList();
     private static final List<String> OFFICIAL_REQUIREMENTS = List.of(
             "wx.pay.official-appid", "wx.pay.official-appsecret", "wx.pay.official-return-origin");
@@ -74,6 +76,7 @@ public final class PublicSiteSettings {
             String value = values.getOrDefault(field.source(), field.fallback());
             if (value != null) site.put(field.output(), value);
         }
+        site.put(SiteFont.KEY, SiteFont.read(values.get(SiteFont.KEY)));
         site.put(ProductDetailMedia.PUBLIC_KEY, ProductDetailMedia.readDefault(values.get(ProductDetailMedia.SITE_KEY)));
         site.put(ProductDetailMedia.CARD_PUBLIC_KEY, ProductDetailMedia.readDefault(values.get(ProductDetailMedia.CARD_SITE_KEY)));
         String commission = values.getOrDefault("settlement.commission_rate", "0.1");

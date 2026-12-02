@@ -5,48 +5,31 @@ import com.delta.user.service.VerifiedPhoneBinding;
 import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.user.dto.UserProfileVO;
+import com.delta.user.dto.UserProfileUpdateRequest;
+import com.delta.user.service.UserProfileService;
 import com.delta.user.entity.User;
-import com.delta.user.entity.Wallet;
 import com.delta.user.service.UserService;
-import com.delta.user.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Import(VerifiedPhoneBinding.class)
+@Import({VerifiedPhoneBinding.class, UserProfileService.class})
 @RequestMapping("/user")
 @RequiredArgsConstructor
 public class UserController {
     private final VerifiedPhoneBinding commands;
 
     private final UserService userService;
-    private final WalletService walletService;
+    private final UserProfileService profiles;
     private final com.delta.common.security.service.VerificationService verification;
-    @org.springframework.beans.factory.annotation.Autowired(required = false)
-    private com.delta.common.moderation.TextModerationService moderation;
-
     @GetMapping("/profile")
     public R<UserProfileVO> profile() {
-        Long userId = SecurityUtils.getUserId();
-        User user = userService.getById(userId);
-        Wallet wallet = walletService.getByUserId(userId);
-        UserProfileVO vo = new UserProfileVO();
-        vo.setId(user.getId());
-        vo.setNickname(user.getNickname());
-        vo.setAvatar(user.getAvatar());
-        vo.setPhone(user.getPhone());
-        vo.setBalance(wallet != null ? wallet.getBalance() : java.math.BigDecimal.ZERO);
-        return R.ok(vo);
+        return R.ok(profiles.find(SecurityUtils.getUserId()));
     }
 
     @PutMapping("/profile")
-    public R<Void> updateProfile(@RequestBody User user) {
-        if(user.getNickname()!=null && (user.getNickname().isBlank() || user.getNickname().length()>64)) return R.fail(400,"昵称长度不符合要求");
-        if(user.getNickname()!=null && moderation!=null && moderation.containsSensitiveWord(user.getNickname())) return R.fail(400,"昵称包含违规内容，请修改后重试");
-        if(user.getAvatar()!=null && !(user.getAvatar().isEmpty() || user.getAvatar().matches("/file/.{1,500}"))) return R.fail(400,"头像地址无效");
-        User update=new User();update.setId(SecurityUtils.getUserId());update.setNickname(user.getNickname());update.setAvatar(user.getAvatar());
-        userService.updateById(update);
-        // Player public profile is independently reviewed; do not copy user avatar/nickname into it.
+    public R<Void> updateProfile(@RequestBody UserProfileUpdateRequest request) {
+        profiles.update(SecurityUtils.getUserId(), request);
         return R.ok();
     }
 

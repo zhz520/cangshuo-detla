@@ -202,6 +202,7 @@ def verify(connector, image=IMAGE):
             v010 = schema.render(step_id="mysql/V010")
             v011 = schema.render(step_id="mysql/V011")
             v012 = schema.render(step_id="mysql/V012")
+            v013 = schema.render(step_id="mysql/V013")
             increment = schema.render(step_id="mysql/V008")
             legal_keys = "'user_agreement','privacy_policy','about_us'"
             legal_complete = ("SELECT COUNT(*) FROM content_config WHERE config_key IN (" + legal_keys
@@ -209,7 +210,9 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013'); "
+                  "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
+                  "ALTER TABLE review DROP INDEX idx_review_public_author; "
                   "ALTER TABLE product DROP COLUMN card_media; "
                   "ALTER TABLE review DROP COLUMN anonymous, DROP COLUMN display_nickname; ALTER TABLE player DROP COLUMN review_count; "
                   "INSERT INTO review (order_id,user_id,player_id,product_id,rating,content) "
@@ -289,6 +292,17 @@ def verify(connector, image=IMAGE):
                                "WHERE table_schema=DATABASE() AND table_name='product' AND column_name='card_media'", db),
                          "varchar(256)\tYES")
             f.sql(v012, db, stage="V012 replay")
+            validate(db, "C:user.bio", "V013__public_user_home.sql", exact=False)
+            f.sql("INSERT INTO `user`(openid) VALUES('fixture-v013-existing')", db)
+            f.sql(v013, db, stage="V013 business user migration")
+            prefs = "SELECT bio,public_show_reviews,public_show_follows FROM `user` WHERE openid='fixture-v013-existing'"
+            assert_equal(f.sql(prefs, db), "NULL\t1\t1")
+            f.sql("UPDATE `user` SET bio='fixture bio',public_show_reviews=0,public_show_follows=0 "
+                  "WHERE openid='fixture-v013-existing'", db)
+            f.sql(v013, db, stage="V013 replay preserves opt-outs")
+            assert_equal(f.sql(prefs, db), "fixture bio\t0\t0")
+            print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
+                  flush=True)
             validate(db)
             validate(db, exact=False)
             print("PASS: V012 nullable card preview override and exact validated replay", flush=True)

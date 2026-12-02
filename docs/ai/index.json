@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.30.0",
-  "inputDigest": "sha256:150e6021e6805b02b2ae8d75321874cc9452f5931fc6ebe953420f8820d63959",
+  "catalogVersion": "1.31.0",
+  "inputDigest": "sha256:816f856d83813cf3e46da01c5b8e1f99277143feac0f7ceb95df02915df27d18",
   "counts": {
     "modules": 19,
     "controllers": 122,
@@ -11,8 +11,8 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 176,
-    "adminTests": 76,
-    "h5Tests": 70
+    "adminTests": 77,
+    "h5Tests": 76
   },
   "modules": [
     {
@@ -914,7 +914,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 65,
+      "mainJavaCount": 66,
       "controllers": [
         {
           "name": "AdminChatController",
@@ -992,7 +992,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 49,
+      "mainJavaCount": 53,
       "controllers": [
         {
           "name": "AppHomeController",
@@ -1022,7 +1022,7 @@
         {
           "name": "PublicUserHomeController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/PublicUserHomeController.java",
-          "endpoints": 1
+          "endpoints": 3
         },
         {
           "name": "UserAuthController",
@@ -1998,6 +1998,7 @@
       "delta-admin-ui/test/sensitive-word-admin.test.mjs",
       "delta-admin-ui/test/service-review-browser.mjs",
       "delta-admin-ui/test/service-review.test.mjs",
+      "delta-admin-ui/test/site-font-browser.mjs",
       "delta-admin-ui/test/site-title.test.mjs",
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
@@ -2109,6 +2110,7 @@
       "delta-h5/e2e/flash-window.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
       "delta-h5/e2e/home-width.pw.ts",
+      "delta-h5/e2e/icon-parts.pw.ts",
       "delta-h5/e2e/independent-mobile.pw.ts",
       "delta-h5/e2e/legacy-layout.pw.ts",
       "delta-h5/e2e/legacy-routes.pw.ts",
@@ -2137,6 +2139,7 @@
       "delta-h5/e2e/reference-layout.pw.ts",
       "delta-h5/e2e/regulated.pw.ts",
       "delta-h5/e2e/remaining.pw.ts",
+      "delta-h5/e2e/site-font.pw.ts",
       "delta-h5/e2e/sku.pw.ts",
       "delta-h5/e2e/storefront-controls.pw.ts",
       "delta-h5/e2e/storefront-entries.pw.ts",
@@ -2144,6 +2147,7 @@
       "delta-h5/e2e/transaction-overlays.pw.ts",
       "delta-h5/e2e/ui-feedback.pw.ts",
       "delta-h5/e2e/ui-subpages.pw.ts",
+      "delta-h5/e2e/user-home-1310.pw.ts",
       "delta-h5/e2e/user-session-expiry.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
       "delta-h5/test/account-membership.test.ts",
@@ -2151,12 +2155,15 @@
       "delta-h5/test/category-icon-size.test.ts",
       "delta-h5/test/contracts.test.ts",
       "delta-h5/test/detail-entry.test.ts",
+      "delta-h5/test/icon-parts.test.ts",
       "delta-h5/test/player-hall-refresh.test.ts",
       "delta-h5/test/product-card-media.test.ts",
       "delta-h5/test/product-detail-media.test.ts",
       "delta-h5/test/ready-home-handoff.test.ts",
+      "delta-h5/test/site-font.test.ts",
       "delta-h5/test/site-title.test.ts",
       "delta-h5/test/ui-v3-contract.test.ts",
+      "delta-h5/test/user-home-api.test.ts",
       "delta-h5/test/user-session-expiry.test.ts"
     ]
   },
@@ -2405,8 +2412,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 580,
-    "operations": 580,
-    "schemas": 336
+    "endpoints": 582,
+    "operations": 582,
+    "schemas": 343
   }
 }

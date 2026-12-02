@@ -67,7 +67,7 @@ public class SecurityConfig {
                 // 以上 product 接口供匿名访问（含首页热门推荐、热门分类 Tab）
                 .requestMatchers(HttpMethod.GET, "/app/product/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/display/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/app/users/{id}/home").permitAll()
+                .requestMatchers(HttpMethod.GET, "/app/users/{id}/home", "/app/users/{id}/reviews", "/app/users/{id}/follows").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/players/*/reviewable-orders").hasRole("USER")
                 .requestMatchers(HttpMethod.GET, "/app/players", "/app/players/levels", "/app/players/categories",
                         "/app/players/layout", "/app/players/{id}", "/app/players/{id}/reviews").permitAll()

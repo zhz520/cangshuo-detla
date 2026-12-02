@@ -1351,9 +1351,21 @@
   },
   {
     "controller": "PublicUserHomeController",
+    "handler": "follows",
+    "method": "GET",
+    "path": "/app/users/{id}/follows"
+  },
+  {
+    "controller": "PublicUserHomeController",
     "handler": "home",
     "method": "GET",
     "path": "/app/users/{id}/home"
+  },
+  {
+    "controller": "PublicUserHomeController",
+    "handler": "reviews",
+    "method": "GET",
+    "path": "/app/users/{id}/reviews"
   },
   {
     "controller": "LogoutController",

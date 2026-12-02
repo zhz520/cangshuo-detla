@@ -67,12 +67,10 @@ function accountAmount() {
         <RouterLink class="profile-link" :to="session.tokens.user?'/account/home':loginHere">
           {{ session.tokens.user ? profile.data.value?.nickname || '个人主页' : '登录账号' }}
         </RouterLink>
-        <span v-if="details" class="account-tier-name">
-          <MembershipBadge :tier="details.tier"/><span>{{ details.tier.name }}</span>
-        </span>
+        <MembershipBadge v-if="details" class="account-tier-name" :tier="details.tier" show-name/>
       </div>
       <div v-if="profile.data.value?.id != null || allowedPlayer" class="profile-meta">
-        <AccountUid v-if="profile.data.value?.id != null" :id="profile.data.value.id"/>
+        <AccountUid v-if="profile.data.value?.id != null" :id="profile.data.value.uid ?? profile.data.value.id"/>
         <span v-if="allowedPlayer" class="verified">
           <UiIcon name="ui-badge-check" :size="16"/>{{ playerOnly() && playerProfile.data.value?.nickname ? playerProfile.data.value.nickname+' · 认证打手' : '认证打手' }}
         </span>
@@ -155,10 +153,10 @@ function accountAmount() {
 .order-shortcuts > a :deep(.ui-icon) { color: var(--text); }
 .player-studio { display: grid; gap: var(--ui-space-2); padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-lg); }
 .studio-link { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: var(--ui-space-3); min-height: 52px; }
-.studio-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--ui-subtle); color: var(--text); }
+.studio-icon { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--text); }
 .studio-copy { display: grid; gap: 2px; min-width: 0; }
 .studio-copy strong { display: inline-flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 650; }
-.studio-tag { padding: 1px 7px; border-radius: var(--ui-radius-pill); background: var(--accent); color: var(--on-accent); font-size: .6875rem; font-weight: 600; }
+.studio-tag { padding: 1px 7px; border-radius: var(--ui-radius-pill); background: transparent; border: 1px solid var(--line); color: var(--text); font-size: .6875rem; font-weight: 600; }
 .studio-copy span { font-size: .78rem; color: var(--muted); }
 .studio-go { display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px; border-radius: var(--ui-radius-pill); background: var(--ui-subtle); color: var(--text); font-size: .8125rem; font-weight: 600; }
 .studio-todo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-radius: 12px; background: var(--ui-subtle); color: var(--text); font-size: .875rem; font-weight: 550; }

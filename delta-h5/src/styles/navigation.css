@@ -1,3 +1,5 @@
+@import "./iconMotion.css";
+
 /* On long subpages the return action stays reachable without scrolling to the top.
    Keep the header in flow and out of the animated outlet; no extra scroll surface. */
 .shell:not(.has-tabs) > .topbar {
@@ -62,3 +64,27 @@
   from { opacity: .84; left: var(--navigation-offset); }
   to { opacity: 1; left: 0; }
 }
+
+/* The marker, target boxes and route transitions stay under the existing
+   navigation controller. Only draw the selected icon's named pieces. */
+@media (prefers-reduced-motion: no-preference) {
+  .tabbar [data-icon^="tab-home"] > [data-part="stroke"],
+  .tabbar [data-icon^="tab-catalog"] > [data-part],
+  .tabbar [data-icon^="tab-players"] > [data-part],
+  .tabbar [data-icon^="tab-messages"] > [data-part="stroke"] { --icon-motion: icon-hop; }
+  .tabbar [data-icon^="tab-home"] > [data-part="detail"] { --icon-motion: icon-door; }
+  .tabbar [data-icon^="tab-players"] > :last-child { --icon-motion: icon-spark; }
+  .tabbar [data-icon^="tab-messages"] > [data-part="detail"],
+  .tabbar [data-icon^="tab-orders"] > [data-part="detail"] { --icon-motion: icon-draw; }
+  .tabbar [data-icon^="tab-account"] > circle { --icon-motion: icon-nod; }
+  .tabbar [data-icon^="tab-account"] > path { --icon-motion: icon-stretch; }
+  .tabbar [data-part]:nth-child(2) { --icon-delay: 25ms; }
+  .tabbar [data-part]:nth-child(3) { --icon-delay: 55ms; }
+  .tabbar [data-part]:nth-child(4) { --icon-delay: 85ms; }
+}
+@keyframes icon-door {
+  from { stroke-dasharray: 100; stroke-dashoffset: 100; transform: translateY(1px); }
+  to   { stroke-dasharray: 100; stroke-dashoffset: 0; transform: none; }
+}
+@keyframes icon-nod { 42% { transform: translateY(1px); } }
+@keyframes icon-stretch { 45% { transform: scaleX(1.07); } }

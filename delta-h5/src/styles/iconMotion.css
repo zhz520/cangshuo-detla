@@ -1,0 +1,35 @@
+/* Motion is opt-in for parts of one clicked control. Never move its SVG box,
+   change its inherited colour, or delay navigation for an exit animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .ui-icon[data-playing] > [data-part] {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: var(--icon-motion, var(--part-motion, icon-tap)) 320ms cubic-bezier(.22,.78,.26,1) var(--icon-delay, 0ms) 1 backwards;
+  }
+  .ui-icon > path[data-part="detail"]:not([stroke-dasharray]) { --part-motion: icon-draw; }
+  .ui-icon > [data-part="dot"] { --icon-motion: icon-pulse; }
+  .ui-icon:is([data-icon="ui-arrow"],[data-icon="ui-next"]) { --icon-motion: icon-push; }
+  .ui-icon[data-icon="header-back"] { --icon-motion: icon-push; --icon-x: -1.5px; }
+  .ui-icon:is([data-icon$="-heart"],[data-icon="svc-gamepad"],[data-icon="svc-player"]) { --icon-motion: icon-pulse; }
+  .ui-icon:is([data-icon="header-settings"],[data-icon="ui-refresh"]) { --icon-motion: icon-turn; }
+  .ui-icon[data-icon="header-bell"] > [data-part] { --icon-motion: icon-swing; transform-origin: center top; }
+  .ui-icon:is([data-icon="svc-star"],[data-icon="menu-review"]) { --icon-motion: icon-spark; }
+  .ui-icon[data-icon="svc-copy"] > [data-part="stroke"] { --icon-motion: icon-push; }
+  .ui-icon[data-icon="svc-copy"] > [data-part="detail"] { --icon-motion: icon-push; --icon-x: -1px; }
+  .ui-icon:is([data-icon="svc-gamepad"],[data-icon="svc-player"]) > [data-part="detail"] { --icon-motion: icon-hop; }
+  .ui-icon:is([data-icon="ui-check"],[data-icon="order-done"],[data-icon="order-after"],[data-icon="ui-badge-check"]) > path:last-child {
+    --icon-motion: icon-draw;
+  }
+  .ui-icon:is([data-icon="svc-gamepad"],[data-icon="svc-player"]) > :last-child { --icon-delay: 60ms; }
+}
+@keyframes icon-tap { 40% { transform: translateY(-.75px); } }
+@keyframes icon-hop { 38% { transform: translateY(-1.7px); } 72% { transform: translateY(.35px); } }
+@keyframes icon-pulse { 42% { transform: scale(1.10); } }
+@keyframes icon-push { 42% { transform: translateX(var(--icon-x,1.5px)); } }
+@keyframes icon-turn { 48% { transform: rotate(16deg); } }
+@keyframes icon-swing { 30% { transform: rotate(-9deg); } 68% { transform: rotate(5deg); } }
+@keyframes icon-spark { 42% { transform: rotate(15deg) scale(1.08); opacity: .7; } }
+@keyframes icon-draw {
+  from { stroke-dasharray: 100; stroke-dashoffset: 100; }
+  to   { stroke-dasharray: 100; stroke-dashoffset: 0; }
+}

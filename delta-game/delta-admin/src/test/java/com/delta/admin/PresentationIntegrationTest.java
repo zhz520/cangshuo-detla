@@ -139,6 +139,22 @@ class PresentationIntegrationTest {
         mvc.perform(get("/app/product/4")).andExpect(jsonPath("$.data").doesNotExist());
     }
 
+    @Test void siteFontRequiresAnEnumAndReadsBackTheSavedSelection() throws Exception {
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.site_font_family").value("system"));
+        jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (12,'site_font_family','system')");
+        var setting = json.createObjectNode().put("id", 12);
+        for (String font : new String[]{"lxgw-wenkai","smiley-sans","source-han-sans","source-han-serif","resource-han-rounded","system"}) {
+            mvc.perform(put("/system/config").contentType("application/json").content(setting.put("configValue", font).toString()))
+                    .andExpect(jsonPath("$.code").value(200));
+            mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.site_font_family").value(font));
+        }
+        for (String bad : new String[]{"", "inherit", "url(https://example.invalid/font)", "SYSTEM"}) {
+            mvc.perform(put("/system/config").contentType("application/json").content(setting.put("configValue", bad).toString()))
+                    .andExpect(jsonPath("$.code").value(400));
+        }
+        assertThat(jdbc.queryForObject("SELECT config_value FROM sys_config WHERE id=12", String.class)).isEqualTo("system");
+    }
+
     @Test void mediaRejectsInvalidValuesBeforeEitherWrite() throws Exception {
         String custom = "{\"mode\":\"custom\",\"height\":160,\"fit\":\"cover\",\"align\":\"center\",\"radius\":12}";
         for (String invalid : new String[]{"null", "{\"mode\":\"cover\",\"css\":\"background:url(x)\"}",

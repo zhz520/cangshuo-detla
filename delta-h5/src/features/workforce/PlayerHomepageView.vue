@@ -9,6 +9,7 @@ import { safeImage } from '../../shared/media'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import VoicePlayerBar from '../../shared/VoicePlayerBar.vue'
 import VoiceEditor from './VoiceEditor.vue'
 const session=useSession(),auth=(token:string)=>({role:'player' as const,token})
 type Homepage={id:number|string;status:string;nickname?:string;avatar?:string;coverImage?:string;introduction?:string;story?:string;albumImages?:string[];voiceUrl?:string;voiceDuration?:number}
@@ -80,7 +81,7 @@ async function save(){
           </div>
         </div>
       </section>
-      <audio v-if="safeImage(form.voiceUrl)" controls :src="safeImage(form.voiceUrl)" preload="none" aria-label="当前表单语音"></audio>
+      <VoicePlayerBar v-if="safeImage(form.voiceUrl)" :src="safeImage(form.voiceUrl)" :duration="form.voiceDuration" label="当前表单语音"/>
       <VoiceEditor :token="session.tokens.player" :disabled="busy||submitted||pending" :current="form.voiceUrl"
         @busy="voiceBusy=$event" @change="(url,duration)=>{form.voiceUrl=url;form.voiceDuration=duration}" />
       <button class="button primary" :disabled="!canSave">提交主页审核</button>

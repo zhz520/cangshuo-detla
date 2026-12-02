@@ -1,0 +1,57 @@
+[
+  {
+    "key": "lxgw-wenkai",
+    "source": "https://raw.githubusercontent.com/lxgw/LxgwWenKai/v1.530/fonts/TTF/LXGWWenKai-Regular.ttf",
+    "license": "https://raw.githubusercontent.com/lxgw/LxgwWenKai/v1.530/OFL.txt",
+    "version": "v1.530",
+    "family": "DeltaScript",
+    "file": "lxgw-wenkai.ttf",
+    "member": null,
+    "sha256": "2d73eea94ad808999d90c0000c239a84a33b09d4bc6ab6c5b8bbf1eda8a7fc8b",
+    "licenseSha256": "1a25e35da1031c6c3436fde545bb9cb5aca954e9873afe510c834b8b79bd21a0"
+  },
+  {
+    "key": "smiley-sans",
+    "source": "https://github.com/atelier-anchor/smiley-sans/releases/download/v2.0.1/smiley-sans-v2.0.1.zip",
+    "license": "https://raw.githubusercontent.com/atelier-anchor/smiley-sans/v2.0.1/LICENSE",
+    "version": "v2.0.1",
+    "family": "DeltaDisplay",
+    "file": "smiley-sans.zip",
+    "member": "SmileySans-Oblique.ttf",
+    "sha256": "299c0be6c960ae37361762eca76f7d0cd516615435bb96c0d4b98a1e70178a07",
+    "licenseSha256": "9401f4050f1b66c26b6ccdc8b0e14a3c1cc37aac122eda84386f25854a9bec72"
+  },
+  {
+    "key": "source-han-sans",
+    "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/SubsetOTF/CN/SourceHanSansCN-Regular.otf",
+    "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/2.005R/LICENSE.txt",
+    "version": "2.005R",
+    "family": "DeltaSans",
+    "file": "source-han-sans.otf",
+    "member": null,
+    "sha256": "e2bc8a2e7f37474b774fff8db758681ece40bb6947a90d571bce9dd60671a8e4",
+    "licenseSha256": "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"
+  },
+  {
+    "key": "source-han-serif",
+    "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/2.003R/SubsetOTF/CN/SourceHanSerifCN-Regular.otf",
+    "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/2.003R/LICENSE.txt",
+    "version": "2.003R",
+    "family": "DeltaSerif",
+    "file": "source-han-serif.otf",
+    "member": null,
+    "sha256": "3754ea669c530e2473354f8f6d9f79680a44d7e26ec7d00eeabee4a7e0753c5d",
+    "licenseSha256": "9ff5bb567e1b92c801fc1069e5fbf992ff8efccacb9db94e5959a5b3ba9bb903"
+  },
+  {
+    "key": "resource-han-rounded",
+    "source": "https://github.com/CyanoHao/Resource-Han-Rounded/releases/download/v0.990/RHR-CN-0.990.7z",
+    "license": "https://raw.githubusercontent.com/CyanoHao/Resource-Han-Rounded/v0.990/LICENSE.txt",
+    "version": "v0.990",
+    "family": "DeltaRound",
+    "file": "resource-han-rounded.7z",
+    "member": "ResourceHanRoundedCN-Regular.ttf",
+    "sha256": "e7005f7b4a7a0b8352d32c4a1358ff47564eb73be7fdb2db00d9f792755e9dc7",
+    "licenseSha256": "7abe5f490780cd2fd5a67502b993e244ef87d631fb7b98244e9819ff590da4af"
+  }
+]

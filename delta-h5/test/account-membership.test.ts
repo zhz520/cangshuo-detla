@@ -14,9 +14,9 @@ describe('account membership summary uses service data', () => {
     })
   })
   it('handles all visual tiers, including rank 6 and above, independently of the name', () => {
-    expect([undefined,0,1,2,3,4,5,6,12].map(rank=>
+    expect([undefined,0,1,2,3,4,5,6,7,8,12].map(rank=>
       membershipPresentation({...membership,tier:{...membership.tier!,rank}})?.tone,
-    )).toEqual([1,1,1,2,3,4,5,6,6])
+    )).toEqual([1,1,1,2,3,4,5,6,7,8,8])
   })
   it('clamps refunds and threshold overshoot without changing the assigned tier', () => {
     expect(membershipPresentation({...membership,netSpend:'-4'})).toMatchObject({tone:3,progress:0})

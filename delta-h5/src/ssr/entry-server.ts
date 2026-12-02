@@ -8,6 +8,7 @@ import {loadHomeView} from '../app/homeViewCode'
 import {initialHomeKey,singleHome} from './initialHome'
 import {projectHome} from './projectHome'
 import {DEFAULT_SITE_TITLE,siteTitle} from '../app/siteTitle'
+import {coreFontUrl,siteFont} from '../app/siteFont'
 // Import route code, not router state, catalog data or HTML.
 export const prepareRenderer = async ():Promise<void> => { await loadHomeView() }
 function once(template:string,marker:string,text:string){
@@ -31,7 +32,9 @@ export async function renderHome({template,bootstrap,publicOrigin}:{template:str
   const css=deps.split(' ').filter(x=>/^\/assets\/[\w.-]+\.css$/.test(x))
   if(!css.some(x=>x.includes('/HomeView-')))throw Error('Missing real homepage styles')
   const json=JSON.stringify(value).replace(/[<>&\u2028\u2029]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'))
-  let doc=once(template,'<html lang="zh-CN">','<html lang="zh-CN" data-home-ssr>')
+  const font=siteFont(value.site.site_font_family), fontUrl=coreFontUrl(font)
+  let doc=once(template,'<html lang="zh-CN">','<html lang="zh-CN" data-home-ssr data-site-font="'+font+'">')
+  if(fontUrl) doc=once(doc,'</head>','<link rel="preload" as="font" type="font/woff2" crossorigin href="'+fontUrl+'"></head>')
   doc=doc.replace('<title>'+DEFAULT_SITE_TITLE+'</title>',()=>'<title>'+escapeTitle(siteTitle(value.site.site_name))+'</title>')
   doc=once(doc,'</head>',css.map(url=>'<link rel="stylesheet" href="'+url+'" crossorigin>').join('')+'</head>')
   doc=once(doc,'<!-- home-ssr-slot -->','<template id="delta-home-markup">'+html+'</template><script type="application/json" id="delta-home-state">'+json+'</script>')

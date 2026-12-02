@@ -18,6 +18,7 @@ async function fixture(page:Page,role:Role='visitor',defaultCard=goods){
   const reads:URL[]=[]
   const site={site_name:'山海电竞',order_purchase_enabled:'true',player_directory_enabled:'true'}
   const routes:Record<string,unknown>={
+    '/product/flash-sale/home':{serverNow:Date.now(),items:[]},
     '/public/bootstrap':homeBootstrap({site,categories:[{id:12,name:'团队训练',hasChildren:true}],products:[defaultCard]}),
     '/system/config/theme':{id:'default'},'/system/config/site':site,
     '/product/category/tree':[{id:12,name:'团队训练',children:[{id:24,name:'小队复盘'}]}],
@@ -142,8 +143,9 @@ for(const role of ['visitor','player','user'] as const)test('目录本地排序�
   await expect(primary).toBeInViewport()
   await album.scrollIntoViewIfNeeded();await expect(primary).toBeInViewport()
   if(role==='visitor')await shot(page,'player')
+  await expect(page.getByRole('link',{name:'返回打手列表'})).toHaveCount(0)
   if(role==='player')await page.goBack()
-  else await page.getByRole('link',{name:'返回打手列表'}).click()
+  else await page.getByRole('button',{name:'返回',exact:true}).click()
   await expect(page).toHaveURL(location)
   await expect(page.getByRole('checkbox',{name:'仅在线'})).toBeChecked()
   await expect(page.getByRole('combobox',{name:'已加载打手排序'})).toHaveValue('orders')

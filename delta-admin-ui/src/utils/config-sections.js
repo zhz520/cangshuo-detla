@@ -5,7 +5,7 @@ const page = (id, title, panels = [], editor) => ({ id, title, panels, editor })
 
 export const configGroups = [
   { id: 'basic', title: '基础设置', description: '平台外观与站点入口', tabs: [
-    page('site', '站点与品牌', [panel('brand', '品牌资料', ['平台名称', '平台副标题', '平台 Logo']), panel('site-details', '其他信息', ['管理后台标题', '技术支持文字', '技术支持链接']), panel('origin', '站点入口', ['客户 H5 地址', '工作人员后台地址'])]),
+    page('site', '站点与品牌', [panel('brand', '品牌资料', ['平台名称', '平台副标题', '平台 Logo', '全站字体']), panel('site-details', '其他信息', ['管理后台标题', '技术支持文字', '技术支持链接']), panel('origin', '站点入口', ['客户 H5 地址', '工作人员后台地址'])]),
     page('display', '前台展示', [panel('display', '展示策略', ['最近购买动态', '消费排行', '展示打手列表']), panel('product-media', '商品图片', ['商品详情图展示', '首页/商品卡片预览图默认适应模式'])]),
   ] },
   { id: 'account', title: '账户与安全', description: '登录认证与风控', tabs: [
@@ -77,7 +77,7 @@ export function configSection(key) {
 }
 
 const fieldOrder = [
-  'site_name', 'site_subtitle', 'site_logo', 'site_admin_title', 'site.tech_support_text', 'site.tech_support_url',
+  'site_name', 'site_subtitle', 'site_logo', 'site_font_family', 'site_admin_title', 'site.tech_support_text', 'site.tech_support_url',
   'site.customer_web_url', 'site.staff_web_url',
   'auth.wechat.enabled', 'wechat.official.app_id', 'wechat.official.app_secret', 'wechat.official.enabled',
   'wechat.official.redirect_url', 'wechat.official.staff_redirect_url',

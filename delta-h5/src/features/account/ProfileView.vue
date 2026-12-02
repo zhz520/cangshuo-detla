@@ -1,25 +1,30 @@
 <script setup lang="ts">
 import UiIcon from '../../shared/UiIcon.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { ref,watch } from 'vue'
+import { computed,ref,watch } from 'vue'
 import { useSession } from '../../integrations/session'
-import { request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { uploadPublicImage } from '../../shared/publicImage'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
-import { getProfile } from './api'
+import AccountUid from './AccountUid.vue'
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
+import { membership } from './accountSummary'
+import { membershipPresentation } from './membershipPresentation'
+import { getProfile, updateProfile, type ProfileEdits } from './api'
 const session=useSession()
-const auth=(token:string)=>({role:'user' as const,token})
 const {data,pending,error,reload}=useScopedResource(()=>session.tokens.user,
   signal=>getProfile(session.tokens.user,signal))
-const nickname=ref(''),avatar=ref(''),busy=ref(false),issue=ref(''),notice=ref(''),copied=ref(false)
-watch(data,value=>{nickname.value=value?.nickname??'';avatar.value=value?.avatar??''})
+const member=useScopedResource(()=>session.tokens.user,s=>membership(session.tokens.user,s))
+const details=computed(()=>member.data.value && membershipPresentation(member.data.value))
+const nickname=ref(''),avatar=ref(''),busy=ref(false),issue=ref(''),notice=ref('')
+const bio=ref(''), publicShowReviews=ref(false), publicShowFollows=ref(false)
+watch(data,value=>{
+  nickname.value=value?.nickname??''; avatar.value=value?.avatar??''; bio.value=value?.bio??''
+  publicShowReviews.value=value?.publicShowReviews===true; publicShowFollows.value=value?.publicShowFollows===true
+})
+const bioLength=computed(()=>Array.from(bio.value.trim().replace(/\s+/gu,' ')).length)
 function phoneLabel(phone:string|undefined){return !phone?'未绑定':/^1\d{10}$/.test(phone)?phone.slice(0,3)+'****'+phone.slice(-4):phone}
-async function copyUid(id:unknown){
-  if(!id)return
-  try{await navigator.clipboard.writeText(String(id));copied.value=true;setTimeout(()=>{copied.value=false},2000)}catch{}
-}
 async function image(e:Event){
   const el=e.target as HTMLInputElement,file=el.files?.item(0),token=session.tokens.user
   el.value=''
@@ -31,11 +36,18 @@ async function image(e:Event){
 }
 async function save(){
   const token=session.tokens.user
-  if(!token||busy.value||pending.value||!nickname.value.trim()||!data.value)return
+  if(!token||busy.value||pending.value||!nickname.value.trim()||bioLength.value>160||!data.value)return
   busy.value=true;issue.value='';notice.value=''
   try{
-    await request('/user/profile',{...auth(token),method:'PUT',body:{nickname:nickname.value.trim(),avatar:avatar.value}})
-    if(token===session.tokens.user){await reload();notice.value='资料已保存'}
+    const before=data.value, edits:Partial<ProfileEdits>={}
+    const signature=bio.value.trim().replace(/\s+/gu,' ')
+    if(nickname.value.trim() !== before.nickname)edits.nickname=nickname.value.trim()
+    if(avatar.value !== (before.avatar??''))edits.avatar=avatar.value
+    if(signature !== (before.bio??''))edits.bio=signature
+    if(publicShowReviews.value !== (before.publicShowReviews===true))edits.publicShowReviews=publicShowReviews.value
+    if(publicShowFollows.value !== (before.publicShowFollows===true))edits.publicShowFollows=publicShowFollows.value
+    if(Object.keys(edits).length)await updateProfile(token,edits)
+    if(token===session.tokens.user){await reload();if(token===session.tokens.user && !error.value)notice.value='资料已保存'}
   }catch(err){issue.value=err instanceof Error?err.message:'保存未确认'}finally{busy.value=false}
 }
 </script>
@@ -43,11 +55,12 @@ async function save(){
   <AccessEntry v-if="!session.tokens.user" to="/login?redirect=/account/profile">登录后编辑资料</AccessEntry>
   <LoadFeedback v-else :pending="pending&&!data" :error="error" @retry="reload" />
   <form v-if="data" class="profile-form" @submit.prevent="save">
-    <section class="card avatar-stage" aria-label="头像设置">
+    <section class="card avatar-stage account-tier-tone" :data-tier-tone="details?.tone" aria-label="头像设置">
       <div class="avatar-ring">
-        <AvatarImage :src="avatar" alt="当前头像" class="avatar" />
+        <AvatarImage :src="avatar" alt="当前头像" class="avatar account-tier-avatar" />
         <span class="camera-badge" aria-hidden="true"><UiIcon name="ui-camera" :size="15"/></span>
       </div>
+      <MembershipBadge v-if="details" :tier="details.tier" show-name/>
       <label class="button avatar-upload">
         <UiIcon name="ui-camera" :size="17"/>
         <span>更换头像</span>
@@ -65,6 +78,18 @@ async function save(){
       </label>
     </section>
 
+    <section class="card field-card" aria-label="主页设置">
+      <label class="control">
+        <span class="field-label"><span>个性签名</span><small>{{ bioLength }}/160</small></span>
+        <textarea v-model="bio" rows="3" :aria-invalid="bioLength>160" :disabled="busy||pending" placeholder="写下想展示在主页的一句话"></textarea>
+      </label>
+      <p v-if="bioLength>160" class="status-msg" role="alert">个性签名不能超过 160 字</p>
+      <fieldset class="privacy-options" :disabled="busy||pending">
+        <legend>主页公开范围</legend>
+        <label><span>公开我的非匿名评价</span><input type="checkbox" v-model="publicShowReviews"></label>
+        <label><span>公开我关注的打手</span><input type="checkbox" v-model="publicShowFollows"></label>
+      </fieldset>
+    </section>
     <section class="card info-card" aria-label="账号信息">
       <div class="info-row">
         <span class="info-key">手机号</span>
@@ -72,14 +97,11 @@ async function save(){
       </div>
       <div class="info-row">
         <span class="info-key">用户编号</span>
-        <button type="button" class="uid-copy" @click="copyUid(data.id)">
-          <strong>{{ data.id }}</strong>
-          <UiIcon :name="copied ? 'ui-check' : 'svc-copy'" :size="14"/>
-        </button>
+        <AccountUid :id="data.uid ?? data.id"/>
       </div>
     </section>
 
-    <button class="button primary save-btn" :disabled="busy||pending||!nickname.trim()">保存资料</button>
+    <button class="button primary save-btn" :disabled="busy||pending||!nickname.trim()||bioLength>160">保存资料</button>
     <p v-if="issue" class="status-msg" role="alert">{{ issue }}</p>
     <p v-if="notice" class="status-msg ok" role="status">{{ notice }}</p>
   </form>
@@ -87,6 +109,7 @@ async function save(){
 <style scoped>
 .profile-form { display: grid; gap: var(--ui-space-4); }
 .avatar-stage { display: grid; justify-items: center; gap: var(--ui-space-3); padding: var(--ui-space-6) var(--ui-space-4); border-radius: var(--ui-radius-lg); }
+.avatar-stage { background-image:linear-gradient(138deg,color-mix(in srgb,var(--tier-accent) 18%,transparent),transparent 65%); }
 .avatar-ring { position: relative; width: 88px; height: 88px; }
 .avatar { width: 88px; height: 88px; aspect-ratio: 1; border-radius: 50%; }
 .camera-badge {
@@ -101,6 +124,11 @@ async function save(){
 }
 .avatar-upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .avatar-upload:focus-within { outline: 2px solid color-mix(in srgb, var(--focus) 28%, transparent); outline-offset: 2px; }
+.field-card textarea { resize:vertical; }
+.privacy-options { border:0; min-width:0; margin:16px 0 0; padding:0; }
+.privacy-options legend { font-size:.875rem; font-weight:600; margin-bottom:4px; }
+.privacy-options label { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; font-size:.9375rem; }
+.privacy-options input { width:20px; height:20px; accent-color:var(--accent); }
 .field-card { padding: var(--ui-space-4); border-radius: var(--ui-radius-lg); }
 .field-label { display: flex; justify-content: space-between; align-items: center; font-size: .875rem; font-weight: 600; }
 .field-label small { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -113,10 +141,6 @@ async function save(){
 .info-card { display: grid; gap: var(--ui-space-3); padding: var(--ui-space-4); border-radius: var(--ui-radius-lg); }
 .info-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3); min-height: 36px; font-size: .9375rem; }
 .info-key { color: var(--muted); font-size: .875rem; }
-.uid-copy {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0;
-  border-radius: var(--ui-radius-pill); background: var(--ui-subtle); color: var(--text); font-variant-numeric: tabular-nums;
-}
 .save-btn { min-height: 48px; border-radius: var(--ui-radius-pill); font-size: 1rem; }
 .status-msg { text-align: center; font-size: .875rem; color: var(--ui-error); }
 .status-msg.ok { color: var(--muted); }

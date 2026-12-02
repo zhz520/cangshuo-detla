@@ -6,6 +6,9 @@
     try {
       const title = (localStorage.getItem('delta-h5:site-title:' + location.host) || '').trim()
       if (title) document.title = title
+      const font = localStorage.getItem('delta-h5:site-font:' + location.host)
+      if (['lxgw-wenkai','smiley-sans','source-han-sans','source-han-serif','resource-han-rounded'].includes(font))
+        document.documentElement.dataset.siteFont = font
     } catch { /* Storage is optional. */ }
   }
   // Fetch compiled view code, not tenant data. Never warm the storefront for callbacks

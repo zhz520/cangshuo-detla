@@ -65,6 +65,7 @@ public final class BuiltinConfigCatalog {
     }
 
     private void ensureSiteAndLogin() {
+        defaults.ensure(SiteFont.KEY, "全站字体", SiteFont.DEFAULT, "select", "站点配置", "");
         defaults.ensure("site.tech_support_text", "技术支持文字", "KK云网络提供技术支持", "text", "站点配置",
                 "显示在用户、打手和客服“我的”页面底部，最多80个字符");
         defaults.ensure("site.tech_support_url", "技术支持链接", "", "text", "站点配置",

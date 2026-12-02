@@ -121,12 +121,19 @@ class CanonicalSchemaTest(unittest.TestCase):
 
     def test_v012_is_only_the_nullable_preview_override(self):
         sql = schema.render(step_id="mysql/V012")
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V011'))=11", sql)
         self.assertIn("ADD COLUMN `card_media` VARCHAR(256) DEFAULT NULL", sql)
         self.assertIn("C\tproduct\tcard_media\tvarchar(256)|yes|-", schema.contract())
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
         self.assertNotIn(schema.REVIEW_FLAG_MARKER, sql)
+
+    def test_v013_extends_only_the_business_user_and_review_index(self):
+        sql = schema.render(step_id="mysql/V013")
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V012'))=12", sql)
+        self.assertEqual(sql.count("ALTER TABLE `user` ADD COLUMN"), 3)
+        self.assertNotIn("ALTER TABLE `admin`", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

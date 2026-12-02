@@ -57,7 +57,7 @@ test('底栏：黑白实心选中，无背景块；连续帧保持位置与切�
     const marker=el.querySelector('.tab-marker')
     return !marker || getComputedStyle(marker).display==='none' || getComputedStyle(marker,'::after').content==='none'
   })).toBe(true)
-  await expect(current.locator('svg use')).toHaveAttribute('href',/#tab-.+-active$/)
+  await expect(current.locator('svg.ui-icon')).toHaveAttribute('data-icon','tab-catalog-active')
 })
 for(const reduced of [false,true])test('购物车 Sheet：底部实测、原生焦点、反向退场和快速重开 '+(reduced?'减少动态':'正常'),async({page},info)=>{
   await page.setViewportSize({width:320,height:600})

@@ -1,3 +1,5 @@
+@import "./site-fonts.css";
+
 /* Shared tenant tokens — KK UI V3 monochrome iOS design system. Do not substitute a design-time palette for server policy. */
 :root {
   color-scheme: light;
@@ -17,10 +19,13 @@
   --ui-dialog-shadow: var(--theme-elevation, 0 8px 32px rgb(17 17 19 / .12));
   --ui-motion-fast: 120ms; --ui-motion-normal: 180ms; --ui-motion-page: 240ms;
   --ease: cubic-bezier(.22,.8,.24,1); --shift: 18px; --tab-height: 82px; --ui-topbar-height: 52px;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+  --site-system-font: "PingFang SC", "HarmonyOS Sans SC", "HarmonyOS Sans", "Microsoft YaHei", system-ui, sans-serif;
+  --site-font: var(--site-system-font);
+  font-family: var(--site-font);
   background: var(--bg); color: var(--text);
   -webkit-font-smoothing: antialiased;
 }
+body, button, input, textarea, select { font-family: var(--site-font); }
 @media (max-width: 359px) { :root { --ui-gutter: var(--ui-space-3); } }
 :root[data-theme="dark"] {
   color-scheme: dark;

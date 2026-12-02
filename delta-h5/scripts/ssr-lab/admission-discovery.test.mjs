@@ -12,3 +12,12 @@ test('moves known CSS ahead of app downloads in original cascade order without c
 test('plain, changed, non-SSR and missing-guard documents remain byte-identical',()=>{
  for(const c of [doc.replace(' data-home-ssr',''),doc.replace('/ssr-home-admit.js','/unrelated.js'),doc.replace(a,'<link rel="stylesheet" media="print" href="other.css">'),'<html></html>'])assert.equal(arrange(c),c)
 })
+
+test('a font-selected SSR response preserves the selected preload and the existing admission priority',()=>{
+ const font='<link rel="preload" as="font" type="font/woff2" crossorigin href="/static/site-fonts/DeltaScript-core.woff2">'
+ const selected=doc.replace('data-home-ssr>', 'data-home-ssr data-site-font="lxgw-wenkai">').replace('</head>',font+'</head>')
+ const result=arrange(selected)
+ assert.ok(result.includes(font))
+ assert.ok(result.includes('as="script"'))
+ assert.equal(arrange(result),result)
+})

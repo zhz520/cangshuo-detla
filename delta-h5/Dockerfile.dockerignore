@@ -11,6 +11,7 @@
 !delta-h5/playwright.config.ts
 !delta-h5/test/**
 !delta-h5/scripts/bundled-avatars.ts
+!delta-h5/scripts/icon-parts.ts
 !delta-h5/scripts/legacy-link-fixture.ts
 !contracts/api-types.d.ts
 !contracts/ui-motion.json

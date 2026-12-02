@@ -1,3 +1,4 @@
+import { membershipTone } from './membershipTone'
 import type { Membership } from './accountSummary'
 
 function amount(value:unknown) {
@@ -6,9 +7,7 @@ function amount(value:unknown) {
   return Number.isFinite(number) ? number : undefined
 }
 
-export function membershipTone(rank: number | undefined): number {
-  return typeof rank === 'number' && Number.isInteger(rank) && rank > 0 ? Math.min(rank,6) : 1
-}
+export { membershipTone } from './membershipTone'
 
 /** Display backend tiers and their spending interval; never infer eligibility or a discount. */
 export function membershipPresentation(member:Membership) {

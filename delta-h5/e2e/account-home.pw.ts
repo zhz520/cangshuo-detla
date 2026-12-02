@@ -68,11 +68,13 @@ async function isolate(page:Page, origin:string, options:{
       if (publicHomeId === '9007199254740993') return ok({
         id:publicHomeId,nickname:'公开会员昵称',avatar:defaultAvatar,
         membership:{code:'FIXTURE',name:'公开等级',rank:7,iconKey:'lv7',iconSize:28},
-        verifiedPlayer:true,playerId:'117',reviewCount:3,joinedAt:'2025-11-24',
+        verifiedPlayer:true,playerId:'117',playerCard:{playerId:'117',nickname:'认证打手',onlineStatus:true},
+        reviewCount:3,showReviews:true,showFollows:false,companionDays:8,joinedAt:'2025-11-24',
       })
       if (publicHomeId === String(owner.id)) return ok({id:publicHomeId,nickname:owner.nickname,avatar:owner.avatar})
       return route.fulfill({status:404,json:{code:404,msg:'用户不存在或已不可用'}})
     }
+    if (path === '/api/app/users/9007199254740993/reviews' && !auth && req.method()==='GET') return ok({total:0,rows:[]})
     if (alias || !options.signIn || auth !== 'Bearer fixture-c') return reject()
     if (path === '/api/common/file/upload' && req.method() === 'POST') {
       uploads.push(req.headers()['content-type'] ?? '')
@@ -139,7 +141,7 @@ test('我的紧凑卡进主页，复制编号、上传编辑、保存回读及�
   await head.getByRole('link',{name:'隔离测试用户'}).click()
   await expect(page.getByRole('heading',{level:1,name:'个人主页'})).toBeVisible()
   const identity = page.getByRole('region',{name:'账号身份'})
-  await expect(identity.getByRole('link',{name:'认证打手'})).toHaveAttribute('href','/work/player')
+  await expect(page.getByRole('link',{name:'打手工作台'})).toHaveAttribute('href','/work/player')
   await identity.getByRole('button',{name:'复制 UID'}).click()
   await expect(identity.getByRole('status')).toHaveText('UID 已复制')
   expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('800123')
@@ -226,22 +228,22 @@ test('同一浏览器不同站点不复用私有头像或运营站标', async ({
 for (const [theme,width,height,motion] of [
   ['default',320,720,'no-preference'], ['dark',390,844,'reduce'], ['neumorphism',844,390,'no-preference'],
 ] as const) {
-  test('个人主页曜黑流金：'+theme+' '+width+' '+motion, async ({page,baseURL}) => {
+  test('个人主页八阶铭牌：'+theme+' '+width+' '+motion, async ({page,baseURL}) => {
     const {problems} = await isolate(page,baseURL!,{signIn:true,theme,rank:8})
     await page.setViewportSize({width,height})
     await page.emulateMedia({reducedMotion:motion})
     await page.goto('/account/home')
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme)
     const identity=page.getByRole('region',{name:'账号身份'}),card=page.getByRole('region',{name:'等级权益'})
-    await expect(identity).toHaveAttribute('data-tier-tone','6')
+    await expect(identity).toHaveAttribute('data-tier-tone','8')
     await expect(identity.getByText('曜黑流金')).toBeVisible()
     await expect(identity.locator('.membership-badge use')).toHaveAttribute('href','/static/membership-icons.svg#lv8')
     expect(await identity.locator('.account-tier-avatar').evaluate(el=>getComputedStyle(el).boxShadow)).not.toBe('none')
     await expect(card.getByText('已达最高等级')).toBeVisible()
     await expect(card.getByRole('progressbar')).toHaveCount(0)
-    const animation=await identity.evaluate(el=>getComputedStyle(el,'::before').animationName)
+    const animation=await identity.locator('.cover').evaluate(el=>getComputedStyle(el,'::after').animationName)
     if (motion==='reduce') expect(animation).toBe('none')
-    else expect(animation).toMatch(/^member-gold-sweep(?:-|$)/)
+    else expect(animation).toMatch(/^cover-sweep(?:-|$)/)
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     const link=await card.getByRole('link',{name:'会员中心'}).boundingBox()
     expect(link?.height).toBeGreaterThanOrEqual(44)
@@ -259,7 +261,7 @@ test('公开用户主页支持无凭证冷开和刷新，只展示公开等级�
     await expect(identity.getByRole('heading',{name:'公开会员昵称'})).toBeVisible()
     await expect(identity.getByText('公开等级')).toBeVisible()
     await expect(identity.locator('.membership-badge')).toHaveAttribute('width','28')
-    await expect(identity.getByRole('link',{name:'认证打手'})).toHaveAttribute('href','/players/117')
+    await expect(page.getByRole('region',{name:'打手名片'}).getByRole('link',{name:/认证打手/})).toHaveAttribute('href','/players/117')
     await expect(identity.locator('.avatar img')).toHaveAttribute('src',siteLogo)
     await expect(identity.getByRole('button',{name:'复制 UID'})).toHaveText('UID 9007199254740993')
     await expect(identity.getByText('公开评价')).toBeVisible()

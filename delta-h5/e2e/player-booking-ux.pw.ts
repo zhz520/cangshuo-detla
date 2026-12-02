@@ -121,7 +121,7 @@ test('公开资料、故事、相册滑动、关注失败和恢复、登录后�
   await expect(page.locator('.cover img')).toHaveAttribute('src','/file/cover.webp')
   await expect(page.locator('.hero-avatar img')).toHaveAttribute('src','/file/avatar.webp')
   await expect(page.getByText('0 人关注')).toBeVisible()
-  await expect(page.getByRole('heading',{name:/语音介绍/})).toBeVisible();await expect(page.getByText('9 秒')).toBeVisible();await expect(page.getByText('善于配合')).toBeVisible()
+  await expect(page.getByRole('heading',{name:/语音介绍/})).toBeVisible();await expect(page.getByText('0:00 / 0:09')).toBeVisible();await expect(page.getByText('善于配合')).toBeVisible()
   await shot(page,'profile-320')
   await page.getByRole('button',{name:'展开故事'}).click();await expect(page.getByRole('button',{name:'收起故事'})).toHaveAttribute('aria-expanded','true')
   const opener=page.getByRole('button',{name:'预览打手相册第 1 张'});await opener.click()
@@ -146,4 +146,39 @@ test('公开资料、故事、相册滑动、关注失败和恢复、登录后�
   await chat.click();await expect(page).toHaveURL(/\/messages\/72$/)
   await expect.poll(()=>calls.some(c=>c.p==='/common/chat/message/list')).toBe(true)
   expect(calls.filter(c=>c.p.endsWith('/chat'))).toEqual([{p:'/app/players/37/chat',method:'POST'}])
+})
+
+test('语音播放器：元数据、键盘定位、暂停、离页释放与错误重试',async({page})=>{
+  await fixture(page)
+  const size=8000*8,wav=Buffer.alloc(size+44,128)
+  wav.write('RIFF',0);wav.writeUInt32LE(size+36,4);wav.write('WAVEfmt ',8)
+  wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(8000,28)
+  wav.writeUInt16LE(1,32);wav.writeUInt16LE(8,34);wav.write('data',36);wav.writeUInt32LE(size,40)
+  let broken=true
+  await page.route('**/file/demo-voice.webm',r=>{
+    if(broken)return r.abort('failed')
+    const range=/^bytes=(\d+)-(\d*)$/.exec(r.request().headers().range??'')
+    const start=range?Number(range[1]):0,end=range?.[2]?Math.min(wav.length-1,Number(range[2])):wav.length-1
+    return r.fulfill({status:range?206:200,body:wav.subarray(start,end+1),contentType:'audio/wav',headers:{
+      'Accept-Ranges':'bytes',...(range?{'Content-Range':`bytes ${start}-${end}/${wav.length}`}:{})
+    }})
+  })
+  await page.goto('/players/37')
+  const bar=page.getByRole('group',{name:'打手语音介绍'}), slider=bar.getByRole('slider'), media=bar.locator('audio')
+  await expect(bar).toContainText('0:00 / 0:09')
+  await expect(media).not.toHaveAttribute('controls','')
+  await bar.getByRole('button',{name:'播放'}).click()
+  await expect(bar.getByRole('status')).toContainText('重试')
+  broken=false
+  await bar.getByRole('button',{name:'播放'}).click()
+  await expect.poll(()=>media.evaluate((el:HTMLAudioElement)=>el.currentTime)).toBeGreaterThan(0)
+  await expect(slider).toHaveAttribute('max','8')
+  await bar.getByRole('button',{name:'暂停'}).click()
+  await slider.focus();await slider.press('End');await slider.press('ArrowLeft')
+  await expect.poll(()=>media.evaluate((el:HTMLAudioElement)=>el.currentTime)).toBeGreaterThan(7)
+  await slider.press('Home');await bar.getByRole('button',{name:'播放'}).click()
+  const previous=await media.elementHandle()
+  await page.getByRole('button',{name:'返回',exact:true}).click()
+  await expect(bar).toHaveCount(0)
+  expect(await previous!.evaluate((el:HTMLAudioElement)=>el.paused&&!el.hasAttribute('src'))).toBe(true)
 })

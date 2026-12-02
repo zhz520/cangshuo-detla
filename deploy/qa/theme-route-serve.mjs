@@ -22,7 +22,7 @@ const fromProject = relative => import(pathToFileURL(path.join(project, relative
 const { createServer } = await fromProject('node_modules/vite/dist/node/index.js')
 const vue = (await fromProject('node_modules/@vitejs/plugin-vue/dist/index.mjs')).default
 const config = app === 'customer'
-  ? { plugins: [vue()] }
+  ? { plugins: [vue(), (await fromProject('scripts/icon-parts.ts')).inlineStoreIcons()] }
   : { plugins: [vue()], resolve: { alias: { '@': path.join(project, 'src') } } }
 const server = await createServer({ ...config, root: project, configFile: false, envDir: path.join(temp, 'empty-env'),
   cacheDir: path.join(temp, `${app}-vite-cache`), clearScreen: false,

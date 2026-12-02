@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { membershipTone } from '../../features/account/membershipTone'
+import '../../features/account/membershipTheme.css'
 
 const props = defineProps<{ tier?: unknown; showName?: boolean }>()
 const tier = computed(() => props.tier && typeof props.tier === 'object'
@@ -25,7 +27,8 @@ const hasBadge = computed(() => tier.value && Boolean(
 </script>
 
 <template>
-  <span v-if="hasBadge" class="membership-badge-inline">
+  <span v-if="hasBadge" class="membership-badge-inline account-tier-tone" :class="{ 'tier-plaque': showName && tier?.name }"
+    :data-tier-tone="membershipTone(Number(tier?.rank))">
     <img v-if="iconUrl" :key="iconUrl" class="membership-badge" :src="iconUrl"
       :width="size" :height="size" alt="" @error="failedImage = iconUrl" />
     <svg v-else class="membership-badge" :width="size" :height="size"

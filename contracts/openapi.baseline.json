@@ -37,7 +37,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/User"
+                "$ref" : "#/components/schemas/UserProfileUpdateRequest"
               }
             }
           },
@@ -14234,6 +14234,39 @@
         }
       }
     },
+    "/app/users/{id}/reviews" : {
+      "get" : {
+        "tags" : [ "public-user-home-controller" ],
+        "operationId" : "reviews",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPageResultPublicUserReview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app/users/{id}/home" : {
       "get" : {
         "tags" : [ "public-user-home-controller" ],
@@ -14253,6 +14286,39 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RPublicUserHome"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/app/users/{id}/follows" : {
+      "get" : {
+        "tags" : [ "public-user-home-controller" ],
+        "operationId" : "follows_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "query",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPageResultPublicPlayerCard"
                 }
               }
             }
@@ -14425,7 +14491,7 @@
     "/app/players/{playerId}/reviews" : {
       "get" : {
         "tags" : [ "player-review-controller" ],
-        "operationId" : "reviews",
+        "operationId" : "reviews_1",
         "parameters" : [ {
           "name" : "playerId",
           "in" : "path",
@@ -17216,49 +17282,22 @@
           "data" : { }
         }
       },
-      "User" : {
+      "UserProfileUpdateRequest" : {
         "type" : "object",
         "properties" : {
-          "createdAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updatedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "openid" : {
-            "type" : "string"
-          },
           "nickname" : {
             "type" : "string"
           },
           "avatar" : {
             "type" : "string"
           },
-          "phone" : {
+          "bio" : {
             "type" : "string"
           },
-          "isGuest" : {
-            "type" : "integer",
-            "format" : "int32"
+          "publicShowReviews" : {
+            "type" : "boolean"
           },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "deleted" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "balance" : {
-            "type" : "number"
-          },
-          "passwordSet" : {
+          "publicShowFollows" : {
             "type" : "boolean"
           }
         }
@@ -18518,6 +18557,53 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/User"
+          }
+        }
+      },
+      "User" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "openid" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "isGuest" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deleted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "balance" : {
+            "type" : "number"
+          },
+          "passwordSet" : {
+            "type" : "boolean"
           }
         }
       },
@@ -22117,6 +22203,15 @@
           "avatar" : {
             "type" : "string"
           },
+          "bio" : {
+            "type" : "string"
+          },
+          "publicShowReviews" : {
+            "type" : "boolean"
+          },
+          "publicShowFollows" : {
+            "type" : "boolean"
+          },
           "phone" : {
             "type" : "string"
           },
@@ -25436,6 +25531,95 @@
           }
         }
       },
+      "PageResultPublicUserReview" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicUserReview"
+            }
+          }
+        }
+      },
+      "PublicUserReview" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "images" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "createdAt" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "string"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "string"
+          },
+          "playerNickname" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RPageResultPublicUserReview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResultPublicUserReview"
+          }
+        }
+      },
+      "PublicPlayerCard" : {
+        "type" : "object",
+        "properties" : {
+          "playerId" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "type" : "string"
+          },
+          "onlineStatus" : {
+            "type" : "boolean"
+          },
+          "levelName" : {
+            "type" : "string"
+          },
+          "avgRating" : {
+            "type" : "number"
+          }
+        }
+      },
       "PublicUserHome" : {
         "type" : "object",
         "properties" : {
@@ -25463,6 +25647,26 @@
           },
           "joinedAt" : {
             "type" : "string"
+          },
+          "bio" : {
+            "type" : "string"
+          },
+          "companionDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "followingCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "showReviews" : {
+            "type" : "boolean"
+          },
+          "showFollows" : {
+            "type" : "boolean"
+          },
+          "playerCard" : {
+            "$ref" : "#/components/schemas/PublicPlayerCard"
           }
         }
       },
@@ -25478,6 +25682,36 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/PublicUserHome"
+          }
+        }
+      },
+      "PageResultPublicPlayerCard" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPlayerCard"
+            }
+          }
+        }
+      },
+      "RPageResultPublicPlayerCard" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResultPublicPlayerCard"
           }
         }
       },

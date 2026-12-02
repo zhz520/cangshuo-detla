@@ -7,12 +7,14 @@ import { useCatalogRetention } from './app/catalogRetention'
 import { navigationStyle,useTabPresentation } from './app/tabPresentation'
 import { refreshTheme,themeStorageChanged } from './app/theme'
 import { storefrontAvatar,useStorefrontSite } from './app/site'
+import { applySiteFont } from './app/siteFont'
 import { DEFAULT_SITE_TITLE,cacheSiteTitle,siteTitle,storefrontBrowserTitle } from './app/siteTitle'
 import { createHomeResource,homeKey } from './app/homeResource'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { links,playerLinks } from './app/routes'
 import AgeConfirmation from './shared/AgeConfirmation.vue'
 import LoadFeedback from './shared/LoadFeedback.vue'
+import { installIconMotion } from './shared/iconMotion'
 import UiIcon from './shared/UiIcon.vue'
 import { useSession } from './integrations/session'
 import { installSharedMedia } from './shared/sharedMedia'
@@ -53,7 +55,7 @@ function back() {
   const fallback=parent??(path==='/work/player'?'/account':path.startsWith('/work/player/')?
     (session.tokens.player?'/work/player':'/account'):
     path.startsWith('/products/')?'/catalog':path.startsWith('/orders/')?'/orders':
-    path.startsWith('/account/')?'/account':'/')
+    path.startsWith('/players/')?'/players':path.startsWith('/account/')?'/account':'/')
   void returnTo(fallback)
 }
 const tab=computed(()=>{
@@ -63,12 +65,15 @@ const tab=computed(()=>{
   const index=visibleLinks.value.findIndex(link=>link.to===links[position]?.to)
   return index<0?null:index
 })
+let iconMotion:ReturnType<typeof installIconMotion> | undefined
 const tabMoving=ref(false)
 let tabMotionTimer:number|undefined
 watch(tab,value=>{
   window.clearTimeout(tabMotionTimer)
   tabMoving.value=false
   if(value===null || window.matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  const activeIcon=shellElement.value?.querySelector<SVGSVGElement>('.tabbar [data-icon$="-active"]')
+  if (activeIcon) iconMotion?.play(activeIcon)
   // Restart the inner stretch on the next paint, after the marker has adopted the new slot.
   tabMotionTimer=window.setTimeout(()=>{tabMoving.value=true;tabMotionTimer=window.setTimeout(()=>tabMoving.value=false,420)},16)
 },{flush:'post'})
@@ -87,6 +92,7 @@ if (!import.meta.env.SSR) {
     if (!config) return
     brand.value = siteTitle(config.site_name)
     cacheSiteTitle(config.site_name)
+    applySiteFont(config.site_font_family)
   }, { immediate: true })
   watch([() => currentRoute.value.name, pageTitle, brand], ([name, page, siteName]) => {
     document.title = storefrontBrowserTitle(name === 'home', page, siteName)
@@ -104,11 +110,14 @@ function maintenance(){
   void router.replace({name:'maintenance'}).finally(()=>{maintenanceNavigation=false})
 }
 onMounted(()=>{
+  iconMotion=installIconMotion()
   window.addEventListener(maintenanceEvent,maintenance)
   window.addEventListener('storage',themeStorageChanged)
   document.addEventListener('visibilitychange',visible)
 })
 onUnmounted(()=>{
+  iconMotion?.dispose()
+  window.clearTimeout(tabMotionTimer)
   stopSharedMedia();document.removeEventListener('visibilitychange',visible)
   window.removeEventListener(maintenanceEvent,maintenance)
   window.removeEventListener('storage',themeStorageChanged)
