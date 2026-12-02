@@ -198,6 +198,48 @@
     "path": "/admin/flash-sales/{id}"
   },
   {
+    "controller": "GrabRiskController",
+    "handler": "listGrabRiskEvents",
+    "method": "GET",
+    "path": "/admin/grab-risk/events"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "reviewGrabRiskEvent",
+    "method": "POST",
+    "path": "/admin/grab-risk/events/{id}/review"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "getGrabRiskOverview",
+    "method": "GET",
+    "path": "/admin/grab-risk/overview"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "listGrabRiskWhitelist",
+    "method": "GET",
+    "path": "/admin/grab-risk/whitelist"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "createGrabRiskWhitelist",
+    "method": "POST",
+    "path": "/admin/grab-risk/whitelist"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "revokeGrabRiskWhitelist",
+    "method": "DELETE",
+    "path": "/admin/grab-risk/whitelist/{id}"
+  },
+  {
+    "controller": "GrabRiskController",
+    "handler": "updateGrabRiskWhitelist",
+    "method": "PUT",
+    "path": "/admin/grab-risk/whitelist/{id}"
+  },
+  {
     "controller": "AdminHomeController",
     "handler": "dashboard",
     "method": "GET",
@@ -292,6 +334,24 @@
     "handler": "runtime",
     "method": "GET",
     "path": "/admin/operations/runtime"
+  },
+  {
+    "controller": "OpsAnalyticsController",
+    "handler": "coupons",
+    "method": "GET",
+    "path": "/admin/ops-analytics/coupons"
+  },
+  {
+    "controller": "OpsAnalyticsController",
+    "handler": "customers",
+    "method": "GET",
+    "path": "/admin/ops-analytics/customers"
+  },
+  {
+    "controller": "OpsAnalyticsController",
+    "handler": "refunds",
+    "method": "GET",
+    "path": "/admin/ops-analytics/refunds"
   },
   {
     "controller": "AdminOrderController",

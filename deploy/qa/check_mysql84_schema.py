@@ -210,7 +210,7 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015'); "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
                   "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
                   "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
@@ -316,6 +316,13 @@ def verify(connector, image=IMAGE):
             f.sql(v014, db, stage="V014 replay")
             assert_equal(f.sql(corners, db), "0\t14")
             assert_equal(f.sql(override, db), "123")
+            v015 = schema.render(step_id="mysql/V015")
+            validate(db, "R:schema_migrations.mysql/V015", exact=False)
+            f.sql(v015, db, stage="V015 risk observation tables")
+            f.sql("INSERT INTO grab_risk_event(player_id,order_id,event_type,occurred_at,status) "
+                  "VALUES(13504001,13504002,'CAPTCHA_REJECTED',NOW(),'OPEN')", db)
+            f.sql(v015, db, stage="V015 replay")
+            assert_equal(f.sql("SELECT COUNT(*) FROM grab_risk_event WHERE player_id=13504001", db), "1")
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)

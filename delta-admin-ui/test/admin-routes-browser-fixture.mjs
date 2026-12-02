@@ -57,6 +57,11 @@ const pages = new Set(['/admin/chat/message/list', '/admin/chat/session/list', '
 // Admin management GET returns a row array (not the published catalog envelope).
 export const seededSku = Object.freeze({ id: 910001, name: '合成基础规格', price: 48, stock: 9, enabled: true, revision: 1 })
 function read(pathname) {
+  if (['/admin/ops-analytics/customers', '/admin/ops-analytics/coupons', '/admin/ops-analytics/refunds'].includes(pathname)) {
+    return ok({ summary: {}, records: [], total: 0, trend: [], ranking: [], distribution: [], page: 1, pageSize: 20 })
+  }
+  if (pathname === '/admin/grab-risk/overview') return ok({ totalEvents: 0, openEvents: 0, whitelistedEvents: 0, activeWhitelist: 0, byReason: [] })
+  if (['/admin/grab-risk/events', '/admin/grab-risk/whitelist'].includes(pathname)) return ok({ records: [], total: 0, page: 1, size: 20 })
   if (pathname === '/product/900001/skus') return ok([seededSku])
   if (arrays.has(pathname)) return ok([])
   if (pathname === '/admin/membership') return ok({

@@ -493,6 +493,74 @@ export interface FlashSaleHomeResponse {
   items?: FlashSaleHomeItem[]
 }
 
+export interface GrabRiskCreate {
+  playerId: number
+  expiresAt: string
+  reason: string
+}
+
+export interface GrabRiskEdit {
+  expiresAt: string
+  reason: string
+}
+
+export interface GrabRiskEvent {
+  id?: number
+  playerId?: number
+  orderId?: number
+  mode?: "OBSERVE"
+  eventType?: ("CAPTCHA_REJECTED" | "VERIFY_RATE_LIMITED" | "CHALLENGE_REJECTED" | "CHALLENGE_RATE_LIMITED")
+  occurredAt?: string
+  status?: ("OPEN" | "DISMISSED" | "CONFIRMED")
+  whitelistHit?: boolean
+  reviewedBy?: number
+  reviewedAt?: string
+  note?: string
+}
+
+export interface GrabRiskOverview {
+  totalEvents?: number
+  openEvents?: number
+  whitelistedEvents?: number
+  activeWhitelist?: number
+  byReason?: GrabRiskReasonCount[]
+}
+
+export interface GrabRiskPageGrabRiskEvent {
+  records?: GrabRiskEvent[]
+  total?: number
+  page?: number
+  size?: number
+}
+
+export interface GrabRiskPageGrabRiskWhitelist {
+  records?: GrabRiskWhitelist[]
+  total?: number
+  page?: number
+  size?: number
+}
+
+export interface GrabRiskReasonCount {
+  reason?: ("CAPTCHA_REJECTED" | "VERIFY_RATE_LIMITED" | "CHALLENGE_REJECTED" | "CHALLENGE_RATE_LIMITED")
+  count?: number
+}
+
+export interface GrabRiskReview {
+  status: ("CONFIRMED" | "DISMISSED")
+  note: string
+}
+
+export interface GrabRiskWhitelist {
+  id?: number
+  playerId?: number
+  expiresAt?: string
+  reason?: string
+  active?: boolean
+  createdBy?: number
+  revokedBy?: number
+  revokedAt?: string
+}
+
 export interface GroupRequest {
   id?: number
   name?: string
@@ -1770,6 +1838,30 @@ export interface RFlashSaleHomeResponse {
   code?: number
   msg?: string
   data?: FlashSaleHomeResponse
+}
+
+export interface RGrabRiskOverview {
+  code?: number
+  msg?: string
+  data?: GrabRiskOverview
+}
+
+export interface RGrabRiskPageGrabRiskEvent {
+  code?: number
+  msg?: string
+  data?: GrabRiskPageGrabRiskEvent
+}
+
+export interface RGrabRiskPageGrabRiskWhitelist {
+  code?: number
+  msg?: string
+  data?: GrabRiskPageGrabRiskWhitelist
+}
+
+export interface RGrabRiskWhitelist {
+  code?: number
+  msg?: string
+  data?: GrabRiskWhitelist
 }
 
 export interface RGuestOrderSession {

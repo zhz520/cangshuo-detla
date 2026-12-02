@@ -41,6 +41,7 @@ public class StaffPermissionConfig implements WebMvcConfigurer {
             else if(path.startsWith("/admin/withdraw")||path.startsWith("/cs/withdraw"))permission="withdraw.review";
             else if(path.startsWith("/cs/deposit-refunds"))permission="withdraw.review";
             else if(path.startsWith("/admin/statistics")||path.startsWith("/admin/analytics"))permission="finance.read";
+            else if(read && path.startsWith("/admin/ops-analytics/"))permission="finance.read";
             else if(path.startsWith("/cs/analytics"))permission="order.read";
             else if(path.startsWith("/admin/rewards"))permission=read?"finance.read":"finance.manage";
             else if(path.startsWith("/cs/complaint")||path.startsWith("/cs/relay")||path.startsWith("/cs/replace"))permission="order.manage";

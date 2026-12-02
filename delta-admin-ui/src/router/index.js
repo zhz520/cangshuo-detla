@@ -188,6 +188,24 @@ const desktopRoutes = [
       }
     ]
   },
+  {
+    path: '/ops-analytics',
+    component: Layout,
+    redirect: '/ops-analytics/customers',
+    meta: { title: '经营分析', icon: 'DataAnalysis', roles: ['admin'] },
+    children: [
+      { path: 'customers', name: 'OpsCustomers', component: () => import('@/views/ops/AnalyticsTopic.vue'), props: { topic: 'customers' }, meta: { title: '新客与复购', roles: ['admin'], permission: 'finance.read' } },
+      { path: 'coupons', name: 'OpsCoupons', component: () => import('@/views/ops/AnalyticsTopic.vue'), props: { topic: 'coupons' }, meta: { title: '优惠券核销', roles: ['admin'], permission: 'finance.read' } },
+      { path: 'refunds', name: 'OpsRefunds', component: () => import('@/views/ops/AnalyticsTopic.vue'), props: { topic: 'refunds' }, meta: { title: '退款原因与商品退款率', roles: ['admin'], permission: 'finance.read' } }
+    ]
+  },
+  {
+    path: '/grab-risk',
+    component: Layout,
+    children: [
+      { path: '', name: 'GrabRiskConsole', component: () => import('@/views/ops/GrabRisk.vue'), meta: { title: '抢单风控', icon: 'Warning', roles: ['admin'], permission: 'system.manage' } }
+    ]
+  },
   // 投诉处理
   {
     path: '/complaint',

@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.34.0",
-  "inputDigest": "sha256:3b63ac83c0f066a5469f106cccfee64c38acd3fbb817367ff30fb83c80f348a9",
+  "catalogVersion": "1.35.0",
+  "inputDigest": "sha256:218d75f7424a20d7451cd71368cbce2ec11a721efd465e731e422e6397a90f44",
   "counts": {
     "modules": 19,
-    "controllers": 123,
-    "adminViews": 87,
-    "adminRoutes": 72,
+    "controllers": 125,
+    "adminViews": 94,
+    "adminRoutes": 76,
     "h5Pages": 66,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 180,
-    "adminTests": 81,
+    "backendTests": 184,
+    "adminTests": 85,
     "h5Tests": 80
   },
   "modules": [
@@ -167,6 +167,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatNotificationSenderRequestTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatWebLoginServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WithdrawProofReaderTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/analytics/OpsStaffGrantTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/AccountCommandTransactionTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/AdminBalanceTransactionBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/architecture/ArchitectureGuardrailsTest.java",
@@ -513,7 +514,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 22,
+      "mainJavaCount": 28,
       "controllers": [
         {
           "name": "CouponAdminController",
@@ -529,6 +530,11 @@
           "name": "GrabMonitorController",
           "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/GrabMonitorController.java",
           "endpoints": 1
+        },
+        {
+          "name": "GrabRiskController",
+          "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/GrabRiskController.java",
+          "endpoints": 7
         },
         {
           "name": "InviteAdminController",
@@ -563,6 +569,8 @@
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/MembershipControllerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/listener/CouponRefundListenerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/listener/InviteRewardListenerTest.java",
+        "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/GrabRiskAccessTest.java",
+        "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/GrabRiskSidecarTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/MembershipAdminServiceTest.java"
       ]
     },
@@ -896,7 +904,7 @@
         "delta-common",
         "delta-reporting"
       ],
-      "mainJavaCount": 7,
+      "mainJavaCount": 14,
       "controllers": [
         {
           "name": "AdminStatisticsController",
@@ -907,12 +915,18 @@
           "name": "DashboardAnalyticsController",
           "file": "delta-game/delta-reporting/src/main/java/com/delta/reporting/analytics/DashboardAnalyticsController.java",
           "endpoints": 4
+        },
+        {
+          "name": "OpsAnalyticsController",
+          "file": "delta-game/delta-reporting/src/main/java/com/delta/reporting/ops/OpsAnalyticsController.java",
+          "endpoints": 3
         }
       ],
       "tests": [
         "delta-game/delta-reporting/src/test/java/com/delta/reporting/analytics/AnalyticsVisitInterceptorTest.java",
         "delta-game/delta-reporting/src/test/java/com/delta/reporting/analytics/AnalyticsVisitRecorderTest.java",
-        "delta-game/delta-reporting/src/test/java/com/delta/reporting/analytics/DashboardAnalyticsServiceTest.java"
+        "delta-game/delta-reporting/src/test/java/com/delta/reporting/analytics/DashboardAnalyticsServiceTest.java",
+        "delta-game/delta-reporting/src/test/java/com/delta/reporting/ops/OpsAnalyticsReportingSecurityTest.java"
       ]
     },
     {
@@ -1159,6 +1173,13 @@
       "delta-admin-ui/src/views/marketing/FlashSales.vue",
       "delta-admin-ui/src/views/marketing/Invites.vue",
       "delta-admin-ui/src/views/marketing/MembershipLevels.vue",
+      "delta-admin-ui/src/views/ops/AnalyticsTopic.vue",
+      "delta-admin-ui/src/views/ops/GrabRisk.vue",
+      "delta-admin-ui/src/views/ops/RiskEditor.vue",
+      "delta-admin-ui/src/views/ops/TopicChart.vue",
+      "delta-admin-ui/src/views/ops/TopicFilters.vue",
+      "delta-admin-ui/src/views/ops/TopicMetrics.vue",
+      "delta-admin-ui/src/views/ops/TopicRows.vue",
       "delta-admin-ui/src/views/order/ManualOrderDialog.vue",
       "delta-admin-ui/src/views/order/OrderList.vue",
       "delta-admin-ui/src/views/order/OrderTeamPanel.vue",
@@ -1229,11 +1250,13 @@
       "/complaint",
       "/deposit-refunds",
       "/fulfillment-review",
+      "/grab-risk",
       "/h5/login",
       "/invitations",
       "/login",
       "/marketing",
       "/material-review",
+      "/ops-analytics",
       "/order",
       "/platform",
       "/player",
@@ -1262,6 +1285,7 @@
       "content",
       "coupons",
       "create",
+      "customers",
       "dashboard",
       "edit/:id",
       "email-notifications",
@@ -1283,6 +1307,7 @@
       "recommend-category",
       "record",
       "record/:id",
+      "refunds",
       "reviews",
       "reward-grab",
       "roles",
@@ -1543,6 +1568,17 @@
           "/common/wechat/binding/complete",
           "/common/wechat/binding/start"
         ]
+      },
+      {
+        "module": "ops-analytics.js",
+        "exports": [
+          "getAnalyticsTopic",
+          "getRiskEvents",
+          "getRiskOverview",
+          "getRiskWhitelist",
+          "mutateRisk"
+        ],
+        "urls": []
       },
       {
         "module": "order-assignment.js",
@@ -1983,6 +2019,7 @@
       "delta-admin-ui/test/feature-market.test.mjs",
       "delta-admin-ui/test/feedback.test.mjs",
       "delta-admin-ui/test/file-upload-api.test.mjs",
+      "delta-admin-ui/test/grab-risk-browser.mjs",
       "delta-admin-ui/test/h5-route.test.mjs",
       "delta-admin-ui/test/h5-shell.test.mjs",
       "delta-admin-ui/test/image-url.test.mjs",
@@ -1998,7 +2035,10 @@
       "delta-admin-ui/test/nginx-static.test.mjs",
       "delta-admin-ui/test/notice-editor-fixture.mjs",
       "delta-admin-ui/test/notification-examples.test.mjs",
+      "delta-admin-ui/test/ops-analytics-browser.mjs",
+      "delta-admin-ui/test/ops-report-interactions-browser.mjs",
       "delta-admin-ui/test/ops-team-browser.mjs",
+      "delta-admin-ui/test/ops-topic.test.mjs",
       "delta-admin-ui/test/order-assignment-candidates.test.mjs",
       "delta-admin-ui/test/order-management.test.mjs",
       "delta-admin-ui/test/page-viewport.test.mjs",
@@ -2435,8 +2475,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 585,
-    "operations": 585,
-    "schemas": 354
+    "endpoints": 595,
+    "operations": 595,
+    "schemas": 367
   }
 }
