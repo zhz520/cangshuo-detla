@@ -1,5 +1,6 @@
 <template>
-  <ReadSkeleton v-if="shape && !error && visible" :shape="shape" :label="'正在加载' + label" />
+  <component v-if="h5 && shape && !error && visible" :is="h5.skeleton" :type="shape === 'stat' ? 'dashboard' : shape" :aria-label="'正在加载' + label" />
+  <ReadSkeleton v-else-if="shape && !error && visible" :shape="shape" :label="'正在加载' + label" />
   <div v-else-if="error || visible" class="load-feedback" :class="{ 'load-feedback--error': error }" :role="error ? 'alert' : 'status'">
     <i v-if="loading && !error" class="load-feedback__pulse" aria-hidden="true" />
     <span>{{ error ? `${label}加载失败：${error}` : `正在加载${label}…` }}</span>
@@ -8,8 +9,10 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import ReadSkeleton from './ReadSkeleton.vue'
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
+const h5 = inject('staffH5States', null)
 const props = defineProps({ shape: String, loading: Boolean, error: String, label: { type: String, default: '数据' }, retryLabel: { type: String, default: '重试' } })
 defineEmits(['retry'])
 const visible = useDelayedBusy(() => props.loading)

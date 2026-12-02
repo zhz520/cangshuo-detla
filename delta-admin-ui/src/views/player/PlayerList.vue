@@ -1,5 +1,6 @@
 <template>
-  <div class="page-container">
+  <div class="page-container" :class="{ 'biz-list-page': isH5 }">
+    <BusinessRouteLinks v-if="isH5" group="people" />
     <el-card>
       <template #header>
         <PageHeader title="打手管理" description="审核、分级、冻结和查看打手的押金与接单状态。">
@@ -17,32 +18,53 @@
         <el-button link :disabled="batchBusy" @click="batchUnfreeze">批量解冻</el-button>
       </BatchActionBar>
       <LoadFeedback :error="listError" label="打手列表" @retry="fetchData" />
-      <el-table :aria-busy="loading" ref="tableRef" row-key="id" :data="list" v-loading="refreshVisible && !list.length" :inert="loading || reviewVisible" stripe @selection-change="onSelectionChange">
+      <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 位打手</span>
+        <button v-if="isAdmin" type="button" :disabled="batchBusy" @click="tableRef?.toggleAllSelection()">全选本页</button></div>
+      <el-table :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" :aria-busy="loading" ref="tableRef" row-key="id" :data="list" v-loading="refreshVisible && !list.length" :inert="loading || reviewVisible" stripe @selection-change="onSelectionChange">
         <template #empty>{{ listError || loading ? '—' : '暂无数据' }}</template>
-        <el-table-column v-if="isAdmin" type="selection" width="48" :selectable="row => !batchBusy && row.id > 0" />
-        <el-table-column label="头像" width="70">
+        <el-table-column v-if="isAdmin" type="selection" class-name="biz-select" width="48" :selectable="row => !batchBusy && row.id > 0" />
+        <el-table-column v-if="isH5" label="打手" class-name="biz-summary">
           <template #default="{ row }">
-            <el-avatar :src="thumbnailUrl(row.avatar,160)" :size="32">{{ (row.nickname || '')[0] || '打' }}</el-avatar>
+            <article class="biz-person">
+              <el-avatar :src="thumbnailUrl(row.avatar,160)" :size="44">{{ (row.nickname || '打')[0] }}</el-avatar>
+              <div class="biz-record"><div class="biz-line"><strong>{{ row.nickname || ('ID: ' + row.id) }}</strong>
+                <span class="biz-status" :data-tone="statusTagType(row.status)">{{ statusText(row.status) }}</span></div>
+                <p>{{ levelLabel(row.level) }}<template v-if="row.isOnline != null"> · {{ row.isOnline === 1 ? '在线' : '离线' }}</template></p>
+                <p>已完成 {{ row.completedOrders ?? '—' }} 单</p></div>
+              <details class="biz-secondary"><summary>押金 · {{ depositStatusText(row.depositStatus) }}</summary><dl>
+                <dt>已缴 / 应缴</dt><dd>¥{{ money(row.depositPaidAmount) }} / ¥{{ money(row.depositRequiredAmount) }}</dd>
+                <dt>余额</dt><dd>{{ row.balance != null ? '¥' + row.balance : '—' }}</dd>
+                <dt>手机号</dt><dd>{{ row.phone || '—' }}</dd>
+                <template v-if="row.status === 'FROZEN' && row.frozenUntil"><dt>解冻时间</dt><dd>{{ row.frozenUntil }}</dd></template>
+              </dl></details>
+            </article>
           </template>
         </el-table-column>
-        <el-table-column prop="nickname" label="昵称" min-width="120" />
-        <el-table-column prop="phone" label="手机号" width="120" />
-        <el-table-column prop="level" label="等级" width="80"><template #default="{ row }"><el-tag type="info" size="small">{{ levelLabel(row.level) }}</el-tag></template></el-table-column>
-        <el-table-column prop="completedOrders" label="完成订单" width="90" />
-        <el-table-column prop="balance" label="余额" width="90"><template #default="{ row }">¥{{ row.balance || 0 }}</template></el-table-column>
-        <el-table-column label="押金" width="170">
-          <template #default="{ row }">
-            <el-tag :type="depositTagType(row.depositStatus)" size="small">{{ depositStatusText(row.depositStatus) }}</el-tag>
-            <div class="deposit-amount">¥{{ money(row.depositPaidAmount) }} / ¥{{ money(row.depositRequiredAmount) }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" min-width="130">
-          <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
-            <div v-if="row.status === 'FROZEN' && row.frozenUntil" class="deposit-time">解冻时间：{{ row.frozenUntil }}</div>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right">
+        <template v-else>
+          <el-table-column label="头像" width="70">
+            <template #default="{ row }">
+              <el-avatar :src="thumbnailUrl(row.avatar,160)" :size="32">{{ (row.nickname || '')[0] || '打' }}</el-avatar>
+            </template>
+          </el-table-column>
+          <el-table-column prop="nickname" label="昵称" min-width="120" />
+          <el-table-column prop="phone" label="手机号" width="120" />
+          <el-table-column prop="level" label="等级" width="80"><template #default="{ row }"><el-tag type="info" size="small">{{ levelLabel(row.level) }}</el-tag></template></el-table-column>
+          <el-table-column prop="completedOrders" label="完成订单" width="90" />
+          <el-table-column prop="balance" label="余额" width="90"><template #default="{ row }">¥{{ row.balance || 0 }}</template></el-table-column>
+          <el-table-column label="押金" width="170">
+            <template #default="{ row }">
+              <el-tag :type="depositTagType(row.depositStatus)" size="small">{{ depositStatusText(row.depositStatus) }}</el-tag>
+              <div class="deposit-amount">¥{{ money(row.depositPaidAmount) }} / ¥{{ money(row.depositRequiredAmount) }}</div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" min-width="130">
+            <template #default="{ row }">
+              <el-tag :type="statusTagType(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
+              <div v-if="row.status === 'FROZEN' && row.frozenUntil" class="deposit-time">解冻时间：{{ row.frozenUntil }}</div>
+            </template>
+          </el-table-column>
+        </template>
+        <el-table-column label="操作" class-name="biz-actions" width="160" :fixed="isH5 ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-dropdown trigger="click" @command="command => handleRowAction(command, row)">
@@ -253,6 +275,8 @@
   </div>
 </template>
 <script setup>
+import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
+import { isH5Path } from '@/utils/h5-route'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
 import { useLoadTask } from '@/composables/useLoadTask'
@@ -312,6 +336,7 @@ async function handleRowAction(command, row) {
 }
 function clearSelection() { tableRef.value?.clearSelection(); selectedRows.value = [] }
 const route = useRoute()
+const isH5 = computed(() => isH5Path(route.path))
 const router = useRouter()
 const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', status: '', taskId: '' })
 const statusMap = { PENDING: '待审核', ACTIVE: '正常', REJECTED: '已驳回', FROZEN: '已冻结' }

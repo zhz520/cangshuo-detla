@@ -1,20 +1,26 @@
 <template>
   <div class="async-state" :class="{ 'is-fill': fill }" :style="fill ? {} : { minHeight }" :aria-busy="loading ? 'true' : 'false'">
     <slot v-if="error" name="error">
-      <div class="async-state-panel is-error" role="alert">
+      <component v-if="h5" :is="h5.empty" type="error" :label="errorTitle + '：' + error" :retryable="retryable" @retry="$emit('retry')" />
+      <div v-else class="async-state-panel is-error" role="alert">
         <el-icon class="async-state-icon"><WarningFilled /></el-icon>
         <div class="async-state-title">{{ errorTitle }}</div>
         <p class="async-state-description">{{ error }}</p>
         <el-button v-if="retryable" size="small" @click="$emit('retry')">重试</el-button>
       </div>
     </slot>
+    <component v-else-if="loading && h5" v-show="visible" :is="h5.skeleton" :type="shape || 'list'" :aria-label="loadingText" />
     <ReadSkeleton v-else-if="loading && shape" v-show="visible" :shape="shape" :label="loadingText" />
     <div v-else-if="loading" v-show="visible" class="async-state-skeleton" role="status" aria-live="polite" :aria-label="loadingText">
       <span class="sr-only">{{ loadingText }}</span>
       <div v-for="row in rows" :key="row" class="async-state-skeleton-row" :class="'row-' + ((row - 1) % 4 + 1)"></div>
     </div>
     <slot v-else-if="empty" name="empty">
-      <div class="async-state-panel is-empty">
+      <component v-if="h5" :is="h5.empty" :label="emptyTitle">
+        <p v-if="emptyDescription" class="async-state-description">{{ emptyDescription }}</p>
+        <slot name="empty-action" />
+      </component>
+      <div v-else class="async-state-panel is-empty">
         <el-icon class="async-state-icon"><Box /></el-icon>
         <div class="async-state-title">{{ emptyTitle }}</div>
         <p v-if="emptyDescription" class="async-state-description">{{ emptyDescription }}</p>
@@ -26,10 +32,12 @@
 </template>
 
 <script setup>
+import { inject } from 'vue'
 import ReadSkeleton from './ReadSkeleton.vue'
 import { Box, WarningFilled } from '@element-plus/icons-vue'
 
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
+const h5 = inject('staffH5States', null)
 const props = defineProps({
   shape: String,
   loading: { type: Boolean, default: false },

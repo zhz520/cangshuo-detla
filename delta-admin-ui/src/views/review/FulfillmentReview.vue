@@ -1,7 +1,7 @@
 <template>
   <div class="page-container fulfillment-review">
     <el-card shadow="never">
-      <template #header>
+      <template v-if="!isH5Path(route.path)" #header>
         <div class="review-header">
           <div><strong>履约审核</strong><span>统一处理接力与换人申请</span></div>
           <el-tag type="info">底层资金与订单状态规则保持独立</el-tag>
@@ -20,6 +20,7 @@
 </template>
 
 <script setup>
+import { isH5Path } from '@/utils/h5-route'
 import {ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import RelayList from '@/views/relay/RelayList.vue'

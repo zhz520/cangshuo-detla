@@ -10,7 +10,7 @@ test('staff avatars prefer uploaded avatars, then the configured brand logo', ()
   assert.match(avatar, /thumbnailUrl\(source\.value/)
   assert.match(avatar, /brandInitial/)
   assert.match(avatar, /@error="failed = true"/)
-  for (const file of ['layout/H5Layout.vue', 'layout/index.vue', 'views/dashboard/MobileDashboard.vue', 'views/wechat/Binding.vue']) {
+  for (const file of ['views/staff-h5/Profile.vue', 'layout/index.vue', 'views/dashboard/MobileDashboard.vue', 'views/wechat/Binding.vue']) {
     assert.match(read(file), /StaffAvatar/)
   }
 })

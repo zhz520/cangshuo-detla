@@ -1,10 +1,12 @@
 <script setup>
+import H5EmptyState from '@/components/h5/H5EmptyState.vue'
+import H5PageSkeleton from '@/components/h5/H5PageSkeleton.vue'
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { ref, computed } from 'vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { thumbnailUrl } from '@/utils/image'
 import { formatTime, orderStatusMap } from './chatPresentation'
-const props=defineProps({messages:{type:Array,required:true},busy:Boolean,error:String})
+const props=defineProps({messages:{type:Array,required:true},busy:Boolean,error:String,mobile:Boolean})
 defineEmits(['retry','product','order','complaint'])
 const msgContainer=ref(null)
 defineExpose({scrollToEnd(){const el=msgContainer.value;if(el)el.scrollTop=el.scrollHeight}})
@@ -53,8 +55,11 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
     </div>
     <div class="msg-time">{{ formatTime(m.createdAt) }}</div>
   </div>
-  <div v-if="!messages.length && !busy && !error" class="empty-tip" style="padding:40px 0">暂无消息</div>
-  <LoadFeedback shape="chat" :loading="busy && !messages.length" :error="error" label="会话消息" @retry="$emit('retry')" />
+  <H5EmptyState v-if="mobile && error" type="error" :label="error" @retry="$emit('retry')" />
+  <H5PageSkeleton v-else-if="mobile && busy && !messages.length" />
+  <H5EmptyState v-else-if="mobile && !busy && !messages.length" label="暂无消息" />
+  <div v-else-if="!mobile && !messages.length && !busy && !error" class="empty-tip" style="padding:40px 0">暂无消息</div>
+  <LoadFeedback v-if="!mobile" shape="chat" :loading="busy && !messages.length" :error="error" label="会话消息" @retry="$emit('retry')" />
 </div>
 </template>
 <style scoped>

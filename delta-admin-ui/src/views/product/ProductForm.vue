@@ -1,7 +1,7 @@
 <template>
-  <div class="page-container">
+  <div class="page-container" :class="{ 'biz-product-editor': isH5 }">
     <el-card class="product-form-card">
-      <template #header>
+      <template v-if="!isH5" #header>
         <div class="card-header product-form-header">
           <div>
             <span>{{ isEdit ? '编辑商品' : '新增商品' }}</span>
@@ -46,6 +46,7 @@
             <el-form-item label="副标题">
               <el-input v-model="form.subtitle" placeholder="简短卖点描述（选填）" maxlength="100" show-word-limit />
             </el-form-item>
+            <h3 v-if="isH5" class="biz-field-heading">商品图片</h3>
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
                 <ImageUpload v-model="form.coverImage" />
@@ -70,6 +71,7 @@
               <ProductDetailMediaEditor v-model="form.cardMedia" inherit card :disabled="submitting"
                 :default-value="site.productCardMedia" :image="form.coverImage" />
             </el-form-item>
+            <h3 v-if="isH5" class="biz-field-heading">商品详情</h3>
             <el-form-item label="服务内容">
               <el-input v-model="form.serviceContent" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="例如：全程陪玩、指定段位、语音沟通" />
               <span class="form-tip">详情页「服务内容」一栏使用这段短说明，纯文本，最多 120 字。</span>
@@ -155,7 +157,7 @@
 
         <div class="form-actions">
           <el-button @click="$router.back()">取消</el-button>
-          <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
+          <el-button type="primary" :loading="submitting" @click="handleSubmit">{{ isH5 ? '保存商品' : '提交' }}</el-button>
         </div>
       </el-form>
       <ProductSkuEditor v-if="isEdit && detailReady" :key="route.params.id" :product-id="String(route.params.id)" />
@@ -166,6 +168,7 @@
 <script setup>
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { ref, reactive, onMounted, computed } from 'vue'
+import { isH5Path } from '@/utils/h5-route'
 import { useRoute, useRouter } from 'vue-router'
 import { getProductDetail, addProduct, updateProduct, getCategoryTree, getRecommendCategories } from '@/api/product'
 import { ElMessage } from 'element-plus'
@@ -176,6 +179,7 @@ import ProductDetailMediaEditor from '@/components/ProductDetailMediaEditor.vue'
 import { useSiteStore } from '@/stores/site'
 import { thumbnailUrl } from '@/utils/image'
 const route = useRoute(), router = useRouter()
+const isH5 = computed(() => isH5Path(route.path))
 const site = useSiteStore()
 const isEdit = computed(() => !!route.params.id)
 const detailReady = ref(!isEdit.value)

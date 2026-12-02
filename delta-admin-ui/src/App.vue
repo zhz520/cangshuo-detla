@@ -30,6 +30,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { loadingFeedback } from '@/utils/loading-feedback'
 import { useSiteStore } from '@/stores/site'
 import { adminBrowserTitle } from '@/utils/site-title'
+import { isH5Path } from '@/utils/h5-route'
+import { enterH5Theme, leaveH5Theme } from '@/utils/h5-theme'
 import { getPublicTheme } from '@/api/platform'
 const siteStore = useSiteStore()
 const route = useRoute()
@@ -43,6 +45,7 @@ const themeStyles = {
 let themeRequest = 0
 async function applyTheme() {
   const request = ++themeRequest
+  if (isH5Path(route.path) || (!route.matched.length && isH5Path(location.pathname))) return
   let active
   try {
     const response = await getPublicTheme()
@@ -65,7 +68,15 @@ watch(() => [route.meta.title, siteStore.browserTitle], ([title, brand]) => {
 onUnmounted(() => {
   window.removeEventListener('delta:theme-changed', applyTheme)
 })
-onMounted(() => { applyTheme(); window.addEventListener('delta:theme-changed', applyTheme) })
+// Staff preference must also cover login and body-teleported overlays. Never apply it to PC.
+watch(() => isH5Path(route.matched.length ? route.path : location.pathname), mobile => {
+  if (mobile) {
+    themeRequest++
+    document.documentElement.removeAttribute('data-theme')
+    enterH5Theme()
+  } else { leaveH5Theme(); applyTheme() }
+}, { immediate: true, flush: 'sync' })
+onMounted(() => { window.addEventListener('delta:theme-changed', applyTheme) })
 
 function retryNavigation() {
   const target = loadingFeedback.routeError?.path

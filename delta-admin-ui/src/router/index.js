@@ -442,6 +442,16 @@ const pageRoutes = desktopRoutes.filter(route => route.path !== '/403' && route.
 const h5Routes = buildH5Routes(pageRoutes, H5Layout)
 const h5Root = h5Routes.find(route => route.path === '/h5')
 h5Root?.children.push(
+  { path: 'tasks', name: 'H5Tasks', component: () => import('@/views/staff-h5/Tasks.vue'),
+    meta: { title: '待办', roles: ['admin', 'cs'], mobileAlias: true, h5Alias: true, hidden: true } },
+  { path: 'messages', name: 'H5Messages', component: () => import('@/views/staff-h5/Messages.vue'),
+    meta: { title: '消息', roles: ['admin', 'cs'], mobileAlias: true, h5Alias: true, hidden: true } },
+  { path: 'notices', name: 'H5Notices', component: () => import('@/views/staff-h5/Notices.vue'),
+    meta: { title: '系统通知', roles: ['admin', 'cs'], mobileAlias: true, h5Alias: true, hidden: true } },
+  { path: 'profile', name: 'H5Profile', component: () => import('@/views/staff-h5/Profile.vue'),
+    meta: { title: '我的', roles: ['admin', 'cs'], mobileAlias: true, h5Alias: true, hidden: true, h5LocalPreferences: true } },
+  { path: 'modules', name: 'H5Modules', component: () => import('@/views/staff-h5/Modules.vue'),
+    meta: { title: '全部功能', roles: ['admin', 'cs'], mobileAlias: true, h5Alias: true, hidden: true, h5LocalPreferences: true } },
   {
     path: '403',
     name: 'H5Forbidden',

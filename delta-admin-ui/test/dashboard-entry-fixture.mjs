@@ -1,6 +1,6 @@
 // Non-empty, distinguishable reads for cold-entry and interaction checks.
 // Only the existing loopback fixture calls this; no staff credentials or live data.
-import { ok } from './admin-routes-browser-fixture.mjs'
+import { expectShellTheme, ok } from './admin-routes-browser-fixture.mjs'
 
 const trend = Array.from({ length: 30 }, (_, i) => ({
   date: '2026-06-' + String(i + 1).padStart(2, '0'), uniqueVisitors: 15 + i,
@@ -45,7 +45,7 @@ export function entryOptions(h5, auth, theme) {
 
 // Do not stop at the router shell: wait for actual records in each allowed panel.
 export async function entryReady(page, { h5, auth, theme }) {
-  await page.waitForFunction(id => (document.documentElement.dataset.theme || 'default') === id, theme)
+  await expectShellTheme(page, h5, theme)
   if (auth === 'anonymous') return page.getByPlaceholder('用户名').waitFor()
   if (auth === 'demo') {
     const visible = page.locator('.demo-page')

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { ok, origin, serveDist, session, assertResolvedComponents } from './admin-routes-browser-fixture.mjs'
+import { expectShellTheme, ok, origin, serveDist, session, assertResolvedComponents } from './admin-routes-browser-fixture.mjs'
 
 const mod = process.env.QA_PLAYWRIGHT_MODULE || 'playwright'
 const { chromium } = await import(path.isAbsolute(mod) ? pathToFileURL(mod).href : mod)
@@ -37,7 +37,9 @@ try {
     page.on('request', r => pending.add(r))
     for (const event of ['requestfinished','requestfailed']) page.on(event, r => pending.delete(r))
     const goto = p => page.goto(origin + prefix + p)
-    const shape = s => page.locator('.layout-page-frame .read-skeleton[data-shape="' + s + '"]:visible')
+    const shape = s => page.locator(h5
+      ? '.layout-page-frame .h5-page-skeleton[data-type="' + (s === 'stat' ? 'dashboard' : s) + '"]:visible'
+      : '.layout-page-frame .read-skeleton[data-shape="' + s + '"]:visible')
     const assertLocal = async () => {
       const result = await page.evaluate(() => ({
         overflow: document.documentElement.scrollWidth > innerWidth,
@@ -53,12 +55,12 @@ try {
     try {
       await goto('/statistics/income-daily')
       await shape('stat').waitFor()
-      if (theme !== 'default') await page.waitForFunction(t => document.documentElement.dataset.theme === t, theme)
+      await expectShellTheme(page, h5, theme)
       const query = page.getByRole('button', { name: '查询', exact: true })
       await query.click({ trial: true })
       await assertLocal()
       assert.equal(await shape('stat').locator('i').first().evaluate(el => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)'), true)
-      assert.equal(await shape('stat').locator('.read-skeleton__parts').evaluate(el => getComputedStyle(el).animationName === 'none'), reduced)
+      assert.equal(await shape('stat').locator(h5 ? '.h5-sk-card' : '.read-skeleton__parts').first().evaluate((el, h5) => getComputedStyle(el, h5 ? '::after' : null).animationName === 'none', h5), reduced)
       assert.equal(await page.locator('.summary-value').count(), 0, 'loading is not zero income')
       gates[0].release()
       await page.locator('.el-table__empty-text').first().waitFor()
@@ -73,7 +75,7 @@ try {
       assert.equal(reads, 3)
       await goto('/product/list')
       await shape('list').waitFor()
-      await page.getByPlaceholder('商品名称').fill('仍可输入')
+      await page.getByPlaceholder(h5 ? '搜索商品名称' : '商品名称', {exact:true}).fill('仍可输入')
       await assertLocal()
       list.release()
       await page.getByRole('row').filter({ hasText: '合成测试服务' }).first().waitFor()
@@ -84,7 +86,7 @@ try {
       detail.release()
       await page.getByPlaceholder('请输入商品名称').waitFor()
       await page.goBack()
-      await page.getByPlaceholder('商品名称').waitFor()
+      await page.getByPlaceholder(h5 ? '搜索商品名称' : '商品名称', {exact:true}).waitFor()
       assert.equal(new URL(page.url()).pathname, prefix + '/product/list')
       await goto('/chat/routing')
       await page.getByRole('tab', { name: '客服组', exact: true }).click()
@@ -96,10 +98,13 @@ try {
       await page.getByRole('dialog').waitFor({ state: 'hidden' })
       assert.equal(await page.getByRole('tab', { name: '客服组', exact: true }).getAttribute('aria-selected'), 'true')
       if (h5) {
-        await page.getByRole('button', { name: /打开账号菜单/ }).click()
-        await page.locator('.el-drawer:visible').waitFor()
+        await page.locator('.h5-bottom-nav').getByRole('button', { name: '我的' }).click()
+        await page.waitForURL(origin + '/h5/profile')
+        await page.getByRole('button', { name: /主题外观/ }).click()
+        const sheet = page.getByRole('dialog', { name: '主题外观' })
+        await sheet.waitFor()
         await page.keyboard.press('Escape')
-        await page.locator('.el-drawer:visible').waitFor({ state: 'hidden' })
+        await sheet.waitFor({ state: 'hidden' })
       }
       await goto('/chat/service')
       await shape('list').waitFor()
@@ -114,7 +119,7 @@ try {
       assert.equal(await page.getByRole('textbox', { name: '回复内容' }).inputValue(), '草稿')
       await assertResolvedComponents(page)
       assert.deepEqual([...issues], [])
-      console.log('PASS', prefix || 'PC', width, theme, reduced ? 'reduced' : 'motion', 'stat slow/empty/error/retry/data; list/detail/back; tab/dialog; chat panes', h5 ? 'drawer' : '')
+      console.log('PASS', prefix || 'PC', width, theme, reduced ? 'reduced' : 'motion', 'stat slow/empty/error/retry/data; list/detail/back; tab/dialog; chat panes', h5 ? 'theme sheet' : '')
     } catch (error) {
       console.error({ width, theme, path: new URL(page.url()).pathname, issues: [...issues] })
       throw error

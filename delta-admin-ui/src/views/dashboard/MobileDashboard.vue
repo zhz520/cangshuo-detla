@@ -1,106 +1,80 @@
 <template>
   <section class="mobile-dashboard" :aria-busy="loading || analyticsLoading">
-    <LoadFeedback :loading="loading" :error="error" label="概览" @retry="refreshAll" />
+    <header class="dash-header">
+      <h1>工作台</h1>
+      <div class="head-meta">
+        <time>{{ dateLabel }}</time>
+        <button v-if="shiftError" class="shift-toggle" type="button" :disabled="shiftLoading" @click="loadShift">排班重试</button>
+        <span v-else-if="isAdmin" class="duty-state"><i :class="{ online: shift.onDutyCs > 0 }" />当班 {{ shift.onDutyCs ?? '—' }} 人</span>
+        <button v-else class="shift-toggle" type="button" :aria-pressed="shiftReady ? shift.online : undefined" :disabled="!shiftReady || shiftLoading" @click="changeShift"><i :class="{ online: shift.online }" />{{ !shiftReady ? '排班同步中' : shift.online ? '下班打卡' : '上班打卡' }}</button>
+      </div>
+      <RouterLink to="/h5/modules" class="icon-link" aria-label="全部功能"><H5Icon name="grid" /></RouterLink>
+      <RouterLink to="/h5/profile" class="icon-link" :aria-label="roleLabel + '账号'"><StaffAvatar :size="34" :thumbnail-width="120" /></RouterLink>
+    </header>
 
-    <section class="mobile-hero">
-      <div class="hero-top">
-        <div class="hero-person">
-          <StaffAvatar :size="46" :thumbnail-width="120" />
-          <div>
-            <span>{{ roleLabel }} · {{ greeting }}</span>
-            <strong>{{ displayName }}</strong>
-            <small>今天也把每一单稳稳接住</small>
-          </div>
-        </div>
-        <button type="button" class="hero-refresh" :class="{ 'feedback-spin': loading || analyticsLoading || shiftLoading }" :disabled="loading || analyticsLoading || shiftLoading" aria-label="刷新工作台" @click="refreshAll">↻</button>
+    <section class="dash-card">
+      <div class="dash-heading"><h2>今日待办</h2><span v-if="summary?.urgent" class="urgent-count">{{ summary.urgent }} 项紧急</span>
+        <RouterLink class="text-link" to="/h5/tasks">全部<H5Icon name="chevron" /></RouterLink>
       </div>
-      <div class="hero-shift" :class="{ online: shift.online }">
-        <div class="hero-shift-copy">
-          <div><i /><strong>{{ shiftTitle }}</strong><small v-if="shiftLoading">同步中</small></div>
-          <p v-if="shiftError" @click="loadShift">{{ shiftError }} · 点击重试</p>
-          <p v-else>{{ shiftHint }}</p>
-        </div>
-        <button v-if="!isAdmin" type="button" class="shift-toggle" :class="{ active: shift.online }" :disabled="!shiftReady || shiftLoading" @click="changeShift">
-          <i /><span>{{ shift.online ? '上班中' : '已下班' }}</span>
-        </button>
-        <div v-else class="on-duty-readonly"><strong>{{ shift.onDutyCs || 0 }}</strong><span>当班客服</span></div>
-      </div>
-    </section>
-
-    <section class="mobile-card status-card">
-      <div class="card-heading">
-        <div><h2>今日待办</h2><p>{{ summary?.urgent || 0 }} 项紧急 · {{ summary?.unread || 0 }} 项未读</p></div>
-        <button type="button" class="plain-action" @click="openTasks('')">全部 ›</button>
-      </div>
-      <div class="status-grid" :class="`count-${statusTiles.length}`">
-        <button v-for="item in statusTiles" :key="item.key" type="button" :class="{ alert: item.alert }" @click="item.kind !== undefined ? openTasks(item.kind) : go(item.route)">
-          <strong>{{ item.count }}</strong>
-          <span>{{ item.label }}</span>
-          <i v-if="item.alert" />
+      <H5EmptyState v-if="error" type="error" :label="error" @retry="refreshAll" />
+      <H5EmptyState v-if="workbench.error" type="error" :label="workbench.error" @retry="workbench.refresh" />
+      <H5PageSkeleton v-if="(loading || workbench.loading) && !summary && !Object.keys(stats).length" />
+      <div v-else class="status-grid" :style="{ '--columns': statusTiles.length || 1 }">
+        <button v-for="item in statusTiles" :key="item.key" type="button" @click="item.kind !== undefined ? openTasks(item.kind) : go(item.route)">
+          <strong :class="{ urgent: item.alert }">{{ item.count }}</strong><span>{{ item.label }}</span>
         </button>
       </div>
-      <div class="workbench-note">
-        <span>{{ isAdmin ? '运营管理后台' : '客服工作台' }} · 数据自动更新</span>
-        <button type="button" :class="{ spinning: loading || analyticsLoading }" :disabled="loading || analyticsLoading" aria-label="刷新工作台" @click="refreshAll">刷新</button>
+      <div class="dash-foot">
+        <RouterLink to="/h5/tasks?tab=handled">今日已处理 {{ summary?.handledToday ?? '—' }} 项 <H5Icon name="chevron" /></RouterLink>
+        <button type="button" :disabled="loading || analyticsLoading || shiftLoading || workbench.loading" @click="refreshAll" aria-label="刷新工作台"><H5Icon name="refresh" /></button>
       </div>
     </section>
 
-    <section v-if="analyticsAllowed" class="mobile-card data-card">
-      <div class="card-heading"><div><h2>今日数据</h2><p>按北京时间自然日汇总</p></div><button type="button" class="plain-action" @click="loadAnalytics">刷新</button></div>
-      <LoadFeedback :loading="analyticsLoading" :error="analyticsError" label="运营数据" @retry="loadAnalytics" />
-      <div class="daily-extra"><span>登录日活 <strong>{{ formatNumber(today.activeUsers) }}</strong></span><span>新增用户 <strong>{{ formatNumber(today.newUsers) }}</strong></span></div>
-      <div class="today-grid">
-        <div v-for="item in todayMetrics" :key="item.key"><strong :class="{ money: item.money }">{{ item.value }}</strong><span>{{ item.label }}</span></div>
-      </div>
-      <div class="presence-line">
-        <button type="button" @click="openPlayers('ONLINE')"><strong>{{ presence.onlinePlayers || 0 }}</strong><span>在线打手</span></button>
-        <button type="button" @click="openPlayers('OFFLINE')"><strong>{{ presence.offlinePlayers || 0 }}</strong><span>离线打手</span></button>
-        <button type="button" @click="openPlayers('FROZEN')"><strong>{{ presence.frozenPlayers || 0 }}</strong><span>冻结打手</span></button>
-        <div><strong>{{ presence.onDutyCs || 0 }}</strong><span>当班客服</span></div>
-      </div>
+    <section v-if="analyticsAllowed" class="dash-card dash-revenue-card">
+      <div class="dash-heading"><h2>今日数据</h2><small>北京时间</small></div>
+      <H5EmptyState v-if="analyticsError" type="error" :label="analyticsError" @retry="loadAnalytics" />
+      <H5PageSkeleton v-if="analyticsLoading && !analytics" />
+      <template v-if="analytics">
+        <div class="daily-revenue"><span>今日已收款</span><strong>{{ formatMoney(today.revenue) }}</strong></div>
+        <div class="today-grid"><div v-for="metric in todayMetrics" :key="metric.key"><strong>{{ metric.value }}</strong><span>{{ metric.label }}</span></div></div>
+      </template>
+      <H5EmptyState v-else-if="!analyticsLoading && !analyticsError" label="暂无运营数据" />
     </section>
 
-    <section v-if="productActions.length" class="mobile-card">
-      <div class="card-heading"><div><h2>我的商品</h2><p>商品内容统一在此维护</p></div></div>
-      <div class="icon-grid product-grid">
-        <button v-for="action in productActions" :key="action.key" type="button" @click="go(action.route)">
-          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon></span>
-          <strong>{{ action.label }}</strong>
-        </button>
-      </div>
-    </section>
-
-    <section v-for="group in operationGroups" :key="group.key" class="mobile-card">
-      <div class="card-heading"><div><h2>{{ group.title }} <i v-if="group.items.some(item => item.badge)" class="group-dot" role="img" aria-label="有待办提醒" /></h2><p>{{ group.caption }}</p></div></div>
+    <section v-if="shortcuts.length" class="dash-card">
+      <div class="dash-heading"><h2>常用功能</h2></div>
       <div class="icon-grid">
-        <button v-for="action in group.items" :key="action.key" type="button" @click="go(action.route)">
-          <span class="tool-icon"><el-icon :size="23"><component :is="navigationIcon(action.icon)" /></el-icon><i v-if="action.badge" class="tool-badge">{{ action.badge > 99 ? '99+' : action.badge }}</i></span>
-          <strong>{{ action.label }}</strong>
-          <small v-if="action.hint">{{ action.hint }}</small>
-        </button>
+        <RouterLink v-for="entry in shortcuts" :key="entry.route" :to="h5Path(entry.route)">
+          <span class="tool-icon"><H5Icon :name="entry.glyph" animated /><i v-if="entry.badge" class="tool-badge">{{ entry.badge > 99 ? '99+' : entry.badge }}</i></span>
+          <span>{{ entry.label }}</span>
+        </RouterLink>
       </div>
     </section>
 
-    <div class="dashboard-footnote">
-      <span>{{ isAdmin ? '管理员' : '客服' }} · {{ summary?.handledToday || 0 }} 项今日已处理</span>
-      <button type="button" @click="openTasks('')">待办记录 ›</button>
-    </div>
-
-    <WorkbenchCenter v-model="centerOpen" :initial-kind="centerKind" />
+    <section v-if="analyticsAllowed && analytics" class="dash-card">
+      <div class="dash-heading"><h2>人员状态</h2></div>
+      <div class="presence-line">
+        <button type="button" @click="openPlayers('ONLINE')"><strong>{{ presence.onlinePlayers ?? '—' }}</strong><span>在线打手</span></button>
+        <button type="button" @click="openPlayers('OFFLINE')"><strong>{{ presence.offlinePlayers ?? '—' }}</strong><span>离线打手</span></button>
+        <button type="button" @click="openPlayers('FROZEN')"><strong>{{ presence.frozenPlayers ?? '—' }}</strong><span>冻结打手</span></button>
+        <div><strong>{{ presence.onDutyCs ?? '—' }}</strong><span>当班客服</span></div>
+      </div>
+    </section>
 
     <DeferredDrawer v-model="playersOpen" size="100%" :title="scopeTitle + '打手'" append-to-body>
       <div class="player-search">
         <el-input v-model="playerKeyword" clearable placeholder="搜索昵称或打手 ID" @keyup.enter="searchPlayers" @clear="searchPlayers" />
         <el-button type="primary" @click="searchPlayers">查询</el-button>
       </div>
-      <LoadFeedback :loading="playersLoading" :error="playersError" label="打手列表" @retry="loadPlayers" />
+      <H5EmptyState v-if="playersError" type="error" :label="playersError" @retry="loadPlayers" />
+      <H5PageSkeleton v-if="playersLoading && !playerRows.length" />
       <div v-if="playerRows.length" class="player-list">
         <article v-for="row in playerRows" :key="row.id">
           <el-avatar :size="42" :src="row.avatar">{{ String(row.nickname || '打').slice(0, 1) }}</el-avatar>
           <div><strong>{{ row.nickname || ('打手 ' + row.id) }}</strong><span>{{ row.levelName || '未分等级' }} · 进行中 {{ row.activeOrderCount || 0 }}</span></div>
         </article>
       </div>
-      <p v-else-if="!playersLoading" class="empty-copy">没有符合条件的打手</p>
+      <H5EmptyState v-else-if="!playersLoading && !playersError" label="没有符合条件的打手" />
       <div v-if="playerTotal > playerPageSize" class="player-pager">
         <el-button :disabled="playerPage <= 1 || playersLoading" @click="changePlayerPage(playerPage - 1)">上一页</el-button>
         <span>{{ playerPage }} / {{ Math.ceil(playerTotal / playerPageSize) }}</span>
@@ -111,22 +85,21 @@
 </template>
 
 <script setup>
-import { deferredOverlay, DeferredDrawer } from '@/utils/deferred-overlay'
+import { DeferredDrawer } from '@/utils/deferred-overlay'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { getDashboardAnalytics, getDashboardPlayers } from '@/api/dashboard'
-import LoadFeedback from '@/components/LoadFeedback.vue'
-const WorkbenchCenter = deferredOverlay(() => import('@/components/WorkbenchCenter.vue'))
+import H5EmptyState from '@/components/h5/H5EmptyState.vue'
+import H5PageSkeleton from '@/components/h5/H5PageSkeleton.vue'
+import H5Icon from '@/components/h5/H5Icon.vue'
 import StaffAvatar from '@/components/StaffAvatar.vue'
 import { can } from '@/utils/staff-permissions'
 import { platformFeatureAllowed } from '@/utils/platform-feature-visibility'
-import { navigationIcon } from '@/utils/navigation-icons'
+import { h5Path } from '@/utils/h5-route'
 import { buildNavigation } from '@/utils/navigation'
 import { buildMobileNavigationSections } from '@/utils/mobile-navigation'
 import { useWorkbenchStore } from '@/stores/workbench'
-import { useUserStore } from '@/stores/user'
 import { getShiftStatus, toggleShift } from '@/api/shift'
-import { CircleCheck, List, Picture } from '@element-plus/icons-vue'
 
 const props = defineProps({
   stats: { type: Object, default: () => ({}) },
@@ -137,41 +110,20 @@ const props = defineProps({
 const emit = defineEmits(['refresh'])
 const router = useRouter()
 const workbench = useWorkbenchStore()
-const userStore = useUserStore()
 const summary = computed(() => workbench.summary)
-const centerOpen = ref(false)
-const centerKind = ref('')
-const displayName = computed(() => userStore.nickname || (props.isAdmin ? '平台管理员' : '客服'))
+const dateLabel = new Intl.DateTimeFormat('zh-CN', { timeZone:'Asia/Shanghai', month:'long', day:'numeric' }).format(new Date())
 const roleLabel = computed(() => props.isAdmin ? '管理员' : '客服')
-const greeting = computed(() => {
-  const hour = new Date().getHours()
-  if (hour < 6) return '夜深了'
-  if (hour < 11) return '早上好'
-  if (hour < 14) return '中午好'
-  if (hour < 18) return '下午好'
-  return '晚上好'
-})
-const shift = ref({ online: false, onDutyCs: 0, changedAt: null })
+const shift = ref({ online:null, onDutyCs:null })
 const shiftReady = ref(false)
 const shiftLoading = ref(false)
 const shiftError = ref('')
-const shiftTitle = computed(() => {
-  if (props.isAdmin) return '客服排班'
-  if (!shiftReady.value) return '排班状态同步中'
-  return shift.value.online ? '当前正在当班' : '当前已下班'
-})
-const shiftHint = computed(() => {
-  if (props.isAdmin) return '管理员不参与客服排班，始终接收管理通知'
-  return shift.value.online ? '当班期间接收订单、审核、投诉和退款通知' : '下班后暂停人工业务通知'
-})
-
 async function loadShift() {
   shiftLoading.value = true
   shiftError.value = ''
   try {
     const { data } = await getShiftStatus()
     shift.value = { ...shift.value, ...(data || {}) }
-    shiftReady.value = true
+    shiftReady.value = props.isAdmin ? data?.onDutyCs != null : typeof data?.online === 'boolean'
   } catch (loadError) {
     shiftError.value = loadError?.message || '排班状态暂不可用'
   } finally {
@@ -196,10 +148,11 @@ async function changeShift() {
 
 function firstNumber(...values) {
   for (const value of values) {
+    if (value == null) continue
     const number = Number(value)
     if (Number.isFinite(number)) return number
   }
-  return 0
+  return '—'
 }
 
 function category(kind) {
@@ -213,7 +166,7 @@ const statusTiles = computed(() => {
     { key: 'refund', label: '退款审批', count: firstNumber(category('REFUND').pending), kind: 'REFUND', alert: firstNumber(category('REFUND').pending) > 0, allowed: can('order.refund') },
     { key: 'complaint', label: '投诉处理', count: firstNumber(category('COMPLAINT').pending), route: '/complaint', alert: firstNumber(category('COMPLAINT').pending) > 0, allowed: can('order.manage') },
     { key: 'withdraw', label: '提现审核', count: firstNumber(category('WITHDRAW').pending), route: '/withdraw', alert: firstNumber(category('WITHDRAW').pending) > 0, allowed: props.isAdmin && can('withdraw.review') },
-    { key: 'audit', label: '待审核', count: ['ENROLLMENT', 'MATERIAL', 'IDENTITY', 'PRIVACY', 'RELAY', 'REPLACE'].reduce((sum, kind) => sum + firstNumber(category(kind).pending), 0), kind: '', allowed: can('player.manage') || can('media.review') || can('user.manage') }
+    { key: 'audit', label: '待审核', count: !summary.value ? '—' : ['ENROLLMENT', 'MATERIAL', 'IDENTITY', 'PRIVACY', 'RELAY', 'REPLACE'].reduce((sum, kind) => sum + Number(category(kind).pending || 0), 0), kind: '', allowed: can('player.manage') || can('media.review') || can('user.manage') }
   ]
   return definitions.filter(item => item.allowed).slice(0, 4)
 })
@@ -228,7 +181,8 @@ const presence = computed(() => analytics.value?.presence || {})
 const todayMetrics = computed(() => [
   { key: 'visitors', label: '访客数', value: formatNumber(today.value.uniqueVisitors) },
   { key: 'orders', label: '有效订单', value: formatNumber(today.value.effectiveOrders) },
-  { key: 'revenue', label: '已收款', value: formatMoney(today.value.revenue), money: true }
+  { key: 'active', label: '登录日活', value: formatNumber(today.value.activeUsers) },
+  { key: 'new', label: '新增用户', value: formatNumber(today.value.newUsers) }
 ])
 
 async function loadAnalytics() {
@@ -246,46 +200,41 @@ async function loadAnalytics() {
   }
 }
 
-const productActions = computed(() => {
-  if (!props.isAdmin || !can('product.manage')) return []
-  return [
-    { key: 'products', label: '商品管理', route: '/product/list', icon: List },
-    { key: 'categories', label: '分类管理', route: '/product/category', icon: Picture },
-    { key: 'new-product', label: '添加商品', route: '/product/create', icon: CircleCheck }
-  ]
-})
-
-const operationGroups = computed(() => {
+// Only promote routes that survived the same role, permission and entitlement checks as the directory.
+const preferred = [
+  ['/product/list','box'], ['/product/category','category'], ['/user/list','user'], ['/chat/service','headset'],
+  ['/settlements','wallet'], ['/statistics/income-daily','analytics'], ['/system/config','settings'],
+  ['/player','users'], ['/order/list','orders'], ['/complaint','alert'], ['/deposit-refunds','refund']
+]
+const shortcuts = computed(() => {
   const role = props.isAdmin ? 'admin' : 'cs'
   const groups = buildNavigation(router.options.routes, role, can, platformFeatureAllowed)
-  return buildMobileNavigationSections(groups, [
-    ...statusTiles.value.map(item => item.route),
-    ...productActions.value.map(item => item.route)
-  ], workbench.badges.menu)
+  const entries = buildMobileNavigationSections(groups, [], workbench.badges.menu).flatMap(group => group.items)
+  const byPath = new Map(entries.map(item => [item.route, item]))
+  return preferred.filter(([path]) => byPath.has(path)).slice(0, 8)
+    .map(([path, glyph]) => ({ ...byPath.get(path), glyph }))
 })
 
 function formatNumber(value) {
   const number = Number(value)
-  return Number.isFinite(number) ? number.toLocaleString('zh-CN', { maximumFractionDigits: 0 }) : '—'
+  return value != null && Number.isFinite(number) ? number.toLocaleString('zh-CN', { maximumFractionDigits: 0 }) : '—'
 }
 
 function formatMoney(value) {
   const number = Number(value)
-  return Number.isFinite(number) ? `¥${number.toFixed(2)}` : '¥—'
+  return value != null && Number.isFinite(number) ? '¥' + number.toLocaleString('zh-CN', { minimumFractionDigits:2, maximumFractionDigits:2 }) : '—'
 }
 
 function go(route) {
-  router.push(route)
+  router.push(h5Path(route))
 }
 
 function openTasks(kind) {
-  centerKind.value = kind
-  centerOpen.value = true
+  router.push({ path:'/h5/tasks', query:kind ? { kind } : {} })
 }
 
 function refreshAll() {
   emit('refresh')
-  workbench.refresh()
   loadAnalytics()
   loadShift()
 }
@@ -306,6 +255,8 @@ function openPlayers(scope) {
   playerScope.value = scope
   playerKeyword.value = ''
   playerPage.value = 1
+  playerRows.value = []
+  playerTotal.value = 0
   playersOpen.value = true
   loadPlayers()
 }
@@ -339,92 +290,54 @@ function changePlayerPage(page) {
 onMounted(() => { loadAnalytics(); loadShift() })
 </script>
 
-<style lang="scss" scoped>
-.mobile-dashboard { display:grid; gap:10px; min-width:0; }
-.mobile-hero { min-width:0; overflow:hidden; padding:19px; border-radius:18px; color:#fff; background:radial-gradient(circle at 88% 4%,rgba(111,137,171,.28),transparent 34%),linear-gradient(145deg,#171a1f 0%,#242a32 100%); box-shadow:0 12px 30px rgba(22,27,34,.14); }
-.hero-top { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; }
-.hero-person { display:flex; align-items:center; gap:12px; min-width:0; }
-.hero-person > div { display:grid; min-width:0; gap:3px; }
-.hero-person span { color:#9ea9b9; font-size:9px; font-weight:700; letter-spacing:.08em; }
-.hero-person strong { overflow:hidden; color:#fff; font-size:21px; line-height:1.2; text-overflow:ellipsis; white-space:nowrap; }
-.hero-person small { color:#aab3bf; font-size:10px; }
-.hero-refresh { width:34px; height:34px; flex:none; border:1px solid rgba(255,255,255,.16); border-radius:50%; background:rgba(255,255,255,.06); color:#fff; font-size:19px; cursor:pointer; }
-
-.hero-shift { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:17px; padding-top:14px; border-top:1px solid rgba(255,255,255,.1); }
-.hero-shift-copy { min-width:0; }
-.hero-shift-copy > div { display:flex; align-items:center; gap:7px; }
-.hero-shift-copy i { width:7px; height:7px; flex:none; border-radius:50%; background:#b3bbc6; }
-.hero-shift.online .hero-shift-copy i { background:#73c895; box-shadow:0 0 0 4px rgba(115,200,149,.12); }
-.hero-shift-copy strong { color:#edf1f5; font-size:12px; }
-.hero-shift-copy small { color:#8290a1; font-size:9px; }
-.hero-shift-copy p { margin:5px 0 0; color:#a5aeba; font-size:10px; line-height:1.5; }
-.shift-toggle { display:flex; align-items:center; gap:7px; flex:none; min-height:34px; padding:5px 10px 5px 6px; border:1px solid rgba(255,255,255,.14); border-radius:999px; background:rgba(255,255,255,.06); color:#c5cbd3; cursor:pointer; }
-.shift-toggle i { width:24px; height:24px; border-radius:50%; background:#59616c; transition:.2s; }
-.shift-toggle.active { color:#d9f2e2; background:rgba(63,142,96,.2); }
-.shift-toggle.active i { background:#66bb89; }
-.shift-toggle span { font-size:10px; white-space:nowrap; }
-.on-duty-readonly { flex:none; text-align:right; }
-.on-duty-readonly strong,.on-duty-readonly span { display:block; }
-.on-duty-readonly strong { color:#fff; font-size:22px; }
-.on-duty-readonly span { margin-top:2px; color:#9ca7b5; font-size:9px; }
-.mobile-card { min-width:0; padding:18px; border:1px solid #eceef1; border-radius:16px; background:#fff; box-shadow:0 6px 20px rgba(24,28,34,.025); }
-.card-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:14px; margin-bottom:16px; }
-.card-heading h2 { margin:0; color:#181b1f; font-size:19px; line-height:1.25; font-weight:800; }
-.card-heading p { margin:5px 0 0; color:#989da4; font-size:11px; }
-.plain-action { flex:0 0 auto; padding:2px 0; border:0; background:transparent; color:#7d838b; font-size:11px; cursor:pointer; }
-.status-grid { display:grid; border-top:1px solid #eff1f3; }
-.status-grid.count-1 { grid-template-columns:1fr; }
-.status-grid.count-2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.status-grid.count-3 { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.status-grid.count-4 { grid-template-columns:repeat(4,minmax(0,1fr)); }
-.status-grid button { position:relative; min-width:0; min-height:78px; padding:14px 3px 10px; border:0; border-right:1px solid #eff1f3; background:#fff; color:inherit; text-align:center; cursor:pointer; }
-.status-grid button:last-child { border-right:0; }
-.status-grid button:active { background:#f7f8f9; }
-.status-grid strong { display:block; color:#171a1e; font-size:27px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; }
-.status-grid span { display:block; margin-top:8px; color:#747a82; font-size:11px; white-space:nowrap; }
-.status-grid i { position:absolute; top:10px; right:calc(50% - 22px); width:6px; height:6px; border-radius:50%; background:#c7535c; }
-.status-grid button.alert strong { color:#b74750; }
-.workbench-note { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; padding-top:11px; border-top:1px solid #f1f2f4; color:#9a9fa6; font-size:10px; }
-.workbench-note button { padding:2px 0; border:0; background:transparent; color:#797f87; font-size:10px; cursor:pointer; }
-.workbench-note button.spinning { opacity:.5; }
-.today-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:1px solid #eff1f3; }
-.daily-extra { display:flex; gap:18px; margin:-3px 0 12px; color:#969ba2; font-size:10px; }
-.daily-extra strong { margin-left:4px; color:#5f656d; font-weight:700; }
-.today-grid > div { min-width:0; padding:16px 6px 13px; text-align:center; }
-.today-grid > div + div { border-left:1px solid #eff1f3; }
-.today-grid strong { display:block; color:#171a1e; font-size:25px; line-height:1.1; font-weight:800; font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.today-grid strong.money { font-size:19px; letter-spacing:-.03em; }
-.today-grid span { display:block; margin-top:7px; color:#92979e; font-size:10px; }
-.presence-line { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin-top:4px; padding:10px 0 0; border-top:1px solid #eff1f3; }
-.presence-line button, .presence-line > div { min-width:0; padding:4px 2px; border:0; background:transparent; color:inherit; text-align:center; }
-.presence-line button { cursor:pointer; }
-.presence-line button:active { opacity:.6; }
-.presence-line strong { display:block; color:#363a40; font-size:15px; font-weight:750; }
-.presence-line span { display:block; margin-top:3px; color:#a0a5ac; font-size:9px; white-space:nowrap; }
-.icon-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:19px 8px; }
-.icon-grid button { min-width:0; padding:2px; border:0; background:transparent; color:inherit; text-align:center; cursor:pointer; }
-.icon-grid button:active { opacity:.58; }
-.tool-icon { position:relative; display:flex; align-items:center; justify-content:center; width:48px; height:48px; margin:0 auto 8px; border-radius:15px; background:#f4f5f6; color:#33383f; }
-.group-dot { display:inline-block; width:8px; height:8px; vertical-align:middle; border-radius:50%; background:var(--el-color-danger); }
-.tool-badge { position:absolute; top:-5px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:999px; background:#c85059; color:#fff; font:10px/17px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; text-align:center; box-sizing:border-box; }
-.icon-grid strong { display:block; color:#34383e; font-size:12px; line-height:1.35; font-weight:650; }
-.icon-grid small { display:block; margin-top:2px; color:#a2a7ad; font-size:9px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.product-grid .tool-icon { background:#eef5ff; color:#4d78b5; }
-.dashboard-footnote { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:12px 4px 3px; color:#a0a5ac; font-size:10px; }
-.dashboard-footnote button { border:0; background:transparent; color:#7e848c; font-size:10px; cursor:pointer; }
-@media(max-width:430px) {
-  .icon-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 10px; }
-  .icon-grid button { padding:4px 2px; }
-}
-.player-search { display:flex; gap:8px; margin-bottom:12px; }
-.player-search .el-input { flex:1; }
-.player-list { display:grid; gap:8px; }
-.player-list article { display:flex; align-items:center; gap:11px; min-width:0; padding:11px; border:1px solid #eceef1; border-radius:12px; background:#fff; }
-.player-list article > div { min-width:0; display:grid; gap:4px; }
-.player-list strong { color:#272b30; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.player-list span { color:#8a9097; font-size:12px; }
-.player-pager { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:16px; color:#747a82; font-size:12px; }
-.empty-copy { margin:8px 0; color:#979ca3; font-size:12px; }
-@media(max-width:360px) { .mobile-card { padding:15px; } .status-grid strong { font-size:23px; } .today-grid strong { font-size:21px; } .today-grid strong.money { font-size:15px; letter-spacing:-.05em; } .icon-grid { gap:17px 5px; } .tool-icon { width:44px; height:44px; } }
-@media(prefers-reduced-motion:reduce) { .status-grid button:active, .icon-grid button:active { opacity:1; } }
+<style scoped>
+.mobile-dashboard { display:grid; gap:12px; min-width:0; color:var(--h5-text); }
+.mobile-dashboard :is(h1,h2,p) { margin:0; }
+.mobile-dashboard :is(button,a) { font:inherit; color:inherit; text-decoration:none; cursor:pointer; touch-action:manipulation; }
+.mobile-dashboard button { border:0; background:transparent; }
+.mobile-dashboard :is(button,a):focus-visible { outline:2px solid var(--h5-accent); outline-offset:2px; }
+.mobile-dashboard :is(button:not(:disabled),a):active { opacity:.7; }
+.mobile-dashboard button:disabled { opacity:.55; cursor:default; }
+.dash-header,.dash-heading,.dash-foot { display:flex; min-width:0; align-items:center; gap:8px; }
+.dash-header h1 { flex:none; font-size:24px; letter-spacing:-.04em; }
+.dash-header .icon-link,.dash-foot button { display:grid; place-items:center; min-width:44px; min-height:44px; }
+.head-meta { flex:1; min-width:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.head-meta time,.dash-heading small,.duty-state { color:var(--h5-muted); font-size:12px; }
+.duty-state,.dash-header .shift-toggle { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; }
+.dash-header .shift-toggle { min-height:44px; padding:0; color:var(--h5-accent); font-size:12px; }
+.head-meta i { width:6px; height:6px; border-radius:50%; background:var(--h5-muted); }
+.head-meta .online { background:var(--h5-success); }
+@media(max-width:360px) { .dash-header,.head-meta { gap:4px; } .dash-header h1 { font-size:21px; } }
+.dash-card { min-width:0; padding:14px 16px; border-radius:var(--h5-radius,18px); background:var(--h5-surface); }
+.dash-heading { min-height:32px; margin-bottom:8px; }
+.dash-heading h2 { font-size:17px; line-height:1.4; }
+.dash-heading small,.dash-heading .text-link { margin-left:auto; }
+.urgent-count { color:var(--h5-danger); font-size:12px; }
+.mobile-dashboard .text-link,.dash-foot a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; color:var(--h5-accent); font-size:13px; }
+.text-link :deep(svg),.dash-foot :deep(svg) { width:16px; height:16px; }
+.dash-foot { justify-content:space-between; border-top:1px solid var(--h5-border); margin-top:8px; }
+.dash-foot a,.dash-foot button { color:var(--h5-muted); }
+.status-grid,.presence-line,.today-grid,.icon-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.status-grid { grid-template-columns:repeat(var(--columns),minmax(0,1fr)); }
+.status-grid button,.presence-line > *,.today-grid > div { display:grid; align-content:center; justify-items:center; gap:5px; padding:4px 0; min-width:0; min-height:48px; }
+.status-grid strong,.presence-line strong,.today-grid strong,.daily-revenue strong { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; line-height:1.15; }
+.status-grid strong { font-size:25px; }.status-grid strong.urgent { color:var(--h5-danger); }
+.status-grid span,.presence-line span,.today-grid span { color:var(--h5-muted); font-size:12px; }
+.dash-card.dash-revenue-card,.dash-revenue-card .daily-revenue { background:var(--h5-hero); color:var(--h5-hero-text); }
+.dash-revenue-card :is(h2,strong) { color:var(--h5-hero-text); }
+.dash-revenue-card :is(.dash-heading small,.daily-revenue span,.today-grid span) { color:var(--h5-hero-muted); }
+.dash-revenue-card .today-grid { border-color:color-mix(in srgb,var(--h5-hero-muted) 30%,transparent); }
+.daily-revenue { display:grid; gap:5px; padding:4px 0 14px; }
+.daily-revenue span { font-size:13px; color:var(--h5-muted); }.daily-revenue strong { font-size:clamp(27px,7vw,36px); letter-spacing:-.04em; }
+.today-grid { border-top:1px solid var(--h5-border); padding-top:8px; }
+.icon-grid { row-gap:12px; }
+.icon-grid a { display:grid; justify-items:center; align-content:start; min-width:0; min-height:54px; gap:7px; padding:5px 0; font-size:13px; text-align:center; overflow-wrap:anywhere; }
+.tool-icon { position:relative; display:grid; place-items:center; width:32px; height:26px; }
+.tool-badge { position:absolute; left:65%; top:-4px; padding:0 4px; border-radius:99px; color:var(--h5-on-badge); background:var(--h5-badge); font:600 11px/16px sans-serif; }
+.player-search,.player-pager,.player-list article { display:flex; align-items:center; gap:10px; }
+.player-search { margin-bottom:12px; }
+.player-list article { padding:12px 0; border-bottom:1px solid var(--app-border-soft); }.player-list article > div { min-width:0; display:grid; gap:4px; }
+.player-list strong { overflow-wrap:anywhere; }.player-list span,.empty-copy,.player-pager { color:var(--app-text-muted); font-size:13px; }
+.player-pager { justify-content:center; margin-top:16px; }
+@media(max-width:360px) { .dash-card { padding:12px; } .status-grid,.presence-line,.today-grid,.icon-grid { gap:4px; } }
 </style>

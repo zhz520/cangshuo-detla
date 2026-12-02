@@ -13,7 +13,13 @@ function seconds(key) {
   return Number.parseInt(tokens[key],10) / 1000
 }
 const bezier = curve => curve.match(/cubic-bezier\(([^)]*)\)/)?.[1].split(',').map(Number)
-function checkEase(actual) {
+// V4 splits the fade from the positional transition; PC retains the shared contract.
+function checkEase(actual, h5) {
+  if (h5) {
+    const [fade, slide] = actual.split(/,\s*(?=cubic-bezier\()/)
+    assert.equal(fade, 'ease-out'); assert.deepEqual(bezier(slide), [.2, .78, .22, 1])
+    return
+  }
   const expected = bezier(tokens.ease)
   assert.equal(expected?.length,4)
   for (const curve of actual.split(/,\s*(?=cubic-bezier\()/)) assert.deepEqual(bezier(curve),expected)
@@ -102,10 +108,10 @@ export async function runJourneys(browser) {
       await orders.click(); await page.waitForURL(at('/order/list'))
       await page.waitForFunction(()=>Boolean(window.__menuMotion))
       const menuMotion=await page.evaluate(()=>window.__menuMotion)
-      assert.equal(menuMotion.duration,seconds('tab'),'menu transition duration')
-      checkEase(menuMotion.ease)
+      assert.equal(menuMotion.duration,h5 ? .17 : seconds('tab'),'menu transition duration')
+      checkEase(menuMotion.ease, h5)
       console.log('CSS-MENU',h5?'H5':'PC',JSON.stringify(menuMotion))
-      const orderInput = page.getByRole('textbox', { name: '订单号' })
+      const orderInput = page.getByRole(h5 ? 'searchbox' : 'textbox', { name: '订单号' })
       await orderInput.fill('未提交搜索')
       const frame=page.locator('.layout-page-frame')
       assert.equal(await frame.getAttribute('data-nav-kind'),'tab','menu navigation is a peer transition')
@@ -180,7 +186,7 @@ export async function runJourneys(browser) {
         assert.ok(samples.every(s => s.kind === 'forward' && !s.both && s.opacity > 0), 'one visible forward owner')
         if (reduced) assert.ok(samples.every(s => (s.property === 'none' || s.duration === 0) && s.opacity === 1 && s.transform === 'none'),
           'reduced motion does not fade or translate the incoming view')
-        else assert.ok(samples.some(s => s.duration === seconds('enter') && s.property.includes('opacity')), 'forward uses the shared entry token')
+        else assert.ok(samples.some(s => s.duration === (h5 ? .28 : seconds('enter')) && s.property.includes('opacity')), 'forward uses the shared entry token')
         const draft = page.getByPlaceholder('请输入商品名称')
         await draft.fill('导航保留的草稿')
         if (!h5) {
@@ -199,9 +205,9 @@ export async function runJourneys(browser) {
         await page.waitForFunction(() => window.__routeMotionSamples.some(s => s.kind === 'back'))
         const back = await page.evaluate(() => window.__routeMotionSamples.filter(s => s.kind === 'back'))
         assert.ok(back.every(s=>!s.both && s.frames===1 && s.opacity>0))
-        if (!reduced) assert.ok(back.some(s=>s.duration === seconds('back')),'back uses the shorter token')
+        if (!reduced) assert.ok(back.some(s=>s.duration === (h5 ? .24 : seconds('back'))),'back uses the shorter token')
         const moving=samples.find(s=>s.duration>0) || samples[0]
-        if (!reduced) checkEase(moving.ease)
+        if (!reduced) checkEase(moving.ease, h5)
         console.log('CSS-HISTORY',h5?'H5':'PC',JSON.stringify({reduced,enterSeconds:moving.duration,
           backSeconds:Math.max(...back.map(s=>s.duration)),ease:moving.ease,
           minSampledOpacity:Math.min(...samples.map(s=>s.opacity)),maxFrames:Math.max(...samples.map(s=>s.frames))}))
@@ -231,20 +237,30 @@ export async function runJourneys(browser) {
       }
     }, async page => {
       await page.goto(at('/order/list'), { waitUntil: 'networkidle' })
-      const input = page.getByRole('textbox', { name: '订单号' })
+      const input = page.getByRole(h5 ? 'searchbox' : 'textbox', { name: '订单号' })
       await input.fill(order.orderNo); await input.press('Enter')
       const row = page.getByRole('row').filter({ hasText: order.orderNo })
       await row.getByRole('button', { name: '详情' }).click()
       const dialog = page.getByRole('dialog', { name: '订单详情' })
       await dialog.getByText('夹具专属规格', { exact: true }).waitFor()
       await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
-      await page.getByRole('button', { name: '重置', exact: true }).click()
+      const reset = async () => {
+        if (h5) await page.getByRole('button', {name:/^筛选/}).click()
+        await page.getByRole('button', { name: '重置', exact: true }).click()
+      }
+      await reset()
       await row.waitFor({ state: 'hidden' })
-      await page.locator('.el-select__wrapper').filter({has:page.getByRole('combobox',{name:'订单异常'})}).click()
-      await page.getByRole('option',{name:'履约缺少主打手'}).click()
-      await page.getByRole('button',{name:'查询',exact:true}).click()
+      if (h5) {
+        await page.getByRole('button', { name: /^筛选/ }).click()
+        await page.getByLabel('订单异常').selectOption({ label: '履约缺少主打手' })
+        await page.getByRole('button', { name: '应用筛选' }).click()
+      } else {
+        await page.locator('.el-select__wrapper').filter({has:page.getByRole('combobox',{name:'订单异常'})}).click()
+        await page.getByRole('option',{name:'履约缺少主打手'}).click()
+        await page.getByRole('button',{name:'查询',exact:true}).click()
+      }
       await row.getByText('履约缺少主打手').waitFor()
-      await page.getByRole('button',{name:'重置',exact:true}).click()
+      await reset()
       await row.waitFor({state:'hidden'})
       assert.deepEqual(actions, ['unfiltered', 'search:' + order.orderNo, 'detail', 'progress', 'unfiltered','exceptions','unfiltered'])
     })
@@ -281,18 +297,19 @@ export async function runJourneys(browser) {
     }, async page => {
       try {
         await page.goto(at('/product/list'), { waitUntil: 'domcontentloaded' })
-        await page.locator('.layout-page-frame .read-skeleton[data-shape="list"]').waitFor()
+        await page.locator(h5 ? '.layout-page-frame .h5-page-skeleton[data-type="list"]' : '.layout-page-frame .read-skeleton[data-shape="list"]').waitFor()
       } finally { release() }
       const alert = page.locator('.load-feedback--error')
       const row = page.getByRole('row').filter({ hasText: '合成测试服务' }).first()
       const retry = alert.getByRole('button', { name: '重新加载页面' })
       await alert.getByText(/合成慢网错误/).waitFor()
-      await page.locator('.el-table').getByText('商品列表未能加载', { exact: true }).waitFor()
+      await page.locator('.el-table').getByText(h5 ? '商品列表加载失败' : '商品列表未能加载', { exact: true }).waitFor()
       await retry.click()
       await row.waitFor()
       await alert.waitFor({ state: 'hidden' })
       assert.equal(reads, 2, 'one failed read and one retry')
-      await page.getByRole('button', { name: '查询', exact: true }).click()
+      if (h5) await page.getByRole('searchbox', {name:'商品名称'}).press('Enter')
+      else await page.getByRole('button', { name: '查询', exact: true }).click()
       await alert.getByText(/合成慢网错误/).waitFor()
       assert.ok(await row.isVisible(), 'failed refresh preserves the last successful rows')
       await retry.click()
@@ -326,7 +343,7 @@ export async function runJourneys(browser) {
       }, async page => {
         try {
           await page.goto(at('/' + section + '/list'), { waitUntil: 'domcontentloaded' })
-          const mask = page.locator(section === 'product' ? '.layout-page-frame .read-skeleton' : '.el-table .el-loading-mask')
+          const mask = page.locator(h5 ? '.h5-page-skeleton[data-type="list"]' : section === 'product' ? '.layout-page-frame .read-skeleton' : '.el-table .el-loading-mask')
           await mask.waitFor()
           const seen = await mask.evaluate(async el => {
             const until = performance.now() + 600 // exceeds the intentional delayed-progress threshold
@@ -339,7 +356,7 @@ export async function runJourneys(browser) {
                 if (visible(document.querySelector('.app-loading'))) doubleFrames++
               }
             } while (performance.now() < until)
-            const icon = el.querySelector('.el-loading-spinner, .read-skeleton__parts'), css = icon && getComputedStyle(icon)
+            const icon = el.querySelector('.el-loading-spinner, .read-skeleton__parts, .sk-search'), css = icon && getComputedStyle(icon)
             return { localFrames, doubleFrames, staticIndicator: visible(icon) &&
               (css.animationName === 'none' || (css.animationIterationCount === '1' && css.animationDuration.endsWith('s') && parseFloat(css.animationDuration) <= 0.001)) }
           })
@@ -347,7 +364,7 @@ export async function runJourneys(browser) {
           assert.ok(seen.localFrames && seen.staticIndicator, 'reduced motion retains a visible static local indicator')
           assert.equal(seen.doubleFrames, 0, 'local loading mask and global bar visible on the same frame')
         } finally { release() }
-        await page.locator('.read-skeleton, .el-table .el-loading-mask').first().waitFor({ state: 'hidden' })
+        await page.locator('.read-skeleton, .h5-page-skeleton, .el-table .el-loading-mask').first().waitFor({ state: 'hidden' })
         assert.equal(held, 1)
       })
     }
@@ -388,7 +405,7 @@ export async function runJourneys(browser) {
       })
       try {
         await page.goto(at('/product/list'))
-        const mask = page.locator('.layout-page-frame .read-skeleton')
+        const mask = page.locator(h5 ? '.layout-page-frame .h5-page-skeleton[data-type="list"]' : '.layout-page-frame .read-skeleton')
         await mask.waitFor()
         await page.getByRole('button', { name: '新增商品' }).click()
         await page.locator('.app-loading').getByText('正在切换页面', { exact: true }).waitFor({ state: 'attached' })

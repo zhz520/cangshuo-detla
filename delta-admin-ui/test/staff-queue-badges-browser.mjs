@@ -56,23 +56,29 @@ try {
           await nav.locator('.nav-dot.compact').first().waitFor()
         }
       } else {
-        const count = page.locator('.h5-account-badge')
-        const expectCount = async (n, timeout = 5000) => { await page.waitForFunction(n => (document.querySelector('.h5-account-badge')?.textContent || '') === String(n),n,{timeout}) }
+        const count = page.locator('.h5-bottom-nav button[aria-label^="待办"] .nav-unread')
+        const expectCount = async (n, timeout = 5000) => { await page.waitForFunction(n => (document.querySelector('.h5-bottom-nav button[aria-label^="待办"] .nav-unread')?.textContent || '') === String(n),n,{timeout}) }
         await expectCount(restricted?1:9,20000)
         const bottom = page.getByRole('navigation',{name:'H5 快捷导航'})
         const msg = bottom.getByRole('button',{name:/消息/}).locator('.nav-unread')
         if (restricted) assert.equal(await msg.count(),0)
         else {
           assert.equal(await msg.innerText(),'2')
-          for (const label of ['实名审核','退款审批','打手管理','提现管理','押金退款','履约审核','抢单风控','在线回复']) {
-            const b = page.locator('.icon-grid button').filter({hasText:label}).locator('.tool-badge')
-            await b.waitFor(); assert.equal(await b.innerText(),['履约审核','在线回复'].includes(label)?'2':'1',label)
-            assert.ok(await b.evaluate(el => {const r=el.getBoundingClientRect(),p=el.closest('button').getBoundingClientRect();return r.left>=p.left && r.right<=p.right+1}),label+' clipping')
-          }
           assert.equal(await page.locator('.status-grid button').filter({hasText:'投诉处理'}).locator('strong').innerText(),'1')
+          await page.getByRole('link', {name:'全部功能', exact:true}).first().click()
+          await page.waitForURL(at('/modules'))
+          for (const label of ['投诉处理','实名审核','退款审批','打手管理','提现管理','押金退款','履约审核','抢单风控','在线回复']) {
+            const b = page.getByRole('link',{name:new RegExp(label)}).getByText(['履约审核','在线回复'].includes(label)?'2':'1',{exact:true})
+            await b.waitFor(); assert.equal(await b.innerText(),['履约审核','在线回复'].includes(label)?'2':'1',label)
+            assert.ok(await b.evaluate(el => {const r=el.getBoundingClientRect(),p=el.closest('a').getBoundingClientRect();return r.left>=p.left && r.right<=p.right+1}),label+' clipping')
+          }
+        }
+        if (restricted) {
+          await page.goto(at('/modules'))
+          assert.equal(await page.getByRole('link',{name:/抢单风控/}).count(),0)
         }
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-        await page.locator('.icon-grid button').filter({hasText:'押金退款'}).click()
+        await page.getByRole('link',{name:/押金退款/}).click()
         await page.waitForURL(at('/deposit-refunds'))
         await page.getByRole('button',{name:'驳回',exact:true}).first().click()
         const dialog = page.getByRole('dialog',{name:'驳回押金退款'})
@@ -96,7 +102,7 @@ try {
       console.log('PASS',width,h5?'H5':'PC',restricted?'restricted CS':'admin',{reads,writes})
     } catch (error) {
       console.error({ width, h5, restricted, reads, writes, path:new URL(page.url()).pathname, visible:await page.evaluate(()=>document.visibilityState),
-        account:await page.locator('.h5-account-badge').allTextContents(), issues:[...issues] })
+        account:await page.locator('.h5-bottom-nav button[aria-label^="待办"] .nav-unread').allTextContents(), issues:[...issues] })
       throw error
     } finally { await ctx.close() }
   }
@@ -121,7 +127,7 @@ try {
       }
     })
     await page.goto(origin+'/h5/deposit-refunds')
-    const count = n => page.waitForFunction(n => document.querySelector('.h5-account-badge')?.textContent === String(n),n,{timeout:15000})
+    const count = n => page.waitForFunction(n => document.querySelector('.h5-bottom-nav button[aria-label^="待办"] .nav-unread')?.textContent === String(n),n,{timeout:15000})
     await count(19)
     const other = await ctx.newPage()
     await other.goto(origin+'/vite.svg')
@@ -139,7 +145,7 @@ try {
     await other.evaluate(()=>{localStorage.removeItem('delta_admin_user');localStorage.removeItem('delta_admin_token')})
     await page.getByRole('textbox',{name:'用户名'}).waitFor({timeout:20000})
     assert.equal(new URL(page.url()).pathname,'/h5/login')
-    assert.equal(await page.locator('.h5-account-badge').count(),0)
+    assert.equal(await page.locator('.h5-bottom-nav button[aria-label^="待办"] .nav-unread').count(),0)
     assert.deepEqual([...issues].filter(s=>!s.includes('Request has been disposed') && !s.includes('Requesting frame has been detached')),[])
     console.log('PASS cross-tab A -> B during A read -> logged out; no stale badges')
   } finally { stale?.(); await ctx.close() }

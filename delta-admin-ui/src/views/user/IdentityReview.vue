@@ -31,7 +31,7 @@
         </el-table-column>
       </el-table>
     </el-card>
-    <el-dialog v-model="visible" :title="'实名审核 · 用户 ' + selectedId" width="min(760px, 96vw)" destroy-on-close>
+    <el-dialog v-model="visible" class="biz-review-dialog" :title="'实名审核 · 用户 ' + selectedId" width="min(760px, 96vw)" destroy-on-close>
       <IdentityReviewPanel v-if="visible && selectedId" :key="selectedId" :user-id="selectedId" @reviewed="load()" />
     </el-dialog>
   </div>

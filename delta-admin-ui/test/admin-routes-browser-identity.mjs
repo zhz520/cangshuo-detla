@@ -26,14 +26,15 @@ export async function runIdentityReview({ visit, h5, at }) {
     }
   }, async page => {
     await page.goto(at(h5 ? '/dashboard' : '/user/list'))
-    const top = page.locator(h5 ? '.h5-account-badge' : '.task-badge')
+    const top = page.locator(h5 ? '.h5-bottom-nav button[aria-label^="待办"] .nav-unread' : '.task-badge')
     await top.waitFor()
     assert.equal(await top.innerText(), '1')
     if (h5) {
-      const group = page.locator('.mobile-card').filter({ has: page.getByRole('heading', { name: /用户与隐私/ }) })
-      await group.locator('.group-dot').waitFor()
-      await group.getByRole('button', { name: /实名审核/ }).locator('.tool-badge').waitFor()
-      await group.getByRole('button', { name: '用户列表' }).click()
+      await page.goto(at('/modules'))
+      const group = page.locator('main section').filter({ has: page.getByRole('heading', { name: /用户与隐私/ }) })
+      await group.getByLabel('有待办提醒').waitFor()
+      await group.getByRole('link', { name: /实名审核/ }).getByText('1', {exact:true}).waitFor()
+      await group.getByRole('link', { name: '用户列表' }).click()
     } else {
       const group = page.locator('.el-sub-menu').filter({ has: page.locator('.el-sub-menu__title', { hasText: '用户与隐私' }) })
       await group.locator('.el-sub-menu__title .nav-dot').waitFor()

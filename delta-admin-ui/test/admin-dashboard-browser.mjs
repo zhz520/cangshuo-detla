@@ -40,7 +40,7 @@ async function journey(h5, theme, encoding) {
     await entryReady(page, { auth: 'admin', h5, theme })
     await page.waitForLoadState('networkidle')
     const cold = new Set(assets.keys())
-    skins.add(await surface(page))
+    if (!h5) skins.add(await surface(page)) // H5 local skins are measured in h5-v4-browser.
     if (!h5) {
       const trend = page.getByRole('table', { name: '访问与订单趋势' })
       assert.equal(await trend.locator('tbody tr').count(), 7)
@@ -89,8 +89,11 @@ async function journey(h5, theme, encoding) {
     await profile.waitFor({ state: 'hidden' })
 
     if (h5) {
-      const go = page.locator('.icon-grid').getByRole('button', { name: '打手管理', exact: true })
-      assert.equal(await go.locator('svg').count(), 1)
+      await page.locator('.h5-bottom-nav').getByRole('button', { name: '工作台' }).click()
+      await page.getByRole('link', { name: '全部功能', exact: true }).first().click()
+      await page.waitForURL(origin + '/h5/modules')
+      const go = page.getByRole('link', { name: '打手管理', exact: true })
+      await go.locator('svg').waitFor()
       await go.click()
     } else {
       const nav = page.getByRole('navigation', { name: '主导航' })
@@ -126,7 +129,13 @@ async function journey(h5, theme, encoding) {
     await form.getByRole('button', { name: '重置' }).click()
     await table.getByText('筛选伙伴甲', { exact: true }).waitFor()
 
-    await page.goBack(); await page.waitForURL(origin + prefix + '/dashboard')
+    await page.goBack()
+    if (h5) {
+      await page.waitForURL(origin + '/h5/modules')
+      await page.getByRole('link', { name: '打手管理', exact: true }).waitFor()
+      await page.goBack()
+    }
+    await page.waitForURL(origin + prefix + '/dashboard')
     await entryReady(page, { auth: 'admin', h5, theme })
     if (!h5 && theme === 'default') {
       await page.setViewportSize({ width: 390, height: 844 })

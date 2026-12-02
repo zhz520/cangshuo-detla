@@ -1,5 +1,6 @@
 <template>
-  <div class="income-daily">
+  <div class="income-daily biz-income">
+    <BusinessRouteLinks v-if="isH5Path(route.path)" group="finance" />
     <el-card shadow="never" class="filter-card">
       <el-form inline>
         <el-form-item label="日期范围">
@@ -29,7 +30,7 @@
           <div class="summary-value">{{ summary.orderCount ?? 0 }}</div>
         </el-card>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="6" class="biz-income-total">
         <el-card shadow="hover" class="summary-card">
           <div class="summary-label">有效订单金额</div>
           <div class="summary-value">¥{{ formatAmount(summary.orderAmount) }}</div>
@@ -112,11 +113,15 @@
 </template>
 
 <script setup>
+import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
+import { isH5Path } from '@/utils/h5-route'
+import { useRoute } from 'vue-router'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { createLatestTask } from '@/utils/latest-task'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { getStatisticsIncomeDaily } from '@/api/dashboard'
 
+const route = useRoute()
 function formatDate(date) {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, '0')

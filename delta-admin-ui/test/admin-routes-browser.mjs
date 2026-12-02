@@ -8,7 +8,7 @@ import { access } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildInventory } from '../../deploy/qa/theme-route-inventory.mjs'
 import { legacyConfigTabs } from '../src/utils/config-sections.js'
-import { assertResolvedComponents, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
+import { expectShellTheme, assertResolvedComponents, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
 
 const dist = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)))
 await access(path.join(dist, 'index.html'))
@@ -56,7 +56,7 @@ try {
         await page.waitForFunction(({ expected, title }) => location.pathname === expected &&
           document.title.split(' - ')[0] === title, { expected, title })
         for (const [k, v] of Object.entries(query)) assert.equal(new URL(page.url()).searchParams.get(k), v)
-        assert.equal(await page.locator('html').getAttribute('data-theme') || 'default', theme)
+        await expectShellTheme(page, h5, theme)
         if (item.fixtureAuth === 'anonymous') await page.getByPlaceholder('用户名').waitFor()
         else {
           const frame = page.locator(h5 ? '.h5-page-frame' : '.layout-container .layout-page-frame')

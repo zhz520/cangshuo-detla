@@ -1,5 +1,8 @@
 <template>
-  <el-drawer v-model="open" :title="mode === 'notices' ? '系统通知' : '待办中心'" size="min(100%, 540px)" append-to-body>
+  <slot v-if="inline" :rows="rows" :page="page" :has-more="hasMore" :loading="loading" :saving="saving" :error="error"
+    :kind="kind" :filter="filter" :categories="categories" :unread="unread" :load="load" :set-kind="setKind"
+    :set-filter="setFilter" :change-page="changePage" :mark="mark" :read-all="readAll" :go="go" />
+  <el-drawer v-else v-model="open" :title="mode === 'notices' ? '系统通知' : '待办中心'" size="min(100%, 540px)" append-to-body>
     <div class="drawer-tools">
       <template v-if="mode === 'tasks'">
         <el-select v-model="kind" aria-label="待办分类" class="kind-select" @change="reset">
@@ -44,13 +47,13 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onScopeDispose, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import request from '@/utils/request'
 import { useWorkbenchStore } from '@/stores/workbench'
 import { taskLocation } from '@/utils/workbench-links'
 
-const props = defineProps({ mode: { type: String, default: 'tasks' }, initialKind: String })
+const props = defineProps({ mode: { type: String, default: 'tasks' }, initialKind: String, inline: Boolean })
 const open = defineModel({ type: Boolean, default: false })
 const router = useRouter()
 const store = useWorkbenchStore()
@@ -66,7 +69,11 @@ let loadId = 0
 const categories = computed(() => store.summary?.categories || [])
 const unread = computed(() => props.mode === 'tasks' ? store.summary?.unread : store.summary?.systemUnread)
 
-watch([open, () => props.mode, () => props.initialKind], ([shown]) => {
+const visible = computed(() => props.inline || open.value)
+let disposed = false
+onScopeDispose(() => { disposed = true; loadId++ })
+
+watch([visible, () => props.mode, () => props.initialKind], ([shown]) => {
   if (!shown) { loadId++; return }
   filter.value = 'ALL'
   kind.value = props.initialKind || ''
@@ -74,8 +81,17 @@ watch([open, () => props.mode, () => props.initialKind], ([shown]) => {
 }, { immediate: true })
 
 watch(() => store.summary, () => {
-  if (open.value && !saving.value && !loading.value) load()
+  if (visible.value && !saving.value && !loading.value) load()
 })
+
+function setKind(value) { kind.value = value; reset() }
+function setFilter(value) { filter.value = value; reset() }
+function changePage(value) {
+  if (loading.value || saving.value || value < 1 || (value > page.value && !hasMore.value)) return
+  page.value = value
+  rows.value = []
+  load()
+}
 
 function reset() {
   page.value = 1
@@ -85,6 +101,7 @@ function reset() {
 }
 
 async function load() {
+  if (disposed) return
   const id = ++loadId
   const mode = props.mode
   loading.value = true
@@ -98,8 +115,11 @@ async function load() {
     rows.value = mode === 'tasks' ? res.data.tasks : res.data.records
     hasMore.value = mode === 'tasks' ? res.data.hasMore : page.value * 20 < res.data.total
     if (!rows.value.length && page.value > 1) { page.value--; return load() }
-  } catch {
-    if (id === loadId) error.value = '暂时无法加载，请稍后重试。'
+  } catch (failure) {
+    if (id === loadId) {
+      if (props.inline && [401, 403].includes(failure?.code || failure?.response?.status)) rows.value = []
+      error.value = '暂时无法加载，请稍后重试。'
+    }
   } finally {
     if (id === loadId) loading.value = false
   }
@@ -127,15 +147,16 @@ function readAll() {
 
 async function go(item) {
   const target = taskLocation(item)
-  if (!target) return
+  if (!target || saving.value) return
   saving.value = true
   try {
     await request.post('/workbench/acknowledge', taskRef(item), { silent: true, loading: false })
     store.changed()
   } catch { /* The business page is still available if marking as read fails. */ }
   finally { saving.value = false }
+  if (disposed) return
   await router.push(target)
-  open.value = false
+  if (!props.inline) open.value = false
 }
 </script>
 

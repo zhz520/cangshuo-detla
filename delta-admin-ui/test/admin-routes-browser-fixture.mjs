@@ -63,6 +63,7 @@ function read(pathname) {
   if (pathname === '/admin/grab-risk/overview') return ok({ totalEvents: 0, openEvents: 0, whitelistedEvents: 0, activeWhitelist: 0, byReason: [] })
   if (['/admin/grab-risk/events', '/admin/grab-risk/whitelist'].includes(pathname)) return ok({ records: [], total: 0, page: 1, size: 20 })
   if (pathname === '/product/900001/skus') return ok([seededSku])
+  if (pathname === '/workbench/tasks') return ok({ tasks: [], hasMore: false })
   if (arrays.has(pathname)) return ok([])
   if (pathname === '/admin/membership') return ok({
     enabled: true, tiers: [{ code: 'NORMAL', name: '普通会员', minSpend: 0, discountRate: 1,
@@ -81,11 +82,23 @@ function read(pathname) {
   }
 }
 
+// Existing three-skin suites exercise the corresponding staff-local skin on H5.
+const mobileSkin = { default: 'light', dark: 'dark', neumorphism: 'frost' }
+export async function expectShellTheme(page, h5, theme) {
+  await page.waitForFunction(({ h5, id }) => {
+    const d = document.documentElement.dataset
+    return h5 ? d.h5Theme === id && d.theme === undefined : (d.theme || 'default') === id && d.h5Theme === undefined
+  }, { h5, id: h5 ? mobileSkin[theme] : theme })
+}
+
 export async function session(browser, { h5 = false, theme = 'default', auth = 'admin',
   scenario = 'normal', reduced = false, override, expectedAssetFailure, base = origin } = {}) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', acceptDownloads: false,
     reducedMotion: reduced ? 'reduce' : 'no-preference', viewport: h5 ? { width: 390, height: 844 } : { width: 1440, height: 900 } })
   const issues = new Set()
+  if (h5 && theme !== 'default') await ctx.addInitScript(({ base, id }) => {
+    if (location.origin === base && !localStorage.getItem('delta:staff-h5:theme')) localStorage.setItem('delta:staff-h5:theme', id)
+  }, { base, id: mobileSkin[theme] })
   await ctx.routeWebSocket('**/*', socket => socket.close()) // No backend connections.
   await ctx.addInitScript(({ auth, origin, token }) => {
     if (location.origin !== origin || auth === 'anonymous') return

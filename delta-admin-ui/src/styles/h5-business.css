@@ -1,0 +1,172 @@
+/* Staff business views only. Keep table selection, slots, pagination and server actions native. */
+html[data-admin-shell="h5"] .biz-list-page, html[data-admin-shell="h5"] .biz-product-editor { min-width: 0; padding: 0; }
+html[data-admin-shell="h5"] .biz-list-page > .el-card, html[data-admin-shell="h5"] .biz-product-editor > .product-form-card {
+  background: transparent !important; border: 0; box-shadow: none !important; overflow: visible;
+}
+html[data-admin-shell="h5"] .biz-list-page > .el-card > .el-card__body, html[data-admin-shell="h5"] .biz-product-editor > .el-card > .el-card__body { padding: 0; }
+html[data-admin-shell="h5"] .biz-list-page > .el-card > .el-card__header { padding: 0 0 8px; min-height: 0; border: 0; background: transparent; }
+html[data-admin-shell="h5"] .biz-list-page :is(.manage-header,.card-header,.user-header,.page-header) { justify-content: flex-end; }
+html[data-admin-shell="h5"] .biz-list-page :is(.page-header-main,.user-header > span) { display: none; }
+html[data-admin-shell="h5"] .biz-list-page .search-form { background: var(--h5-surface) !important; }
+html[data-admin-shell="h5"] .biz-search { display: flex; align-items: stretch; gap: 8px; }
+html[data-admin-shell="h5"] .biz-searchbox { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding-inline: 14px; background: var(--h5-surface); color: var(--h5-muted); border-radius: 99px; }
+html[data-admin-shell="h5"] .biz-searchbox input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; font: inherit; color: var(--h5-text); }
+html[data-admin-shell="h5"] .biz-searchbox:focus-within { outline: 2px solid var(--h5-blue); outline-offset: -2px; }
+html[data-admin-shell="h5"] :is(.biz-tool,.biz-category,.biz-chips button,.biz-list-tools button) { font: inherit; cursor: pointer; color: var(--h5-text); min-height: 44px; }
+html[data-admin-shell="h5"] .biz-tool, html[data-admin-shell="h5"] .biz-category { display: flex; align-items: center; gap: 5px; border: 0; border-radius: var(--h5-control-radius); background: var(--h5-surface); padding-inline: 10px; max-width: 40%; }
+html[data-admin-shell="h5"] .biz-dot { width: 6px; height: 6px; background: var(--h5-blue); border-radius: 50%; }
+html[data-admin-shell="h5"] .biz-chips { display: flex; overflow-x: auto; padding: 6px 0; scrollbar-width: thin; }
+html[data-admin-shell="h5"] .biz-chips button { flex: 1 0 auto; min-width: 44px; padding-inline: 8px; border: 0; border-radius: 99px; background: transparent; color: var(--h5-muted); font-size: 13px; }
+html[data-admin-shell="h5"] .biz-chips button[aria-pressed=true] { background: var(--h5-text); color: var(--h5-bg); font-weight: 700; }
+html[data-admin-shell="h5"] .biz-list-tools { display: flex; align-items: center; justify-content: space-between; min-height: 36px; color: var(--h5-muted); font-size: 13px; }
+html[data-admin-shell="h5"] .biz-list-tools button { background: transparent; color: var(--h5-blue); border: 0; padding: 0 4px; }
+html[data-admin-shell="h5"] .biz-sheet-fields { display: grid; gap: 16px; }
+html[data-admin-shell="h5"] .biz-sheet-fields label { display: grid; gap: 6px; font-weight: 600; }
+html[data-admin-shell="h5"] .biz-sheet-fields select { min-height: 44px; width: 100%; padding: 8px; font: inherit; color: var(--h5-text); background: var(--h5-surface); border: 1px solid var(--h5-line); border-radius: var(--h5-control-radius); }
+html[data-admin-shell="h5"] .biz-footer { display: flex; width: 100%; gap: 10px; }
+html[data-admin-shell="h5"] .biz-footer > .el-button { flex: 1; min-height: 44px; margin: 0; }
+
+/* Core lists use a purpose-built summary in a real Element row. Other views
+   keep each original cell and action, labelled from that table's own header. */
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) { background: transparent; border: 0; border-radius: 0; }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) > .el-table__inner-wrapper::before,
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) > .el-table__inner-wrapper::after,
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) colgroup,
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-scrollbar__bar.is-horizontal { display: none !important; }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-scrollbar__view,
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) :is(.el-table__body,.el-table__empty-block) { display: block; width: 100% !important; min-width: 0 !important; }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__empty-block { display: flex; }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__body > tbody { display: grid; gap: 10px; }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__body > tbody > tr {
+  box-sizing: border-box; position: relative; display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 4px 12px;
+  width: 100%; padding: 12px 14px; border: 1px solid var(--h5-line); border-radius: var(--h5-radius); background: var(--h5-surface) !important; box-shadow: none;
+}
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__body td.el-table__cell {
+  position: static !important; display: block; min-width: 0; padding: 3px 0 !important; border: 0; background: transparent !important;
+}
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__body td .cell {
+  display: block; padding: 0 !important; width: 100% !important; min-width: 0; white-space: normal !important;
+  color: var(--h5-text); overflow-wrap: anywhere; word-break: normal; overflow: visible; line-height: 1.45;
+}
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table-fixed-column--right::before { display: none; }
+html[data-admin-shell="h5"] .biz-core-table .el-table__body > tbody > tr { grid-template-columns: auto minmax(0,1fr); gap: 0; }
+html[data-admin-shell="h5"] .biz-core-table .biz-select { grid-column: 1; grid-row: 1; }
+html[data-admin-shell="h5"] .biz-core-table .biz-select .el-checkbox { width: 36px; min-height: 44px; justify-content: flex-start; }
+html[data-admin-shell="h5"] .biz-core-table .biz-summary { grid-column: 1 / -1; }
+html[data-admin-shell="h5"] .biz-core-table .biz-select ~ .biz-summary { grid-column: 2; }
+html[data-admin-shell="h5"] .biz-core-table :is(.biz-note,.biz-actions) { grid-column: 1 / -1; }
+html[data-admin-shell="h5"] .biz-core-table .biz-note { font-size: 12px; color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-core-table .biz-actions .cell { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 8px; border-top: 1px solid var(--h5-line); }
+html[data-admin-shell="h5"] .biz-core-table .biz-actions .el-button { margin: 0; min-width: 44px; min-height: 44px; }
+html[data-admin-shell="h5"] .biz-fallback-table .el-table__header-wrapper { display: none !important; }
+html[data-admin-shell="h5"] .biz-has-head-actions > .el-table__inner-wrapper > .el-table__header-wrapper { display: block !important; overflow-x: auto; }
+html[data-admin-shell="h5"] .biz-has-head-actions .el-table__header colgroup { display: table-column-group !important; }
+html[data-admin-shell="h5"] .biz-fallback-table td.mobile-cell-wide, html[data-admin-shell="h5"] .biz-fallback-table td.el-table__expanded-cell { grid-column: 1 / -1; }
+html[data-admin-shell="h5"] .biz-fallback-table td[data-mobile-label]::before { content: attr(data-mobile-label); display: block; font-size: 12px; line-height: 1.6; color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-fallback-table .el-table__body td.el-table__expanded-cell::before { content: none; }
+html[data-admin-shell="h5"] .biz-fallback-table td[data-mobile-label="操作"] .cell { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+html[data-admin-shell="h5"] .biz-fallback-table td[data-mobile-label="操作"] .el-button { margin: 0; min-height: 44px; min-width: 44px; }
+
+html[data-admin-shell="h5"] .biz-record { display: grid; gap: 5px; min-width: 0; }
+html[data-admin-shell="h5"] .biz-record strong { font-size: 16px; font-weight: 700; color: var(--h5-text); }
+html[data-admin-shell="h5"] .biz-record p, html[data-admin-shell="h5"] .biz-record small, html[data-admin-shell="h5"] .biz-order-hero small { margin: 0; font-size: 13px; color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 8px; }
+html[data-admin-shell="h5"] .biz-money { font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+html[data-admin-shell="h5"] .biz-status { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 650; color: var(--h5-blue); }
+html[data-admin-shell="h5"] .biz-status::before { content: ''; flex: none; width: 6px; height: 6px; align-self: center; border-radius: 50%; background: currentColor; }
+html[data-admin-shell="h5"] .biz-status[data-tone=success] { color: var(--h5-green); }
+html[data-admin-shell="h5"] .biz-status[data-tone=warning] { color: var(--h5-warning); }
+html[data-admin-shell="h5"] .biz-status[data-tone=info] { color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-status[data-tone=danger], html[data-admin-shell="h5"] .biz-alert { color: var(--h5-red); }
+html[data-admin-shell="h5"] .biz-object, html[data-admin-shell="h5"] .biz-person { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: start; }
+html[data-admin-shell="h5"] .biz-cover { width: clamp(62px,18vw,86px); aspect-ratio: 1; border-radius: var(--h5-control-radius); background: var(--h5-soft); }
+html[data-admin-shell="h5"] .biz-placeholder { display: grid; place-items: center; color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-secondary { grid-column: 1 / -1; font-size: 12px; color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-secondary summary { min-height: 44px; align-content: center; padding-block: 12px; box-sizing: border-box; cursor: pointer; }
+html[data-admin-shell="h5"] .biz-secondary dl { margin: 0 0 8px; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; }
+html[data-admin-shell="h5"] .biz-secondary dd { margin: 0; color: var(--h5-text); }
+
+html[data-admin-shell="h5"] .el-dialog.biz-order-detail { width: min(100%,720px); max-width: 100%; height: var(--app-viewport-height); max-height: var(--app-viewport-height); margin: 0 auto !important; padding: 0; border: 0; border-radius: 0; display: flex; flex-direction: column; overflow: hidden; }
+html[data-admin-shell="h5"] .biz-order-detail .el-dialog__header { flex: none; padding: calc(14px + var(--app-safe-top)) 54px 14px 18px; }
+html[data-admin-shell="h5"] .biz-order-detail .el-dialog__body { min-height: 0; flex: 1; overflow: auto; padding: 14px var(--h5-gutter); background: var(--h5-bg); }
+html[data-admin-shell="h5"] .biz-order-detail .el-dialog__footer { flex: none; padding: 10px var(--h5-gutter) calc(10px + var(--app-safe-bottom)); }
+html[data-admin-shell="h5"] .biz-order-hero { display: grid; gap: 5px; margin-bottom: 14px; padding: 16px; background: var(--h5-surface); border-radius: var(--h5-radius); overflow-wrap: anywhere; }
+html[data-admin-shell="h5"] .biz-order-hero strong { font-size: 28px; font-variant-numeric: tabular-nums; }
+html[data-admin-shell="h5"] .biz-order-detail .el-descriptions { overflow: hidden; border-radius: var(--h5-radius); }
+html[data-admin-shell="h5"] .biz-order-detail .el-descriptions__label { width: 6.5em; }
+html[data-admin-shell="h5"] .biz-order-detail .progress-section { margin-top: 14px; padding: 12px 16px; border-radius: var(--h5-radius); background: var(--h5-surface); }
+html[data-admin-shell="h5"] .biz-order-detail .progress-section h4 { margin-top: 0 !important; color: var(--h5-text) !important; }
+
+html[data-admin-shell="h5"] .biz-product-editor .form-section, html[data-admin-shell="h5"] .settings-workspace-mobile .settings-content,
+html[data-admin-shell="h5"] .biz-review-dialog .identity-review-panel, html[data-admin-shell="h5"] .service-reviews .review-card, html[data-admin-shell="h5"] .ops-topic .topic-block { background: var(--h5-surface); color: var(--h5-text); border-color: var(--h5-line); border-radius: var(--h5-radius); }
+html[data-admin-shell="h5"] .biz-product-editor .section-title { background: transparent; border-color: var(--h5-line); }
+html[data-admin-shell="h5"] .biz-product-editor .section-title strong, html[data-admin-shell="h5"] .biz-product-editor .biz-field-heading { color: var(--h5-text); font-size: 16px; }
+html[data-admin-shell="h5"] .biz-product-editor .section-title span { display: none; }
+html[data-admin-shell="h5"] .biz-product-editor .biz-field-heading { border-top: 1px solid var(--h5-line); padding-top: 12px; }
+html[data-admin-shell="h5"] .biz-product-editor :is(.form-tip,.inline-tip) { color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-product-editor .inline-tip { background: var(--h5-soft); border-color: var(--h5-line); }
+html[data-admin-shell="h5"] .biz-product-editor .form-actions { position: fixed; inset-inline: 0; bottom: calc(var(--h5-bottom-height) + var(--app-safe-bottom)); z-index: 60; width: min(100%,720px); box-sizing: border-box; margin: 0 auto; display: flex; gap: 8px; padding: 8px var(--h5-gutter); background: var(--h5-surface); border: 0; border-top: 1px solid var(--h5-line); border-radius: 0; box-shadow: none; }
+html[data-admin-shell="h5"] .biz-product-editor { padding-bottom: 70px; }
+html[data-admin-shell="h5"] .biz-product-editor .form-actions .el-button { margin: 0; min-height: 44px; flex: 1; }
+html[data-admin-shell="h5"] .biz-product-editor .form-actions .el-button--primary { flex: 2; }
+html[data-admin-shell="h5"][data-keyboard-open] .biz-product-editor .form-actions { bottom: 0; }
+html[data-admin-shell="h5"] .biz-product-editor .el-form-item { scroll-margin-block: 14px 135px; }
+html[data-admin-shell="h5"] .biz-product-editor .el-form-item__content { min-width: 0; }
+html[data-admin-shell="h5"] .biz-review-dialog .actions { position: sticky; bottom: 0; padding-block: 8px; background: var(--h5-surface); }
+html[data-admin-shell="h5"] .biz-review-dialog .actions .el-button { width: 100%; min-height: 44px; }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-categories { gap: 4px; padding: 6px; border-radius: var(--h5-radius); background: var(--h5-surface); }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-category { min-height: 50px; border: 0; background: transparent; color: var(--h5-text); }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-category[aria-current] { color: var(--h5-blue); background: var(--h5-blue-soft); }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-nav-item { min-height: 44px; }
+html[data-admin-shell="h5"] .biz-income .summary-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+html[data-admin-shell="h5"] .biz-income .summary-row > .el-col { width: 100%; max-width: none; margin: 0; padding: 0 !important; }
+html[data-admin-shell="h5"] .biz-income .biz-income-total { order: -1; grid-column: 1 / -1; }
+html[data-admin-shell="h5"] .biz-income .summary-row > .el-col:last-child { grid-column: 1 / -1; }
+html[data-admin-shell="h5"] .biz-income .summary-card { height: 100%; background: var(--h5-surface); }
+html[data-admin-shell="h5"] .biz-income .biz-income-total .summary-value { font-size: 28px; }
+html[data-admin-shell="h5"] .biz-income .summary-card .summary-label, html[data-admin-shell="h5"] .biz-income .table-range { color: var(--h5-muted); }
+html[data-admin-shell="h5"] .biz-income .summary-card .summary-value, html[data-admin-shell="h5"] .biz-income .detail-title { color: var(--h5-text); }
+html[data-admin-shell="h5"] .biz-report-list { display: grid; gap: 10px; }
+html[data-admin-shell="h5"] .ops-topic .biz-report-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 14px; padding: 12px; border-radius: var(--h5-control-radius); background: var(--h5-soft); }
+html[data-admin-shell="h5"] .biz-report-row > div:first-child { grid-column: 1 / -1; font-weight: 650; }
+html[data-admin-shell="h5"] .biz-report-row :is(dt,dd) { overflow-wrap: anywhere; }
+html[data-admin-shell="h5"] .biz-report-row dt { color: var(--h5-muted); font-size: 12px; }
+html[data-admin-shell="h5"] :is(.biz-search,.biz-list-tools,.biz-secondary,.biz-chips,.biz-sheet-fields) :focus-visible { outline: 2px solid var(--h5-blue); outline-offset: -2px; }
+
+/* Only Element's built-in 79×86 box is replaced. Explicit images, the image
+   slot, description and action slots continue to render as supplied. */
+html[data-admin-shell="h5"] .el-empty__image > svg[viewBox="0 0 79 86"][version="1.1"] {
+  display: block; width: 100%; height: auto; aspect-ratio: 1;
+  background: url('../assets/h5-v4/states/empty-illustration.svg') center / contain no-repeat;
+}
+html[data-admin-shell="h5"] .el-empty__image > svg[viewBox="0 0 79 86"][version="1.1"] > * { visibility: hidden; }
+html[data-admin-shell="h5"] .el-empty { --el-empty-image-width: 112px; --el-empty-padding: 24px 12px; }
+html[data-admin-shell="h5"] .el-empty__description { margin-top: 12px; }
+html[data-admin-shell="h5"] .el-empty__description p { line-height: 1.5; color: var(--h5-muted); }
+html[data-admin-shell="h5"] :is(.biz-core-table,.biz-fallback-table) .el-table__empty-text {
+  display: block; box-sizing: border-box; width: 100%; max-width: 100%; line-height: 1.5; white-space: normal;
+}
+html[data-admin-shell="h5"] .biz-core-table .h5-empty-state { width: 100%; box-sizing: border-box; }
+html[data-admin-shell="h5"] .biz-list-page > .el-card > .el-card__header .el-button,
+html[data-admin-shell="h5"] .biz-list-page .pagination-wrapper :is(button,.el-pager li,.el-select__wrapper),
+html[data-admin-shell="h5"] .biz-list-page .biz-select .el-checkbox { min-height: 44px; min-width: 44px; }
+html[data-admin-shell="h5"] .biz-list-page .biz-select .el-checkbox { justify-content: center; }
+html[data-admin-shell="h5"] .biz-list-page .pagination-wrapper { max-width: 100%; }
+html[data-admin-shell="h5"] .biz-list-page .el-pagination { flex-wrap: wrap; justify-content: center; gap: 4px; }
+html[data-admin-shell="h5"] .biz-core-table .el-table__body td.biz-actions .cell { display: flex; justify-content: flex-end; }
+html[data-admin-shell="h5"] .settings-workspace-mobile { gap: 12px; }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-body,
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-content,
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-form { gap: 12px; }
+html[data-admin-shell="h5"] .settings-workspace-mobile .settings-content { padding: 14px; }
+html[data-admin-shell="h5"] .settings-workspace-mobile :is(button,input,select,textarea):focus-visible {
+  outline: 2px solid var(--h5-blue); outline-offset: -2px;
+}
+html[data-admin-shell="h5"] .settings-workspace-mobile :is(button,input,select,textarea) { scroll-margin-block: 12px calc(78px + var(--settings-bar-offset)); }
+html[data-admin-shell="h5"] .settings-workspace-mobile .el-input__wrapper.is-focus,
+html[data-admin-shell="h5"] .settings-workspace-mobile .el-select__wrapper.is-focused { box-shadow: inset 0 0 0 2px var(--h5-blue); }
+
+html[data-admin-shell="h5"] .biz-route-links { display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; margin-bottom: 12px; border-radius: var(--h5-radius); background: var(--h5-surface); }
+html[data-admin-shell="h5"] .biz-route-links a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 5px; border-radius: var(--h5-control-radius); color: var(--h5-muted); text-decoration: none; font-size: 13px; }
+html[data-admin-shell="h5"] .biz-route-links a[aria-current=page] { color: var(--h5-blue); background: var(--h5-blue-soft); font-weight: 650; }
+html[data-admin-shell="h5"] .biz-detail-label { margin: 12px 0 8px; color: var(--h5-text); font-size: 16px; }

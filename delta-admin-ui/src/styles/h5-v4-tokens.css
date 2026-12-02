@@ -1,0 +1,259 @@
+/* Put the palette on the staff document, not .h5-shell: dialogs and poppers teleport to body. */
+html[data-admin-shell="h5"] {
+  color-scheme: light;
+  --h5-bg: #f4f5f6;
+  --h5-surface: #fff;
+  --h5-text: #17191c;
+  --h5-muted: #71757D;
+  --h5-muted-small-ink: #656b74;
+  --h5-line: #e4e7eb;
+  --h5-blue: #2465e5;
+  --h5-on-blue: #fff;
+  --h5-red: #D9444D;
+  --h5-red-small-ink: #bc3542;
+  --h5-green: #18825A;
+  --h5-green-small-ink: #16764f;
+  --h5-hero: #181b22;
+  --h5-hero-text: #fff;
+  --h5-hero-muted: #c1c8d4;
+  --h5-soft: #f0f2f4;
+  --h5-blue-soft: #eaf0ff;
+  --h5-red-soft: #fbecef;
+  --h5-green-soft: #e4f5eb;
+  --h5-warning: #885911;
+  --h5-warning-soft: #fff1d9;
+  --h5-scrim: rgb(17 22 31 / 45%);
+  --h5-skeleton: #e2e6eb;
+  --h5-highlight: #f5f7f9;
+  --h5-badge: var(--h5-red-small-ink);
+  --h5-on-badge: white;
+  --h5-radius: 18px;
+  --h5-control-radius: 11px;
+  --h5-gutter: clamp(14px, 4.5vw, 20px);
+  --h5-gap: 12px;
+  --h5-bottom-height: 62px;
+  --h5-ease: cubic-bezier(.2,.78,.22,1);
+  --h5-motion-tab: 170ms;
+  --h5-motion-push: 280ms;
+  --h5-motion-pop: 240ms;
+  /* Names used by the design-pack business views resolve to the same semantic tokens. */
+  --h5-border: var(--h5-line);
+  --h5-accent: var(--h5-blue);
+  --h5-accent-soft: var(--h5-blue-soft);
+  --h5-danger: var(--h5-red);
+  --h5-success: var(--h5-green);
+}
+
+html[data-admin-shell="h5"][data-h5-theme="dark"] {
+  color-scheme: dark;
+  --h5-bg: #111317;
+  --h5-surface: #1c2026;
+  --h5-text: #f5f6f8;
+  --h5-muted: #a7afbc;
+  --h5-muted-small-ink: var(--h5-muted);
+  --h5-red-small-ink: var(--h5-red);
+  --h5-green-small-ink: var(--h5-green);
+  --h5-line: #343b45;
+  --h5-blue: #89acff;
+  --h5-on-blue: #111317;
+  --h5-red: #ff9198;
+  --h5-green: #70d7a7;
+  --h5-hero: #283143;
+  --h5-hero-muted: #cad2e2;
+  --h5-soft: #262c35;
+  --h5-blue-soft: #253655;
+  --h5-red-soft: #40272d;
+  --h5-green-soft: #203a32;
+  --h5-warning: #ffcd82;
+  --h5-warning-soft: #423725;
+  --h5-scrim: rgb(3 6 12 / 66%);
+  --h5-skeleton: #303742;
+  --h5-highlight: #404957;
+  --h5-on-badge: #281417;
+}
+
+html[data-admin-shell="h5"][data-h5-theme="frost"] {
+  --h5-bg: #e8edf4;
+  --h5-surface: #f8fafd;
+  --h5-text: #1e2a3e;
+  --h5-muted: #5b687b;
+  --h5-muted-small-ink: var(--h5-muted);
+  --h5-line: #d4dce7;
+  --h5-hero: #28364e;
+  --h5-soft: #e8eef6;
+  --h5-scrim: rgb(32 49 72 / 43%);
+  --h5-skeleton: #d6dfeb;
+  --h5-highlight: #edf3fa;
+}
+
+/* Override desktop theme variables only while the H5 shell owns the document. */
+html:root[data-admin-shell="h5"][data-h5-theme] {
+  --app-bg: var(--h5-bg);
+  --app-surface: var(--h5-surface);
+  --app-surface-soft: var(--h5-soft);
+  --app-text: var(--h5-text);
+  --app-text-regular: var(--h5-text);
+  --app-text-muted: var(--h5-muted);
+  --app-border: var(--h5-line);
+  --app-border-soft: var(--h5-line);
+  --app-primary: var(--h5-blue);
+  --app-primary-soft: var(--h5-blue-soft);
+  --el-bg-color: var(--h5-surface);
+  --el-bg-color-page: var(--h5-bg);
+  --el-bg-color-overlay: var(--h5-surface);
+  --el-fill-color-blank: var(--h5-surface);
+  --el-fill-color: var(--h5-soft);
+  --el-fill-color-light: var(--h5-soft);
+  --el-fill-color-lighter: var(--h5-soft);
+  --el-fill-color-extra-light: var(--h5-bg);
+  --el-text-color-primary: var(--h5-text);
+  --el-text-color-regular: var(--h5-text);
+  --el-text-color-secondary: var(--h5-muted-small-ink);
+  --el-text-color-placeholder: var(--h5-muted-small-ink);
+  --el-border-color: var(--h5-line);
+  --el-border-color-light: var(--h5-line);
+  --el-border-color-lighter: var(--h5-line);
+  --el-disabled-bg-color: var(--h5-soft);
+  --el-disabled-text-color: var(--h5-muted);
+  --el-color-primary: var(--h5-blue);
+  --el-color-primary-light-9: var(--h5-blue-soft);
+  --el-color-danger: var(--h5-red);
+  --el-color-error: var(--h5-red);
+  --el-color-success: var(--h5-green);
+  --el-color-success-light-9: var(--h5-green-soft);
+  --el-color-danger-light-9: var(--h5-red-soft);
+  --el-color-error-light-9: var(--h5-red-soft);
+  --el-color-warning-light-9: var(--h5-warning-soft);
+  --el-color-info-light-9: var(--h5-soft);
+  --el-color-warning: var(--h5-warning);
+  --el-overlay-color-lighter: var(--h5-scrim);
+}
+
+/* Use contrast ink, not a darker replacement for the V4 accent. */
+html[data-admin-shell="h5"][data-h5-theme] .staff-h5-login .login-btn { background: var(--h5-blue); color: var(--h5-on-blue); }
+
+/* Keep inherited application surfaces and body-teleported overlays shell-bound. */
+html:root[data-admin-shell="h5"][data-h5-theme] :is(body, #app, .h5-shell, .h5-main, .h5-header) {
+  color: var(--h5-text); background: var(--h5-bg) !important;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .h5-bottom-nav {
+  background: var(--h5-surface) !important; border-color: var(--h5-line) !important; box-shadow: none !important;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .h5-bottom-nav button { color: var(--h5-muted-small-ink); }
+html:root[data-admin-shell="h5"][data-h5-theme] .h5-bottom-nav button.active {
+  color: var(--h5-blue) !important; background: transparent !important; box-shadow: none;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-overlay { background-color: var(--h5-scrim); }
+html:root[data-admin-shell="h5"][data-h5-theme] :is(.el-dialog, .el-drawer, .el-message-box, .el-message, .el-notification, .el-picker-panel, .el-popper.is-light, .el-popper.is-light .el-popper__arrow::before, .el-dropdown-menu, .el-dialog__footer) {
+  color: var(--h5-text); background: var(--h5-surface); border-color: var(--h5-line);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] :is(.el-dialog__title, .el-dialog__body, .el-drawer__title, .el-drawer__body, .el-message-box__title, .el-message-box__message, .el-notification__content, .el-message__content) {
+  color: var(--h5-text);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] :is(.el-dialog__header, .el-drawer__header) { border-color: var(--h5-line); }
+
+html:root[data-admin-shell="h5"][data-h5-theme] :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner) {
+  background: var(--h5-soft); color: var(--h5-text);
+  box-shadow: 0 0 0 1px var(--h5-line) inset !important;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] :is(.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus) {
+  box-shadow: 0 0 0 2px var(--h5-blue) inset !important;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-form-item.is-error :is(.el-input__wrapper, .el-select__wrapper, .el-textarea__inner) {
+  box-shadow: 0 0 0 1px var(--h5-red) inset !important;
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-form-item__label { color: var(--h5-text); }
+html:root[data-admin-shell="h5"][data-h5-theme] .el-form-item__error { color: var(--h5-red-small-ink); }
+html:root[data-admin-shell="h5"][data-h5-theme] .el-button--default {
+  --el-button-bg-color: var(--h5-surface); --el-button-border-color: var(--h5-line);
+  --el-button-hover-bg-color: var(--h5-soft); --el-button-hover-text-color: var(--h5-text);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled) {
+  --el-button-bg-color: var(--h5-text); --el-button-text-color: var(--h5-bg);
+  --el-button-border-color: var(--h5-text); --el-button-hover-bg-color: var(--h5-text);
+  --el-button-hover-text-color: var(--h5-bg); --el-button-hover-border-color: var(--h5-text);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-message-box__btns .el-button--primary:not(.is-disabled) {
+  background: var(--h5-text); border-color: var(--h5-text); color: var(--h5-bg);
+}
+
+html[data-admin-shell="h5"] .h5-sheet-overlay {
+  top: var(--app-viewport-top, 0px); bottom: auto; height: var(--app-viewport-height, 100vh);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .el-drawer.h5-bottom-sheet {
+  --el-drawer-padding-primary: var(--h5-gutter);
+  max-height: min(calc(var(--app-viewport-height, 100vh) - var(--app-safe-top, 0px) - 12px), 84%, 720px);
+  max-width: 720px; margin-inline: auto; border-radius: 24px 24px 0 0; overflow: hidden;
+  padding-bottom: var(--app-safe-bottom, env(safe-area-inset-bottom, 0px));
+}
+html[data-admin-shell="h5"] .h5-bottom-sheet::before {
+  content: ""; flex: none; align-self: center; width: 44px; height: 5px; margin: 12px 0 6px; border-radius: 4px; background: var(--h5-line);
+}
+html:root[data-admin-shell="h5"][data-h5-theme] .h5-bottom-sheet .el-drawer__header {
+  flex: none; min-height: 44px; margin: 0; padding: 0 var(--h5-gutter); border: none;
+}
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__title { font-size: 1.2rem; font-weight: 700; overflow-wrap: anywhere; }
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__close-btn {
+  display: grid; place-items: center; width: 44px; height: 44px; margin-inline-end: -8px;
+}
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__close-btn:focus-visible { outline: 2px solid var(--h5-blue); outline-offset: -2px; }
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__body { flex: auto; min-height: 0; overscroll-behavior: contain; padding-block: 12px 18px; }
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer { flex: none; display: flex; gap: 12px; padding-block: 8px 12px; }
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer button { min-height: 44px; }
+
+/* Existing PageViewport owns the route key and discards the outgoing interactive page.
+   Only animate the incoming content; never remount the shell or its fixed navigation. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-admin-shell="h5"] .h5-page-frame.viewport-enter-active {
+    transition: opacity var(--h5-motion-tab) ease-out, transform var(--view-time) var(--h5-ease);
+  }
+  html[data-admin-shell="h5"] .h5-page-frame.viewport-enter-from { opacity: 0; transform: none; }
+  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="forward"] { --view-time: var(--h5-motion-push); }
+  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="back"] { --view-time: var(--h5-motion-pop); }
+  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="forward"].viewport-enter-from { opacity: .72; transform: translateX(100%); }
+  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="back"].viewport-enter-from { opacity: .72; transform: translateX(-14%); }
+  html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-enter-active { transition: background-color 280ms ease-out; }
+  html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-leave-active { transition: background-color 220ms ease-in; }
+  html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-enter-active .h5-bottom-sheet { transition: transform 280ms var(--h5-ease); }
+  html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-leave-active .h5-bottom-sheet { transition: transform 220ms ease-in; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-admin-shell="h5"] :is(.h5-sheet-overlay, .h5-sheet-overlay .h5-bottom-sheet, .h5-page-frame) { transition: none !important; transform: none; }
+}
+
+/* Opaque by default, including browsers without a compositor filter. Avoid
+   filtering main/the route itself: that would capture fixed business actions. */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-admin-shell="h5"][data-h5-theme="frost"] {
+    --h5-surface: rgba(255, 255, 255, .76);
+    --h5-frost-filter: blur(14px) saturate(1.12);
+    --h5-frost-field: radial-gradient(ellipse at 4% 4%, #d8e4f4 0%, transparent 52%),
+      radial-gradient(ellipse at 98% 52%, #d8e7e4 0%, transparent 50%);
+  }
+  html:root[data-admin-shell="h5"][data-h5-theme="frost"] .h5-shell {
+    background-image: var(--h5-frost-field) !important;
+  }
+  html:root[data-admin-shell="h5"][data-h5-theme="frost"] :is(.h5-header, .h5-main) {
+    background: transparent !important;
+  }
+  html[data-admin-shell="h5"][data-h5-theme="frost"] :is(.dash-card, .identity-card, .profile-group,
+    .inbox-list, .module-directory section, .module-directory .search, .h5-sk-card, .login-box,
+    .biz-list-page .search-form, .biz-order-hero, .biz-order-detail .progress-section, .review-card,
+    .biz-core-table tbody > tr, .biz-fallback-table tbody > tr, .biz-income .summary-card) {
+    -webkit-backdrop-filter: var(--h5-frost-filter);
+    backdrop-filter: var(--h5-frost-filter);
+  }
+  /* Opaque chrome keeps labels readable over media and long scrolling pages. */
+  html:root[data-admin-shell="h5"][data-h5-theme="frost"] :is(.h5-bottom-nav, .el-overlay, .el-popper,
+    .el-message, .el-notification, .form-actions) {
+    --h5-surface: #f8fafd;
+    --el-bg-color-overlay: #f8fafd;
+  }
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    html[data-admin-shell="h5"][data-h5-theme="frost"] {
+      --h5-surface: #f8fafd;
+      --h5-frost-filter: none;
+      --h5-frost-field: none;
+    }
+  }
+}

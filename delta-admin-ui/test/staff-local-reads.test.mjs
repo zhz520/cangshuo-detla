@@ -12,9 +12,14 @@ const template = parse(read('views/chat/ChatSessionPanel.vue')).descriptor.templ
 const chatRender = compile(template)
 async function sessionsHtml(state) {
   const app = createSSRApp({
-    setup: () => ({ sessions: [], error: '', loading: false, visible: false, activeId: null, thumbnailUrl: s => s, ...state }),
+    // Template-only fixture: supply the same view model as ChatSessionPanel's setup.
+    // Filtering/search interactions are covered against the built SPA, not reimplemented here.
+    setup: () => ({ mobile: false, preview: false, search: '', sessions: [], visibleSessions: state.sessions || [],
+      error: '', loading: false, visible: false, activeId: null, thumbnailUrl: s => s, stamp: () => '', ...state }),
     render: chatRender
   })
+  app.component('H5Icon', () => h('svg'))
+  app.component('MembershipBadge', () => null)
   app.component('ElButton', (_, {slots}) => h('button', slots.default?.()))
   app.component('ElAvatar', (_, {slots}) => h('span', slots.default?.()))
   app.component('LoadFeedback', ({error}) => error ? h('div', { role: 'alert' }, error) : null)
@@ -24,6 +29,9 @@ async function sessionsHtml(state) {
 test('session panel keeps existing rows and selected state on an error; empty only after a successful empty read', async () => {
   const empty = await sessionsHtml({})
   assert.match(empty, /暂无会话/)
+  const preview = await sessionsHtml({ mobile: true, preview: true, sessions: [{ id: 9, targetName: '预览样例', unreadCount: 7 }] })
+  assert.match(preview, /最近会话/); assert.match(preview, /预览样例/); assert.match(preview, /class="unread-badge">7</)
+  assert.doesNotMatch(preview, /搜索当前会话列表/)
   assert.doesNotMatch(await sessionsHtml({ loading: true }), /暂无会话/)
   const failed = await sessionsHtml({ sessions: [{ id: 8, targetName: '测试会话', unreadCount: 3 }], activeId: 8, error: '网络异常' })
   assert.match(failed, /测试会话/)

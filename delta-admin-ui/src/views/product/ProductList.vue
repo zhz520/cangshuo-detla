@@ -1,16 +1,29 @@
 <template>
-  <div class="page-container">
+  <div class="page-container" :class="{ 'biz-list-page': isH5 }">
     <el-card>
       <template #header>
         <div class="card-header">
-          <div>
+          <div v-if="!isH5">
             <span>商品管理</span>
             <p class="header-hint">支持勾选商品后批量上下架、调分类、调价、复制和删除</p>
           </div>
           <el-button type="primary" @click="$router.push('/product/create')">新增商品</el-button>
         </div>
       </template>
-      <el-form :inline="true" :model="query" class="search-form">
+      <template v-if="isH5">
+        <form class="biz-search" role="search" @submit.prevent="searchProducts">
+          <label class="biz-searchbox"><H5Icon name="search" :size="19" aria-hidden="true" />
+            <input v-model="query.keyword" type="search" placeholder="搜索商品名称" aria-label="商品名称" enterkeyhint="search" /></label>
+          <select v-model="query.categoryId" class="biz-category" aria-label="商品分类" @change="searchProducts">
+            <option value="">全部分类</option><option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          </select>
+        </form>
+        <div class="biz-chips" role="group" aria-label="商品状态">
+          <button v-for="option in productStates" :key="option.label" type="button" :aria-pressed="query.status === option.value"
+            @click="query.status=option.value; searchProducts()">{{ option.label }}</button>
+        </div>
+      </template>
+      <el-form v-else :inline="true" :model="query" class="search-form">
         <el-form-item><el-input v-model="query.keyword" placeholder="商品名称" clearable @keyup.enter="fetchData" /></el-form-item>
         <el-form-item><el-select v-model="query.categoryId" placeholder="分类" clearable><el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.id" /></el-select></el-form-item>
         <el-form-item><el-select v-model="query.status" placeholder="状态" clearable><el-option label="上架" :value="1" /><el-option label="下架" :value="0" /></el-select></el-form-item>
@@ -27,18 +40,41 @@
       </BatchActionBar>
 
       <LoadFeedback shape="list" :loading="loading && !list.length" label="商品列表" />
-      <el-table v-show="!loading || list.length" ref="tableRef" :data="list" :aria-busy="loading" :empty-text="readFailed ? '商品列表未能加载' : undefined" stripe row-key="id" @selection-change="onSelectionChange">
-        <el-table-column type="selection" width="48" :selectable="row => !batchBusy && row.id > 0" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="图片" width="80"><template #default="{ row }"><el-image lazy v-if="row.coverImage" :src="thumbnailUrl(row.coverImage,160)" style="width:50px;height:50px;border-radius:8px" fit="cover" :preview-src-list="[row.coverImage]" preview-teleported /></template></el-table-column>
-        <el-table-column prop="name" label="商品名称" min-width="180" show-overflow-tooltip />
-        <el-table-column label="详情图展示" width="112"><template #default="{ row }">{{ detailMediaLabel(row.detailMedia) }}</template></el-table-column>
-        <el-table-column label="价格" width="120"><template #default="{ row }">{{ row.price != null ? '¥' + Number(row.price).toFixed(2) : '-' }}</template></el-table-column>
-        <el-table-column label="分类" width="120"><template #default="{ row }">{{ getCategoryName(row.categoryId) }}</template></el-table-column>
-        <el-table-column prop="salesCount" label="销量" width="80" />
-        <el-table-column label="状态" width="100"><template #default="{ row }"><el-switch :model-value="row.status === 1" :disabled="batchBusy" @change="handleToggleStatus(row)" active-text="上架" inactive-text="下架" inline-prompt /></template></el-table-column>
-        <el-table-column prop="createdAt" label="创建时间" width="170" />
-        <el-table-column label="操作" width="150" :fixed="isCompact ? false : 'right'">
+      <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 件商品</span>
+        <button type="button" :disabled="batchBusy" @click="tableRef?.toggleAllSelection()">全选本页</button></div>
+      <el-table :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" v-show="!loading || list.length" ref="tableRef" :data="list" :aria-busy="loading" :empty-text="readFailed ? '商品列表未能加载' : undefined" stripe row-key="id" @selection-change="onSelectionChange">
+        <template v-if="isH5" #empty><H5EmptyState :type="readFailed ? 'error' : 'empty'" :label="readFailed ? '商品列表加载失败' : '没有符合条件的商品'" @retry="fetchData">
+          <el-button v-if="!readFailed && (query.keyword || query.categoryId || query.status !== '')" @click="resetQuery">清除筛选</el-button>
+        </H5EmptyState></template>
+        <el-table-column type="selection" class-name="biz-select" width="48" :selectable="row => !batchBusy && row.id > 0" />
+        <el-table-column v-if="isH5" label="商品" class-name="biz-summary">
+          <template #default="{ row }">
+            <article class="biz-object">
+              <el-image v-if="row.coverImage" lazy :src="thumbnailUrl(row.coverImage,160)" :alt="row.name" class="biz-cover" fit="cover" :preview-src-list="[row.coverImage]" preview-teleported />
+              <span v-else class="biz-cover biz-placeholder"><H5Icon name="image" aria-hidden="true" /></span>
+              <div class="biz-record"><strong>{{ row.name }}</strong><p>分类 · {{ getCategoryName(row.categoryId) }}</p>
+                <div class="biz-line"><b class="biz-money">{{ row.price != null ? '¥' + Number(row.price).toFixed(2) : '—' }}</b>
+                  <el-switch :model-value="row.status === 1" :disabled="batchBusy" :aria-label="row.name + '上下架'" @change="handleToggleStatus(row)" active-text="上架" inactive-text="下架" inline-prompt /></div>
+              </div>
+              <details class="biz-secondary"><summary>销量 {{ row.salesCount ?? '—' }}</summary><dl>
+                <dt>ID</dt><dd>{{ row.id }}</dd><dt>详情图展示</dt><dd>{{ detailMediaLabel(row.detailMedia) }}</dd>
+                <dt>创建时间</dt><dd>{{ row.createdAt || '—' }}</dd>
+              </dl></details>
+            </article>
+          </template>
+        </el-table-column>
+        <template v-else>
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column label="图片" width="80"><template #default="{ row }"><el-image lazy v-if="row.coverImage" :src="thumbnailUrl(row.coverImage,160)" style="width:50px;height:50px;border-radius:8px" fit="cover" :preview-src-list="[row.coverImage]" preview-teleported /></template></el-table-column>
+          <el-table-column prop="name" label="商品名称" min-width="180" show-overflow-tooltip />
+          <el-table-column label="详情图展示" width="112"><template #default="{ row }">{{ detailMediaLabel(row.detailMedia) }}</template></el-table-column>
+          <el-table-column label="价格" width="120"><template #default="{ row }">{{ row.price != null ? '¥' + Number(row.price).toFixed(2) : '-' }}</template></el-table-column>
+          <el-table-column label="分类" width="120"><template #default="{ row }">{{ getCategoryName(row.categoryId) }}</template></el-table-column>
+          <el-table-column prop="salesCount" label="销量" width="80" />
+          <el-table-column label="状态" width="100"><template #default="{ row }"><el-switch :model-value="row.status === 1" :disabled="batchBusy" @change="handleToggleStatus(row)" active-text="上架" inactive-text="下架" inline-prompt /></template></el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" width="170" />
+        </template>
+        <el-table-column label="操作" class-name="biz-actions" width="150" :fixed="isH5 || isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="$router.push(`/product/edit/${row.id}`)">编辑</el-button>
             <el-popconfirm title="确认删除这个商品？" @confirm="handleDelete(row.id)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
@@ -72,6 +108,8 @@
 </template>
 
 <script setup>
+import { useRoute } from 'vue-router'
+import { isH5Path } from '@/utils/h5-route'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
@@ -79,10 +117,14 @@ import { batchCopyProducts, batchDeleteProducts, batchProductCategory, batchProd
 import { showBatchResult } from '@/utils/batch-result'
 import { useResponsive } from '@/utils/responsive'
 import Pagination from '@/components/Pagination.vue'
+import H5Icon from '@/components/h5/H5Icon.vue'
+import H5EmptyState from '@/components/h5/H5EmptyState.vue'
 import BatchActionBar from '@/components/BatchActionBar.vue'
 import { thumbnailUrl } from '@/utils/image'
 import { detailMediaLabel } from '@/utils/product-detail-media'
 
+const route = useRoute()
+const isH5 = computed(() => isH5Path(route.path))
 const { isCompact } = useResponsive()
 const loading = ref(false), list = ref([]), total = ref(0), categories = ref([])
 const readFailed = ref(false)
@@ -92,6 +134,8 @@ const query = reactive({ pageNum: 1, pageSize: 10, keyword: '', categoryId: '', 
 const categoryDialog = ref(false), batchCategoryId = ref('')
 const priceDialog = ref(false), priceMode = ref('PERCENT'), priceValue = ref(10)
 
+const productStates = [{ label:'全部', value:'' }, { label:'已上架', value:1 }, { label:'已下架', value:0 }]
+function searchProducts() { query.pageNum = 1; fetchData() }
 function getCategoryName(cid) { const c = categories.value.find(i => i.id === cid); return c ? c.name : '-' }
 function onSelectionChange(rows) { selectedRows.value = rows }
 function clearSelection() { tableRef.value?.clearSelection(); selectedRows.value = [] }

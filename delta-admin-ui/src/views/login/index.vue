@@ -1,9 +1,10 @@
 <template>
-  <div class="login-container">
-    <canvas ref="canvasRef" class="particle-canvas" aria-hidden="true" />
+  <div class="login-container" :class="{ 'staff-h5-login': isH5 }">
+    <canvas v-if="!isH5" ref="canvasRef" class="particle-canvas" aria-hidden="true" />
     <div class="login-box">
-      <h2 class="login-title">{{ siteStore.siteName }}</h2>
-      <p class="login-subtitle">管理员与客服统一登录</p>
+      <div v-if="isH5" class="staff-login-brand">{{ siteStore.siteName }}</div>
+      <h2 class="login-title">{{ isH5 ? '工作人员登录' : siteStore.siteName }}</h2>
+      <p v-if="!isH5" class="login-subtitle">管理员与客服统一登录</p>
       <el-form ref="formRef" :model="form" :rules="rules" size="large" @submit.prevent="handleLogin">
         <el-form-item prop="username">
           <el-input v-model="form.username" placeholder="用户名" aria-label="用户名" autocomplete="username" :prefix-icon="User" />
@@ -45,6 +46,7 @@ import { ElMessage } from 'element-plus'
 const router = useRouter()
 const route = useRoute()
 const isH5 = computed(() => isH5Path(route.path))
+if (isH5.value) import('@/styles/h5-v4-tokens.css')
 const userStore = useUserStore()
 const siteStore = useSiteStore()
 
@@ -289,4 +291,14 @@ onUnmounted(() => stopParticles())
   .login-box { padding-top: 20px; padding-bottom: 20px; }
   .login-subtitle { margin-bottom: 16px; }
 }
+
+.staff-h5-login { align-items:center; background:var(--h5-bg); color:var(--h5-text); }
+.staff-h5-login .login-box { padding:clamp(20px,5vw,32px); background:var(--h5-surface); border:1px solid var(--h5-line); border-radius:18px; box-shadow:none; }
+.staff-login-brand { color:var(--h5-muted); font-size:14px; overflow-wrap:anywhere; }
+.staff-h5-login .login-title { margin:6px 0 28px; text-align:left; color:var(--h5-text); letter-spacing:0; }
+.staff-h5-login .login-btn { height:46px; background:var(--h5-blue); border-radius:12px; letter-spacing:0; }
+.staff-h5-login :deep(.el-input__wrapper),.staff-h5-login .captcha-image { min-height:44px; background:var(--h5-bg); border:1px solid var(--h5-line); border-radius:10px; color:var(--h5-muted); }
+.staff-h5-login :deep(.el-input__inner) { color:var(--h5-text); }
+.staff-h5-login :deep(.el-input__wrapper.is-focus) { border-color:var(--h5-blue); }
+.staff-h5-login .login-switch a { display:inline-flex; align-items:center; min-height:44px; color:var(--h5-blue); }
 </style>

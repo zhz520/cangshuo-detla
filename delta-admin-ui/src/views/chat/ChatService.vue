@@ -1,7 +1,7 @@
 <template>
-  <div class="chat-service">
+  <div class="chat-service" :class="{ 'h5-conversation': h5 }">
     <!-- 左侧会话列表 -->
-    <ChatSessionPanel v-show="!isCompact || !mobileChatOpen" :sessions="sessions"
+    <ChatSessionPanel v-show="!isCompact || !mobileChatOpen" :sessions="sessions" :mobile="h5"
       :active-id="(!isCompact || mobileChatOpen) ? currentSession?.id : null"
       :loading="sessionsLoading" :error="sessionsError" @select="selectSession" @refresh="fetchSessions" />
 
@@ -9,7 +9,8 @@
     <div v-show="!isCompact || mobileChatOpen" class="chat-panel">
       <template v-if="currentSession">
         <div class="chat-header">
-          <el-button v-if="isCompact" plain size="small" aria-label="返回会话列表" @click="mobileChatOpen = false">返回会话</el-button>
+          <button v-if="h5" class="chat-back" type="button" aria-label="返回会话列表" @click="mobileChatOpen = false"><H5Icon name="back" /></button>
+          <el-button v-else-if="isCompact" plain size="small" aria-label="返回会话列表" @click="mobileChatOpen = false">返回会话</el-button>
           <span class="chat-title">{{ currentSession.targetName || '用户 #' + currentSession.id }}</span>
           <MembershipBadge :tier="currentSession.customerMembership" show-name />
           <el-tag size="small">{{ typeMap[currentSession.type] || currentSession.type }}</el-tag>
@@ -32,7 +33,7 @@
           <span v-if="handoff.note">交接备注：{{ handoff.note }}</span>
           <el-button v-if="handoffError" link @click="loadContext">交接信息加载失败，重试</el-button>
         </div>
-        <MessageStream :key="currentSession.id" ref="messageStream" :messages="messages" :busy="historyBusy" :error="historyError"
+        <MessageStream :key="currentSession.id" ref="messageStream" :messages="messages" :mobile="h5" :busy="historyBusy" :error="historyError"
           @retry="chat.load" @product="showProductDetail" @order="showOrderDetail" @complaint="openComplaintFromOrder" />
 
         <!-- 快捷回复栏 -->
@@ -50,10 +51,10 @@
         </div>
         <div class="chat-input">
           <div class="chat-tools">
-          <el-button @click="toggleQuickReply" :type="showQuickReply ? 'warning' : ''" plain size="small">快捷</el-button>
-          <el-button plain size="small" @click="pickImage">🖼️ 图片</el-button>
-          <el-button plain size="small" @click="openProductPicker">🛒 商品</el-button>
-          <el-button v-if="currentSession?.type === 'USER_CS'" plain size="small" type="danger" @click="openComplaintFromChat">📋 投诉</el-button>
+          <el-button @click="toggleQuickReply" :type="showQuickReply ? 'warning' : ''" plain size="small"><H5Icon v-if="h5" name="messages" :size="16" />快捷</el-button>
+          <el-button plain size="small" @click="pickImage"><H5Icon v-if="h5" name="image" :size="16" /><template v-else>🖼️ </template>图片</el-button>
+          <el-button plain size="small" @click="openProductPicker"><H5Icon v-if="h5" name="box" :size="16" /><template v-else>🛒 </template>商品</el-button>
+          <el-button v-if="currentSession?.type === 'USER_CS'" plain size="small" type="danger" @click="openComplaintFromChat"><H5Icon v-if="h5" name="alert" :size="16" /><template v-else>📋 </template>投诉</el-button>
           </div>
           <div class="chat-compose">
           <el-input
@@ -199,6 +200,8 @@
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import ChatTransferDialog from './ChatTransferDialog.vue'
 import { handoffContext } from '@/api/chat-handoff'
+import { isH5Path } from '@/utils/h5-route'
+import H5Icon from '@/components/h5/H5Icon.vue'
 import ChatSessionPanel from './ChatSessionPanel.vue'
 import MessageStream from './MessageStream.vue'
 import OrderContextDrawer from './OrderContextDrawer.vue'
@@ -220,7 +223,9 @@ import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import {thumbnailUrl} from '@/utils/image'
 
-const { isCompact, isNarrow } = useResponsive()
+const { isCompact: compactViewport, isNarrow } = useResponsive()
+const h5 = computed(() => isH5Path(route.path))
+const isCompact = computed(() => h5.value || compactViewport.value)
 
 const userStore = useUserStore()
 const chatStore = useChatStore()
@@ -831,4 +836,25 @@ watch(() => route.query.sessionId, async id => {
 @media (max-width: 360px) {
   .picker-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.chat-service.h5-conversation {
+  flex-direction:column; min-height:240px; height:calc(var(--app-viewport-height) - 156px - var(--app-safe-top) - var(--app-safe-bottom));
+  background:var(--h5-surface); border:0; border-radius:var(--h5-radius); color:var(--h5-text);
+}
+.h5-conversation > :deep(.session-panel) { flex:1; }
+.h5-conversation .chat-header { padding:6px 12px; gap:6px; border-color:var(--h5-border); max-height:34%; overflow:auto; }
+.h5-conversation .chat-title { flex:1; min-width:0; font-size:16px; font-weight:700; overflow-wrap:anywhere; }
+.h5-conversation .chat-header .el-button,.h5-conversation .chat-back { min-width:44px; min-height:44px; margin:0; }
+.chat-back { display:grid; place-items:center; padding:0; color:var(--h5-text); border:0; background:transparent; cursor:pointer; }
+.h5-conversation :deep(.chat-messages) { padding:12px; background:var(--h5-soft); }
+.h5-conversation :deep(.msg-bubble) { max-width:90%; padding:10px 13px; border-radius:14px 14px 14px 4px; background:var(--h5-surface); color:var(--h5-text); box-shadow:none; white-space:pre-wrap; overflow-wrap:anywhere; }
+.h5-conversation :deep(.msg-bubble.self) { border-radius:14px 14px 4px 14px; background:var(--h5-hero); color:var(--h5-hero-text); }
+.h5-conversation :deep(.msg-time) { color:var(--h5-muted); font-size:12px; }
+.h5-conversation .chat-input { flex-direction:column; align-items:stretch; padding:6px 10px 10px; gap:4px; border-color:var(--h5-border); background:var(--h5-surface); }
+.h5-conversation .chat-tools { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:2px; }
+.h5-conversation .chat-tools .el-button { min-height:44px; padding:0 2px; border:0; color:var(--h5-text); background:transparent; font-size:13px; }
+.h5-conversation .chat-tools svg { margin-right:4px; }
+.h5-conversation .chat-compose { width:100%; flex:none; }
+.h5-conversation .chat-compose :deep(.el-input__wrapper),.h5-conversation .chat-compose .el-button { min-height:44px; }
+.h5-conversation .chat-compose :deep(.el-input__wrapper) { background:var(--h5-soft); box-shadow:none; border-radius:10px; }
+html[data-keyboard-open] .h5-conversation { height:calc(var(--app-viewport-height) - 84px - var(--app-safe-top)); }
 </style>

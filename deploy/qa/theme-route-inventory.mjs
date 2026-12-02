@@ -149,12 +149,17 @@ export async function buildInventory() {
   const extraH5 = []
   walk(ast, node => {
     if (node.type === 'VariableDeclarator' && node.id.name === 'desktopRoutes') desktopNode = node.init
+    // The root's explicit mobile-only children do not have PC counterparts.
+    if (['CallExpression', 'OptionalCallExpression'].includes(node.type) && node.callee?.property?.name === 'push'
+      && node.callee.object?.object?.name === 'h5Root' && node.callee.object.property?.name === 'children') {
+      extraH5.push(...node.arguments.map(route => literal(route)))
+    }
     if (node.type === 'ObjectExpression') {
       const key = name => node.properties.find(p => (p.key?.name || p.key?.value) === name)?.value?.value
-      if (key('path') === '/h5/login' || ['H5Forbidden', 'H5NotFound'].includes(key('name'))) extraH5.push(literal(node))
+      if (key('path') === '/h5/login') extraH5.push(literal(node))
     }
   })
-  if (!desktopNode || extraH5.length !== 3) throw new Error('Router structure changed: inspect explicit H5 declarations')
+  if (!desktopNode || !['H5Login', 'H5Forbidden', 'H5NotFound'].every(name => extraH5.some(r => r.name === name))) throw new Error('Router structure changed: inspect explicit H5 declarations')
   const desktop = literal(desktopNode)
   const h5Module = await import(pathToFileURL(path.join(repoRoot, 'delta-admin-ui/src/utils/h5-route.js')).href)
   const h5 = h5Module.buildH5Routes(desktop, '@/layout/H5Layout.vue')
@@ -166,11 +171,11 @@ export async function buildInventory() {
   if (new Set(customer.map(route => route.path)).size !== customer.length || new Set(admin.map(route => route.id)).size !== admin.length) throw new Error('Duplicate registered routes')
   return { schemaVersion: 1, generatedAt: new Date().toISOString(), classification: 'SYNTHETIC ISOLATED LOCAL VISUAL AUDIT — NOT BUSINESS ACCEPTANCE',
     worktree: repoRoot, git: gitSnapshot(), sourceHashes: await hashSources(),
-    derivation: { customer: 'delta-h5/src/app/routes.ts client routes', admin: 'Static AST of desktopRoutes; actual buildH5Routes helper; explicit H5 login/403/404 declarations; inherited metadata and role requirements retained' },
+    derivation: { customer: 'delta-h5/src/app/routes.ts client routes', admin: 'Static AST of desktopRoutes; actual buildH5Routes helper; explicit H5 login and root children; inherited metadata and role requirements retained' },
     counts: { customerRegistered: customer.length, customerMain: customer.filter(r => r.group === 'pages').length, player: customer.filter(r => r.group === 'pages-player').length, staffTransfer: customer.filter(r => r.group === 'pages-cs').length,
       adminPcLeaves: admin.filter(r => r.variant === 'pc').length, adminH5Leaves: admin.filter(r => r.variant === 'h5').length,
       adminPcFunctionPages: admin.filter(r => r.variant === 'pc' && r.purpose === 'function-page').length },
-    themes: ['default', 'neumorphism', 'dark'], profiles, routes: { customer, admin },
+    themes: ['default', 'neumorphism', 'dark'], staffH5Themes: ['light', 'dark', 'frost'], profiles, routes: { customer, admin },
     redirects: [...redirectInventory(desktop, 'pc'), ...redirectInventory(h5, 'h5')],
     limitations: ['Inventory presence never constitutes rendering or business acceptance.', 'Fixtures use generated identities and records; list-empty states and seeded details are explicitly recorded per request.', 'No real login, payment, SMS, upload, settlement, authorization, upgrade, or production operation is exercised.', 'Closed dialogs, every status/data combination, actual iOS/Android/WeChat/QQ, mini-program builds, and subjective visual acceptance need separate validation.', 'Staff transfer fixture leaves staff_web_url empty; staff business pages are audited through the separate admin router.'] }
 }

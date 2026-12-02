@@ -1,12 +1,14 @@
 <template>
-  <div class="page-container">
+  <div :class="{ 'biz-list-page': isH5 }" class="page-container">
     <el-card>
-      <template #header>
-        <div class="manage-header"><span>订单管理</span>
+      <template v-if="!isH5 || canManage" #header>
+        <div class="manage-header"><span v-if="!isH5">订单管理</span>
           <el-button v-if="canManage" type="primary" @click="manualOpen=true">新增订单</el-button>
         </div>
       </template>
-      <el-form :inline="true" :model="query" class="search-form">
+      <OrderMobileFilters v-if="isH5" v-model:keyword="query.orderNo" :query="query" :statuses="orderStatusMap" :exceptions="exceptionLabels"
+        :admin="isAdmin" :staff="csStaff" @search="searchOrders" @reset="resetSearch" @apply="applyFilters" />
+      <el-form v-else :inline="true" :model="query" class="search-form">
         <el-form-item><el-input v-model="query.orderNo" placeholder="订单号" aria-label="订单号" clearable @keyup.enter="searchOrders" /></el-form-item>
         <el-form-item>
           <el-select v-model="query.status" placeholder="订单状态" clearable>
@@ -35,49 +37,71 @@
         <el-button :disabled="!eligible('CANCEL')" @click="changeOrders('CANCEL', selected)">取消待支付</el-button>
         <el-button type="danger" plain :disabled="!eligible('DELETE')" @click="changeOrders('DELETE', selected)">删除所选</el-button>
       </div>
-      <el-table ref="orderTable" row-key="id" :data="list" v-loading="loading || mutating" stripe @selection-change="rows => selected=rows">
-        <el-table-column v-if="canManage" type="selection" width="48" :selectable="row => allowed('DELETE',row) || allowed('ASSIGN_CS',row)" />
-        <el-table-column prop="id" label="ID" width="64" />
-        <el-table-column prop="orderNo" label="订单号" width="160" show-overflow-tooltip />
-        <el-table-column label="来源" width="70"><template #default="{ row }">{{ row.orderSource === 'MANUAL' ? '手录' : '线上' }}</template></el-table-column>
-        <el-table-column prop="productName" label="商品" min-width="130" show-overflow-tooltip />
-        <el-table-column prop="userNickname" label="用户" min-width="110">
+      <H5PageSkeleton v-if="isH5 && loading && !list.length" />
+      <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 笔订单</span>
+        <button v-if="canManage" type="button" @click="orderTable?.toggleAllSelection()">全选本页</button>
+      </div>
+      <el-table v-show="!isH5 || list.length || (!loading && !loadError)" :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="orderTable" row-key="id" :data="list" v-loading="loading || mutating" stripe @selection-change="rows => selected=rows">
+        <template v-if="isH5" #empty><H5EmptyState label="没有符合条件的订单"><el-button v-if="query.orderNo || query.status || query.exceptionType || query.csId != null" @click="resetSearch">清除筛选</el-button></H5EmptyState></template>
+        <el-table-column v-if="canManage" type="selection" class-name="biz-select" width="48" :selectable="row => allowed('DELETE',row) || allowed('ASSIGN_CS',row)" />
+        <el-table-column v-if="isH5" label="订单" class-name="biz-summary">
           <template #default="{ row }">
-            <div>{{ row.userNickname || ('ID: ' + row.userId) }}</div>
-            <MembershipBadge :tier="row.customerMembership" show-name />
+            <article class="biz-record">
+              <header class="biz-line"><small>{{ row.orderNo }}</small><span class="biz-status" :data-tone="orderTagType(row.status)">{{ orderStatusLabel(row.status) }}</span></header>
+              <div class="biz-line"><strong>{{ row.productName }}</strong><b class="biz-money">{{ row.amount != null ? '¥' + row.amount : '—' }}</b></div>
+              <p>用户 {{ row.userNickname || ('ID: ' + row.userId) }} <MembershipBadge :tier="row.customerMembership" show-name /></p>
+              <p>{{ row.playerName || (row.playerId ? '打手 ID: ' + row.playerId : '未指派打手') }} · {{ settlementLabel(row.settled) }}</p>
+              <span v-for="code in (row.exceptionCodes || '').split(',').filter(Boolean)" :key="code" class="biz-alert">{{ exceptionLabels[code] || code }}</span>
+              <details class="biz-secondary"><summary>{{ row.createdAt || '订单信息' }}</summary><dl>
+                <dt>ID / 来源</dt><dd>{{ row.id }} · {{ row.orderSource === 'MANUAL' ? '手录' : '线上' }}</dd>
+                <dt>客户手机号</dt><dd>{{ row.userPhone || '—' }}</dd><dt>归属客服</dt><dd>{{ row.csName || '公共池' }}</dd>
+              </dl></details>
+            </article>
           </template>
         </el-table-column>
-        <el-table-column prop="userPhone" label="客户手机号" width="120">
-          <template #default="{ row }">{{ row.userPhone || '-' }}</template>
-        </el-table-column>
-        <el-table-column prop="playerName" label="主打手 / 结算" min-width="145" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.playerName || (row.playerId ? 'ID: ' + row.playerId : '未指派') }} · {{ settlementLabel(row.settled) }}</template>
-        </el-table-column>
-        <el-table-column label="归属客服" width="110">
-          <template #default="{ row }">
-            <el-tag size="small" :type="row.csId ? 'success' : 'info'">{{ row.csName || '公共池' }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="amount" label="金额" width="90"><template #default="{ row }">¥{{ row.amount }}</template></el-table-column>
-        <el-table-column prop="status" label="状态 / 异常" min-width="140">
-          <template #default="{ row }"><el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag>
-            <div v-for="code in (row.exceptionCodes || '').split(',').filter(Boolean)" :key="code"><el-tag type="danger" size="small">{{ exceptionLabels[code] || code }}</el-tag></div>
-          </template>
-        </el-table-column>
-        <el-table-column prop="createdAt" label="下单时间" width="145" show-overflow-tooltip />
-        <el-table-column v-if="canManage" label="备注" min-width="180">
+        <template v-else>
+          <el-table-column prop="id" label="ID" width="64" />
+          <el-table-column prop="orderNo" label="订单号" width="160" show-overflow-tooltip />
+          <el-table-column label="来源" width="70"><template #default="{ row }">{{ row.orderSource === 'MANUAL' ? '手录' : '线上' }}</template></el-table-column>
+          <el-table-column prop="productName" label="商品" min-width="130" show-overflow-tooltip />
+          <el-table-column prop="userNickname" label="用户" min-width="110">
+            <template #default="{ row }">
+              <div>{{ row.userNickname || ('ID: ' + row.userId) }}</div>
+              <MembershipBadge :tier="row.customerMembership" show-name />
+            </template>
+          </el-table-column>
+          <el-table-column prop="userPhone" label="客户手机号" width="120">
+            <template #default="{ row }">{{ row.userPhone || '-' }}</template>
+          </el-table-column>
+          <el-table-column prop="playerName" label="主打手 / 结算" min-width="145" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.playerName || (row.playerId ? 'ID: ' + row.playerId : '未指派') }} · {{ settlementLabel(row.settled) }}</template>
+          </el-table-column>
+          <el-table-column label="归属客服" width="110">
+            <template #default="{ row }">
+              <el-tag size="small" :type="row.csId ? 'success' : 'info'">{{ row.csName || '公共池' }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="amount" label="金额" width="90"><template #default="{ row }">¥{{ row.amount }}</template></el-table-column>
+          <el-table-column prop="status" label="状态 / 异常" min-width="140">
+            <template #default="{ row }"><el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag>
+              <div v-for="code in (row.exceptionCodes || '').split(',').filter(Boolean)" :key="code"><el-tag type="danger" size="small">{{ exceptionLabels[code] || code }}</el-tag></div>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="下单时间" width="145" show-overflow-tooltip />
+        </template>
+        <el-table-column v-if="canManage" label="备注" class-name="biz-note" min-width="180">
           <template #default="{row}">
             <template v-if="editing?.id===row.id">
               <el-input v-model="editing.remark" maxlength="500" aria-label="订单备注" :disabled="mutating" @keyup.enter="saveNote" @keyup.esc="editing=null" />
               <el-button link type="primary" :disabled="mutating" @click="saveNote">保存</el-button>
               <el-button link :disabled="mutating" @click="editing=null">放弃</el-button>
             </template>
-            <template v-else>{{ row.remark || '—' }}
+            <template v-else><template v-if="!isH5 || row.remark">{{ isH5 ? '备注：' : '' }}{{ row.remark || '—' }}</template>
               <el-button v-if="row.status==='PENDING_PAYMENT'" link type="primary" @click="editing={id:row.id, previousRemark:row.remark || '', remark:row.remark || ''}">编辑</el-button>
             </template>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" :fixed="isCompact ? false : 'right'">
+        <el-table-column label="操作" class-name="biz-actions" width="180" :fixed="isH5 || isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-button v-if="canManage && allowed('DELETE',row)" link type="danger" @click="changeOrders('DELETE',[row],true)">删除</el-button>
@@ -97,13 +121,20 @@
       <template #footer><el-button :disabled="mutating" @click="csOpen=false">返回</el-button><el-button type="primary" :loading="mutating" :disabled="csTarget==null" @click="saveBulkCs">确认指派</el-button></template>
     </el-dialog>
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="订单详情" width="700px">
-      <el-descriptions :column="isNarrow ? 1 : 2" border v-if="detail" v-loading="detailLoading">
-        <el-descriptions-item label="订单号">{{ detail.orderNo }}</el-descriptions-item>
-        <el-descriptions-item label="状态"><el-tag :type="orderTagType(detail.status)" size="small">{{ orderStatusLabel(detail.status) }}</el-tag></el-descriptions-item>
+    <el-dialog v-model="detailVisible" title="订单详情" width="700px" :fullscreen="isH5" :append-to-body="isH5" :class="{ 'biz-order-detail': isH5 }">
+      <H5PageSkeleton v-if="isH5 && detailLoading && !detail" type="detail" />
+      <H5EmptyState v-if="isH5 && !detailLoading && !detail" type="error" label="订单详情加载失败" @retry="showDetail(openedId)" />
+      <header v-if="isH5 && detail" class="biz-order-hero">
+        <span class="biz-status" :data-tone="orderTagType(detail.status)">{{ orderStatusLabel(detail.status) }}</span>
+        <strong>{{ detail.amount != null ? '¥' + detail.amount : '—' }}</strong><small>订单金额 · {{ detail.orderNo }}</small>
+      </header>
+      <h3 v-if="isH5 && detail" class="biz-detail-label">服务与订单信息</h3>
+      <el-descriptions :column="isH5 || isNarrow ? 1 : 2" border v-if="detail" v-loading="detailLoading">
+        <el-descriptions-item v-if="!isH5" label="订单号">{{ detail.orderNo }}</el-descriptions-item>
+        <el-descriptions-item v-if="!isH5" label="状态"><el-tag :type="orderTagType(detail.status)" size="small">{{ orderStatusLabel(detail.status) }}</el-tag></el-descriptions-item>
         <el-descriptions-item label="商品">{{ detail.productName }}</el-descriptions-item>
         <el-descriptions-item label="规格">{{ detail.specInfo || '-' }}</el-descriptions-item>
-        <el-descriptions-item label="金额">¥{{ detail.amount }}</el-descriptions-item>
+        <el-descriptions-item v-if="!isH5" label="金额">¥{{ detail.amount }}</el-descriptions-item>
         <el-descriptions-item v-if="Number(detail.memberDiscountAmount) > 0" label="会员优惠">{{ detail.memberTier || '会员' }}：-¥{{ Number(detail.memberDiscountAmount).toFixed(2) }}</el-descriptions-item>
         <el-descriptions-item v-if="Number(detail.couponDiscountAmount) > 0" label="优惠券">{{ detail.couponName || '优惠券' }}：-¥{{ Number(detail.couponDiscountAmount).toFixed(2) }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.playerLevelName" label="打手等级">{{ detail.playerLevelName }}</el-descriptions-item>
@@ -137,7 +168,7 @@
       </el-descriptions>
       <OrderTeamPanel v-if="detail && (detail.playerId || detail.teammates?.length || (detail.status === 'PAID' && canManageTeam))" :key="detail.id" :order="detail"
         :admin="isAdmin" :can-manage="canManageTeam" @changed="refreshTeamOrder" />
-      <div v-if="detail" class="detail-actions">
+      <div v-if="detail && !isH5" class="detail-actions">
         <el-button v-if="can('order.manage') && detail.status === 'COMPLETED'" type="primary" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
       </div>
       <div v-if="progressList.length" class="progress-section">
@@ -162,6 +193,11 @@
           </el-timeline-item>
         </el-timeline>
       </div>
+      <template v-if="isH5" #footer><div class="biz-footer">
+        <el-button @click="detailVisible=false">返回列表</el-button>
+        <el-button v-if="detail && canAssign(detail)" type="primary" :disabled="detailLoading" @click="openAssignDialog(detail)">{{ detail.status === 'ASSIGNED' ? '重新指派' : '指派打手' }}</el-button>
+        <el-button v-else-if="detail && can('order.manage') && detail.status === 'COMPLETED'" type="primary" :disabled="detailLoading" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
+      </div></template>
     </el-dialog>
     <!-- 指派弹窗 -->
     <el-dialog v-model="assignVisible" :title="batchPlayers.length ? '为 '+batchPlayers.length+' 单指派打手' : assignMode === 'reassign' ? '重新指派打手' : '指派打手'"
@@ -203,9 +239,13 @@
   </div>
 </template>
 <script setup>
+import { isH5Path } from '@/utils/h5-route'
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { useRoute } from 'vue-router'
 import {can, isDemoSession} from '@/utils/staff-permissions'
+import OrderMobileFilters from './OrderMobileFilters.vue'
+import H5PageSkeleton from '@/components/h5/H5PageSkeleton.vue'
+import H5EmptyState from '@/components/h5/H5EmptyState.vue'
 import OrderTeamPanel from './OrderTeamPanel.vue'
 import ManualOrderDialog from './ManualOrderDialog.vue'
 import { adminOrderEditRemark, adminOrderBatch, adminOrderDelete } from '@/api/orders'
@@ -298,24 +338,31 @@ async function changeOrders(action,rows,single=false){
     await fetchData()
   } finally {mutating.value=false}
 }
+function applyFilters(filters) { Object.assign(query, filters); searchOrders() }
 function searchOrders() { query.pageNum = 1; return fetchData() }
 function resetSearch() { query.orderNo = ''; query.status = ''; query.exceptionType = ''; query.csId = null; searchOrders() }
 // 详情
 const detailVisible = ref(false), detail = ref(null), detailLoading = ref(false), progressList = ref([])
 const confirmLoading = ref(false)
+const openedId = ref(null)
+let detailRequest = 0
 async function showDetail(id) {
+  const request = ++detailRequest
+  openedId.value = id
   detailVisible.value = true; detailLoading.value = true; detail.value = null; progressList.value = []
   try {
     const detailFn = isAdmin ? adminOrderDetail : csOrderDetail
     const progressFn = isAdmin ? adminOrderProgress : csOrderProgress
     const detailRes = await detailFn(id)
+    if (isH5.value && request !== detailRequest) return
     detail.value = detailRes.data
     detailCsId.value = detail.value?.csId || 0
-    try { progressList.value = (await progressFn(id)).data || [] }
-    catch (_) { progressList.value = []; ElMessage.warning('订单进度加载失败，可稍后重试') }
+    try { const timeline = await progressFn(id); if (!isH5.value || request === detailRequest) progressList.value = timeline.data || [] }
+    catch (_) { if (isH5.value && request !== detailRequest) return; progressList.value = []; ElMessage.warning('订单进度加载失败，可稍后重试') }
   } catch (_) {
+    if (isH5.value && request !== detailRequest) return
     ElMessage.error('订单详情加载失败，请稍后重试')
-  } finally { detailLoading.value = false }
+  } finally { if (!isH5.value || request === detailRequest) detailLoading.value = false }
 }
 async function refreshTeamOrder() {
   const id = detail.value?.id
@@ -443,6 +490,7 @@ async function handleRefund(row) {
   fetchData()
 }
 const route = useRoute()
+const isH5 = computed(() => isH5Path(route.path))
 onMounted(loadCsStaff)
 watch(() => route.query, queryParams => {
   query.orderNo = typeof queryParams.orderNo === 'string' ? queryParams.orderNo.slice(0, 32) : ''

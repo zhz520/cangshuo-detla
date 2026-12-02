@@ -7,7 +7,8 @@
     <nav class="settings-categories" aria-label="配置分类">
       <button v-for="group in navigation" :key="group.id" type="button" class="settings-category"
         :aria-current="activeGroup.id === group.id ? 'true' : undefined" @click="openGroup(group)">
-        <component :is="categoryIcons[group.id]" aria-hidden="true" />
+        <H5Icon v-if="mobileShell" :name="groupIcons[group.id] || 'settings'" aria-hidden="true" />
+        <component v-else :is="categoryIcons[group.id]" aria-hidden="true" />
         <span><strong>{{ group.title }}</strong><small>{{ group.description }}</small></span>
         <span v-if="group.tabs.some(tab => unsaved(tab.id))" class="settings-category-dot" aria-label="有未保存更改" />
         <span v-else-if="group.tabs.some(tab => readiness(tab.id) === 'incomplete')" class="settings-dot" aria-label="有未配置项" />
@@ -122,6 +123,7 @@ import { computed, defineAsyncComponent, nextTick, onMounted, onUnmounted, react
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { Bell, Box, Check, Document, Grid, InfoFilled, Link, Lock, Monitor, Setting, Wallet } from '@element-plus/icons-vue'
+import H5Icon from '@/components/h5/H5Icon.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import BannerPlaybackFields from '@/components/BannerPlaybackFields.vue'
 import SystemConfigField from '@/components/SystemConfigField.vue'
@@ -140,6 +142,7 @@ const mobileShell = computed(() => route.path.startsWith('/h5/'))
 const configList = ref([]), previousValues = ref({}), snapshotLoaded = ref(false)
 const saveTimes = reactive({}), lastVisited = reactive({})
 const siteAnchor = ref(false)
+const groupIcons = { basic:'settings', account:'user', payment:'wallet', message:'messages', business:'orders' }
 const categoryIcons = { basic: Setting, account: Lock, payment: Wallet, message: Bell, business: Box }
 const sectionIcons = { site: Monitor, display: Grid, origin: Link }
 const panelIcons = { brand: InfoFilled, origin: Link }

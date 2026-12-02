@@ -13,6 +13,8 @@ export function motionOwner(to, from) {
   return viewportKey(to) === viewportKey(from) ? null : 'page'
 }
 
+const h5Tabs = new Set(['/dashboard', '/order/list', '/tasks', '/messages', '/profile'])
+
 export function navigationKind(to, from, position, previous) {
   const owner = motionOwner(to, from)
   if (!owner) return 'same'
@@ -20,6 +22,7 @@ export function navigationKind(to, from, position, previous) {
   if (owner === 'shell') return 'shell'
   const path = canonicalAdminPath(to.path), origin = canonicalAdminPath(from.path)
   if (from.meta.activeMenu === path || (path === '/dashboard' && position === previous)) return 'back'
+  if (isH5Path(to.path) && !h5Tabs.has(path)) return 'forward'
   if (to.meta.activeMenu || (Object.keys(to.params).some(key => key !== 'pathMatch') && origin !== path)) return 'forward'
   return 'tab'
 }

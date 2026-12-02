@@ -23,7 +23,7 @@ assert.match(spec.tokens.ease, /^cubic-bezier\([\d., -]+\)$/)
 const vars = Object.entries(spec.tokens).map(([k,v]) => '  --delta-motion-' + k + ': ' + v + ';').join('\n')
 await output('delta-admin-ui/src/styles/motion-tokens.css', '/* Generated from contracts/ui-motion.json */\n:root {\n' + vars + '\n}\n')
 
-const {routes, themes, redirects} = await buildInventory()
+const {routes, themes, staffH5Themes, redirects} = await buildInventory()
 const rows = [...routes.admin,...routes.customer].map(r => {
   const group = r.app === 'admin' ? 'admin-' + r.variant : r.group
   const alias = r.app === 'admin' && legacyConfigTabs[r.path.replace(/^\/h5(?=\/)/, '')]
@@ -31,8 +31,8 @@ const rows = [...routes.admin,...routes.customer].map(r => {
   const purpose = alias ? 'redirect:system/config?tab=' + alias : login ? 'standalone-login' : r.purpose
   const host = alias ? 'destination' : login ? 'app' : r.app === 'admin' ? 'layout' : 'vue-h5'
   const roles = r.roleRequirements?.map(x => x.join('|')).join('&') || r.fixtureAuth
-  return [group, r.path, r.component, purpose, roles, themes.join('|'), host, r.id].join('\t')
-}).concat(redirects.map(r => ['admin-' + r.variant, r.path, '-', 'redirect:' + (typeof r.target === 'string' ? r.target : JSON.stringify(r.target)), 'destination', themes.join('|'), 'destination', r.variant + ':redirect:' + r.path].join('\t'))).sort()
+  return [group, r.path, r.component, purpose, roles, (group === 'admin-h5' ? staffH5Themes : themes).join('|'), host, r.id].join('\t')
+}).concat(redirects.map(r => ['admin-' + r.variant, r.path, '-', 'redirect:' + (typeof r.target === 'string' ? r.target : JSON.stringify(r.target)), 'destination', (r.variant === 'h5' ? staffH5Themes : themes).join('|'), 'destination', r.variant + ':redirect:' + r.path].join('\t'))).sort()
 assert.equal(new Set(rows).size, rows.length)
 await output('contracts/ui-motion-routes.tsv', ['surface\troute\tview\tpurpose\troleOrFixture\tthemes\thost\tcaseKey',...rows,''].join('\n'))
 

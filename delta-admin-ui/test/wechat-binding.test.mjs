@@ -6,12 +6,12 @@ const read = path => readFileSync(new URL(`../src/${path}`, import.meta.url), 'u
 
 test('staff WeChat binding has one desktop and one mobile account entry', () => {
   const layout = read('layout/index.vue')
-  const h5 = read('layout/H5Layout.vue')
+  const h5 = read('views/staff-h5/Profile.vue')
   const navigation = read('utils/navigation.js')
 
   assert.doesNotMatch(navigation, /path:\s*['"]\/wechat-binding['"]/)
   assert.match(layout, /<el-dropdown-item v-if="!demoMode" command="wechat">公众号消息通知<\/el-dropdown-item>/)
-  assert.match(h5, /<button v-if="!demoMode" type="button" @click="accountAction\('wechat'\)"><span>公众号消息通知<\/span>/)
+  assert.match(h5, /v-if="!demo"[\s\S]*?<RouterLink to="\/h5\/wechat-binding">[^<]*<H5Icon[^>]*\/><span>公众号消息通知<\/span>/)
   assert.equal(((layout + h5).match(/公众号消息通知/g) || []).length, 2)
 })
 

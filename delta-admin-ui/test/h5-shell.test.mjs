@@ -10,10 +10,11 @@ test('H5 uses its own mobile shell and does not wrap the PC layout', () => {
   assert.match(layout, /class="h5-shell"/)
   assert.match(layout, /class="h5-header"/)
   assert.match(layout, /class="h5-back"/)
-  assert.match(layout, /class="h5-bottom-nav"/)
+  assert.match(layout, /<H5TabBar :items="tabs"/)
+  assert.match(read('components/h5/H5TabBar.vue'), /class="h5-bottom-nav"/)
   assert.match(layout, /<router-view/)
   assert.match(layout, /installMobileTableCards\(main\.value\)/)
-  assert.match(layout, /dataset\.adminShell = 'h5'/)
+  assert.match(read('utils/h5-theme.js'), /dataset\.adminShell = 'h5'/)
   assert.doesNotMatch(layout, /LayoutShell/)
 })
 
@@ -44,8 +45,8 @@ test('canonical links push an H5 history entry so browser and shell back both wo
 
 test('mobile tables fill the content column and narrow H5 modules use two columns', () => {
   const responsive = read('styles/responsive.css')
-  const dashboard = read('views/dashboard/MobileDashboard.vue')
+  const modules = read('views/staff-h5/Modules.vue')
   assert.match(responsive, /\.mobile-card-table \.el-scrollbar__view,[\s\S]*display:block!important; width:100%!important/)
   assert.match(responsive, /\.layout-main \.el-row \{ margin-left: 0 !important; margin-right: 0 !important; \}/)
-  assert.match(dashboard, /@media\(max-width:430px\)[\s\S]*\.icon-grid \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/)
+  assert.match(modules, /\.module-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/)
 })

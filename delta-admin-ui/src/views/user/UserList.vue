@@ -1,5 +1,6 @@
 <template>
-  <div class="page-container">
+  <div class="page-container" :class="{ 'biz-list-page': isH5 }">
+    <BusinessRouteLinks v-if="isH5" group="people" />
     <el-card>
       <template #header><div class="user-header"><span>用户管理</span><div><el-button v-if="identityFeature" @click="router.push('/user/identity-review')">实名审核</el-button><el-button v-if="isAdmin && can('user.manage')" type="primary" @click="openUserEditor()">新增用户</el-button></div></div></template>
       <el-form :inline="true" :model="query" class="search-form">
@@ -12,26 +13,45 @@
         <el-button link :disabled="batchBusy" @click="batchStatus(0)">批量封禁</el-button>
         <el-button link type="danger" :disabled="batchBusy" @click="batchDelete">批量删除</el-button>
       </BatchActionBar>
-      <el-table ref="tableRef" row-key="id" :data="list" v-loading="loading" stripe @selection-change="onSelectionChange">
-        <el-table-column v-if="batchAllowed" type="selection" width="48" :selectable="row => !batchBusy && row.id > 0" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="avatar" label="头像" width="70"><template #default="{ row }"><el-avatar :src="thumbnailUrl(row.avatar || '/static/images/delta-default-avatar.png',160)" :size="36" /></template></el-table-column>
-        <el-table-column prop="nickname" label="昵称" width="120" />
-        <el-table-column label="会员等级" min-width="150">
+      <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 位用户</span>
+        <button v-if="batchAllowed" type="button" :disabled="batchBusy" @click="tableRef?.toggleAllSelection()">全选本页</button></div>
+      <el-table :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="tableRef" row-key="id" :data="list" v-loading="loading" stripe @selection-change="onSelectionChange">
+        <el-table-column v-if="batchAllowed" type="selection" class-name="biz-select" width="48" :selectable="row => !batchBusy && row.id > 0" />
+        <el-table-column v-if="isH5" label="用户" class-name="biz-summary">
           <template #default="{ row }">
-            <div v-if="row.customerMembership" class="membership-cell">
-              <MembershipBadge :tier="row.customerMembership" show-name />
-              <el-tag v-if="row.isManualMembership" type="info" size="small">手动</el-tag>
-            </div>
-            <span v-else>—</span>
+            <article class="biz-person">
+              <el-avatar :src="thumbnailUrl(row.avatar || '/static/images/delta-default-avatar.png',160)" :size="44" />
+              <div class="biz-record"><div class="biz-line"><strong>{{ row.nickname || ('ID: ' + row.id) }}</strong>
+                <span class="biz-status" :data-tone="row.status === 1 ? 'success' : 'danger'">{{ row.status === 1 ? '正常' : '封禁' }}</span></div>
+                <p v-if="row.customerMembership"><MembershipBadge :tier="row.customerMembership" show-name /> {{ row.isManualMembership ? '手动' : '' }}</p>
+                <p>余额 {{ row.balance != null ? '¥' + row.balance : '—' }}</p></div>
+              <details class="biz-secondary"><summary>账号信息</summary><dl>
+                <dt>ID</dt><dd>{{ row.id }}</dd><dt>手机号</dt><dd>{{ row.phone || '—' }}</dd>
+                <dt>登录密码</dt><dd>{{ row.passwordSet ? '已设置' : '待设置' }}</dd><dt>注册时间</dt><dd>{{ row.createdAt || '—' }}</dd>
+              </dl></details>
+            </article>
           </template>
         </el-table-column>
-        <el-table-column prop="phone" label="手机号" width="130" />
-        <el-table-column label="登录密码" width="100"><template #default="{row}"><el-tag :type="row.passwordSet?'success':'info'" size="small">{{ row.passwordSet?'已设置':'待设置' }}</el-tag></template></el-table-column>
-        <el-table-column prop="balance" label="余额" width="100"><template #default="{ row }"><span class="balance-text">¥{{ row.balance || 0 }}</span></template></el-table-column>
-        <el-table-column prop="status" label="状态" width="80"><template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">{{ row.status === 1 ? '正常' : '封禁' }}</el-tag></template></el-table-column>
-        <el-table-column prop="createdAt" label="注册时间" width="170" />
-        <el-table-column label="操作" :width="isAdmin ? 400 : 240" :fixed="isCompact ? false : 'right'">
+        <template v-else>
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="avatar" label="头像" width="70"><template #default="{ row }"><el-avatar :src="thumbnailUrl(row.avatar || '/static/images/delta-default-avatar.png',160)" :size="36" /></template></el-table-column>
+          <el-table-column prop="nickname" label="昵称" width="120" />
+          <el-table-column label="会员等级" min-width="150">
+            <template #default="{ row }">
+              <div v-if="row.customerMembership" class="membership-cell">
+                <MembershipBadge :tier="row.customerMembership" show-name />
+                <el-tag v-if="row.isManualMembership" type="info" size="small">手动</el-tag>
+              </div>
+              <span v-else>—</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="phone" label="手机号" width="130" />
+          <el-table-column label="登录密码" width="100"><template #default="{row}"><el-tag :type="row.passwordSet?'success':'info'" size="small">{{ row.passwordSet?'已设置':'待设置' }}</el-tag></template></el-table-column>
+          <el-table-column prop="balance" label="余额" width="100"><template #default="{ row }"><span class="balance-text">¥{{ row.balance || 0 }}</span></template></el-table-column>
+          <el-table-column prop="status" label="状态" width="80"><template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'danger'" size="small">{{ row.status === 1 ? '正常' : '封禁' }}</el-tag></template></el-table-column>
+          <el-table-column prop="createdAt" label="注册时间" width="170" />
+        </template>
+        <el-table-column label="操作" class-name="biz-actions" :width="isAdmin ? 400 : 240" :fixed="isH5 || isCompact ? false : 'right'">
           <template #default="{ row }">
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-button link type="info" @click="showUserOrders(row)">订单</el-button>
@@ -141,6 +161,8 @@
 </template>
 
 <script setup>
+import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
+import { isH5Path } from '@/utils/h5-route'
 import { useResponsive } from '@/utils/responsive'
 import { computed, ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -161,6 +183,7 @@ import IdentityReviewPanel from '@/components/IdentityReviewPanel.vue'
 
 const { isCompact, isNarrow } = useResponsive()
 const route = useRoute()
+const isH5 = computed(() => isH5Path(route.path))
 const router = useRouter()
 
 const userStore = useUserStore()

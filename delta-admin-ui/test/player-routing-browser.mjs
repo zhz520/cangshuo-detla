@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { mkdir } from 'node:fs/promises'
-import { assertResolvedComponents, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
+import { expectShellTheme, assertResolvedComponents, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
 import { playerRoutingFixture, routing } from './player-routing-fixture.mjs'
 
 const pw = process.env.QA_PLAYWRIGHT_MODULE || 'playwright'
@@ -287,7 +287,7 @@ try {
           assert.ok(!f.calls.some(c => c.p.startsWith(routing)))
         } else await (kind === 'players' ? players : rules)({ p, f, prefix, role, name })
         assert.deepEqual([...issues], [])
-        assert.equal(await p.locator('html').getAttribute('data-theme') || 'default', theme)
+        await expectShellTheme(p, h5, theme)
         console.log('PASS', name)
       } catch (e) {
         console.error('FAIL', name, 'issues:', [...issues], 'last calls:', JSON.stringify(f.calls.slice(-3)))
