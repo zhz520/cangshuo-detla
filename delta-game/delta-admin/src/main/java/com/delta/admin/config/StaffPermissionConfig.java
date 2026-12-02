@@ -1,4 +1,5 @@
 package com.delta.admin.config;
+import com.delta.common.exception.BusinessException;
 import com.delta.common.security.service.StaffPermissions;
 import com.delta.common.security.utils.SecurityUtils;
 import jakarta.servlet.http.*;
@@ -28,6 +29,10 @@ public class StaffPermissionConfig implements WebMvcConfigurer {
             String path=req.getServletPath();if(path.isBlank())path=req.getRequestURI();
             if(path.startsWith("/api/"))path=path.substring(4);
             boolean read="GET".equals(req.getMethod());String permission=null;
+            if((path.equals("/system/config") || path.startsWith("/system/config/"))
+                    && !path.equals("/system/config/site")
+                    && permissions.forStaff(SecurityUtils.getUserId(),type).contains("demo.read"))
+                throw new BusinessException(403,"演示账号不能访问内部系统配置");
             if(path.matches("/(admin|cs)/order/[^/]+/refund"))permission="order.refund";
             else if(path.matches("/admin/user/[^/]+/balance"))permission="finance.manage";
             else if(path.startsWith("/admin/order")||path.startsWith("/cs/order"))permission=read?"order.read":"order.manage";

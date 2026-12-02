@@ -2,6 +2,7 @@ package com.delta.order.service;
 
 import com.delta.common.exception.BusinessException;
 import com.delta.common.utils.Money;
+import com.delta.order.dto.FlashSaleHomeResponse.FlashSaleHomeItem;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
@@ -56,6 +57,13 @@ final class FlashSaleRules {
     }
 
     static long epoch(LocalDateTime time) { return time.atZone(SALE_ZONE).toInstant().toEpochMilli(); }
+
+    static FlashSaleHomeItem homeItem(Activity a, LocalDateTime now, String image, BigDecimal originalPrice, boolean published) {
+        return new FlashSaleHomeItem(a.id, a.name, a.productId, a.productName, image, originalPrice, a.price,
+                a.totalStock - a.remainingStock, a.totalStock, a.remainingStock,
+                a.startsAt.format(WALL_TIME), a.endsAt.format(WALL_TIME), epoch(a.startsAt), epoch(a.endsAt),
+                epoch(now), a.status(now), published, a.enabled, a.sync, a.createdAt);
+    }
 
     static Map<String, Object> fields(Activity a, LocalDateTime now) {
         Map<String, Object> row = new LinkedHashMap<>();

@@ -37,6 +37,8 @@ import ImageUpload from '@/components/ImageUpload.vue'
 import NotificationTemplateEditor from '@/components/NotificationTemplateEditor.vue'
 import ProductDetailMediaEditor from '@/components/ProductDetailMediaEditor.vue'
 
+import { purchaseFeedLabel, purchaseFeedHelp } from '@/utils/banner-settings'
+
 const props = defineProps({ item: { type: Object, required: true }, savedValue: [String, Number], busy: Boolean, upload: Function })
 defineEmits(['change', 'validity', 'busy'])
 const secretKeys = new Set(['wx.pay.api-v3-key', 'wx.pay.official-appsecret', 'sms.aliyun.access_key_secret', 'wechat.official.app_secret', 'risk.media.token', 'email.notifications.password'])
@@ -51,6 +53,7 @@ const choiceMap = {
   'sms.aliyun.endpoint': [['dysmsapi.aliyuncs.com', 'dysmsapi.aliyuncs.com']],
 }
 const labelOverrides = {
+  'display.purchase_feed.enabled': purchaseFeedLabel,
   'player.deposit_mode': '押金政策',
   'player.deposit_amount': '入驻押金金额（元）',
   'auth.phone.enabled': '微信优先时提供手机号入口',
@@ -63,6 +66,7 @@ const labelOverrides = {
   'sms.aliyun.sign_name': '短信签名',
 }
 const hintOverrides = {
+  'display.purchase_feed.enabled': purchaseFeedHelp,
   'player.deposit_amount': '仅选择「入驻时缴押金」时生效。',
   'auth.primary_method': '微信未配置时自动使用手机号登录。',
   'auth.phone.enabled': '手机号优先或微信不可用时，始终提供手机号登录。',

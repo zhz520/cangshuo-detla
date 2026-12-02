@@ -61,9 +61,11 @@
               <p v-if="panel.id === 'public-key'" class="settings-note">
                 <InfoFilled aria-hidden="true" />微信支付公钥文件和公钥 ID 必须从同一商户账户成对下载。公众号支付还需配置网页授权域名与 JSAPI 支付授权目录。
               </p>
-              <div class="settings-grid">
+              <BannerPlaybackFields v-if="panel.id === 'banner-playback'" class="banner-fields" :rows="panel.fields" :images="bannerImages"
+                :disabled="submitting || !!unconfirmed.length" @change="(row, value) => { row.configValue = value }" />
+              <div v-else class="settings-grid">
                 <SystemConfigField v-for="item in panel.fields" :key="item.configKey" :item="item" :saved-value="previousValues[item.configKey]"
-                  :busy="submitting || uploading.has(item.configKey)" :upload="options => handleCertificateUpload(item, options)"
+                  :busy="submitting || uploading.has(item.configKey) || (active.id === 'display' && !!unconfirmed.length)" :upload="options => handleCertificateUpload(item, options)"
                   @change="item.configValue = $event" @validity="notificationValidity[item.configKey] = $event"
                   @busy="setUploading(item.configKey, $event)" />
               </div>
@@ -100,12 +102,16 @@
       </div>
     </div>
     <footer v-if="!readOnly && showSaveBar" class="settings-footer">
-      <span v-if="unsaved(active.id)" class="settings-footer-status" role="status">本页有未保存更改</span>
+      <span v-if="active.id === 'display' && unconfirmed.length" role="alert">已提交，尚未确认服务端配置。</span>
+      <span v-else-if="unsaved(active.id)" class="settings-footer-status" role="status">本页有未保存更改</span>
       <span v-else-if="lastSaved" class="settings-footer-status" role="status"><InfoFilled aria-hidden="true" />上次保存：{{ lastSaved }}</span>
       <div class="settings-footer-actions">
+        <el-button v-if="active.id === 'display' && unconfirmed.length" :loading="savingCurrent" @click="retryReadback">重新读取</el-button>
+        <template v-else>
         <el-button :disabled="!unsaved(active.id) || savingCurrent || uploading.size > 0" @click="discardCurrent">取消修改</el-button>
         <el-button type="primary" :icon="Check" @click="saveCurrent"
           :disabled="!unsaved(active.id) || uploading.size > 0" :loading="savingCurrent">保存更改</el-button>
+        </template>
       </div>
     </footer>
   </div>
@@ -117,9 +123,10 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { Bell, Box, Check, Document, Grid, InfoFilled, Link, Lock, Monitor, Setting, Wallet } from '@element-plus/icons-vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
+import BannerPlaybackFields from '@/components/BannerPlaybackFields.vue'
 import SystemConfigField from '@/components/SystemConfigField.vue'
-import { batchUpdateSysConfig, getSysConfigList, uploadWxPayCertificate } from '@/api/system'
-import { can } from '@/utils/staff-permissions'
+import { batchUpdateSysConfig, getActiveBanners, getSysConfigList, uploadWxPayCertificate } from '@/api/system'
+import { can, isDemoSession } from '@/utils/staff-permissions'
 import { enabledPlatformFeatures, loadPlatformFeatureVisibility, platformFeatureAllowed, platformFeatureError } from '@/utils/platform-feature-visibility'
 import { editableSystemConfigs } from '@/utils/system-config'
 import { configGroups, configTabs, configSection, configReadiness, defaultConfigTab, orderConfigFields } from '@/utils/config-sections'
@@ -138,6 +145,9 @@ const sectionIcons = { site: Monitor, display: Grid, origin: Link }
 const panelIcons = { brand: InfoFilled, origin: Link }
 const loading = ref(false), submitting = ref(false), loadError = ref('')
 const picked = ref(defaultConfigTab)
+const bannerImages = ref([])
+const unconfirmed = ref([])
+const canEdit = () => !props.readOnly && !isDemoSession() && can('system.manage')
 const uploading = reactive(new Set()), visited = reactive(new Set())
 const editorDirty = reactive({}), editorBusy = reactive({}), editorRefs = new Map()
 const notificationValidity = reactive({}), templateSelection = reactive({})
@@ -183,7 +193,7 @@ const readiness = tab => props.readOnly ? null : configReadiness(tab, snapshotLo
 const templateField = key => /^(wechat\.official\.templates|sms\.notification\.templates)\.(user|player|admin|cs)$/.test(key)
 const displayedPanels = computed(() => active.value.panels.flatMap(panel => {
   const all = orderConfigFields(fieldsByPanel.value.get(panel.id) || [])
-  if (!all.length) return []
+  if (!all.length && panel.id !== 'banner-playback') return []
   return [{ ...panel, fields: all.filter(item => !templateField(item.configKey)), templates: all.filter(item => templateField(item.configKey)),
     status: ['wechat','sms'].includes(panel.id) ? readiness(active.value.id) : null }]
 }))
@@ -223,6 +233,15 @@ function openTab(id) {
 watch(() => route.query.tab, value => {
   picked.value = typeof value === 'string' && configTabs.some(tab => tab.id === value) ? value : defaultConfigTab
 }, { immediate: true })
+let loadedPreviewImages = false
+watch(active, async tab => {
+  if (tab.id !== 'display' || loadedPreviewImages || !canEdit()) return
+  try {
+    const { data } = await getActiveBanners()
+    bannerImages.value = data.map(row => row.imageUrl).filter(Boolean)
+    loadedPreviewImages = true
+  } catch { /* Settings remain editable with the labelled framing charts. */ }
+}, { immediate:true })
 watch(active, tab => {
   lastVisited[tab.group] = tab.id
   if (tab.editor) visited.add(tab.id)
@@ -251,7 +270,7 @@ function discardCurrent() {
 }
 
 async function fetchData() {
-  if (props.readOnly || loading.value) return
+  if (!canEdit() || loading.value) return
   loading.value = true
   loadError.value = ''
   try {
@@ -265,15 +284,46 @@ async function fetchData() {
 }
 
 const secretKeys = new Set(['wx.pay.api-v3-key', 'wx.pay.official-appsecret', 'sms.aliyun.access_key_secret', 'wechat.official.app_secret', 'risk.media.token', 'email.notifications.password'])
+// Read only the submitted fields back into this draft. Edits on other tabs must survive.
+async function confirmDisplaySave() {
+  const { data } = await getSysConfigList({ silent:true })
+  const confirmed = unconfirmed.value.map(item => {
+    const row = data.find(entry => entry.id === item.id && entry.configKey === item.configKey)
+    if (!row) throw new Error('missing configuration row')
+    return row
+  })
+  let same = true
+  for (const row of confirmed) {
+    const current = configList.value.find(entry => entry.configKey === row.configKey)
+    const value = displayValue(row.configValue)
+    if (current.configValue !== value) same = false
+    current.configValue = value
+    previousValues.value[row.configKey] = value
+  }
+  unconfirmed.value = []
+  if (same) { markSaved('display'); ElMessage.success('前台展示已保存') }
+  else ElMessage.warning('服务端配置与提交值不同，已显示实际配置。')
+}
+async function retryReadback() {
+  if (!canEdit() || submitting.value || !unconfirmed.value.length) return
+  submitting.value = true
+  try { await confirmDisplaySave() } catch { ElMessage.warning('读取失败，请重试。') }
+  finally { submitting.value = false }
+}
 async function handleSave() {
   const tab = active.value
   const changes = dirtyFields(tab.id)
-  if (props.readOnly || submitting.value || uploading.size || !changes.length) return
+  if (!canEdit() || submitting.value || uploading.size || !changes.length || (tab.id === 'display' && unconfirmed.value.length)) return
   if (changes.some(item => notificationValidity[item.configKey] === false)) return ElMessage.warning('请先修正通知模板中的错误')
   submitting.value = true
   const items = changes.map(({ id, configKey, configValue }) => ({ id, configKey, configValue: displayValue(configValue) }))
   try {
     await batchUpdateSysConfig(items)
+    if (tab.id === 'display') {
+      unconfirmed.value = items
+      await confirmDisplaySave()
+      return
+    }
     for (const item of items) {
       const stored = secretKeys.has(item.configKey) && item.configValue ? '********' : item.configValue
       previousValues.value[item.configKey] = stored
@@ -361,6 +411,7 @@ html[data-theme='dark'] .settings-category[aria-current] small { color:#434348 }
 .settings-panel-head h3 { display:flex; align-items:center; gap:8px; margin:0; font-size:15px; line-height:1.4 }
 .settings-panel-head h3 svg { width:17px; height:17px; flex:none }
 .settings-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 18px; margin:0; padding:12px 15px }
+.banner-fields { padding:12px 15px }
 .settings-grid:empty { display:none }
 .settings-form { display:grid; gap:12px; min-width:0 }
 .settings-workspace .settings-form :deep(.el-form-item) { margin-bottom:0 }

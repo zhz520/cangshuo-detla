@@ -8,7 +8,7 @@ public final class SiteFont {
     public static final String KEY = "site_font_family";
     public static final String DEFAULT = "system";
     private static final Set<String> VALUES = Set.of(DEFAULT, "lxgw-wenkai", "smiley-sans",
-            "source-han-sans", "source-han-serif", "resource-han-rounded");
+            "source-han-sans", "source-han-sans-heavy", "source-han-serif", "resource-han-rounded");
 
     private SiteFont() {}
 

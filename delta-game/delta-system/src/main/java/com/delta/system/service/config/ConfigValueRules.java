@@ -26,6 +26,7 @@ final class ConfigValueRules {
     }
 
     static String normalize(String key, String value) {
+        for (var banner : BannerSetting.values()) if (banner.key().equals(key)) return banner.validate(value);
         if (SiteFont.KEY.equals(key)) return SiteFont.validate(value);
         if (ProductDetailMedia.SITE_KEY.equals(key) || ProductDetailMedia.CARD_SITE_KEY.equals(key)) {
             return ProductDetailMedia.validate(value);

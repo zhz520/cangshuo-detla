@@ -1,3 +1,4 @@
+import {bannerSettings} from '../features/catalog/bannerSettings'
 import {siteFont} from '../app/siteFont'
 import {categoryIconSize, categoryRadiusEnabled, categoryRadiusPixels} from '../features/catalog/categoryIconSize'
 import {parseDetailMedia} from '../features/catalog/detailMedia'
@@ -63,7 +64,7 @@ function pick(v:unknown,kind:keyof typeof fields,origin?:string){
 }
 // Serialize a fixed DTO projection, not a store dump, API envelope or caller-supplied HTML.
 export function projectHome(input:unknown,publicOrigin?:string):HomeSnapshot{
-  const origin=checkedOrigin(publicOrigin),v=record(input),site=pick(v.site,'site',origin)
+  const origin=checkedOrigin(publicOrigin),v=record(input),site={...pick(v.site,'site',origin),...bannerSettings(record(v.site))} as Row
   if(site.age_confirmation_enabled!=='false')throw Error('SSR requires explicitly disabled age policy')
   const list=(key:'banners'|'categories'|'products')=>{
     const items=v[key];if(!Array.isArray(items))throw Error('Incomplete public bootstrap')

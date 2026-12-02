@@ -35,7 +35,9 @@ it('writes only a host-scoped paint hint and rejects arbitrary values before ren
 it('SSR and hydration use the request font and only preload its small core; unsafe or missing values never preload',async()=>{
   const {renderHome}=await import('../src/ssr/entry-server')
   const render=(font?:unknown)=>renderHome({template,bootstrap:{site:{age_confirmation_enabled:'false',site_font_family:font},categories:[],banners:[],products:[]}})
-  for(const input of ['system','lxgw-wenkai','smiley-sans','source-han-sans','source-han-serif','resource-han-rounded','"><script>',undefined]){
+  expect(siteFont('source-han-sans-heavy')).toBe('source-han-sans-heavy')
+  expect(coreFontUrl('source-han-sans-heavy')).toBe('/static/site-fonts/DeltaHeavy-core.woff2')
+  for(const input of ['system','lxgw-wenkai','smiley-sans','source-han-sans','source-han-sans-heavy','source-han-serif','resource-han-rounded','"><script>',undefined]){
     const html=await render(input), id=siteFont(input)
     expect(html).toContain('data-home-ssr data-site-font="'+id+'"')
     expect(html.match(/as="font"/g)?.length??0).toBe(id==='system'?0:1)

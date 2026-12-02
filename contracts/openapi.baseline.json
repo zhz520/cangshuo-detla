@@ -11537,7 +11537,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RMapStringObject"
+                  "$ref" : "#/components/schemas/RFlashSaleHomeResponse"
                 }
               }
             }
@@ -14754,7 +14754,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RMapStringObject"
+                  "$ref" : "#/components/schemas/RPurchaseFeedResponse"
                 }
               }
             }
@@ -23612,6 +23612,110 @@
           }
         }
       },
+      "FlashSaleHomeItem" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "productName" : {
+            "type" : "string"
+          },
+          "productImage" : {
+            "type" : "string"
+          },
+          "originalPrice" : {
+            "type" : "number"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "soldCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalStock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingStock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "startsAt" : {
+            "type" : "string"
+          },
+          "endsAt" : {
+            "type" : "string"
+          },
+          "startsAtMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endsAtMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverNow" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "state" : {
+            "type" : "string"
+          },
+          "published" : {
+            "type" : "boolean"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "syncProductStatus" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "FlashSaleHomeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "serverNow" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FlashSaleHomeItem"
+            }
+          }
+        }
+      },
+      "RFlashSaleHomeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/FlashSaleHomeResponse"
+          }
+        }
+      },
       "RListCategoryFormField" : {
         "type" : "object",
         "properties" : {
@@ -26104,6 +26208,53 @@
             "items" : {
               "$ref" : "#/components/schemas/PlayerLevel"
             }
+          }
+        }
+      },
+      "PurchaseFeedItem" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "product_name" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "purchasedAtMs" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "PurchaseFeedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PurchaseFeedItem"
+            }
+          }
+        }
+      },
+      "RPurchaseFeedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PurchaseFeedResponse"
           }
         }
       },

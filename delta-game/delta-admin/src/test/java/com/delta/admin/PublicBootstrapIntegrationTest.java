@@ -196,6 +196,8 @@ class PublicBootstrapIntegrationTest {
         var site = snapshot.required("site");
         assertThat(site).isEqualTo(data(read(A, "/system/config/site")));
         assertThat(fields(site)).containsExactlyInAnyOrder("site_name", "site_subtitle", "site_logo", "site_admin_title", "site_font_family",
+                "banner_image_fit", "banner_aspect_ratio", "banner_transition", "banner_autoplay", "banner_interval_ms",
+                "banner_loop", "banner_indicators_visible",
                 "site.staff_web_url", "player_commission_rate", "player_deposit_required", "player_deposit_mode",
                 "player_deposit_amount", "order_purchase_enabled", "order_contact_purchase_enabled", "order_guest_checkout_enabled",
                 "player_directory_enabled", "wx_pay_enabled", "wx_pay_miniapp_enabled", "wx_pay_h5_enabled", "wx_pay_official_enabled",
@@ -215,8 +217,11 @@ class PublicBootstrapIntegrationTest {
     }
 
     @Test void fontsAreTenantScopedAndInvalidStoredValuesFallBack() throws Exception {
-        TenantContext.runAs("alpha", () -> jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES ('site_font_family','lxgw-wenkai')"));
-        assertThat(home(A).at("/site/site_font_family").asText()).isEqualTo("lxgw-wenkai");
+        TenantContext.runAs("alpha", () -> jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES ('site_font_family','source-han-sans-heavy'),('banner_image_fit','contain'),('banner_interval_ms','15000')"));
+        assertThat(home(A).at("/site/site_font_family").asText()).isEqualTo("source-han-sans-heavy");
+        assertThat(home(A).at("/site/banner_interval_ms").asText()).isEqualTo("15000");
+        assertThat(home(A).at("/site/banner_image_fit").asText()).isEqualTo("contain");
+        assertThat(home(B).at("/site/banner_image_fit").asText()).isEqualTo("cover");
         assertThat(data(read(B, "/system/config/site")).path("site_font_family").asText()).isEqualTo("system");
         TenantContext.runAs("alpha", () -> jdbc.update("UPDATE sys_config SET config_value='unlisted' WHERE config_key='site_font_family'"));
         assertThat(home(A).at("/site/site_font_family").asText()).isEqualTo("system");

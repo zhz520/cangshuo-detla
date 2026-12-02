@@ -3,6 +3,7 @@ package com.delta.order.service;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.tenant.LeasedTenantJobs;
 import com.delta.product.service.ProductSkuService;
+import com.delta.order.dto.FlashSaleHomeResponse;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -166,20 +167,18 @@ public class FlashSaleService {
         return result;
     }
 
-    public Map<String, Object> home() {
+    public FlashSaleHomeResponse home() {
         LocalDateTime now = now();
-        List<Map<String, Object>> entries = jdbc.query(PRODUCT_ROWS + """
+        var entries = jdbc.query("""
+                SELECT f.*,p.name AS product_name,p.status AS product_status,
+                       p.cover_image AS product_image,p.price AS original_price
+                FROM flash_sale_activity f JOIN product p ON p.id=f.product_id
                 WHERE p.deleted=0 AND f.status=1 AND f.ends_at>?
                 AND (p.status=1 OR (f.sync_product_status=1 AND (p.flash_sale_auto_status IS NULL OR p.flash_sale_auto_status=p.status)))
                 ORDER BY CASE WHEN f.starts_at<=? THEN 0 ELSE 1 END,f.starts_at,f.id LIMIT 12
-                """, (rs, n) -> {
-            Activity activity = activity(rs);
-            ProductState product = product(rs);
-            Map<String, Object> item = fields(activity, now);
-            item.put("published", product.status() == 1);
-            return item;
-        }, now, now);
-        return Map.of("serverNow", epoch(now), "items", entries);
+                """, (rs, n) -> homeItem(activity(rs), now, rs.getString("product_image"),
+                rs.getBigDecimal("original_price"), rs.getInt("product_status") == 1), now, now);
+        return new FlashSaleHomeResponse(epoch(now), entries);
     }
 
     public Offer offer(Long productId, Long userId) {

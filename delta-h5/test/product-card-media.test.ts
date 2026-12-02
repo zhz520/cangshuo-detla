@@ -30,7 +30,9 @@ it('the SSR projection retains only the presentation whitelist and emits the sam
   expect(projectHome({
     ...base, site:{...base.site,product_card_media:'{"mode":"cover","url":"https://evil.invalid"}'},
     products:[{...base.products[0],cardMedia:'{"mode":"fill","color":"red"}'}]
-  })).toEqual({site:{age_confirmation_enabled:'false'}, banners:[], categories:[],
+  })).toEqual({site:{age_confirmation_enabled:'false', banner_image_fit:'cover',
+      banner_aspect_ratio:'2.35/1', banner_transition:'slide', banner_autoplay:'true',
+      banner_interval_ms:'4500', banner_loop:'true', banner_indicators_visible:'true'}, banners:[], categories:[],
     products:[{id:1,name:'Fixture product',coverImage:'/file/card.png'}]})
   const {renderHome}=await import('../src/ssr/entry-server')
   const template='<html lang="zh-CN"><head></head><body data-home-deps="/assets/HomeView-test.css"><!-- home-ssr-slot --><!-- home-ssr-admission --></body></html>'

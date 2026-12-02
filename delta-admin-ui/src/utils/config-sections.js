@@ -1,12 +1,14 @@
 import { canonicalAdminPath, h5Path, isH5Path } from './h5-route.js'
 
+import { bannerFields, bannerKeys, purchaseFeedLabel } from './banner-settings.js'
+
 const panel = (id, title, fields = []) => ({ id, title, fields })
 const page = (id, title, panels = [], editor) => ({ id, title, panels, editor })
 
 export const configGroups = [
   { id: 'basic', title: '基础设置', description: '平台外观与站点入口', tabs: [
     page('site', '站点与品牌', [panel('brand', '品牌资料', ['平台名称', '平台副标题', '平台 Logo', '全站字体']), panel('site-details', '其他信息', ['管理后台标题', '技术支持文字', '技术支持链接']), panel('origin', '站点入口', ['客户 H5 地址', '工作人员后台地址'])]),
-    page('display', '前台展示', [panel('display', '展示策略', ['最近购买动态', '消费排行', '展示打手列表']), panel('product-media', '商品图片', ['商品详情图展示', '首页/商品卡片预览图默认适应模式'])]),
+    page('display', '前台展示', [panel('display', '展示策略', [purchaseFeedLabel, '消费排行', '展示打手列表']), panel('banner-playback', '轮播播放与展示设置', bannerFields.map(field => field.label)), panel('product-media', '商品图片', ['商品详情图展示', '首页/商品卡片预览图默认适应模式'])]),
   ] },
   { id: 'account', title: '账户与安全', description: '登录认证与风控', tabs: [
     page('login', '登录与微信', [panel('login', '注册与登录', ['网页主登录方式', '微信优先时提供手机号入口', '允许辅助密码登录']), panel('wechat', '微信网页登录', ['启用网页微信登录', '公众号 AppID', '公众号 AppSecret'])]),
@@ -50,6 +52,7 @@ export function configSection(key) {
   if (/^site\.(staff|customer)_web_url$/.test(key)) return 'origin'
   if (/^site_admin_title$|^site\.tech_support_/.test(key)) return 'site-details'
   if (/^site[._]/.test(key)) return 'brand'
+  if (bannerKeys.has(key)) return 'banner-playback'
   if (['display.product_detail_media', 'display.product_card_media'].includes(key)) return 'product-media'
   if (/^display\.|^player\.directory\.enabled$/.test(key)) return 'display'
   if (key === 'auth.age_confirmation.enabled') return 'age'

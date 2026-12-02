@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.32.0",
-  "inputDigest": "sha256:171ad9b623f22d09297a4e10c41b09e2ed81f64cb14d168ff3538bc275a9d7b4",
+  "catalogVersion": "1.33.0",
+  "inputDigest": "sha256:b554bcafd0d24b03832e47098681b8c9c097b5fa31e2a99e8036eb157c8dec83",
   "counts": {
     "modules": 19,
     "controllers": 123,
@@ -11,8 +11,8 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 177,
-    "adminTests": 79,
-    "h5Tests": 78
+    "adminTests": 81,
+    "h5Tests": 79
   },
   "modules": [
     {
@@ -436,7 +436,7 @@
         "delta-player",
         "delta-system"
       ],
-      "mainJavaCount": 8,
+      "mainJavaCount": 9,
       "controllers": [
         {
           "name": "DisplayController",
@@ -681,7 +681,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 64,
+      "mainJavaCount": 65,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -920,7 +920,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 66,
+      "mainJavaCount": 67,
       "controllers": [
         {
           "name": "AdminChatController",
@@ -1796,6 +1796,7 @@
           "deleteQuickReply",
           "deleteSensitiveWord",
           "deleteStaffRole",
+          "getActiveBanners",
           "getAdminById",
           "getAdminList",
           "getAuthoritySettings",
@@ -1840,6 +1841,7 @@
           "/system/admin",
           "/system/admin/list",
           "/system/banner",
+          "/system/banner/active",
           "/system/banner/list",
           "/system/config/batch",
           "/system/config/list",
@@ -1958,6 +1960,8 @@
       "delta-admin-ui/test/admin-routes-browser-sku.mjs",
       "delta-admin-ui/test/admin-routes-browser.mjs",
       "delta-admin-ui/test/api-boundary.test.mjs",
+      "delta-admin-ui/test/banner-settings-browser.mjs",
+      "delta-admin-ui/test/banner-settings.test.mjs",
       "delta-admin-ui/test/batch-actions-browser.mjs",
       "delta-admin-ui/test/business-api.test.mjs",
       "delta-admin-ui/test/category-icon-browser.mjs",
@@ -2120,6 +2124,7 @@
       "delta-h5/e2e/deep-recovery.pw.ts",
       "delta-h5/e2e/deep-workforce.pw.ts",
       "delta-h5/e2e/flash-window.pw.ts",
+      "delta-h5/e2e/home-commerce-1330.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
       "delta-h5/e2e/home-width.pw.ts",
       "delta-h5/e2e/icon-parts.pw.ts",
@@ -2428,6 +2433,6 @@
   "contracts": {
     "endpoints": 584,
     "operations": 584,
-    "schemas": 348
+    "schemas": 354
   }
 }

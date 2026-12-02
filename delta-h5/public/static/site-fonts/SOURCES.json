@@ -33,6 +33,26 @@
     "licenseSha256": "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2"
   },
   {
+    "key": "source-han-sans-heavy",
+    "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/6c709ca72d3d7c46ab42ebecc1a26e7d69595a37/OTF/SimplifiedChinese/SourceHanSansSC-Heavy.otf",
+    "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-sans/6c709ca72d3d7c46ab42ebecc1a26e7d69595a37/LICENSE.txt",
+    "version": "2.005R",
+    "family": "DeltaHeavy",
+    "weight": 900,
+    "previewLabel": "思源黑体特粗",
+    "file": "SourceHanSansSC-Heavy.otf",
+    "member": null,
+    "sha256": "6374b11bc4c2cd4bd7be1a1d64cf5047906c8a6a025c64e023c6792e50ba985e",
+    "licenseSha256": "fcac737e761ec63dbfbdce11030a1780161920d80315edba9c8beff1c2bac5a2",
+    "layoutScripts": [
+      "DFLT",
+      "hani.dflt",
+      "hani.ZHS",
+      "latn.dflt",
+      "latn.ZHS"
+    ]
+  },
+  {
     "key": "source-han-serif",
     "source": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/2.003R/SubsetOTF/CN/SourceHanSerifCN-Regular.otf",
     "license": "https://raw.githubusercontent.com/adobe-fonts/source-han-serif/2.003R/LICENSE.txt",

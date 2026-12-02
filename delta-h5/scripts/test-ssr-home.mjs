@@ -140,6 +140,38 @@ try{
    pass('category clipping and image geometry unchanged across real hydration '+width+'px',{pre})
   }finally{await r.close()}
  }
+ // The configured first slide must already match the client, before its entry loads.
+ for(const effect of ['slide','fade','card']){
+  const r=await rig({width:320})
+  try{
+   const b=boot()
+   Object.assign(b.site,{banner_transition:effect,banner_aspect_ratio:'16/9',banner_image_fit:'contain',
+     banner_autoplay:'false',banner_indicators_visible:'true',banner_loop:'false',banner_interval_ms:'8000'})
+   b.banners=[1,2].map(id=>({id,imageUrl:photo,title:'活动 '+id,linkType:'product',linkValue:String(id)}))
+   await r.page.route(origin+'/',async route=>route.fulfill({contentType:'text/html; charset=utf-8',body:await render(b,origin)}))
+   const rail=r.page.getByRole('region',{name:'活动'})
+   const slide=rail.getByRole('link',{name:'活动 1'})
+   const dots=r.page.getByRole('group',{name:'活动轮播控制'})
+   const check=async()=>{
+    await expect(rail.locator('..')).toHaveAttribute('data-banner-transition',effect)
+    await expect(slide.locator('img')).toHaveCSS('object-fit','contain')
+    await expect(dots.getByRole('button',{name:'查看第 1 张活动'})).toHaveAttribute('aria-current','true')
+    await expect(dots.getByRole('button',{name:'暂停轮播'})).toHaveCount(0)
+    return rail.evaluate(el=>el.getBoundingClientRect().height)
+   }
+   await before(r)
+   const height=await check()
+   await slide.evaluate(el=>window.__bannerFirst=el)
+   r.main.release()
+   await expect(r.page.locator('#app')).not.toHaveAttribute('data-ssr-showing','')
+   assert.equal(await check(),height)
+   assert(await slide.evaluate(el=>el===window.__bannerFirst))
+   await rail.press('End')
+   await expect(dots.getByRole('button',{name:'查看第 2 张活动'})).toHaveAttribute('aria-current','true')
+   assert.deepEqual(r.warnings,[]);assert.deepEqual(r.denied,[])
+   pass('configured '+effect+' carousel preserves the first slide across hydration and adopts keyboard input',{height})
+  }finally{await r.close()}
+ }
  // Notices arrive after SSR. The constrained content column must already match the
  // adopted page; a clipped documentElement alone cannot detect an oversized grid track.
  {const r=await rig({width:360});try{

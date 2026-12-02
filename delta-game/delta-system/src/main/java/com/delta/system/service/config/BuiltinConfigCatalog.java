@@ -65,6 +65,7 @@ public final class BuiltinConfigCatalog {
     }
 
     private void ensureSiteAndLogin() {
+        for (var banner : BannerSetting.values()) banner.ensure(defaults);
         defaults.ensure(SiteFont.KEY, "全站字体", SiteFont.DEFAULT, "select", "站点配置", "");
         defaults.ensure("site.tech_support_text", "技术支持文字", "KK云网络提供技术支持", "text", "站点配置",
                 "显示在用户、打手和客服“我的”页面底部，最多80个字符");
@@ -109,7 +110,7 @@ public final class BuiltinConfigCatalog {
                 new String[]{"marketing.invite.enabled","启用邀请奖励","false","boolean","营销配置","停止新邀请归因和新奖励，已满足资格的奖励继续履约"},
                 new String[]{"marketing.invite.reward_amount","邀请首单奖励金额","10","number","营销配置","被邀请人首个合格订单确认后记录的奖励金额，单位元"},
                 new String[]{"display.spend_rank.enabled","启用消费排行","false","boolean","展示配置","关闭后隐藏榜单及公开接口，基础财务数据保留"},
-                new String[]{"display.purchase_feed.enabled","启用最近购买动态","false","boolean","展示配置","关闭后停止公开展示，不停止订单和支付处理"}))
+                new String[]{"display.purchase_feed.enabled","首页真实购买弹幕","false","boolean","展示配置","开启后在首页展示已同意用户的真实购买弹幕，关闭不影响订单和支付处理"}))
             defaults.ensure(item[0],item[1],item[2],item[3],item[4],item[5]);
         defaults.ensure("player.directory.enabled", "展示打手页面", "true", "boolean", "打手配置",
                 "关闭后隐藏用户端底部打手入口，并阻止直接打开打手列表或详情页面");

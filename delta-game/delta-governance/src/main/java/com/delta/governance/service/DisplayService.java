@@ -1,6 +1,8 @@
 package com.delta.governance.service;
 
 import com.delta.common.customer.BuyerPrivacy;
+import com.delta.governance.dto.PurchaseFeedResponse;
+import com.delta.governance.dto.PurchaseFeedResponse.PurchaseFeedItem;
 import com.delta.common.membership.CustomerMembershipQuery;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
@@ -61,25 +63,35 @@ public class DisplayService {
 
     private record RankRow(long userId, String nickname, String avatar, BigDecimal spend, boolean publicProfile) {}
 
-    public Map<String, Object> feed(int limit) {
-        if (!enabled("display.purchase_feed.enabled")) return disabled();
+    public PurchaseFeedResponse feed(int limit) {
+        if (!enabled("display.purchase_feed.enabled")) return new PurchaseFeedResponse(false, List.of());
         int size = Math.max(1, Math.min(limit, 30));
-        LocalDateTime since = LocalDateTime.now().minusHours(24);
-        List<Map<String, Object>> rows = jdbc.query(
-                "SELECT u.nickname,o.product_name FROM `order` o JOIN `user` u ON u.id=o.user_id " +
-                        "JOIN display_privacy dp ON dp.user_id=u.id AND dp.purchase_feed_consent=1 " +
-                        "WHERE COALESCE(u.deleted,0)=0 AND o.status IN ('PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS','COMPLETED','CONFIRMED','REVIEWED') " +
-                        "AND COALESCE(u.is_guest,0)=0 AND o.created_at>=? ORDER BY o.created_at DESC LIMIT ?",
-                (row, index) -> {
-                    Map<String, Object> item = new LinkedHashMap<>();
-                    item.put("nickname", mask(row.getString(1)));
-                    item.put("product_name", row.getString(2));
-                    return item;
-                }, since, size);
-        Map<String, Object> result = new LinkedHashMap<>();
-        result.put("enabled", true);
-        result.put("items", rows);
-        return result;
+        LocalDateTime now = LocalDateTime.now();
+        var rows = jdbc.query("""
+                SELECT u.nickname,
+                       o.product_id, o.product_name, MAX(p.paid_at) AS purchased_at
+                FROM payment p JOIN `order` o ON o.id=p.order_id AND o.user_id=p.user_id
+                JOIN `user` u ON u.id=o.user_id AND u.is_guest=0 AND u.status=1 AND u.deleted=0
+                JOIN product prod ON prod.id=o.product_id AND prod.status=1 AND prod.deleted=0
+                JOIN display_privacy dp ON dp.user_id=u.id AND dp.purchase_feed_consent=1
+                WHERE p.biz_type='ORDER' AND p.status='PAID' AND p.paid_at BETWEEN ? AND ?
+                  AND o.status IN ('PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS','COMPLETED','CONFIRMED','REVIEWED')
+                GROUP BY o.id,o.product_id,o.product_name,u.nickname
+                ORDER BY purchased_at DESC,o.id DESC LIMIT ?
+                """, (rs, i) -> {
+            String nickname = feedNickname(rs.getString("nickname"));
+            // Consent covers masked text and product only. Never read an avatar or reuse rank consent.
+            return new PurchaseFeedItem(rs.getString("product_id"), BuyerPrivacy.maskPhone(rs.getString("product_name")),
+                    nickname, rs.getTimestamp("purchased_at").toInstant().truncatedTo(java.time.temporal.ChronoUnit.MINUTES).toEpochMilli());
+        }, now.minusHours(24), now, size);
+        return new PurchaseFeedResponse(true, rows);
+    }
+
+    private static String feedNickname(String nickname) {
+        String safe = BuyerPrivacy.maskPhone(nickname);
+        if (safe == null || safe.isBlank()) return "匿名玩家";
+        int initial = safe.strip().codePointAt(0);
+        return Character.isLetter(initial) ? new String(Character.toChars(initial)) + "**" : "匿名玩家";
     }
 
     private boolean enabled(String key) {

@@ -25,8 +25,10 @@ class DisplayControllerTest {
         dataSource.setURL("jdbc:h2:mem:display-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,manual_membership_level_id BIGINT,nickname VARCHAR(64),avatar VARCHAR(512),is_guest INT,deleted INT DEFAULT 0,status INT DEFAULT 1)");
-        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP)");
-        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),paid_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP,product_id BIGINT DEFAULT 9)");
+        jdbc.execute("CREATE TABLE product(id BIGINT PRIMARY KEY,status INT,deleted INT DEFAULT 0)");
+        jdbc.update("INSERT INTO product(id,status) VALUES (9,1)");
+        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),paid_at TIMESTAMP,user_id BIGINT,biz_type VARCHAR(20) DEFAULT 'ORDER')");
         jdbc.execute("CREATE TABLE display_privacy(user_id BIGINT PRIMARY KEY,spend_rank_visible INT,purchase_feed_consent INT,updated_at TIMESTAMP)");
         configs = mock(SysConfigService.class);
         controller = new DisplayController(new DisplayService(jdbc, configs, new com.delta.common.membership.CustomerMembershipQuery(jdbc)));
@@ -35,8 +37,8 @@ class DisplayControllerTest {
     @Test
     void rankingMasksNamesAndUsesNetPaidAmount() {
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(1,'小明','',0),(2,'小红','',0)");
-        jdbc.update("INSERT INTO `order` VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
-        jdbc.update("INSERT INTO payment VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at) VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
         when(configs.getConfigValue("display.spend_rank.enabled", "false")).thenReturn("true");
 
         var result = controller.spending(20).getData();
@@ -53,8 +55,8 @@ class DisplayControllerTest {
         jdbc.execute("CREATE TABLE sys_config(config_key VARCHAR(32), config_value VARCHAR(255))");
         jdbc.update("INSERT INTO sys_config VALUES('membership.enabled','true')");
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(9007199254740993,'小明','/file/.private/a.png',0)");
-        jdbc.update("INSERT INTO `order` VALUES(10,9007199254740993,'陪玩','PAID',CURRENT_TIMESTAMP)");
-        jdbc.update("INSERT INTO payment VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,9007199254740993,'陪玩','PAID',CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at) VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO display_privacy VALUES(9007199254740993,2,0,CURRENT_TIMESTAMP)");
         when(configs.getConfigValue("display.spend_rank.enabled", "false")).thenReturn("true");
         var row = (java.util.Map<?,?>) ((java.util.List<?>) controller.spending(20).getData().get("items")).get(0);
@@ -71,15 +73,15 @@ class DisplayControllerTest {
     void disabledFeedReturnsNoData() {
         when(configs.getConfigValue("display.purchase_feed.enabled", "false")).thenReturn("false");
         var result = controller.feed(20).getData();
-        assertThat(result.get("enabled")).isEqualTo(false);
-        assertThat((java.util.List<?>) result.get("items")).isEmpty();
+        assertThat(result.enabled()).isFalse();
+        assertThat(result.items()).isEmpty();
     }
 
     @Test
     void rankingHonorsTheUsersOptOut() {
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(1,'小明','',0),(2,'小红','',0)");
-        jdbc.update("INSERT INTO `order` VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
-        jdbc.update("INSERT INTO payment VALUES(1,10,'PAID',100,0,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at) VALUES(1,10,'PAID',100,0,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO display_privacy VALUES(1,0,0,CURRENT_TIMESTAMP)");
         when(configs.getConfigValue("display.spend_rank.enabled", "false")).thenReturn("true");
 
@@ -90,19 +92,48 @@ class DisplayControllerTest {
     }
 
     @Test
-    void purchaseFeedRequiresExplicitConsent() {
-        jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(1,'小明','',0),(2,'小红','private-avatar',0)");
-        jdbc.update("INSERT INTO `order` VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
-        jdbc.update("INSERT INTO display_privacy VALUES(2,1,1,CURRENT_TIMESTAMP)");
+    void purchaseFeedUsesRealPaymentsMaskedTextAndOnlyAnAvailableProduct() {
+        var time = java.time.LocalDateTime.now().minusMinutes(3).withSecond(48).withNano(0);
+        String image = "/file/2026/10/24/ab2defab2defab2defab2defab2defab.png";
+        jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES (2,'小红',?,0)", image);
+        jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(11,2,'陪玩','PAID',?)", time.minusDays(2));
+        // Use a product ID larger than Number.MAX_SAFE_INTEGER; do not round the link in JavaScript.
+        jdbc.update("UPDATE product SET id=9007199254740993");
+        jdbc.update("UPDATE `order` SET product_id=9007199254740993");
+        jdbc.update("INSERT INTO payment(id,order_id,user_id,status,amount,paid_at) VALUES(1,11,2,'PAID',27,?)", time);
         when(configs.getConfigValue("display.purchase_feed.enabled", "false")).thenReturn("true");
+        assertThat(controller.feed(20).getData().items()).isEmpty();
+        jdbc.update("INSERT INTO display_privacy VALUES(2,2,1,CURRENT_TIMESTAMP)");
 
-        var items = (java.util.List<?>) controller.feed(20).getData().get("items");
-
+        var items = controller.feed(20).getData().items();
         assertThat(items).hasSize(1);
-        var publicRow = (java.util.Map<?,?>) items.get(0);
-        assertThat(publicRow.keySet().stream().map(String::valueOf)).containsExactlyInAnyOrder("nickname", "product_name");
-        assertThat(publicRow.get("nickname")).isEqualTo("小**");
-        jdbc.update("UPDATE display_privacy SET purchase_feed_consent=0 WHERE user_id=2");
-        assertThat((java.util.List<?>) controller.feed(20).getData().get("items")).isEmpty();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper().<com.fasterxml.jackson.databind.node.ObjectNode>valueToTree(items.get(0));
+        assertThat(json.properties()).extracting(java.util.Map.Entry::getKey)
+                .containsExactlyInAnyOrder("productId", "product_name", "nickname", "purchasedAtMs");
+        assertThat(json.path("nickname").textValue()).isEqualTo("小**");
+        assertThat(json.path("productId").textValue()).isEqualTo("9007199254740993");
+        assertThat(json.path("product_name").textValue()).isEqualTo("陪玩");
+        assertThat(json.path("purchasedAtMs").longValue()).isEqualTo(time.withSecond(0)
+                .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli());
+        jdbc.update("UPDATE `user` SET nickname=?,avatar='/file/.private/private.png'", "1" + "38" + "0000" + "0000");
+        assertThat(controller.feed(20).getData().items().get(0).nickname()).isEqualTo("匿名玩家");
+
+        for (var consent : new Integer[]{2, 0, null}) {
+            jdbc.update("UPDATE display_privacy SET purchase_feed_consent=?", consent);
+            assertThat(controller.feed(20).getData().items()).isEmpty();
+        }
+        jdbc.update("UPDATE display_privacy SET purchase_feed_consent=1");
+        for (String[] condition : new String[][]{
+                {"`user`", "is_guest=1", "is_guest=0"}, {"`user`", "status=0", "status=1"},
+                {"`user`", "deleted=1", "deleted=0"}, {"product", "status=0", "status=1"},
+                {"product", "deleted=1", "deleted=0"}, {"payment", "user_id=3", "user_id=2"},
+                {"payment", "status='PAYING'", "status='PAID'"}, {"payment", "biz_type='RECHARGE'", "biz_type='ORDER'"},
+                {"`order`", "status='CANCELLED'", "status='PAID'"}}) {
+            jdbc.update("UPDATE " + condition[0] + " SET " + condition[1]);
+            assertThat(controller.feed(20).getData().items()).as(condition[1]).isEmpty();
+            jdbc.update("UPDATE " + condition[0] + " SET " + condition[2]);
+        }
+        jdbc.update("UPDATE payment SET paid_at=?", time.minusHours(24));
+        assertThat(controller.feed(20).getData().items()).isEmpty();
     }
 }

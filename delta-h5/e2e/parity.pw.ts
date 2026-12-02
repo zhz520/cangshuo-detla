@@ -434,7 +434,7 @@ test('published homepage features use tenant configuration and an acknowledged b
         banners:[{id:1,title:'抢购横幅',imageUrl:'/file/banner.png',linkType:'product',linkValue:'14'}],products:[{id:14,name:'推荐示例'}]}))
     }
     if(p.endsWith('/system/notice/active'))return ok(r,[{id:42,popupDisplay:1,title:'营业通知',content:'<p>今日开放</p>',updatedAt:'2026-10-01'}])
-    if(p.endsWith('/display/purchase-feed'))return ok(r,{enabled:true,items:[{nickname:'测**',product_name:'团队服务'}]})
+    if(p.endsWith('/display/purchase-feed'))return ok(r,{enabled:true,items:[{nickname:'测**',product_name:'团队服务',productId:'14',purchasedAtMs:Date.now()}]})
     if(p.endsWith('/recommend/categories'))return ok(r,[{id:7,name:'新手专区'}])
     if(p.endsWith('/recommend')){
       const category=new URL(r.request().url()).searchParams.get('categoryId')??''
@@ -452,7 +452,7 @@ test('published homepage features use tenant configuration and an acknowledged b
   await modal.getByRole('button',{name:'关闭'}).click()
   await expect(page).toHaveTitle('测试门店')
   await expect(page.getByRole('link',{name:'抢购横幅'})).toHaveAttribute('href','/products/14')
-  await expect(page.getByText('测** 已购买 团队服务')).toBeVisible()
+  await expect(page.getByRole('link',{name:'测** 刚刚购买了团队服务'})).toHaveAttribute('href','/products/14')
   await expect(page.getByRole('link',{name:/推荐示例/})).toBeVisible()
   expect(reads.filter(p=>p==='/api/public/bootstrap')).toHaveLength(1)
   expect(reads.filter(p=>['/api/system/config/site','/api/system/banner/active','/api/product/category/tree','/api/product/recommend'].includes(p))).toEqual([])

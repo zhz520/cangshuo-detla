@@ -2,6 +2,7 @@ const faces = {
   'lxgw-wenkai': 'DeltaScript',
   'smiley-sans': 'DeltaDisplay',
   'source-han-sans': 'DeltaSans',
+  'source-han-sans-heavy': 'DeltaHeavy',
   'source-han-serif': 'DeltaSerif',
   'resource-han-rounded': 'DeltaRound',
 } as const
@@ -18,6 +19,7 @@ export function coreFontUrl(value: unknown) {
 export function applySiteFont(value: unknown) {
   const id = siteFont(value)
   document.documentElement.dataset.siteFont = id
+  delete document.documentElement.dataset.siteFontPending
   try {
     const key = 'delta-h5:site-font:' + location.host
     if (id === 'system') localStorage.removeItem(key)

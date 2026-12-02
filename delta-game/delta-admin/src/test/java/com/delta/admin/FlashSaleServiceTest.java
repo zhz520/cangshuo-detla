@@ -41,7 +41,7 @@ class FlashSaleServiceTest {
         jdbc.execute("DROP TABLE IF EXISTS flash_sale_activity");
         jdbc.execute("DROP TABLE IF EXISTS `order`");
         jdbc.execute("DROP TABLE IF EXISTS product");
-        jdbc.execute("CREATE TABLE product(id BIGINT PRIMARY KEY,name VARCHAR(100),status INT,deleted INT DEFAULT 0,price DECIMAL(12,2),flash_sale_auto_status INT)");
+        jdbc.execute("CREATE TABLE product(id BIGINT PRIMARY KEY,name VARCHAR(100),status INT,deleted INT DEFAULT 0,price DECIMAL(12,2),flash_sale_auto_status INT,cover_image VARCHAR(512))");
         jdbc.update("INSERT INTO product(id,name,status,deleted,price) VALUES(1,'测试商品',1,0,100)");
         jdbc.update("INSERT INTO product(id,name,status,deleted,price) VALUES(2,'无关商品',1,0,100),(3,'测试草稿',0,0,100)");
         jdbc.execute("CREATE TABLE flash_sale_activity(id BIGINT AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80),product_id BIGINT,price DECIMAL(12,2)," +
@@ -65,6 +65,36 @@ class FlashSaleServiceTest {
                     @Override public ZoneId getZone() { return ZoneId.of("Asia/Shanghai"); }
                     @Override public Clock withZone(ZoneId zone) { return this; }
                 });
+    }
+
+    @Test
+    void homeUsesCurrentCatalogPriceCoverAndRealActivityInventory() {
+        String cover = "/file/2026/10/24/ab2defab2defab2defab2defab2defab.webp";
+        jdbc.update("UPDATE product SET price=41.25,cover_image=? WHERE id=1", cover);
+        var campaign = window(1, 0, 60, false);
+        campaign.put("stock", 2);
+        long id = save(null, campaign);
+        var home = service.home();
+        assertThat(home.serverNow()).isEqualTo(START.toEpochMilli());
+        var item = home.items().get(0);
+        assertThat(item.id()).isEqualTo(id);
+        assertThat(item.productId()).isEqualTo(1);
+        assertThat(item.productImage()).isEqualTo(cover);
+        assertThat(item.originalPrice()).isEqualByComparingTo("41.25");
+        assertThat(item.price()).isEqualByComparingTo("9.90");
+        assertThat(item.totalStock()).isEqualTo(2);
+        assertThat(item.remainingStock()).isEqualTo(2);
+        assertThat(item.soldCount()).isZero();
+        assertThat(item.state()).isEqualTo("LIVE");
+        assertThat(item.published()).isTrue();
+        assertThat(item.startsAtMs()).isEqualTo(START.toEpochMilli());
+        assertThat(item.endsAtMs()).isEqualTo(START.plusSeconds(60).toEpochMilli());
+        service.attachOrder(service.reserveIfActive(7L, 1L), 99L);
+        assertThat(service.home().items().get(0).soldCount()).isEqualTo(1);
+        service.attachOrder(service.reserveIfActive(8L, 1L), 100L);
+        assertThat(service.home().items().get(0).state()).isEqualTo("SOLD_OUT");
+        jdbc.update("UPDATE product SET deleted=1 WHERE id=1");
+        assertThat(service.home().items()).isEmpty();
     }
 
     @Test
@@ -112,7 +142,7 @@ class FlashSaleServiceTest {
             now = START.plusSeconds(second);
             assertThat(service.activeForProduct(1L, null)).containsEntry("active", false).containsEntry("state", "ENDED");
             assertThat(service.list().get(0)).containsEntry("state", "ENDED");
-            assertThat(service.home()).containsEntry("items", java.util.List.of());
+            assertThat(service.home().items()).isEmpty();
             assertThatThrownBy(() -> service.activePrice(1L, 7L)).isInstanceOf(BusinessException.class);
             assertThatThrownBy(() -> service.reserveIfActive(7L, 1L)).isInstanceOf(BusinessException.class);
         }

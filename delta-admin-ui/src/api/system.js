@@ -77,6 +77,9 @@ export function deleteNotice(id) {
 }
 
 // ==================== 轮播图管理 ====================
+export function getActiveBanners() {
+  return request({ url: '/system/banner/active', method: 'get', silent: true })
+}
 export function getBannerList(params) {
   return request({ url: '/system/banner/list', method: 'get', params })
 }

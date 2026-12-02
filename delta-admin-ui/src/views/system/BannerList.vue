@@ -4,7 +4,7 @@
       <template #header><div class="card-header"><span>轮播图管理</span><el-button type="primary" @click="openDialog()">新增</el-button></div></template>
       <el-table :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="图片（2:1）" width="130"><template #default="{ row }"><el-image lazy :src="thumbnailUrl(row.imageUrl,320)" style="width:96px;height:48px;border-radius:6px" fit="contain" :preview-src-list="[row.imageUrl]" preview-teleported /></template></el-table-column>
+        <el-table-column label="图片" width="130"><template #default="{ row }"><el-image lazy :src="thumbnailUrl(row.imageUrl,320)" style="width:96px;height:48px;border-radius:6px" fit="contain" :preview-src-list="[row.imageUrl]" preview-teleported /></template></el-table-column>
         <el-table-column prop="title" label="主标题" min-width="130" show-overflow-tooltip />
         <el-table-column label="点击行为"><template #default="{ row }">{{ !row.linkValue || row.linkType === 'none' ? '放大图片' : row.linkType === 'product' ? '跳转商品' : '跳转链接' }}</template></el-table-column>
         <el-table-column prop="linkValue" label="跳转地址 / 商品ID" show-overflow-tooltip />
@@ -19,12 +19,13 @@
       </el-table>
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
+    <BannerPlaybackSettings :images="previewImages" />
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑' : '新增'" width="500px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="图片" prop="imageUrl">
           <div class="upload-field">
             <ImageUpload v-model="form.imageUrl" />
-            <div class="link-tip">最佳比例 2.2:1（建议 1320×600），主体居中，四边预留至少 8% 安全区。标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
+            <div class="link-tip">图片请适配当前轮播宽高比，主体居中并预留裁切空间。标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
           </div>
         </el-form-item>
         <el-form-item label="主标题"><el-input v-model="form.title" maxlength="100" placeholder="仅用于无障碍描述，不叠加到图片" /></el-form-item>
@@ -40,13 +41,15 @@
   </div>
 </template>
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { getBannerList, addBanner, updateBanner, deleteBanner } from '@/api/system'
 import { ElMessage } from 'element-plus'
 import Pagination from '@/components/Pagination.vue'
+import BannerPlaybackSettings from '@/components/BannerPlaybackSettings.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 import {thumbnailUrl} from '@/utils/image'
 const loading = ref(false), list = ref([]), total = ref(0)
+const previewImages = computed(() => list.value.filter(row => row.status === 1 && row.imageUrl).map(row => row.imageUrl))
 const query = reactive({ pageNum: 1, pageSize: 10 })
 const rules = { imageUrl: [{ required: true, message: '请上传图片', trigger: 'change' }], linkValue: [{ validator: (_rule, value, done) => {
   const link = String(value || '').trim()
@@ -65,4 +68,4 @@ async function handleSubmit() { const valid = await formRef.value.validate().cat
 async function handleDelete(id) { await deleteBanner(id); ElMessage.success('删除成功'); fetchData() }
 onMounted(fetchData)
 </script>
-<style scoped>.card-header { display: flex; justify-content: space-between; align-items: center; }.link-tip { font-size: 12px; color: #73777e; line-height: 1.6; margin-top: 6px; }</style>
+<style scoped>.banner-settings { margin-top:16px }.card-header { display: flex; justify-content: space-between; align-items: center; }.link-tip { font-size: 12px; color: #73777e; line-height: 1.6; margin-top: 6px; }</style>

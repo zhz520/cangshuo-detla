@@ -55,7 +55,8 @@ class PresentationIntegrationTest {
     @EnableAutoConfiguration(excludeName={"com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure"})
     @MapperScan({"com.delta.product.mapper","com.delta.common.mapper","com.delta.system.mapper"})
     @Import({ProductController.class, ProductServiceImpl.class, AppProductController.class, ImageThumbnailController.class,
-        GlobalExceptionHandler.class, SysConfigController.class, SysConfigServiceImpl.class})
+        GlobalExceptionHandler.class, SysConfigController.class, SysConfigServiceImpl.class,
+        com.delta.admin.config.StaffPermissionConfig.class, com.delta.common.security.service.StaffPermissions.class})
     static class Config {
         @Bean MybatisPlusInterceptor pagination() { var plugin=new MybatisPlusInterceptor(); plugin.addInnerInterceptor(new PaginationInnerInterceptor(DbType.MYSQL)); return plugin; }
     }
@@ -143,7 +144,7 @@ class PresentationIntegrationTest {
         mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.site_font_family").value("system"));
         jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (12,'site_font_family','system')");
         var setting = json.createObjectNode().put("id", 12);
-        for (String font : new String[]{"lxgw-wenkai","smiley-sans","source-han-sans","source-han-serif","resource-han-rounded","system"}) {
+        for (String font : new String[]{"lxgw-wenkai","smiley-sans","source-han-sans","source-han-serif","source-han-sans-heavy","resource-han-rounded","system"}) {
             mvc.perform(put("/system/config").contentType("application/json").content(setting.put("configValue", font).toString()))
                     .andExpect(jsonPath("$.code").value(200));
             mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.site_font_family").value(font));
@@ -153,6 +154,62 @@ class PresentationIntegrationTest {
                     .andExpect(jsonPath("$.code").value(400));
         }
         assertThat(jdbc.queryForObject("SELECT config_value FROM sys_config WHERE id=12", String.class)).isEqualTo("system");
+    }
+
+    @Test void bannerSettingsRejectInvalidWritesAndReadBackThroughThePublicEndpoint() throws Exception {
+        String[][] settings = {
+                {"banner_image_fit", "cover", "auto", "url(x)"},
+                {"banner_aspect_ratio", "2.35/1", "4/3", "calc(1)"},
+                {"banner_transition", "slide", "card", "initial"},
+                {"banner_autoplay", "true", "false", "yes"},
+                {"banner_interval_ms", "4500", "15000", "15001"},
+                {"banner_loop", "true", "false", "1"},
+                {"banner_indicators_visible", "true", "false", "TRUE"}
+        };
+        for (int i = 0; i < settings.length; i++) {
+            String[] s = settings[i];
+            long id = 100 + i;
+            mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data." + s[0]).value(s[1]));
+            jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (?,?,?)", id, s[0], s[1]);
+            var row = json.createObjectNode().put("id", id).put("configValue", s[2]);
+            mvc.perform(put("/system/config/batch").contentType("application/json")
+                    .content(json.createArrayNode().add(row).toString())).andExpect(jsonPath("$.code").value(200));
+            row.put("configValue", s[3]);
+            mvc.perform(put("/system/config").contentType("application/json")
+                    .content(row.toString())).andExpect(jsonPath("$.code").value(400));
+            mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data." + s[0]).value(s[2]));
+            jdbc.update("UPDATE sys_config SET config_value=? WHERE id=?", s[3], id);
+            mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data." + s[0]).value(s[1]));
+        }
+        var interval = json.createObjectNode().put("id", 104);
+        for (String bad : new String[]{"1999", "2000.0", "4s", "2e3", "+3000", "003000", "999999999999"}) {
+            mvc.perform(put("/system/config").contentType("application/json")
+                    .content(interval.put("configValue", bad).toString())).andExpect(jsonPath("$.code").value(400));
+        }
+        mvc.perform(put("/system/config").contentType("application/json")
+                .content(interval.put("configValue", "2000").toString())).andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.banner_interval_ms").value("2000"));
+    }
+
+    @Test void demoCannotReadOrWriteInternalBannerSettings() throws Exception {
+        jdbc.execute("CREATE TABLE IF NOT EXISTS staff_role(code VARCHAR(32), enabled INT, permissions VARCHAR(256))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS staff_role_member(admin_id BIGINT, role_code VARCHAR(32))");
+        jdbc.update("DELETE FROM staff_role WHERE code='demo'");
+        jdbc.update("DELETE FROM staff_role_member WHERE admin_id=991");
+        jdbc.update("INSERT INTO staff_role VALUES ('demo', 1, ?)", "[\"*\",\"demo.read\"]");
+        jdbc.update("INSERT INTO staff_role_member VALUES (991, 'demo')");
+        jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (100,'banner_image_fit','cover')");
+        var context = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        context.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+            java.util.Map.of("userId",991L,"userType","ADMIN"), null, java.util.List.of()));
+        try {
+            mvc.perform(get("/system/config/list")).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(put("/system/config/batch").contentType("application/json")
+                    .content("[{\"id\":100,\"configValue\":\"contain\"}]")).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.banner_image_fit").value("cover"));
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        }
     }
 
     @Test void mediaRejectsInvalidValuesBeforeEitherWrite() throws Exception {

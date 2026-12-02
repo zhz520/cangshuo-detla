@@ -2,6 +2,7 @@ package com.delta.governance.controller;
 
 import com.delta.common.domain.R;
 import com.delta.governance.service.DisplayService;
+import com.delta.governance.dto.PurchaseFeedResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,7 +23,7 @@ public class DisplayController {
     }
 
     @GetMapping("/purchase-feed")
-    public R<Map<String, Object>> feed(@RequestParam(defaultValue = "20") int limit) {
+    public R<PurchaseFeedResponse> feed(@RequestParam(defaultValue = "20") int limit) {
         return R.ok(display.feed(limit));
     }
 }

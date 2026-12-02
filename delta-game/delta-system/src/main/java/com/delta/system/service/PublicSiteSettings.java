@@ -4,7 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.utils.ProductDetailMedia;
 import com.delta.system.entity.SysConfig;
 import com.delta.system.service.config.InstanceWebUrls;
-
+import com.delta.system.service.config.BannerSetting;
 import com.delta.system.service.config.SiteFont;
 
 import java.util.HashMap;
@@ -48,9 +48,10 @@ public final class PublicSiteSettings {
             new Field("order.cooperation.enabled", "order_cooperation_enabled", "true"),
             new Field("marketing.coupon.issue_enabled", "coupon_issue_enabled", "false"),
             new Field("marketing.coupon.redeem_enabled", "coupon_redeem_enabled", "true"));
-    private static final List<String> READ_KEYS = Stream.concat(FIELDS.stream().map(Field::source),
+    private static final List<String> READ_KEYS = Stream.of(FIELDS.stream().map(Field::source),
+            Stream.of(BannerSetting.values()).map(BannerSetting::key),
             Stream.of(SiteFont.KEY, ProductDetailMedia.SITE_KEY, ProductDetailMedia.CARD_SITE_KEY, "settlement.commission_rate", "player.deposit_mode", "wx.pay.official-enabled", InstanceWebUrls.CUSTOMER_CALLBACK,
-                    InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN)).distinct().toList();
+                    InstanceWebUrls.STAFF_CALLBACK, InstanceWebUrls.PAY_ORIGIN)).flatMap(keys -> keys).distinct().toList();
     private static final List<String> OFFICIAL_REQUIREMENTS = List.of(
             "wx.pay.official-appid", "wx.pay.official-appsecret", "wx.pay.official-return-origin");
 
@@ -76,6 +77,7 @@ public final class PublicSiteSettings {
             String value = values.getOrDefault(field.source(), field.fallback());
             if (value != null) site.put(field.output(), value);
         }
+        for (var banner : BannerSetting.values()) site.put(banner.key(), banner.read(values.get(banner.key())));
         site.put(SiteFont.KEY, SiteFont.read(values.get(SiteFont.KEY)));
         site.put(ProductDetailMedia.PUBLIC_KEY, ProductDetailMedia.readDefault(values.get(ProductDetailMedia.SITE_KEY)));
         site.put(ProductDetailMedia.CARD_PUBLIC_KEY, ProductDetailMedia.readDefault(values.get(ProductDetailMedia.CARD_SITE_KEY)));

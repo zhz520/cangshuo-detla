@@ -26,6 +26,7 @@ async function setup(page:Page,overrides:Record<string,unknown>={}){
     '/public/bootstrap':home(),'/system/config/site':site,
     '/system/notice/active':[],'/product/category/tree':[{id:8,name:'训练专区',children:[]}],
     '/product/recommend/categories':[{id:4,name:'推荐分组'}],'/product/recommend':cards,
+    '/product/flash-sale/home':{serverNow:Date.now(),items:[]},
     '/app/display/purchase-feed':{enabled:false,items:[]},'/product/list':{records:[{id:42,name:'双人训练课',price:66}],pages:1},
     ...overrides,
   }
@@ -237,10 +238,17 @@ test('横幅四种静态语义：站内原生链接、外链、键盘放大及�
   await expect(rail.getByRole('link',{name:'过期入口'})).toHaveCount(0)
   await expect(rail.getByRole('button',{name:/过期入口/})).toHaveCount(0)
   const zoom=rail.getByRole('button',{name:'放大海报原图'})
-  await zoom.focus();await zoom.press('Enter')
+  const controls=page.getByRole('group',{name:'活动轮播控制'})
+  const show=async(i:number)=>{
+    const dot=controls.getByRole('button',{name:'查看第 '+i+' 张活动'})
+    await dot.click();await expect(dot).toHaveAttribute('aria-current','true')
+  }
+  await show(3)
+  await zoom.focus();await expect(zoom).toBeFocused();await zoom.press('Enter')
   const modal=page.getByRole('dialog',{name:'活动图片预览'})
   await expect(modal.getByRole('img')).toHaveAttribute('src',photo)
   await page.keyboard.press('Escape');await expect(zoom).toBeFocused()
+  await show(1)
   await local.press('Enter');await expect(page).toHaveURL(/\/catalog$/)
   expect(invalid).toEqual([])
 })

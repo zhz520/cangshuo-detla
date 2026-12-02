@@ -464,6 +464,34 @@ export interface FeatureView {
   managedByAuthority?: boolean
 }
 
+export interface FlashSaleHomeItem {
+  id?: number
+  name?: string
+  productId?: number
+  productName?: string
+  productImage?: string
+  originalPrice?: number
+  price?: number
+  soldCount?: number
+  totalStock?: number
+  remainingStock?: number
+  startsAt?: string
+  endsAt?: string
+  startsAtMs?: number
+  endsAtMs?: number
+  serverNow?: number
+  state?: string
+  published?: boolean
+  enabled?: boolean
+  syncProductStatus?: boolean
+  createdAt?: string
+}
+
+export interface FlashSaleHomeResponse {
+  serverNow?: number
+  items?: FlashSaleHomeItem[]
+}
+
 export interface GroupRequest {
   id?: number
   name?: string
@@ -1612,6 +1640,18 @@ export interface PublishedSku {
   stock?: number
 }
 
+export interface PurchaseFeedItem {
+  productId?: string
+  product_name?: string
+  nickname?: string
+  purchasedAtMs?: number
+}
+
+export interface PurchaseFeedResponse {
+  enabled?: boolean
+  items?: PurchaseFeedItem[]
+}
+
 export interface Queue {
   counts?: Counts
   poll?: Poll
@@ -1722,6 +1762,12 @@ export interface RCustomerRefundView {
   code?: number
   msg?: string
   data?: CustomerRefundView
+}
+
+export interface RFlashSaleHomeResponse {
+  code?: number
+  msg?: string
+  data?: FlashSaleHomeResponse
 }
 
 export interface RGuestOrderSession {
@@ -2232,6 +2278,12 @@ export interface RPublicUserHome {
   code?: number
   msg?: string
   data?: PublicUserHome
+}
+
+export interface RPurchaseFeedResponse {
+  code?: number
+  msg?: string
+  data?: PurchaseFeedResponse
 }
 
 export interface RRefundRequest {

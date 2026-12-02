@@ -14,6 +14,7 @@ export type ProductFlashSale = Partial<SaleWindow> & {
 }
 export type HomeFlashSale = SaleWindow & {
   id: number|string; productId: number|string; name: string; productName: string; price: number|string; published: boolean
+  productImage?: string|null; originalPrice?: number|string|null; soldCount: number; totalStock: number; state: FlashState
 }
 export const getFlashSale=(id:string,signal?:AbortSignal,token='')=>request<ProductFlashSale>('/product/flash-sale/active',{query:{productId:positiveId(id)},signal,token,role:'user'})
 export const getHomeFlashSales=(signal?:AbortSignal)=>request<{serverNow:number;items:HomeFlashSale[]}>('/product/flash-sale/home',{signal})

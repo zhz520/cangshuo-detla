@@ -5,6 +5,7 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.service.FlashSaleService;
+import com.delta.order.dto.FlashSaleHomeResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -29,7 +30,7 @@ public class FlashSaleController {
     }
 
     @GetMapping("/product/flash-sale/home")
-    public R<Map<String, Object>> home(HttpServletResponse response) {
+    public R<FlashSaleHomeResponse> home(HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store");
         return R.ok(service.home());
     }

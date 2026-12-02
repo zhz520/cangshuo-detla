@@ -7,8 +7,11 @@
       const title = (localStorage.getItem('delta-h5:site-title:' + location.host) || '').trim()
       if (title) document.title = title
       const font = localStorage.getItem('delta-h5:site-font:' + location.host)
-      if (['lxgw-wenkai','smiley-sans','source-han-sans','source-han-serif','resource-han-rounded'].includes(font))
+      if (['lxgw-wenkai','smiley-sans','source-han-sans','source-han-sans-heavy','source-han-serif','resource-han-rounded'].includes(font)) {
+        // A saved choice may be stale; wait for this visit’s tenant settings before fetching.
+        document.documentElement.dataset.siteFontPending = ''
         document.documentElement.dataset.siteFont = font
+      }
     } catch { /* Storage is optional. */ }
   }
   // Fetch compiled view code, not tenant data. Never warm the storefront for callbacks
