@@ -13,7 +13,7 @@ onMounted(() => {
     // Existing directives and teleported dialogs can own a local indicator.
     // Observe only during a slow foreground read, never during polls or idle.
     function update() {
-      const cues = document.querySelectorAll('.el-loading-mask, .async-state-skeleton, .read-skeleton, .load-feedback[role="status"]')
+      const cues = document.querySelectorAll('.el-loading-mask, .async-state-skeleton, .read-skeleton, .h5-page-skeleton, .load-feedback[role="status"]')
       regional.value = Array.from(cues).some(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
     }
     update()

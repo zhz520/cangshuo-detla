@@ -56,7 +56,7 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
     <div class="msg-time">{{ formatTime(m.createdAt) }}</div>
   </div>
   <H5EmptyState v-if="mobile && error" type="error" :label="error" @retry="$emit('retry')" />
-  <H5PageSkeleton v-else-if="mobile && busy && !messages.length" />
+  <H5PageSkeleton v-else-if="mobile && busy && !messages.length" type="chat" />
   <H5EmptyState v-else-if="mobile && !busy && !messages.length" label="暂无消息" />
   <div v-else-if="!mobile && !messages.length && !busy && !error" class="empty-tip" style="padding:40px 0">暂无消息</div>
   <LoadFeedback v-if="!mobile" shape="chat" :loading="busy && !messages.length" :error="error" label="会话消息" @retry="$emit('retry')" />
