@@ -51,9 +51,9 @@ watch(() => session.tokens[role], () => {
   unreadOnly.value=false; data.value=undefined; error.value=''; void load()
 }, { immediate: true,flush:'sync' })
 useChatLive(role,()=>session.tokens[role],(hint)=>{
-  if(hint==='workbench'){void counts.reload();return}
+  if(hint==='workbench')return
   clearTimeout(debounce)
-  debounce=setTimeout(()=>{void counts.reload();void load(true)},220)
+  debounce=setTimeout(()=>void load(true),220)
 })
 onScopeDispose(() => {current?.abort();markingJob?.abort();clearTimeout(debounce)})
 async function readAll() {

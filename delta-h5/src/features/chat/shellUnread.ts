@@ -1,31 +1,44 @@
-import { computed,inject,onScopeDispose,provide, type InjectionKey } from 'vue'
+import { computed,inject,onScopeDispose,provide,watch,type InjectionKey } from 'vue'
 import { request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
+import { badgeSnapshot,type BadgeSummary } from './badgeSnapshot'
+import { provideChatLive } from './realtime'
+import type { ChatActor } from './api'
 
-type Role='user'|'player'
-type Summary={systemUnread?:number;messageUnread?:number}
-const count=(n:unknown)=>Number.isSafeInteger(n)&&Number(n)>0?Math.min(Number(n),100):0
 const key:InjectionKey<ReturnType<typeof makeShellUnread>>=Symbol('shell-unread')
-
-function makeShellUnread(actor:()=>Role,token:()=>string){
-  // Kept only for the visible role/credential. Never share via public cache or local storage.
-  const source=useScopedResource(()=>token()?actor()+':'+token():'',signal=>
-    request<Summary>('/message/remind',{role:actor(),token:token(),signal}))
-  const reload=()=>{if(token()&&!source.pending.value)return source.reload()}
-  const foreground=()=>{if(document.visibilityState==='visible'&&navigator.onLine)void reload()}
-  const timer=import.meta.env.SSR?undefined:setInterval(foreground,45000)
-  if(!import.meta.env.SSR)document.addEventListener('visibilitychange',foreground)
-  onScopeDispose(()=>{clearInterval(timer);document.removeEventListener('visibilitychange',foreground)})
-  return {actor,system:computed(()=>count(source.data.value?.systemUnread)),
-    chat:computed(()=>count(source.data.value?.messageUnread)),reload}
+function makeShellUnread(actor:()=>ChatActor,token:()=>string){
+  const scope=()=>token()?actor()+':'+token():''
+  let lastRead=0
+  const source=useScopedResource(scope,signal=>{
+    lastRead=Date.now()
+    return request<BadgeSummary>('/workbench/summary',{role:actor(),token:token(),signal})
+  })
+  let timer:ReturnType<typeof setTimeout>|undefined
+  function clear(){clearTimeout(timer);timer=undefined}
+  watch(scope,clear,{flush:'sync'})
+  // A write acknowledgement supersedes even an in-flight pre-write read.
+  function reload(){clear();if(token())return source.reload()}
+  provideChatLive(actor,token,(_hint,reason)=>{
+    if(reason==='initial-connect' && !source.error.value && Date.now()-lastRead<1000)return
+    if(token() && timer===undefined)timer=setTimeout(()=>void reload(),160)
+  })
+  // Time alone can expire an invitation. Recheck even with a healthy socket.
+  if(!import.meta.env.SSR){
+    const periodic=setInterval(()=>{if(token() && document.visibilityState==='visible' && navigator.onLine && !source.pending.value)void reload()},45000)
+    onScopeDispose(()=>clearInterval(periodic))
+  }
+  onScopeDispose(clear)
+  const badges=computed(()=>badgeSnapshot(actor(),source.data.value))
+  return {actor,token,badges,system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),reload}
 }
-export function provideShellUnread(actor:()=>Role,token:()=>string){
+export function provideShellUnread(actor:()=>ChatActor,token:()=>string){
   const result=makeShellUnread(actor,token);provide(key,result);return result
 }
-export function useShellUnread(role:Role,token:()=>string){
-  const source=inject(key)
-  if(!source)throw new Error('Missing storefront unread provider')
-  const active=()=>source.actor()===role&&!!token()
-  return {system:computed(()=>active()?source.system.value:0),chat:computed(()=>active()?source.chat.value:0),
+export function useShellUnread(role:ChatActor|(()=>ChatActor),token?:()=>string){
+  const source=inject(key)!
+  const who=()=>typeof role==='function'?role():role
+  const active=()=>who()===source.actor()&&!!source.token()&&(!token||source.token()===token())
+  const badges=computed(()=>active()?source.badges.value:badgeSnapshot(who()))
+  return {badges,system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),
     reload:()=>{if(active())return source.reload()}}
 }

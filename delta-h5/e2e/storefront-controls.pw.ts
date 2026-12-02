@@ -98,7 +98,7 @@ test('未设封面的商品用首张图库图；保留已配置的 HTTPS 图和�
 test('底栏未读随角色隔离，切换商城 Tab 不重复读取',async({page})=>{
   await start(page)
   const reads:string[]=[]
-  await page.route('**/api/message/remind',r=>{reads.push(r.request().headers().authorization??'');return ok(r,{systemUnread:1,messageUnread:3})})
+  await page.route('**/api/workbench/summary',r=>{reads.push(r.request().headers().authorization??'');return ok(r,{systemUnread:1,chatUnread:3})})
   await page.goto('/');const nav=page.getByRole('navigation',{name:'主导航'})
   await expect(nav.getByRole('link',{name:'消息',exact:true})).toHaveAccessibleDescription('有未读会话消息')
   await nav.getByRole('link',{name:'分类',exact:true}).click();await nav.getByRole('link',{name:'打手',exact:true}).click()

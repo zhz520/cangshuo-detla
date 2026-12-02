@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.35.0",
-  "inputDigest": "sha256:218d75f7424a20d7451cd71368cbce2ec11a721efd465e731e422e6397a90f44",
+  "catalogVersion": "1.36.0",
+  "inputDigest": "sha256:c306fcde139a5ca8bacc5632b4d54ec876823f05f8ea711bbd234460d8dbcd42",
   "counts": {
     "modules": 19,
     "controllers": 125,
@@ -11,8 +11,8 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 184,
-    "adminTests": 85,
-    "h5Tests": 80
+    "adminTests": 90,
+    "h5Tests": 83
   },
   "modules": [
     {
@@ -554,7 +554,7 @@
         {
           "name": "RewardController",
           "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/reward/RewardController.java",
-          "endpoints": 5
+          "endpoints": 8
         },
         {
           "name": "RewardGrabSettingsController",
@@ -1992,6 +1992,7 @@
     "tests": [
       "delta-admin-ui/test/admin-dashboard-browser.mjs",
       "delta-admin-ui/test/admin-entry-budget-browser.mjs",
+      "delta-admin-ui/test/admin-motion-browser.mjs",
       "delta-admin-ui/test/admin-routes-browser-chat.mjs",
       "delta-admin-ui/test/admin-routes-browser-fixture.mjs",
       "delta-admin-ui/test/admin-routes-browser-identity.mjs",
@@ -2050,8 +2051,10 @@
       "delta-admin-ui/test/player-routing-fixture.mjs",
       "delta-admin-ui/test/product-form-fields.test.mjs",
       "delta-admin-ui/test/product-sku-browser.mjs",
+      "delta-admin-ui/test/read-feedback.test.mjs",
       "delta-admin-ui/test/refund-decisions-browser.mjs",
       "delta-admin-ui/test/request-client.test.mjs",
+      "delta-admin-ui/test/reward-browser.mjs",
       "delta-admin-ui/test/sensitive-word-admin.test.mjs",
       "delta-admin-ui/test/service-review-browser.mjs",
       "delta-admin-ui/test/service-review.test.mjs",
@@ -2060,6 +2063,8 @@
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
       "delta-admin-ui/test/staff-local-reads.test.mjs",
+      "delta-admin-ui/test/staff-queue-badges-browser.mjs",
+      "delta-admin-ui/test/staff-queue-badges.test.mjs",
       "delta-admin-ui/test/staff-session-browser.mjs",
       "delta-admin-ui/test/staff-session.test.mjs",
       "delta-admin-ui/test/system-config.test.mjs",
@@ -2156,6 +2161,7 @@
       "delta-h5/e2e/audit-orders.pw.ts",
       "delta-h5/e2e/audit-shell.pw.ts",
       "delta-h5/e2e/audit-workforce.pw.ts",
+      "delta-h5/e2e/badge-sync.pw.ts",
       "delta-h5/e2e/category-icon-size.pw.ts",
       "delta-h5/e2e/choice-sheet-viewport.pw.ts",
       "delta-h5/e2e/deep-account-chat.pw.ts",
@@ -2199,6 +2205,7 @@
       "delta-h5/e2e/reference-layout.pw.ts",
       "delta-h5/e2e/regulated.pw.ts",
       "delta-h5/e2e/remaining.pw.ts",
+      "delta-h5/e2e/reward-flow.pw.ts",
       "delta-h5/e2e/site-font.pw.ts",
       "delta-h5/e2e/sku.pw.ts",
       "delta-h5/e2e/storefront-controls.pw.ts",
@@ -2212,6 +2219,7 @@
       "delta-h5/e2e/wallet-hall-cards.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
       "delta-h5/test/account-membership.test.ts",
+      "delta-h5/test/badge-snapshot.test.ts",
       "delta-h5/test/banner-controls.test.ts",
       "delta-h5/test/bundled-media.test.ts",
       "delta-h5/test/category-icon-size.test.ts",
@@ -2475,8 +2483,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 595,
-    "operations": 595,
-    "schemas": 367
+    "endpoints": 598,
+    "operations": 598,
+    "schemas": 369
   }
 }

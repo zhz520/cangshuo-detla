@@ -11,11 +11,11 @@ function fixture() {
   return { client, calls, active: () => active, changeToken: () => { token = 'second' } }
 }
 
-test('concurrent identical reads share the result and loading lifecycle, completed reads are fresh', async () => {
+test('concurrent identical reads share the result without starting app progress, completed reads are fresh', async () => {
   const f = fixture(), first = f.client.get('/orders', { params: { page: 1 } }), second = f.client({ url: '/orders', params: { page: 1 } })
   assert.equal(first, second)
   assert.equal(f.calls.length, 1)
-  assert.equal(f.active(), 1)
+  assert.equal(f.active(), 0)
   f.calls[0].resolve({ records: [1] })
   assert.deepEqual(await first, { records: [1] })
   assert.equal(f.active(), 0)

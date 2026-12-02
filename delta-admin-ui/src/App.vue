@@ -1,7 +1,7 @@
 <template>
   <div v-if="progressVisible" class="app-loading" role="status" aria-live="polite">
     <span class="app-loading__bar" aria-hidden="true" />
-    <span class="sr-only">{{ loadingFeedback.destination ? '正在切换页面' : '正在加载数据' }}</span>
+    <span class="sr-only">{{ loadingFeedback.destination ? '正在切换页面' : '正在提交' }}</span>
   </div>
   <div v-if="loadingFeedback.routeError" class="app-route-error" role="alert">
     <span>页面加载失败，请检查网络后重试。</span>
@@ -13,6 +13,7 @@
     <PageViewport v-if="Component" shell :page="pageRoute">
       <component :is="Component" />
     </PageViewport>
+    <ReadSkeleton v-else-if="progressVisible && loadingFeedback.destination" class="entry-placeholder" label="正在打开页面" />
   </router-view>
   <div v-if="siteStore.error" class="site-config-error" role="status">
     <span>{{ siteStore.error }}</span>
@@ -22,8 +23,9 @@
 
 <script setup>
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
+import ReadSkeleton from '@/components/ReadSkeleton.vue'
 import PageViewport from '@/components/PageViewport.vue'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { loadingFeedback } from '@/utils/loading-feedback'
 import { useSiteStore } from '@/stores/site'
@@ -33,23 +35,7 @@ const siteStore = useSiteStore()
 const route = useRoute()
 const router = useRouter()
 const busy = computed(() => Boolean(loadingFeedback.destination) || loadingFeedback.requests > 0)
-const delayedBusy = useDelayedBusy(busy)
-const regionalBusy = ref(false)
-const progressVisible = computed(() => delayedBusy.value && (Boolean(loadingFeedback.destination) || !regionalBusy.value))
-// Older views use Element Plus' DOM directive; watch its actual visibility,
-// not a list of route names. Route progress and error alerts have independent owners.
-watch(() => delayedBusy.value && !loadingFeedback.destination, (check, _, onCleanup) => {
-  if (!check) { regionalBusy.value = false; return }
-  const root = document.getElementById('app')
-  const update = () => {
-    const cues = root.querySelectorAll('.el-loading-mask, .async-state-skeleton, .load-feedback[role="status"]')
-    regionalBusy.value = Array.from(cues).some(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
-  }
-  update()
-  const observer = new MutationObserver(update)
-  observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style', 'hidden', 'role'] })
-  onCleanup(() => observer.disconnect())
-})
+const progressVisible = useDelayedBusy(busy)
 const themeStyles = {
   dark: () => import('./styles/dark.css'),
   neumorphism: () => import('./styles/neumorphism.css')

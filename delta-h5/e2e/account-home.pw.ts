@@ -92,7 +92,7 @@ async function isolate(page:Page, origin:string, options:{
     if (path === '/api/user/membership') return ok(membership)
     if (path === '/api/player/apply/status') return ok({registered:true,status:'ACTIVE'})
     if (path === '/api/user/wallet') return ok({balance:12})
-    if (path === '/api/message/remind') return ok({systemUnread:0,messageUnread:0})
+    if (path === '/api/workbench/summary') return ok({systemUnread:0,chatUnread:0})
     if (path === '/api/common/chat/session/list') return ok([
       {id:31,targetName:'测试会话',unreadCount:0,avatar:''},
       {id:32,targetName:'实际头像',unreadCount:0,avatar:storedAvatar},

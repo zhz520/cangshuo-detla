@@ -2,6 +2,7 @@ package com.delta.marketing.reward;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.delta.common.domain.*;
 import com.delta.common.security.utils.SecurityUtils;
 import jakarta.validation.Valid;
@@ -29,6 +30,18 @@ public class RewardController {
     }
     @GetMapping("/user/rewards/eligible-orders") @PreAuthorize("hasRole('USER')")
     public R<List<Map<String,Object>>> eligible(@RequestParam Long playerId) {return R.ok(rewards.eligibleOrders(playerId,SecurityUtils.getUserId()));}
+    @GetMapping("/user/rewards") @PreAuthorize("hasRole('USER')")
+    public R<IPage<RewardReceipt>> sent(PageQuery page) {
+        return R.ok(rewards.receipts(page,SecurityUtils.getUserId(),false));
+    }
+    @GetMapping("/player/rewards") @PreAuthorize("hasRole('PLAYER')")
+    public R<IPage<RewardReceipt>> received(PageQuery page) {
+        return R.ok(rewards.receipts(page,SecurityUtils.getUserId(),true));
+    }
+    @GetMapping("/player/orders/{orderId}/reward") @PreAuthorize("hasRole('PLAYER')")
+    public R<RewardReceipt> receivedForOrder(@PathVariable Long orderId) {
+        return R.ok(rewards.receivedForOrder(orderId,SecurityUtils.getUserId()));
+    }
     @GetMapping("/admin/rewards") @PreAuthorize("hasRole('ADMIN')")
     public R<Page<Reward>> list(PageQuery page,@RequestParam(required=false) Long userId,@RequestParam(required=false) Long playerId,
             @RequestParam(required=false) String orderNo,@RequestParam(required=false) String status,

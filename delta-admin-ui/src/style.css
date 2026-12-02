@@ -73,6 +73,38 @@ html { -webkit-tap-highlight-color: transparent; }
 button, a, [role='button'], .el-menu-item, .el-sub-menu__title { touch-action: manipulation; }
 .page-viewport { min-width: 0; max-width: 100%; }
 .page-viewport--shell { height: 100%; }
+.layout-page-frame { position: relative; }
+/* Keep the native table header, scroll container and row selection mounted.
+   Empty first reads get rows rather than a spinner over the entire table. */
+.el-table:has(.el-table__empty-block) > .el-loading-mask:not(.is-fullscreen) {
+  top: auto; bottom: 0; height: min(60px, 65%); pointer-events: none; background: var(--app-surface);
+}
+.el-table:has(.el-table__empty-block) > .el-loading-mask .el-loading-spinner {
+  inset: 8px 12px; margin: 0; width: auto;
+  background: linear-gradient(var(--app-border),var(--app-border)) left top / 68% 8px no-repeat,
+              linear-gradient(var(--app-border),var(--app-border)) left center / 84% 8px no-repeat,
+              linear-gradient(var(--app-border),var(--app-border)) left bottom / 44% 8px no-repeat;
+}
+.el-table:has(.el-table__empty-block) > .el-loading-mask .circular { visibility: hidden; }
+.el-table:has(.el-table__empty-block):has(> .el-loading-mask) .el-table__empty-text { visibility: hidden; }
+.entry-placeholder { margin: clamp(16px, 5vw, 48px); max-width: 42rem; }
+@media (prefers-reduced-motion: no-preference) {
+  /* v-show tab panes replay on selection without replacing forms or focus. */
+  .layout-page-frame .el-tab-pane, .chat-panel > .chat-messages,
+  .layout-page-frame .topic-results, .income-daily .summary-row {
+    animation: panel-reveal var(--delta-motion-feedback) var(--delta-motion-ease);
+  }
+  @keyframes panel-reveal { from { opacity: .75; } to { opacity: 1; } }
+  .el-overlay:is(.dialog-fade-enter-active, .el-drawer-fade-enter-active) { --el-transition-duration: var(--delta-motion-tab); }
+  .el-overlay:is(.dialog-fade-leave-active, .el-drawer-fade-leave-active) { --el-transition-duration: var(--delta-motion-feedback); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .el-overlay:is(.dialog-fade-enter-active, .dialog-fade-leave-active),
+  .el-overlay:is(.dialog-fade-enter-active, .dialog-fade-leave-active) .el-overlay-dialog,
+  .el-overlay:is(.el-drawer-fade-enter-active, .el-drawer-fade-leave-active) .el-drawer {
+    animation: none !important; transition: none !important; transform: none !important;
+  }
+}
 /* A pending departure never hides the current page or delays the route commit. */
 .page-viewport { --view-time: var(--delta-motion-enter); --view-offset: var(--delta-motion-distance); }
 .page-viewport[data-nav-kind="back"] { --view-time: var(--delta-motion-back, 240ms); --view-offset: calc(-0.5 * var(--delta-motion-distance)); }

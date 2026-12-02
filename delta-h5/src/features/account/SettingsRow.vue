@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import UiIcon from '../../shared/UiIcon.vue'
-defineProps<{label:string;to?:RouteLocationRaw;value?:string;icon?:string}>()
+import { badgeText } from '../chat/badgeSnapshot'
+defineProps<{label:string;to?:RouteLocationRaw;value?:string;icon?:string;badge?:number}>()
 </script>
 <template>
   <RouterLink v-if="to" :to="to" class="settings-row">
-    <UiIcon v-if="icon" :name="icon" :size="24" class="row-icon"/><span>{{label}}</span><small v-if="value">{{value}}</small><i aria-hidden="true"><UiIcon name="ui-next" :size="16"/></i>
+    <UiIcon v-if="icon" :name="icon" :size="24" class="row-icon"/><span>{{label}}</span><b v-if="badge" class="badge-count">{{badgeText(badge)}}</b><small v-if="value">{{value}}</small><i aria-hidden="true"><UiIcon name="ui-next" :size="16"/></i>
   </RouterLink>
   <button v-else type="button" class="settings-row">
     <UiIcon v-if="icon" :name="icon" :size="24" class="row-icon"/><span>{{label}}</span><small v-if="value">{{value}}</small><i aria-hidden="true"><UiIcon name="ui-next" :size="16"/></i>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { choice as vChoice } from "../../shared/choice"
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { ref,watch } from 'vue'
+import { onScopeDispose,ref,watch } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { ApiError,positiveId,request } from '../../integrations/http'
@@ -9,13 +9,15 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import { uploadPublicImage } from '../../shared/publicImage'
 import { getOrder } from './api'
 import { profile } from '../workforce/api'
+import {markReviewed} from './reviewNotice'
 import OrderPhotos from './OrderPhotos.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 const route=useRoute(),router=useRouter(),session=useSession()
 const creator=route.name==='review-create',name=route.name,role=creator?'user':'player'
+onScopeDispose(session.observeAccount(role))
 const orderId=String(route.query.orderId??''),page=ref(1)
 type Review={id:number|string;orderId?:number|string;content:string;rating:number;createdAt?:string;images?:string;reply?:string}
-const {data,pending,error,reload}=useScopedResource(()=>session.tokens[role]&&route.name===name?JSON.stringify([session.tokens[role],page.value]):'',
+const {data,pending,error,reload}=useScopedResource(()=>session.tokens[role]&&route.name===name&&(!creator||String(route.query.orderId)===orderId)?JSON.stringify([session.tokens[role],page.value]):'',
   async signal=>{
     const token=session.tokens[role]
     if(creator)return {order:await getOrder(orderId,token,signal)}
@@ -25,35 +27,40 @@ const {data,pending,error,reload}=useScopedResource(()=>session.tokens[role]&&ro
   })
 const rating=ref(5),content=ref(''),images=ref<string[]>([]),busy=ref(false),issue=ref(''),unknown=ref(false)
 const anonymous=ref(false)
-watch(()=>session.tokens.user,()=>{anonymous.value=false},{flush:'sync'})
+let generation=0
+watch(()=>[session.tokens[role],route.fullPath],()=>{
+  generation++;anonymous.value=false;content.value='';images.value=[];rating.value=5;issue.value='';unknown.value=false;busy.value=false
+},{flush:'sync'})
 async function attach(event:Event){
   const el=event.target as HTMLInputElement,files=Array.from(el.files??[]),token=session.tokens.user
   el.value=''
+  const run=generation
   if(!token||!creator||busy.value||unknown.value)return
   busy.value=true;issue.value=''
   try{
     for(const file of files.slice(0,6-images.value.length)){
       const result=await uploadPublicImage('user',token,file)
-      if(token!==session.tokens.user||route.name!==name)return
+      if(run!==generation||token!==session.tokens.user||route.name!==name)return
       images.value.push(result)
     }
-  }catch(err){issue.value=err instanceof Error?err.message:'图片上传失败'}
-  finally{busy.value=false}
+  }catch(err){if(run===generation)issue.value=err instanceof Error?err.message:'图片上传失败'}
+  finally{if(run===generation)busy.value=false}
 }
 async function save(){
-  const token=session.tokens.user
+  const token=session.tokens.user,run=generation
   if(!token||busy.value||unknown.value||!content.value.trim()||data.value?.order?.status!=='CONFIRMED')return
   busy.value=true;issue.value=''
   try{
     await request('/order/review',{role:'user',token,method:'POST',body:{
       orderId:positiveId(orderId),rating:rating.value,content:content.value.trim(),images:images.value.join(','),anonymous:anonymous.value,
     }})
-    if(token===session.tokens.user&&route.name===name) await router.replace({name:'order',params:{id:orderId}})
+    if(run===generation&&token===session.tokens.user&&route.name===name){markReviewed(orderId,token);await router.replace({name:'order',params:{id:orderId}})}
   }catch(err){
+    if(run!==generation)return
     unknown.value=!(err instanceof ApiError)||err.code===0||err.code>=500
     issue.value=unknown.value?'评价结果未确认，请先核对订单。':err instanceof Error?err.message:'评价失败'
     await reload()
-  }finally{busy.value=false}
+  }finally{if(run===generation)busy.value=false}
 }
 </script>
 <template>

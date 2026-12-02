@@ -12,6 +12,9 @@ import AvatarImage from '../../shared/AvatarImage.vue'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 import { publicUserHome } from '../../shared/publicUser'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import { useShellUnread } from '../chat/shellUnread'
+import { badgeText } from '../chat/badgeSnapshot'
+const {badges}=useShellUnread('user')
 const {role,token:actorToken}=useOrderActor()
 const route=useRoute(),tab=computed(()=>orderTab(route.query.tab))
 const ownerToken=()=>route.name==='orders'&&role.value==='user'?actorToken.value:''
@@ -58,7 +61,7 @@ onUnmounted(() => job?.abort())
   <section v-else class="stack order-list" aria-label="我的订单">
     <nav class="order-tabs" aria-label="订单状态">
       <RouterLink v-for="option in orderTabs" :key="option.key" class="button" :class="{primary:tab.key===option.key}"
-        :aria-current="tab.key===option.key?'page':undefined" :to="{name:'orders',query:option.key==='all'?{}:{tab:option.key}}">{{ option.label }}</RouterLink>
+        :aria-current="tab.key===option.key?'page':undefined" :to="{name:'orders',query:option.key==='all'?{}:{tab:option.key}}">{{ option.label }}<small v-if="option.key==='pending' && badges.pending('PAY')" class="badge-count">{{ badgeText(badges.pending('PAY')) }}</small><small v-if="option.key==='completed' && badges.pending('CONFIRM')" class="badge-count" aria-label="待确认完成">{{badgeText(badges.pending('CONFIRM'))}}</small></RouterLink>
     </nav>
     <template v-for="item in visible" :key="item.id">
       <article v-if="item.id" class="card stack">

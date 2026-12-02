@@ -24,6 +24,7 @@ admin-h5	/h5/complaint	@/views/complaint/ComplaintList.vue	function-page	admin|c
 admin-h5	/h5/dashboard	@/views/dashboard/index.vue	function-page	admin|cs	default|neumorphism|dark	layout	h5:/h5/dashboard
 admin-h5	/h5/deposit-refunds	@/views/player/DepositRefunds.vue	function-page	admin|cs	default|neumorphism|dark	layout	h5:/h5/deposit-refunds
 admin-h5	/h5/fulfillment-review	@/views/review/FulfillmentReview.vue	function-page	admin|cs	default|neumorphism|dark	layout	h5:/h5/fulfillment-review
+admin-h5	/h5/grab-risk	@/views/ops/GrabRisk.vue	function-page	admin	default|neumorphism|dark	layout	h5:/h5/grab-risk
 admin-h5	/h5/invitations	@/views/player/Governance.vue	redirect:system/config?tab=invitation	admin|cs	default|neumorphism|dark	destination	h5:/h5/invitations
 admin-h5	/h5/login	@/views/login/index.vue	standalone-login	anonymous	default|neumorphism|dark	app	h5:/h5/login
 admin-h5	/h5/marketing	-	redirect:/h5/marketing/coupons	destination	default|neumorphism|dark	destination	h5:redirect:/h5/marketing
@@ -32,6 +33,10 @@ admin-h5	/h5/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-pag
 admin-h5	/h5/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/invites
 admin-h5	/h5/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/marketing/membership
 admin-h5	/h5/material-review	@/views/player/Governance.vue	function-page	admin|cs	default|neumorphism|dark	layout	h5:/h5/material-review
+admin-h5	/h5/ops-analytics	-	redirect:/h5/ops-analytics/customers	destination	default|neumorphism|dark	destination	h5:redirect:/h5/ops-analytics
+admin-h5	/h5/ops-analytics/coupons	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/ops-analytics/coupons
+admin-h5	/h5/ops-analytics/customers	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/ops-analytics/customers
+admin-h5	/h5/ops-analytics/refunds	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	h5:/h5/ops-analytics/refunds
 admin-h5	/h5/order	-	redirect:/h5/order/list	destination	default|neumorphism|dark	destination	h5:redirect:/h5/order
 admin-h5	/h5/order/list	@/views/order/OrderList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	h5:/h5/order/list
 admin-h5	/h5/order/reviews	@/views/review/ServiceReviewList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	h5:/h5/order/reviews
@@ -98,6 +103,7 @@ admin-pc	/complaint	@/views/complaint/ComplaintList.vue	function-page	admin|cs	d
 admin-pc	/dashboard	@/views/dashboard/index.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/dashboard
 admin-pc	/deposit-refunds	@/views/player/DepositRefunds.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/deposit-refunds
 admin-pc	/fulfillment-review	@/views/review/FulfillmentReview.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/fulfillment-review
+admin-pc	/grab-risk	@/views/ops/GrabRisk.vue	function-page	admin	default|neumorphism|dark	layout	pc:/grab-risk
 admin-pc	/invitations	@/views/player/Governance.vue	redirect:system/config?tab=invitation	admin|cs	default|neumorphism|dark	destination	pc:/invitations
 admin-pc	/login	@/views/login/index.vue	standalone-login	anonymous	default|neumorphism|dark	app	pc:/login
 admin-pc	/marketing	-	redirect:/marketing/coupons	destination	default|neumorphism|dark	destination	pc:redirect:/marketing
@@ -106,6 +112,10 @@ admin-pc	/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-page	a
 admin-pc	/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/invites
 admin-pc	/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/membership
 admin-pc	/material-review	@/views/player/Governance.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/material-review
+admin-pc	/ops-analytics	-	redirect:/ops-analytics/customers	destination	default|neumorphism|dark	destination	pc:redirect:/ops-analytics
+admin-pc	/ops-analytics/coupons	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/ops-analytics/coupons
+admin-pc	/ops-analytics/customers	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/ops-analytics/customers
+admin-pc	/ops-analytics/refunds	@/views/ops/AnalyticsTopic.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/ops-analytics/refunds
 admin-pc	/order	-	redirect:/order/list	destination	default|neumorphism|dark	destination	pc:redirect:/order
 admin-pc	/order/list	@/views/order/OrderList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	pc:/order/list
 admin-pc	/order/reviews	@/views/review/ServiceReviewList.vue	function-page	admin|cs&admin|cs	default|neumorphism|dark	layout	pc:/order/reviews

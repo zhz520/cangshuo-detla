@@ -54,7 +54,7 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
     <div class="msg-time">{{ formatTime(m.createdAt) }}</div>
   </div>
   <div v-if="!messages.length && !busy && !error" class="empty-tip" style="padding:40px 0">暂无消息</div>
-  <LoadFeedback :loading="busy && !messages.length" :error="error" label="会话消息" @retry="$emit('retry')" />
+  <LoadFeedback shape="chat" :loading="busy && !messages.length" :error="error" label="会话消息" @retry="$emit('retry')" />
 </div>
 </template>
 <style scoped>
@@ -63,7 +63,7 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
   min-height: 0;
   overflow-y: auto;
   padding: 16px 20px;
-  background: #f5f5f5;
+  background: var(--app-surface-soft);
 }
 .msg-row {
   margin-bottom: 16px;
@@ -75,10 +75,10 @@ const isSelf=m=>m.senderType==='CS'||m.senderType==='ADMIN'
 .msg-bubble {
   max-width: 60%;
   padding: 10px 14px;
-  background: #fff;
+  background: var(--app-surface);
   border-radius: 8px;
   font-size: 14px;
-  color: #17191c;
+  color: var(--app-text);
   box-shadow: 0 1px 2px rgba(0,0,0,0.06);
   word-break: break-all;
 }

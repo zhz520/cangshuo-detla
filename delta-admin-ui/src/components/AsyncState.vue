@@ -8,6 +8,7 @@
         <el-button v-if="retryable" size="small" @click="$emit('retry')">重试</el-button>
       </div>
     </slot>
+    <ReadSkeleton v-else-if="loading && shape" v-show="visible" :shape="shape" :label="loadingText" />
     <div v-else-if="loading" v-show="visible" class="async-state-skeleton" role="status" aria-live="polite" :aria-label="loadingText">
       <span class="sr-only">{{ loadingText }}</span>
       <div v-for="row in rows" :key="row" class="async-state-skeleton-row" :class="'row-' + ((row - 1) % 4 + 1)"></div>
@@ -25,10 +26,12 @@
 </template>
 
 <script setup>
+import ReadSkeleton from './ReadSkeleton.vue'
 import { Box, WarningFilled } from '@element-plus/icons-vue'
 
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
 const props = defineProps({
+  shape: String,
   loading: { type: Boolean, default: false },
   empty: { type: Boolean, default: false },
   error: { type: String, default: '' },

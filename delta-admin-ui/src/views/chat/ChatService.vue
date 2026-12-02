@@ -32,7 +32,7 @@
           <span v-if="handoff.note">交接备注：{{ handoff.note }}</span>
           <el-button v-if="handoffError" link @click="loadContext">交接信息加载失败，重试</el-button>
         </div>
-        <MessageStream ref="messageStream" :messages="messages" :busy="historyBusy" :error="historyError"
+        <MessageStream :key="currentSession.id" ref="messageStream" :messages="messages" :busy="historyBusy" :error="historyError"
           @retry="chat.load" @product="showProductDetail" @order="showOrderDetail" @complaint="openComplaintFromOrder" />
 
         <!-- 快捷回复栏 -->

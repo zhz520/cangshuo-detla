@@ -2,20 +2,25 @@ export const taskPaths = Object.freeze({
   ASSIGN: '/order/list', REFUND: '/refund', COMPLAINT: '/complaint',
   WITHDRAW: '/withdraw', RELAY: '/fulfillment-review', REPLACE: '/fulfillment-review', MATERIAL: '/material-review',
   ENROLLMENT: '/player', IDENTITY: '/user/identity-review', PRIVACY: '/privacy-requests',
-  CHAT: '/chat/service', UPDATE: '/platform/updates', MAINTENANCE: '/platform/updates'
+  CHAT: '/chat/service', DEPOSIT_REFUND: '/deposit-refunds', GRAB_RISK: '/grab-risk',
+  UPDATE: '/platform/updates', MAINTENANCE: '/platform/updates'
 })
 
-// Reading an identity task is not a decision. Replace only its unread share
-// with outstanding applications; all other categories keep their unread semantics.
-export function workbenchBadges(summary) {
+const pendingQueues = new Set(['IDENTITY', 'REFUND', 'COMPLAINT', 'ENROLLMENT', 'WITHDRAW',
+  'DEPOSIT_REFUND', 'RELAY', 'REPLACE', 'GRAB_RISK'])
+const countOf = value => Number.isSafeInteger(value) && value > 0 ? value : 0
+
+export function workbenchBadges(summary, visible = () => true) {
   const menu = {}
-  let top = summary?.unread || 0
+  let top = 0
   for (const category of summary?.categories || []) {
-    const identity = category.kind === 'IDENTITY'
-    const count = identity ? summary.pendingIdentityReviewCount : category.unread
-    if (identity) top += count - category.unread
     const path = taskPaths[category.kind]
-    if (path && count && category.kind !== 'CHAT') menu[path] = (menu[path] || 0) + count
+    if (!path || !visible(path)) continue
+    const count = countOf(pendingQueues.has(category.kind) ? category.pending : category.unread)
+    top += count
+    // CHAT tasks are overdue replies, not unread conversations. The latter have their own entry.
+    const navCount = category.kind === 'CHAT' ? countOf(summary.chatUnreadSessions) : count
+    if (navCount) menu[path] = (menu[path] || 0) + navCount
   }
   return { top, menu }
 }

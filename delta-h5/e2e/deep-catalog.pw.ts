@@ -27,13 +27,13 @@ async function fixture(page:Page,role:Role='visitor',defaultCard=goods){
     '/app/product/74':{product:goods,categoryName:'小队复盘'},'/app/product/74/skus':{required:false,items:[]},
     '/product/flash-sale/active':{active:false},'/order/review/product/74':{records:[],pages:1},
     '/app/players/layout':{layout:'list'},'/app/players/categories':[{id:2,name:'复盘组'}],'/app/players':{records:people,pages:1},
-    '/app/players/52':people[1],'/app/players/52/reviews':{records:[],pages:1},'/message/remind':{},'/user/follows/52/status':{following:true},
+    '/app/players/52':people[1],'/app/players/52/reviews':{records:[],pages:1},'/workbench/summary':{},'/user/follows/52/status':{following:true},
   }
   await page.route('**/api/**',async r=>{
     const url=new URL(r.request().url()),key=url.pathname.slice(4)
     if(key==='/system/config/site' && url.searchParams.get('view')==='age-confirmation')return r.fallback()
     expect(r.request().method(),key).toBe('GET')
-    const privateRead=key==='/message/remind'||key==='/user/follows/52/status'
+    const privateRead=key==='/workbench/summary'||key==='/user/follows/52/status'
     if(privateRead)expect(role,key).toBe('user')
     expect(r.request().headers().authorization,key).toBe(privateRead?'Bearer synthetic-deep-user':undefined)
     expect(Object.hasOwn(routes,key),key).toBe(true)

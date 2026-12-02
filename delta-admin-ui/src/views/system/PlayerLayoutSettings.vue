@@ -1,14 +1,15 @@
 <template>
   <div class="page-container">
-    <el-card v-loading="loading">
+    <el-card>
       <template #header>
         <div class="header">
           <div><h3>打手列表布局</h3><p>选择客户端“全部打手”页面使用的展示方式，保存后立即生效。</p></div>
-          <el-button type="primary" :loading="saving" :disabled="!selected" @click="save">保存布局</el-button>
+          <el-button type="primary" :loading="saving" :disabled="loading || !selected" @click="save">保存布局</el-button>
         </div>
       </template>
       <el-alert title="此功能由功能商城授权控制。授权关闭或到期后，客户端会自动回退到默认图文卡片布局，已保存的选择会保留。" type="info" :closable="false" show-icon />
-      <div class="layout-grid">
+      <LoadFeedback shape="detail" :loading="loading" label="布局配置" />
+      <div v-if="!loading" class="layout-grid">
         <button v-for="option in options" :key="option.id" type="button" class="layout-option" :class="{ selected: selected === option.id }" @click="selected = option.id">
           <div class="option-heading"><div><strong>{{ option.name }}</strong><small>{{ option.id }}</small></div><el-tag v-if="selected === option.id" type="success">当前选择</el-tag></div>
           <p>{{ option.description }}</p>
@@ -30,6 +31,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { getPlayerLayoutSettings, savePlayerLayoutSettings } from '@/api/business'

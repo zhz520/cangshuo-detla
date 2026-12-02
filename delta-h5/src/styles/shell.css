@@ -75,6 +75,9 @@
   line-height: 14px; min-width: 14px; font-size: .625rem; font-weight: 700; text-align: center; padding: 0 3px; box-shadow: 0 0 0 1.5px var(--surface); pointer-events: none; }
 .tabbar a.router-link-exact-active .tab-badge,
 .tabbar a.router-link-exact-active .tab-dot { box-shadow: 0 0 0 1.5px var(--accent); }
+.badge-count { display:inline-block; flex:none; vertical-align:middle; margin-inline-start:3px; padding:1px 5px; line-height:1.25; border-radius:var(--ui-radius-pill); background:var(--ui-unread); color:#171719; font-size:.75rem; font-weight:700; font-variant-numeric:tabular-nums; }
+.badge-anchor { position:relative; }
+.badge-anchor .badge-indicator { position:absolute; inset-block-start:5px; inset-inline-end:5px; width:8px; height:8px; border-radius:50%; background:var(--ui-unread); box-shadow:0 0 0 1.5px var(--surface); }
 .tab-dot { width: 7px; min-width: 0; height: 7px; padding: 0; top: 6px; }
 .shared-media-flight { position: fixed; z-index: 40; pointer-events: none; overflow: hidden; contain: layout paint; background: var(--tab-active); }
 .shared-media-flight img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; background: var(--tab-active); }

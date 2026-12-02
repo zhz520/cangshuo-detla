@@ -1,7 +1,7 @@
 <template>
   <div class="page-container"><el-card v-loading="loading">
-    <template #header><div class="header"><span>打赏与抢单设置</span><el-button type="primary" :loading="saving" @click="save">保存设置</el-button></div></template>
-    <el-form v-if="form" label-width="210px" class="rules-form">
+    <template #header><div class="header"><span>打赏与抢单设置</span><el-button type="primary" :loading="saving" :disabled="!form||loading||!canEdit" @click="save">保存设置</el-button></div></template>
+    <el-form v-if="form" :disabled="saving||!canEdit" :label-position="isCompact?'top':'right'" label-width="210px" class="rules-form">
       <h3>打赏规则</h3>
       <el-form-item label="开启打赏"><el-switch v-model="form.rewardEnabled" /></el-form-item>
       <el-form-item label="最低打赏金额（元）"><el-input-number v-model="form.minAmount" :min="0.01" :max="10000" :precision="2" /></el-form-item>
@@ -14,15 +14,40 @@
       <el-form-item label="刷新间隔（秒）"><el-input-number v-model="form.captchaRefreshSeconds" :min="3" :max="120" :precision="0" /></el-form-item>
       <el-alert title="在打手等级分类中设置是否验证；在打手管理中设置个人例外。保存后对新请求生效。" type="info" :closable="false" />
     </el-form>
+    <el-button v-else-if="!loading" @click="read">重新读取设置</el-button>
   </el-card></div>
 </template>
 <script setup>
-import {ref,onMounted} from 'vue'
+import {ref,onMounted,computed} from 'vue'
+import {useResponsive} from '@/utils/responsive'
+import {can,isDemoSession} from '@/utils/staff-permissions'
+import {getToken} from '@/utils/auth'
+import {sameStaffSession} from '@/utils/staff-session'
+const {isCompact}=useResponsive()
+const canEdit=computed(()=>can('system.manage')&&!isDemoSession())
 import {ElMessage} from 'element-plus'
 import {getRewardGrabSettings,saveRewardGrabSettings} from '@/api/reward'
 const loading=ref(false),saving=ref(false),form=ref(null)
 const limits=[{key:'validDays',label:'完成后可打赏天数',max:365},{key:'userDailyLimit',label:'每客户每日打赏次数',max:1000},{key:'playerDailyLimit',label:'每打手每日接收次数',max:1000},{key:'pairDailyLimit',label:'同客户对同打手每日次数',max:1000}]
-onMounted(async()=>{loading.value=true;try{form.value=(await getRewardGrabSettings()).data}finally{loading.value=false}})
-async function save(){if(!form.value)return;if(form.value.minAmount>form.value.maxAmount)return ElMessage.warning('最低金额不能高于最高金额');saving.value=true;try{await saveRewardGrabSettings(form.value);ElMessage.success('已保存，新请求立即使用新规则')}finally{saving.value=false}}
+onMounted(read)
+async function read(){
+  const token=getToken();loading.value=true
+  try{const {data}=await getRewardGrabSettings();if(sameStaffSession(token,getToken()))form.value=data}
+  finally{loading.value=false}
+}
+async function save(){
+  if(!form.value||saving.value||loading.value||!canEdit.value)return
+  const value={...form.value},token=getToken()
+  if(![value.minAmount,value.maxAmount,value.feePercent,value.captchaSeconds,value.captchaAttempts,value.captchaRefreshSeconds,...limits.map(f=>value[f.key])].every(Number.isFinite))
+    return ElMessage.warning('请填全金额、次数与验证码设置')
+  if(value.minAmount>value.maxAmount)return ElMessage.warning('最低金额不能高于最高金额')
+  saving.value=true
+  try{
+    await saveRewardGrabSettings(value)
+    if(!sameStaffSession(token,getToken()))return
+    form.value=null;await read()
+    if(sameStaffSession(token,getToken())&&form.value)ElMessage.success('设置已保存并回读')
+  }finally{saving.value=false}
+}
 </script>
-<style scoped>.header{display:flex;align-items:center;justify-content:space-between}.rules-form{max-width:780px}.tip{margin-left:14px;color:#858992}h3{margin:20px 0 24px}</style>
+<style scoped>.header{display:flex;align-items:center;justify-content:space-between}.rules-form{max-width:780px}.tip{margin-left:14px;color:var(--el-text-color-secondary)}h3{margin:20px 0 24px}</style>

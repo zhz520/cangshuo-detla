@@ -17,6 +17,9 @@ import PlayerAcceptControl from './PlayerAcceptControl.vue'
 import { workList } from './api'
 import { orderCard } from './orderCard'
 
+import { useShellUnread } from '../chat/shellUnread'
+import { badgeText } from '../chat/badgeSnapshot'
+const {badges,reload:refreshBadges}=useShellUnread('player')
 const route=useRoute(), session=useSession()
 const routeName=route.name
 const active=()=>route.name===routeName?session.tokens.player:''
@@ -42,6 +45,7 @@ const {rows,pending,error,more,load,reload,refresh}=usePagedList(
 const acceptNotice=ref(''),acceptError=ref(false)
 watch(()=>[active(),route.fullPath],()=>{acceptNotice.value='';acceptError.value=false})
 async function refreshAfterAccept(success:boolean,message:string){
+  if(success)void refreshBadges()
   acceptNotice.value=success?'已接单':message
   acceptError.value=!success
   await reload()
@@ -63,7 +67,7 @@ const cards=computed(()=>rows.value.map(item=>({item,view:orderCard(item,hall)})
     </nav>
     <nav v-else class="filter-rail" aria-label="接单状态">
       <RouterLink v-for="[value,label] in states" :key="value" class="button" :class="{primary:status===value}"
-        :aria-current="status===value?'true':undefined" :to="{name:'player-orders',query:value?{status:value}:{}}">{{ label }}</RouterLink>
+        :aria-current="status===value?'true':undefined" :to="{name:'player-orders',query:value?{status:value}:{}}">{{ label }}<small v-if="value==='ASSIGNED' && badges.assigned" class="badge-count">{{ badgeText(badges.assigned) }}</small></RouterLink>
     </nav>
     <button v-if="hall&&categories.error.value" type="button" class="button" @click="categories.refresh">重试分类</button>
     <p v-if="acceptNotice" :role="acceptError?'alert':'status'">{{ acceptNotice }}</p>

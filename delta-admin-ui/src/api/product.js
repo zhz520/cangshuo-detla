@@ -1,8 +1,8 @@
 import request from '@/utils/request'
 
 // ==================== 商品管理 ====================
-export function getProductList(params) {
-  return request({ url: '/product/list', method: 'get', params })
+export function getProductList(params, config = {}) {
+  return request({ ...config, url: '/product/list', method: 'get', params })
 }
 export function getProductDetail(id) {
   return request({ url: `/product/${id}`, method: 'get' })

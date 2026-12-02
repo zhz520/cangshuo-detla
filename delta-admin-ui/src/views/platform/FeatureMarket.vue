@@ -1,7 +1,8 @@
 <template>
-  <div class="platform-page" v-loading="loading">
+  <div class="platform-page">
     <el-card shadow="never">
       <template #header><div class="section-heading"><div><h2>功能商城</h2><p>授权期限和剩余天数由授权中心同步；是否实际启用由本系统管理员自行控制。</p></div><el-button :loading="syncing" :disabled="loading || !!changing || !!buying" @click="authorityConfigured ? sync() : load()">{{ authorityConfigured ? '同步授权' : '刷新' }}</el-button></div></template>
+      <LoadFeedback shape="list" :loading="loading && !overview" label="功能商城" />
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
       <template v-if="overview">
         <el-descriptions :column="isCompact ? 1 : 2" border>
@@ -89,6 +90,7 @@ export function formatLicenseTime(value) {
 </script>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useResponsive } from '@/utils/responsive'

@@ -27,7 +27,7 @@
     </main>
 
     <nav class="h5-bottom-nav" :style="{ gridTemplateColumns: `repeat(${mobileBottomItems.length}, minmax(0, 1fr))` }" aria-label="H5 快捷导航">
-      <button v-for="item in mobileBottomItems" :key="item.key" type="button" :class="{ active: mobileTabActive(item.key) }" :aria-current="mobileTabActive(item.key) ? 'page' : undefined" @click="runMobileTab(item.key)">
+      <button v-for="item in mobileBottomItems" :key="item.key" type="button" :class="{ active: mobileTabActive(item.key) }" :aria-current="mobileTabActive(item.key) ? 'page' : undefined" :aria-label="item.badge ? item.label + '，' + item.badge + (item.key === 'messages' && can('chat.manage') ? '个未读会话' : '项提醒') : undefined" @click="runMobileTab(item.key)">
         <el-icon><component :is="item.icon" /></el-icon><span>{{ item.label }}</span>
         <i v-if="item.badge" class="nav-unread">{{ badge(item.badge) }}</i>
       </button>
@@ -128,7 +128,7 @@ const mobileBottomItems = computed(() => {
   if (demoMode.value) return [...items, { key: 'menu', label: '全部功能', icon: Menu }, { key: 'account', label: '我的', icon: UserFilled }]
   if (can('order.read')) items.push({ key: 'orders', label: '订单', icon: Tickets })
   items.push({ key: 'tasks', label: '待办', icon: Bell, badge: workbench.badges.top })
-  items.push({ key: 'messages', label: '消息', icon: ChatDotRound, badge: can('chat.manage') ? (workbench.summary?.chatUnread || 0) : (workbench.summary?.systemUnread || 0) })
+  items.push({ key: 'messages', label: '消息', icon: ChatDotRound, badge: can('chat.manage') ? workbench.badges.menu['/chat/service'] : workbench.summary?.systemUnread })
   items.push({ key: 'account', label: '我的', icon: UserFilled })
   return items
 })

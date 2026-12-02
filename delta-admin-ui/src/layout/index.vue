@@ -31,9 +31,9 @@
             <el-icon :size="20"><Bell /></el-icon>
             <span v-if="workbench.summary?.systemUnread" class="notify-badge">{{ badge(workbench.summary.systemUnread) }}</span>
           </button>
-          <button v-if="can('chat.manage')" class="chat-notify" type="button" @click="goChat" title="客服消息" :aria-label="`客服消息，${workbench.summary?.chatUnread || 0}条未读`">
+          <button v-if="!demoMode && can('chat.manage')" class="chat-notify" type="button" @click="goChat" title="客服消息" :aria-label="`客服消息，${menuBadges['/chat/service'] || 0}个未读会话`">
             <el-icon :size="20"><ChatDotRound /></el-icon>
-            <span v-if="workbench.summary?.chatUnread > 0" class="notify-badge chat-badge">{{ badge(workbench.summary?.chatUnread) }}</span>
+            <span v-if="menuBadges['/chat/service']" class="notify-badge chat-badge">{{ badge(menuBadges['/chat/service']) }}</span>
           </button>
           <el-tag :type="role === 'admin' ? 'danger' : 'warning'" size="small" class="role-tag">
             {{ demoMode ? '演示' : role === 'admin' ? '管理员' : '客服' }}

@@ -111,7 +111,7 @@
     </el-dialog>
 
     <el-drawer v-model="detailVisible" title="退款申请详情" :size="isCompact ? '94%' : '560px'">
-      <LoadFeedback :loading="detailLoading" :error="detailError" label="退款详情" @retry="retryDetail" />
+      <LoadFeedback shape="detail" :loading="detailLoading" :error="detailError" label="退款详情" @retry="retryDetail" />
       <template v-if="detail && !detailLoading">
         <div class="amount-panel">
           <span>申请退款</span>

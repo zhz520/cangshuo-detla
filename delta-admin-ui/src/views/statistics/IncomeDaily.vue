@@ -1,5 +1,5 @@
 <template>
-  <div class="income-daily" v-loading="loading">
+  <div class="income-daily">
     <el-card shadow="never" class="filter-card">
       <el-form inline>
         <el-form-item label="日期范围">
@@ -20,6 +20,8 @@
       </el-form>
     </el-card>
 
+    <LoadFeedback :shape="displayRange ? undefined : 'stat'" :loading="loading" :error="error" label="收益日报" @retry="fetchData" />
+    <template v-if="displayRange">
     <el-row :gutter="16" class="summary-row">
       <el-col :span="6">
         <el-card shadow="hover" class="summary-card">
@@ -105,11 +107,14 @@
         </el-table-column>
       </el-table>
     </el-card>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import LoadFeedback from '@/components/LoadFeedback.vue'
+import { createLatestTask } from '@/utils/latest-task'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { getStatisticsIncomeDaily } from '@/api/dashboard'
 
 function formatDate(date) {
@@ -133,8 +138,9 @@ const query = reactive({
   dateRange: getDefaultRange()
 })
 
+const displayRange = ref(null), error = ref('')
 const dateLabel = computed(() => {
-  const [startDate, endDate] = query.dateRange || []
+  const [startDate, endDate] = displayRange.value || []
   if (!startDate || !endDate) return ''
   return `${startDate} 至 ${endDate}`
 })
@@ -149,20 +155,21 @@ function formatDateTime(value) {
   return String(value).replace('T', ' ').slice(0, 19)
 }
 
-async function fetchData() {
-  loading.value = true
-  try {
-    const [startDate, endDate] = query.dateRange || []
-    const res = await getStatisticsIncomeDaily({ startDate, endDate })
-    const data = res.data || {}
+const read = createLatestTask(async ([startDate, endDate]) => {
+  const { data } = await getStatisticsIncomeDaily({ startDate, endDate }, { silent: true })
+  return { data: data || {}, range: [startDate, endDate] }
+}, {
+  start() { error.value = ''; loading.value = true },
+  success({ data, range }) {
     tableData.value = Array.isArray(data.list) ? data.list : []
     summary.value = data.summary || {}
-  } catch {
-    // Shared request feedback handles errors; do not leak a rejected event callback.
-  } finally {
-    loading.value = false
-  }
-}
+    displayRange.value = range
+  },
+  failure(e) { error.value = e.response?.data?.msg || e.message || '暂时无法读取' },
+  finish() { loading.value = false }
+})
+function fetchData() { return read.run([...(query.dateRange || [])]) }
+onUnmounted(read.dispose)
 
 function resetQuery() {
   query.dateRange = getDefaultRange()
@@ -190,7 +197,7 @@ onMounted(() => {
 .summary-card {
   .summary-label {
     font-size: 13px;
-    color: #73777e;
+    color: var(--app-text-muted);
     margin-bottom: 10px;
   }
 
@@ -198,12 +205,12 @@ onMounted(() => {
     font-size: 28px;
     line-height: 1.2;
     font-weight: 700;
-    color: #17191c;
+    color: var(--app-text);
   }
 
   &.highlight {
     .summary-value {
-      color: #996b30;
+      color: var(--app-primary);
     }
   }
 }
@@ -222,7 +229,7 @@ onMounted(() => {
 
 .income-detail {
   padding: 14px 18px 18px 48px;
-  background: #f7f8f9;
+  background: var(--app-surface-soft);
 }
 
 .detail-title {

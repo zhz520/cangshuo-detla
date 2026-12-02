@@ -1,7 +1,7 @@
 import { createApp,createSSRApp } from 'vue'
 import {initialHomeKey,singleHome} from './ssr/initialHome'
 import {loadHomeView} from './app/homeViewCode'
-import {bindUserRequestGuard,maintenanceEvent} from './integrations/http'
+import {bindSessionGuard,maintenanceEvent} from './integrations/http'
 import {useSession} from './integrations/session'
 import { createPinia } from 'pinia'
 import App from './App.vue'
@@ -40,7 +40,7 @@ if(!hydrate)prepareEntryPolicy()
 void refreshTheme()
 const pinia=createPinia()
 const app = (hydrate?createSSRApp(App):createApp(App)).use(pinia).use(router)
-bindUserRequestGuard(useSession(pinia).guardUserRequest)
+bindSessionGuard(useSession(pinia).guardRequest)
 router.afterEach(closeChoice)
 router.afterEach(to=>{if(to.name!=='home')discard()})
 void router.isReady().then(async() => {

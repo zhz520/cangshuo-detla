@@ -137,6 +137,24 @@ class WorkbenchIntegrationTest {
         assertThat(service.summary(reviewer).pendingIdentityReviewCount()).isZero();
     }
 
+    @Test void relayAcceptanceIsOwnedDisjointAndNotAStaffReview() {
+        order(13601, 100, 70L, "ASSIGNED");
+        order(13602, 100, 70L, "ASSIGNED");
+        jdbc.update("INSERT INTO order_relay_request(id,order_id,original_player_id,new_player_id,status,reviewed_at) VALUES(13601,13601,71,70,'APPROVED',CURRENT_TIMESTAMP)");
+        var player = scope("PLAYER",70);
+        assertThat(service.tasks(player,"RELAY_ACCEPT",WorkbenchService.Filter.ALL,1,10).tasks())
+                .extracting(WorkbenchService.Task::id).containsExactly("13601");
+        assertThat(service.tasks(player,"ACCEPT",WorkbenchService.Filter.ALL,1,10).tasks())
+                .extracting(WorkbenchService.Task::id).containsExactly("13602");
+        for(var viewer : List.of(scope("PLAYER",71),scope("USER",100),scope("CS",10)))
+            assertThat(service.tasks(viewer,"RELAY_ACCEPT",WorkbenchService.Filter.ALL,1,10).tasks()).isEmpty();
+        service.readAll(player);
+        assertThat(service.summary(player).pending()).isEqualTo(2);
+        assertThat(service.summary(player).unread()).isZero();
+        jdbc.update("UPDATE `order` SET status='ACCEPTED',accept_time=CURRENT_TIMESTAMP WHERE id=13601");
+        assertThat(service.summary(player).pending()).isOne();
+    }
+
     @Test void ownOrdersOnlyAndGuestsCannotUseWorkbench() throws Exception {
         order(1, 100, null, "PENDING_PAYMENT");
         order(2, 101, null, "PENDING_PAYMENT");
@@ -152,6 +170,54 @@ class WorkbenchIntegrationTest {
                 .andExpect(jsonPath("$.data.tasks.length()").value(1));
         mvc.perform(get("/workbench/summary").with(auth("CS", 12))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.categories.length()").value(0));
+    }
+
+    @Test void staffQueuesUseRealStatesRoleExplicitGrantAndOrderOwnership() {
+        when(permissions.forStaff(13601L, "CS")).thenReturn(List.of("*", "order.refund"));
+        when(permissions.forStaff(13602L, "CS")).thenReturn(List.of("*"));
+        when(permissions.forStaff(13603L, "ADMIN")).thenReturn(List.of("demo.read", "*"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> scope("ADMIN", 13603))
+                .isInstanceOf(com.delta.common.exception.BusinessException.class);
+        for (int i = 1; i <= 3; i++) {
+            int id = 13600 + i;
+            order(id, 100, null, "IN_PROGRESS");
+            if (i <= 2) jdbc.update("UPDATE `order` SET cs_id=? WHERE id=?", id, id);
+            jdbc.update("INSERT INTO complaint(id,order_id,user_id,player_id,type,content,status,updated_at) VALUES(?,?,100,70,'OTHER','fixture','PENDING',CURRENT_TIMESTAMP)", id,id);
+            jdbc.update("INSERT INTO refund_request(id,refund_no,order_id,order_no,user_id,amount,reason,order_status_before,requester_type,requester_id,status,submitted_at) VALUES(?,?,?,?,100,1,'fixture','IN_PROGRESS','USER',100,?,CURRENT_TIMESTAMP)", id,"WB-"+id,id,"QA-"+id,i==3 ? "CS_REVIEWED" : "REQUESTED");
+            jdbc.update("INSERT INTO order_relay_request(id,order_id,original_player_id,status,updated_at) VALUES(?,?,70,'PENDING',CURRENT_TIMESTAMP)", id,id);
+            jdbc.update("INSERT INTO player_replace_request(id,order_id,user_id,status,created_at) VALUES(?,?,100,'PENDING',CURRENT_TIMESTAMP)", id,id);
+        }
+        jdbc.update("INSERT INTO player(id,openid,status,created_at) VALUES(13601,'badge-fixture','PENDING',CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO player_deposit_refund(id,refund_no,user_id,player_id,payment_id,amount,reason,status,created_at) VALUES(13601,'D1',100,13601,13601,1,'fixture','PENDING',CURRENT_TIMESTAMP),(13602,'D2',100,13601,13602,1,'fixture','REFUNDED',CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO grab_risk_event(id,player_id,order_id,event_type,status,occurred_at) VALUES(13601,70,13601,'CAPTCHA_REJECTED','OPEN',CURRENT_TIMESTAMP),(13602,70,13602,'CAPTCHA_REJECTED','DISMISSED',CURRENT_TIMESTAMP)");
+        var cs = scope("CS",13601);
+        var counts = service.summary(cs).categories().stream().collect(java.util.stream.Collectors.toMap(
+                WorkbenchSummary.WorkbenchCategory::kind, WorkbenchSummary.WorkbenchCategory::pending));
+        assertThat(counts).containsEntry("COMPLAINT",2L).containsEntry("RELAY",2L).containsEntry("REPLACE",2L)
+                .containsEntry("REFUND",1L).containsEntry("DEPOSIT_REFUND",1L).containsEntry("ENROLLMENT",1L)
+                .doesNotContainKeys("IDENTITY","WITHDRAW","GRAB_RISK");
+        assertThat(service.tasks(scope("CS",13602), "REFUND", WorkbenchService.Filter.ALL, 1, 5).tasks()).isEmpty();
+        var admin = scope("ADMIN",91);
+        service.readAll(admin);
+        assertThat(service.summary(admin).categories()).filteredOn(c -> c.kind().equals("GRAB_RISK"))
+                .singleElement().satisfies(c -> { assertThat(c.unread()).isZero(); assertThat(c.pending()).isOne(); });
+        jdbc.update("UPDATE grab_risk_event SET status='DISMISSED',reviewed_at=CURRENT_TIMESTAMP WHERE id=13601");
+        jdbc.update("UPDATE player_deposit_refund SET status='REJECTED',reviewed_at=CURRENT_TIMESTAMP WHERE id=13601");
+        assertThat(service.tasks(admin, "GRAB_RISK", WorkbenchService.Filter.ALL, 1, 5).tasks()).isEmpty();
+        assertThat(service.tasks(cs, "DEPOSIT_REFUND", WorkbenchService.Filter.ALL, 1, 5).tasks()).isEmpty();
+    }
+
+    @Test void staffChatMenuCountsDistinctOwnActiveUnreadSessionsNotMessages() {
+        jdbc.update("INSERT INTO chat_session(id,id1,id2,status) VALUES(13610,1000000001,3000000010,'ACTIVE'),(13611,1000000002,3000000010,'CLOSED'),(13612,1000000003,3000000011,'ACTIVE')");
+        long messageId = 13610L;
+        for (long sid : List.of(13610L,13610L,13611L,13612L))
+            jdbc.update("INSERT INTO chat_message(id,session_id,sender_type,is_read,content,created_at) VALUES(?,?,'USER',0,'fixture',CURRENT_TIMESTAMP)",
+                    ++messageId, sid);
+        var cs = scope("CS",10);
+        assertThat(service.summary(cs).chatUnread()).isEqualTo(2);
+        assertThat(service.summary(cs).chatUnreadSessions()).isOne();
+        jdbc.update("UPDATE chat_message SET is_read=1 WHERE session_id=13610");
+        assertThat(service.summary(cs).chatUnreadSessions()).isZero();
     }
 
     @Test void adminUnionSupportsVirtualTasksAndPaging() {

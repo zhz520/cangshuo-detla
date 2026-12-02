@@ -300,7 +300,7 @@ test('existing official login callback exchanges its ticket once and clears it f
     if(p==='/api/user/membership')return ok(r,{enabled:false})
     if(p==='/api/user/wallet')return ok(r,{balance:'16.00'})
     if(p==='/api/player/apply/status')return ok(r,{registered:false})
-    if(p==='/api/message/remind')return ok(r,{systemUnread:0,messageUnread:0})
+    if(p==='/api/workbench/summary')return ok(r,{systemUnread:0,chatUnread:0})
     if(p==='/api/common/wechat/binding')return ok(r,{licensed:true,enabled:true,bound:true,templateReady:true})
     throw new Error('未声明回调读取 '+p)
   })

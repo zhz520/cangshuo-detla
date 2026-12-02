@@ -44,7 +44,7 @@ async function fixture(page:Page,options:Options={}){
       '/product/list':{records:[{id:91,name:'双排复盘'}],pages:1},'/product/91':{},'/app/product/91/skus':{required:true,items:[{id:61,name:'一小时',stock:3,price:50}]},
       '/user/auth/login-policy':{passwordEnabled:true},'/user/auth/captcha':{captchaId:'local-challenge',image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/4p8AAAAASUVORK5CYII='},
       '/user/coupons/mine':[], '/user/follows/37/status':{following:follow},'/order/541':{id:541,amount:55,status:'PENDING_PAYMENT',designatedPlayerId:37},'/user/wallet':{balance:0},
-      '/message/remind':{},'/common/chat/session/72': {id:72,status:'ACTIVE',targetName:demo.nickname},'/common/chat/message/list': {records:[],pages:1}
+      '/workbench/summary':{},'/common/chat/session/72': {id:72,status:'ACTIVE',targetName:demo.nickname},'/common/chat/message/list': {records:[],pages:1}
     }
     expect(Object.hasOwn(data,p),p).toBe(true);return send(data[p])
   })

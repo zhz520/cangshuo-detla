@@ -26,7 +26,8 @@
         <el-button link type="danger" :disabled="batchBusy" @click="batchDelete">批量删除</el-button>
       </BatchActionBar>
 
-      <el-table ref="tableRef" :data="list" v-loading="loading" :empty-text="readFailed ? '商品列表未能加载' : undefined" stripe row-key="id" @selection-change="onSelectionChange">
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="商品列表" />
+      <el-table v-show="!loading || list.length" ref="tableRef" :data="list" :aria-busy="loading" :empty-text="readFailed ? '商品列表未能加载' : undefined" stripe row-key="id" @selection-change="onSelectionChange">
         <el-table-column type="selection" width="48" :selectable="row => !batchBusy && row.id > 0" />
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="图片" width="80"><template #default="{ row }"><el-image lazy v-if="row.coverImage" :src="thumbnailUrl(row.coverImage,160)" style="width:50px;height:50px;border-radius:8px" fit="cover" :preview-src-list="[row.coverImage]" preview-teleported /></template></el-table-column>
@@ -71,7 +72,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import LoadFeedback from '@/components/LoadFeedback.vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { batchCopyProducts, batchDeleteProducts, batchProductCategory, batchProductPrice, batchProductStatus, deleteProduct, getAllCategories, getProductList, updateProductStatus } from '@/api/product'
 import { showBatchResult } from '@/utils/batch-result'
@@ -94,20 +96,27 @@ function getCategoryName(cid) { const c = categories.value.find(i => i.id === ci
 function onSelectionChange(rows) { selectedRows.value = rows }
 function clearSelection() { tableRef.value?.clearSelection(); selectedRows.value = [] }
 function resetQuery() { query.keyword = ''; query.categoryId = ''; query.status = ''; query.pageNum = 1; fetchData() }
+let listRead = 0, controller
+onUnmounted(() => { listRead++; controller?.abort() })
 async function fetchData() {
+  const read = ++listRead
+  controller?.abort()
+  controller = new AbortController()
   clearSelection()
   loading.value = true
   try {
-    const res = await getProductList(query)
+    const res = await getProductList({ ...query }, { signal: controller.signal })
+    if (read !== listRead) return
     list.value = res.data.records
     total.value = Number(res.data.total)
     readFailed.value = false
   } catch (error) {
     // The interceptor owns the page alert and retry. Keep the last good rows;
     // do not reinterpret a failed read as a successful empty result.
+    if (read !== listRead) return
     if (!error?.requestHandled) throw error
     readFailed.value = true
-  } finally { loading.value = false }
+  } finally { if (read === listRead) loading.value = false }
 }
 async function handleToggleStatus(row) {
   const newStatus = row.status === 1 ? 0 : 1

@@ -12,7 +12,8 @@ import { revokeSession } from '../account/api'
 import { profile,setOnline,switchPlayer,workList,workOverview } from './api'
 const session=useSession(),route=useRoute()
 const token=()=>route.name==='player-home'?session.tokens.player:''
-const {system,chat}=useNoticeCounts('player',token)
+import { badgeText } from '../chat/badgeSnapshot'
+const {system,chat,badges}=useNoticeCounts('player',token)
 const {data,pending,error,reload}=useScopedResource(token,s=>profile(token(),s))
 const overview=useScopedResource(token,s=>workOverview(token(),s))
 const recent=useScopedResource(token,s=>workList(token(),false,1,s,{status:'ASSIGNED',pageSize:3}))
@@ -106,8 +107,8 @@ async function quit() {
 
       <nav class="card quick-links" aria-label="接单员快捷入口">
         <RouterLink class="quick-link" to="/work/player/hall"><UiIcon name="svc-gamepad" :size="26"/><span>接单大厅</span></RouterLink>
-        <RouterLink class="quick-link" to="/work/player/orders"><UiIcon name="menu-order" :size="26"/><span>我的接单</span></RouterLink>
-        <RouterLink class="quick-link" to="/work/tasks?role=player"><UiIcon name="order-pending" :size="26"/><span>待办事项</span></RouterLink>
+        <RouterLink class="quick-link" to="/work/player/orders"><UiIcon name="menu-order" :size="26"/><span>我的接单<small v-if="badges.assigned" class="badge-count" :aria-label="'待接'+badges.assigned+'项'">{{ badgeText(badges.assigned) }}</small></span></RouterLink>
+        <RouterLink class="quick-link" to="/work/tasks?role=player"><UiIcon name="order-pending" :size="26"/><span>待办事项<small v-if="badges.total" class="badge-count" :aria-label="'待办'+badges.total+'项'">{{ badgeText(badges.total) }}</small></span></RouterLink>
         <RouterLink class="quick-link" to="/work/player/withdraw"><UiIcon name="svc-wallet" :size="26"/><span>押金与提现</span></RouterLink>
       </nav>
 
@@ -132,7 +133,9 @@ async function quit() {
         <RouterLink to="/work/player/withdraw/history"><UiIcon name="menu-order" :size="22"/><span>提现记录</span><UiIcon name="ui-next" :size="15"/></RouterLink>
         <RouterLink to="/work/player/accounts"><UiIcon name="svc-bank" :size="22"/><span>提现账户</span><UiIcon name="ui-next" :size="15"/></RouterLink>
         <RouterLink to="/work/player/deposit/refund"><UiIcon name="order-after" :size="22"/><span>押金退款</span><UiIcon name="ui-next" :size="15"/></RouterLink>
-        <RouterLink to="/work/player/invites"><UiIcon name="svc-users" :size="22"/><span>协同邀请</span><UiIcon name="ui-next" :size="15"/></RouterLink>
+        <RouterLink v-if="badges.pending('ACCEPT')" to="/work/tasks?role=player&kind=ACCEPT"><UiIcon name="order-pending" :size="22"/><span>待接单<small v-if="badges.pending('ACCEPT')" class="badge-count" :aria-label="'待接单'+badges.pending('ACCEPT')+'项'">{{ badgeText(badges.pending('ACCEPT')) }}</small></span><UiIcon name="ui-next" :size="15"/></RouterLink>
+        <RouterLink v-if="badges.pending('RELAY_ACCEPT')" to="/work/tasks?role=player&kind=RELAY_ACCEPT"><UiIcon name="menu-order" :size="22"/><span>待接力<small v-if="badges.pending('RELAY_ACCEPT')" class="badge-count" :aria-label="'待接力'+badges.pending('RELAY_ACCEPT')+'项'">{{ badgeText(badges.pending('RELAY_ACCEPT')) }}</small></span><UiIcon name="ui-next" :size="15"/></RouterLink>
+        <RouterLink to="/work/player/invites"><UiIcon name="svc-users" :size="22"/><span>协同邀请<small v-if="badges.pending('INVITE')" class="badge-count" :aria-label="'待处理邀请'+badges.pending('INVITE')+'项'">{{ badgeText(badges.pending('INVITE')) }}</small></span><UiIcon name="ui-next" :size="15"/></RouterLink>
         <RouterLink to="/work/player/reviews"><UiIcon name="menu-review" :size="22"/><span>收到的评价</span><UiIcon name="ui-next" :size="15"/></RouterLink>
         <RouterLink to="/work/player/messages">
           <UiIcon name="tab-messages" :size="22"/>

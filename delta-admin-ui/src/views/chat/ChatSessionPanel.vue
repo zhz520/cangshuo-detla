@@ -5,7 +5,7 @@
       <el-button link type="primary" :disabled="loading" :loading="visible && sessions.length > 0" @click="$emit('refresh')">刷新</el-button>
     </div>
     <div class="session-list" :aria-busy="loading">
-      <LoadFeedback :loading="loading && !sessions.length" :error="error" label="会话列表" @retry="$emit('refresh')" />
+      <LoadFeedback shape="list" :loading="loading && !sessions.length" :error="error" label="会话列表" @retry="$emit('refresh')" />
       <div
         v-for="s in sessions"
         :key="s.id"

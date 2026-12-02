@@ -1,5 +1,6 @@
 <template>
-  <div v-if="error || visible" class="load-feedback" :class="{ 'load-feedback--error': error }" :role="error ? 'alert' : 'status'">
+  <ReadSkeleton v-if="shape && !error && visible" :shape="shape" :label="'正在加载' + label" />
+  <div v-else-if="error || visible" class="load-feedback" :class="{ 'load-feedback--error': error }" :role="error ? 'alert' : 'status'">
     <i v-if="loading && !error" class="load-feedback__pulse" aria-hidden="true" />
     <span>{{ error ? `${label}加载失败：${error}` : `正在加载${label}…` }}</span>
     <el-button v-if="error" size="small" :loading="loading" @click="$emit('retry')">{{ retryLabel }}</el-button>
@@ -7,8 +8,9 @@
 </template>
 
 <script setup>
+import ReadSkeleton from './ReadSkeleton.vue'
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
-const props = defineProps({ loading: Boolean, error: String, label: { type: String, default: '数据' }, retryLabel: { type: String, default: '重试' } })
+const props = defineProps({ shape: String, loading: Boolean, error: String, label: { type: String, default: '数据' }, retryLabel: { type: String, default: '重试' } })
 defineEmits(['retry'])
 const visible = useDelayedBusy(() => props.loading)
 </script>

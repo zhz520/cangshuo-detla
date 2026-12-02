@@ -79,9 +79,14 @@ watch(tab,value=>{
 },{flush:'post'})
 const hasTabbar=computed(()=>tab.value!==null || currentRoute.value.name==='players')
 const shellElement=ref<HTMLElement>()
-const inboxRole=()=>playerShell.value?'player':'user'
-const unread=provideShellUnread(inboxRole,()=>shellElement.value&&(tab.value!==null||currentRoute.value.name==='services')
-  ?session.tokens[inboxRole()]:'')
+const inboxRole=()=>currentRoute.value.path.startsWith('/work/player') ||
+  (currentRoute.value.name==='work-tasks' && currentRoute.value.query.role==='player')?'player':'user'
+const badgePage=()=>tab.value!==null || ['services','inbox','player-inbox','conversation','conversation-by-order',
+  'player-conversation','player-conversation-by-order','work-tasks','player-invites','orders'].includes(String(currentRoute.value.name))
+const unread=provideShellUnread(inboxRole,()=>shellElement.value&&badgePage()?session.tokens[inboxRole()]:'')
+const mineDot=computed(()=>unread.system.value>0 || unread.badges.value.total>0)
+const mineDescription=computed(()=>[unread.system.value?'有未读系统通知':'',unread.badges.value.total?'有待办事项':''].filter(Boolean).join('，'))
+let stopAccounts:(()=>void)[]=[]
 const pageTitle = computed(() => currentRoute.value.name === 'player' && currentRoute.value.query.book === '1'
   ? '预约服务' : String(currentRoute.value.meta.title ?? ''))
 const title = computed(() => pageTitle.value || DEFAULT_SITE_TITLE)
@@ -110,12 +115,14 @@ function maintenance(){
   void router.replace({name:'maintenance'}).finally(()=>{maintenanceNavigation=false})
 }
 onMounted(()=>{
+  stopAccounts=[session.observeAccount('user'),session.observeAccount('player')]
   iconMotion=installIconMotion()
   window.addEventListener(maintenanceEvent,maintenance)
   window.addEventListener('storage',themeStorageChanged)
   document.addEventListener('visibilitychange',visible)
 })
 onUnmounted(()=>{
+  stopAccounts.forEach(stop=>stop())
   iconMotion?.dispose()
   window.clearTimeout(tabMotionTimer)
   stopSharedMedia();document.removeEventListener('visibilitychange',visible)
@@ -157,13 +164,15 @@ onUnmounted(()=>{
       <span v-if="tab!==null" class="tab-marker" :style="{ '--tab-index': tab ?? 0 }" aria-hidden="true"><i></i></span>
       <RouterLink v-for="(link, index) in visibleLinks" :key="link.to" :to="tabTarget(link.to)" @click.capture="selectTab($event,link.to)" :aria-label="link.label"
         :aria-busy="pendingTab===link.to || undefined"
-        :aria-describedby="link.label==='消息'&&unread.chat.value?'tab-messages-unread':link.label==='我的'&&unread.system.value?'tab-system-unread':undefined">
+        :aria-describedby="link.label==='消息'&&unread.chat.value?'tab-messages-unread':link.label==='我的'&&mineDot?'tab-system-unread':link.label==='订单'&&unread.badges.value.assigned?'tab-orders-pending':undefined">
         <UiIcon :name="tab===index?link.activeIcon:link.icon"/>
         <span>{{ pendingTab===link.to?'打开中':link.label }}</span>
         <b v-if="link.label==='消息'&&unread.chat.value" class="tab-badge" aria-hidden="true">{{unread.chat.value>99?'99+':unread.chat.value}}</b>
-        <i v-if="link.label==='我的'&&unread.system.value" class="tab-dot" aria-hidden="true"/>
+        <i v-if="link.label==='我的'&&mineDot" class="tab-dot" aria-hidden="true"/>
         <span v-if="link.label==='消息'&&unread.chat.value" id="tab-messages-unread" class="tab-accessible">有未读会话消息</span>
-        <span v-if="link.label==='我的'&&unread.system.value" id="tab-system-unread" class="tab-accessible">有未读系统通知</span>
+        <span v-if="link.label==='我的'&&mineDot" id="tab-system-unread" class="tab-accessible">{{ mineDescription }}</span>
+        <i v-if="link.label==='订单'&&unread.badges.value.assigned" class="tab-dot" aria-hidden="true"/>
+        <span v-if="link.label==='订单'&&unread.badges.value.assigned" id="tab-orders-pending" class="tab-accessible">有待接订单</span>
       </RouterLink>
     </nav>
   </div>

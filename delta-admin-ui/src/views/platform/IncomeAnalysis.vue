@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading" class="analysis-page">
+  <div class="analysis-page">
     <el-result v-if="checked && !enabled" icon="info" title="收益对比分析尚未启用" sub-title="请先在功能商城导入有效授权并启用此模块。原有收益日报继续可用。">
       <template #extra><el-button type="primary" @click="$router.push('/platform/features')">前往功能商城</el-button><el-button @click="$router.push('/statistics/income-daily')">查看收益日报</el-button></template>
     </el-result>
@@ -10,6 +10,7 @@
         <el-alert v-if="report" :title="report.basis" type="info" :closable="false" />
         <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
       </el-card>
+      <LoadFeedback shape="stat" :loading="loading" label="收益对比" />
       <el-card v-if="report" shadow="never">
         <template #header>周期对比</template>
         <p class="period">当前周期 {{ report.current.startDate }} 至 {{ report.current.endDate }} · 上一周期 {{ report.previous.startDate }} 至 {{ report.previous.endDate }}</p>
@@ -24,6 +25,7 @@
   </div>
 </template>
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { onMounted, ref } from 'vue'
 import { getIncomeComparison } from '@/api/platform'
 import { platformFeatureAllowed } from '@/utils/platform-feature-visibility'
@@ -33,12 +35,14 @@ const end = new Date(), start = new Date(); start.setDate(end.getDate() - 29)
 const range = ref([formatDate(start), formatDate(end)])
 const metrics = [{key:'orderCount', name:'已结算订单数'}, {key:'orderAmount', name:'已结算订单金额'}, {key:'playerIncome', name:'打手收入'}, {key:'commissionIncome', name:'平台抽成'}, {key:'averageOrderAmount', name:'平均订单金额'}]
 function metricValue(metric, value) { return metric.key === 'orderCount' ? String(value ?? 0) : `¥${Number(value ?? 0).toFixed(2)}` }
+let reportRead = 0
 async function loadReport() {
   if (!enabled.value || !range.value?.[0] || !range.value?.[1]) return
+  const id = ++reportRead
   loading.value = true; error.value = ''; report.value = null
-  try { report.value = (await getIncomeComparison({startDate:range.value[0], endDate:range.value[1]})).data }
-  catch { error.value = '报表加载失败，请检查日期范围和模块授权后重试。' }
-  finally { loading.value = false }
+  try { const res = await getIncomeComparison({startDate:range.value[0], endDate:range.value[1]}); if (id === reportRead) report.value = res.data }
+  catch { if (id === reportRead) error.value = '报表加载失败，请检查日期范围和模块授权后重试。' }
+  finally { if (id === reportRead) loading.value = false }
 }
 function exportCsv() {
   if (!report.value) return

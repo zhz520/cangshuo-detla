@@ -7,11 +7,13 @@ export function getToken() {
 
 export function setToken(token) {
   localStorage.setItem(TOKEN_KEY, token)
+  window.dispatchEvent(new Event('staff:session-changed'))
 }
 
 export function removeToken() {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
+  window.dispatchEvent(new Event('staff:session-changed'))
 }
 
 export function getUserInfo() {
@@ -21,4 +23,5 @@ export function getUserInfo() {
 
 export function setUserInfo(info) {
   localStorage.setItem(USER_KEY, JSON.stringify(info))
+  window.dispatchEvent(new Event('staff:session-changed'))
 }

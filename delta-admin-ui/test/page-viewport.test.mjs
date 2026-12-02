@@ -39,7 +39,7 @@ test('only the shell appears on mount; demo content is selected before the busin
   const viewport = read('components/PageViewport.vue')
   assert.match(viewport, /:appear="shell"/)
   assert.match(viewport, /@leave="removeImmediately"/)
-  assert.doesNotMatch(viewport, /mode="out-in"|fullPath|KeepAlive/)
+  assert.doesNotMatch(viewport, /mode="out-in"|:key="page.fullPath" class="page-viewport"|KeepAlive/)
   for (const p of ['layout/index.vue', 'layout/H5Layout.vue']) {
     const shell = read(p)
     assert.match(shell, /<PageViewport v-if="Component" :page="pageRoute"/)

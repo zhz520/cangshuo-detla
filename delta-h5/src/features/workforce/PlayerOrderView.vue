@@ -11,6 +11,7 @@ import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { useStorefrontSite } from '../../app/site'
 import { useScopedResource } from '../../shared/useScopedResource'
+import RewardRecords from '../order/RewardRecords.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
 import { profile,workOrder,progress,actOrder,actMember,type Member,type OrderAction } from './api'
@@ -18,6 +19,7 @@ import PlayerAcceptControl from './PlayerAcceptControl.vue'
 import { uploadPlayerImage } from './finance'
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
 const route=useRoute(), session=useSession(), {data:site}=useStorefrontSite()
+onScopeDispose(session.observeAccount('player'))
 const cooperationEnabled=computed(()=>site.value?.order_cooperation_enabled!=='false')
 const id=String(route.params.id)
 const scope=()=>session.tokens.player && ['player-order','player-progress'].includes(String(route.name)) && String(route.params.id)===id ? session.tokens.player : ''
@@ -317,6 +319,7 @@ async function submitPrompt(){
       </div>
     </section>
 
+    <RewardRecords v-if="data.isPrimary&&route.name==='player-order'&&['CONFIRMED','COMPLETED','REVIEWED','REFUNDED','ARBITRATED'].includes(data.order.status)" role="player" :token="session.tokens.player" :order-id="id"/>
     <section v-if="data.held && !offer" class="card stack progress-card">
       <div class="heading">
         <h2>服务进度</h2>

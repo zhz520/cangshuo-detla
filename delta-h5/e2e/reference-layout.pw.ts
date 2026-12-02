@@ -28,7 +28,7 @@ for(const width of [320,390,440]) for(const [slug,path,ready] of [['home','/','�
         p.endsWith('/app/players/categories')?[{id:1,name:'护航'}]:
         p.endsWith('/app/players')?{records:players,pages:1}:
         p.endsWith('/chat/session/list')?players.slice(0,4).map((x,i)=>({id:x.id,targetName:x.nickname,avatar:x.avatar,lastMessage:['关于双人护航的详情我再确认下～','好的，按你说的配置来安排。','有任何服务问题都可以联系我。','我已经把账号信息发你了。'][i],unreadCount:i===0?2:0,lastMessageAt:'2026-11-14 09:36:00'})):
-        p.endsWith('/message/remind')?{systemUnread:1,messageUnread:2}:
+        p.endsWith('/workbench/summary')?{systemUnread:1,chatUnread:2}:
         p.endsWith('/user/profile')?{id:10086420,nickname:'KK玩家',avatar:portrait(0)}:
         p.endsWith('/user/wallet')?{balance:'199.00'}:
         p.endsWith('/review/product/2')?{records:[{id:1,userNickname:'星海旅人',userAvatar:portrait(1),rating:5,content:'配合很默契，按约定完成了服务。',createdAt:'2026-11-14',images:[cover(1),cover(2),cover(3)]}],pages:1}:[]

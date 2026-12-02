@@ -16,6 +16,9 @@ interface Result { records: Notification[]; pages: number | string }
 const route = useRoute(), session = useSession()
 const view=route.name, role=view==='player-inbox'?'player':'user'
 const token=()=>session.tokens[role]
+import { useShellUnread } from './shellUnread'
+import { badgeText } from './badgeSnapshot'
+const counts=useShellUnread(role,token)
 const section=computed(()=>route.name===view?(route.query.section==='announcements'?'announcements':'inbox'):'')
 const publicNotices = usePublicResource(() => 'public:notice:' + section.value, key =>
   key.endsWith(':announcements') ? request<Notice[]>('/system/notice/active') : Promise.resolve([]))
@@ -54,7 +57,10 @@ async function mark(item?: Notification) {
     await request(item ? '/message/read/' + positiveId(item.id) : '/message/read-all', {
       ...auth(credential), signal, method: 'POST', query: item ? undefined : { userType: role.toUpperCase() },
     })
-    if (!signal.aborted) data.value = data.value.map(row => !item || row.id === item.id ? { ...row, isRead: 1 } : row)
+    if (!signal.aborted) {
+      data.value = data.value.map(row => !item || row.id === item.id ? { ...row, isRead: 1 } : row)
+      void counts.reload()
+    }
   } catch (err) {
     if (!signal.aborted) writeError.value = err instanceof Error ? err.message : '标记失败，请重试'
   } finally { if (!signal.aborted) writing.value = false }
@@ -86,7 +92,7 @@ onScopeDispose(()=>{current?.abort();clearTimeout(refreshTimer)})
 
 <template>
   <nav class="notice-tabs" aria-label="通知类别">
-    <RouterLink :to="{ name: view }" class="button" :aria-current="section === 'inbox' ? 'page' : undefined" :class="{ primary: section === 'inbox' }">系统通知</RouterLink>
+    <RouterLink :to="{ name: view }" class="button" :aria-current="section === 'inbox' ? 'page' : undefined" :class="{ primary: section === 'inbox' }">系统通知<small v-if="counts.system.value" class="badge-count">{{ badgeText(counts.system.value) }}</small></RouterLink>
     <RouterLink :to="{ name: view, query: { section: 'announcements' } }" class="button" :aria-current="section === 'announcements' ? 'page' : undefined" :class="{ primary: section === 'announcements' }">平台公告</RouterLink>
   </nav>
   <template v-if="section === 'announcements'">

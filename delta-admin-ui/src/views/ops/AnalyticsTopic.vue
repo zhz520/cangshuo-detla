@@ -9,7 +9,7 @@
         <label v-if="topic === 'refunds'">商品排序<select v-model="draft.sort"><option value="count">退款笔数</option><option value="rate">退款率</option></select></label>
       </TopicFilters>
     </header>
-    <AsyncState :loading="loading" :error="error" @retry="reload">
+    <AsyncState shape="stat" :loading="loading" :error="error" @retry="reload">
       <div v-if="data" class="topic-results">
         <p class="scope-note">统计区间：{{ range.startDate }} 至 {{ range.endDate }}（北京时间，含首尾）</p>
         <TopicMetrics :metrics="config.metrics" :values="data.summary" />

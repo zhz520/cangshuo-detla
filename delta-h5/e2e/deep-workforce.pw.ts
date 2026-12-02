@@ -31,7 +31,7 @@ async function prepare(page:Page,mode:Mode='matrix',custom:Data={}){
     ws.send('{"type":"auth","success":true}')
   }))
   const data:Data={
-    '/system/config/site':{},'/message/remind':{},'/product/category/tree':[{id:2,name:'进阶训练'}],
+    '/system/config/site':{},'/workbench/summary':{},'/product/category/tree':[{id:2,name:'进阶训练'}],
     '/player/apply/status':{registered:true,status:'PENDING'},'/user/auth/wechat/security':{phoneBound:true},
     '/player/profile':{id:7,nickname:'舟舟',levelName:'精英',status:'ACTIVE',isOnline:1},
     '/player/homepage/revisions':[{id:'9',status:'PENDING_REVIEW',review_note:'资料审核样例'}],
@@ -56,7 +56,7 @@ async function prepare(page:Page,mode:Mode='matrix',custom:Data={}){
     if(path==='/player/apply/status'||path.startsWith('/user/'))expected='user'
     else if(path.startsWith('/player/'))expected='player'
     else if(path==='/workbench/tasks')expected=new URL(page.url()).searchParams.get('role')==='player'?'player':'user'
-    else if(path!=='/message/remind')expected='public'
+    else if(path!=='/workbench/summary')expected='public'
     if((expected&&expected!==role)||req.method()!=='GET'){failures.push(req.method()+' '+path+' role='+role);return r.abort()}
     let value=data[path]
     if(path==='/workbench/tasks')value={tasks:[{title:role==='player'?'待处理训练邀请':'待支付训练单',kind:role==='player'?'INVITE':'PAY',id:'21',version:'1',urgent:true,unread:true}],hasMore:false}

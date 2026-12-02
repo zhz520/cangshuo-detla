@@ -1,5 +1,5 @@
 <template>
-  <section class="menu-editor" v-loading="busy">
+  <section class="menu-editor" v-loading="busy && ready">
     <div class="menu-header">
       <div class="menu-title">
         <strong>公众号菜单</strong>
@@ -13,10 +13,11 @@
         <el-button type="primary" :disabled="busy || !ready || !roots.length || dirty || status === 'PUBLISHED'" @click="publishMenu">发布菜单</el-button>
       </div>
     </div>
+    <LoadFeedback shape="detail" :loading="busy && !ready" label="公众号菜单" />
     <el-alert v-if="loadFailed" title="菜单读取失败" type="error" :closable="false">
       <template #default><el-button link @click="loadMenu">重新读取</el-button></template>
     </el-alert>
-    <div v-else class="menu-workspace">
+    <div v-else-if="ready" class="menu-workspace">
       <div v-if="ready" class="menu-panel">
         <div class="panel-title"><strong>菜单结构</strong><el-button link type="primary" :disabled="roots.length >= 3" @click="addRoot">添加一级菜单</el-button></div>
         <p v-if="!roots.length" class="muted">还没有菜单。添加一级菜单，或导入公众号已有菜单。</p>
@@ -80,6 +81,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import WechatMenuPhonePreview from './WechatMenuPhonePreview.vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'

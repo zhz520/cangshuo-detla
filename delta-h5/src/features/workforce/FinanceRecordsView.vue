@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { computed,ref } from 'vue'
+import { computed,onScopeDispose,ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
 import WithdrawProof from './WithdrawProof.vue'
+import RewardRecords from '../order/RewardRecords.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { accountKind,money,earnings,earningRows,pendingIncome,statusName,withdrawal,withdrawHistory,type Ledger } from './finance'
 const session=useSession(),route=useRoute(),page=ref(1)
+onScopeDispose(session.observeAccount('player'))
 const id=String(route.params.id??''),name=String(route.name)
 const detail=name==='player-withdraw-detail'
 const isEarnings=name==='player-earnings'||name==='player-earnings-detail'
@@ -75,6 +77,7 @@ function filter(){
       <div><dt>今日收益</dt><dd>{{ money(data.summary.todayIncome) }}</dd></div>
     </dl>
   </article>
+  <RewardRecords v-if="isEarnings&&route.name===name&&session.tokens.player" :key="session.tokens.player" role="player" :token="session.tokens.player"/>
   <nav v-if="name==='player-earnings'&&session.tokens.player" class="heading" aria-label="收益操作">
     <RouterLink class="button" to="/work/player/earnings/detail">收益明细</RouterLink>
     <RouterLink class="button primary" to="/work/player/withdraw">去提现</RouterLink>

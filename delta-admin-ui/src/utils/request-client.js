@@ -13,8 +13,8 @@ export function createRequestClient(send, readKey, { start = () => {}, finish = 
     const key = share ? `${generation}:${readKey(config)}` : null
     if (key && pending.has(key)) return pending.get(key)
 
-    // Quiet GETs report locally (or are background polls); never hide a write.
-    const reportProgress = !(method === 'get' && config.silent)
+    // Only writes own the application-level progress counter.
+    const reportProgress = !['get', 'head', 'options'].includes(method)
     if (reportProgress) start()
     let result
     try { result = send(config) } catch (error) { result = Promise.reject(error) }

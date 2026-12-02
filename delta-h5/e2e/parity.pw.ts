@@ -534,9 +534,9 @@ test('workbench restores online status from the server and displays role-specifi
   await fixtureApi(page,r=>{
     const p=pathname(r)
     if(p.endsWith('/player/profile'))return ok(r,{id:8,nickname:'测试接单员',status:'ACTIVE',isOnline:Number(online)})
-    if(p.endsWith('/message/remind')){
+    if(p.endsWith('/workbench/summary')){
       expect(r.request().headers().authorization).toBe('Bearer player-e2e')
-      return ok(r,{systemUnread:3,messageUnread:5})
+      return ok(r,{systemUnread:3,chatUnread:5})
     }
     if(p.endsWith('/player/online-status')){
       writes++;expect(r.request().headers().authorization).toBe('Bearer player-e2e')

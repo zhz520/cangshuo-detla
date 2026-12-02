@@ -1,10 +1,10 @@
 export type Role = 'user' | 'player' | 'cs' | 'guest'
 export interface Envelope<T> { code: number; data?: T; msg?: string; maintenance?: boolean }
 export const maintenanceEvent='delta:maintenance-required'
-type UserRequestGuard = (sent: string) => (() => void) | undefined
+type SessionGuard = (role: 'user'|'player', sent: string) => (() => void) | undefined
 // Bound by the browser entry, never by SSR. Do not put credentials on DOM events.
-let userRequestGuard: UserRequestGuard | undefined
-export function bindUserRequestGuard(guard: UserRequestGuard) { userRequestGuard = guard }
+let sessionGuard: SessionGuard | undefined
+export function bindSessionGuard(guard: SessionGuard) { sessionGuard = guard }
 export class ApiError extends Error {
   constructor(readonly code: number, message: string) { super(message); this.name = 'ApiError' }
 }
@@ -28,7 +28,7 @@ export async function request<T>(path: string, options: Options = {}): Promise<T
   if (options.token && !options.role) throw new TypeError('Missing auth role')
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (options.token) headers.Authorization = 'Bearer ' + options.token
-  const expire = options.role === 'user' && options.token ? userRequestGuard?.(options.token) : undefined
+  const expire = (options.role === 'user' || options.role === 'player') && options.token ? sessionGuard?.(options.role,options.token) : undefined
   const multipart = options.body instanceof FormData
   if (options.body && !multipart) headers['Content-Type'] = 'application/json'
   const controller = new AbortController()

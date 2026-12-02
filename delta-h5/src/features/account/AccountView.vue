@@ -22,6 +22,9 @@ import AccountUid from './AccountUid.vue'
 import { membershipPresentation } from './membershipPresentation'
 import './membershipTheme.css'
 
+import { useShellUnread } from '../chat/shellUnread'
+import { badgeText } from '../chat/badgeSnapshot'
+const {badges}=useShellUnread('user')
 const session=useSession(),route=useRoute()
 const {data:site}=useStorefrontSite()
 const token=()=>route.name==='account'?session.tokens.user:''
@@ -40,6 +43,7 @@ const identityStatus=useScopedResource(
 const showIdentityReminder=computed(()=>!!identityStatus.data.value?.available && identityStatus.data.value.status!=='APPROVED')
 const shortcutIcons={pending:'order-pending',active:'order-progress',completed:'order-done',aftersale:'order-after',all:'menu-order'}
 const orderShortcuts=orderTabs.slice(1)
+const orderBadge=(key:string)=>key==='pending'?badges.value.pending('PAY'):key==='completed'?badges.value.pending('CONFIRM'):0
 const details=computed(()=>member.data.value && membershipPresentation(member.data.value))
 const accountLinks=[
   { icon:'menu-heart',label:'我的收藏',to:'/account/library' },
@@ -57,7 +61,7 @@ function accountAmount() {
 </script>
 <template>
   <Teleport defer v-if="route.name==='account'" to="#store-header-actions">
-    <RouterLink class="header-action" aria-label="设置" to="/account/services"><UiIcon name="header-settings"/></RouterLink>
+    <RouterLink class="header-action badge-anchor" aria-label="设置" :aria-description="badges.system?'有未读通知':undefined" to="/account/services"><UiIcon name="header-settings"/><i v-if="badges.system" class="badge-indicator" aria-hidden="true"/></RouterLink>
   </Teleport>
   <div class="account-page">
   <section class="card account-head account-tier-tone" :data-tier-tone="details?.tone" aria-label="账号">
@@ -104,9 +108,10 @@ function accountAmount() {
     <div class="order-index">
       <h2>我的订单</h2><RouterLink :to="gated('/orders')">全部订单<span aria-hidden="true"> <UiIcon name="ui-next" :size="16"/></span></RouterLink>
     </div>
-    <RouterLink v-for="tab in orderShortcuts" :key="tab.key" :to="gated('/orders?tab='+tab.key)"><UiIcon :name="shortcutIcons[tab.key]" :size="28"/>{{ tab.label }}</RouterLink>
+    <RouterLink v-for="tab in orderShortcuts" :key="tab.key" :to="gated('/orders?tab='+tab.key)"><UiIcon :name="shortcutIcons[tab.key]" :size="28"/><span>{{ tab.label }}<small v-if="orderBadge(tab.key)" class="badge-count" :aria-label="tab.key==='pending'?'待支付订单':'待确认完成订单'">{{ badgeText(orderBadge(tab.key)) }}</small></span></RouterLink>
   </nav>
   <SettingsGroup title="我的服务" quiet class="account-services">
+    <SettingsRow v-if="session.tokens.user" icon="order-pending" label="待办事项" to="/work/tasks" :badge="badges.total"/>
     <SettingsRow v-for="item in accountLinks" :key="item.to" :icon="item.icon" :label="item.label" :to="gated(item.to)"/>
     <SettingsRow v-if="!session.tokens.user" icon="svc-guest" label="游客查单" to="/orders/lookup"/>
     <CustomerServiceButton label="客服中心" with-icon site-routing chevron />

@@ -1,6 +1,6 @@
 <template>
   <div class="page-container">
-    <el-card v-loading="pageLoading" class="product-form-card">
+    <el-card class="product-form-card">
       <template #header>
         <div class="card-header product-form-header">
           <div>
@@ -9,7 +9,8 @@
           </div>
         </div>
       </template>
-      <el-form ref="formRef" :model="form" :rules="rules" label-width="112px" class="product-form">
+      <LoadFeedback shape="detail" :loading="pageLoading" label="商品资料" />
+      <el-form v-if="!pageLoading && detailReady" ref="formRef" :model="form" :rules="rules" label-width="112px" class="product-form">
         <section class="form-section">
           <div class="section-title">
             <strong>基础信息</strong>
@@ -157,12 +158,13 @@
           <el-button type="primary" :loading="submitting" @click="handleSubmit">提交</el-button>
         </div>
       </el-form>
-      <ProductSkuEditor v-if="isEdit" :key="route.params.id" :product-id="String(route.params.id)" />
-      <p v-else class="inline-tip">保存商品后，可在编辑页设置规格、价格和库存。</p>
+      <ProductSkuEditor v-if="isEdit && detailReady" :key="route.params.id" :product-id="String(route.params.id)" />
+      <p v-else-if="!isEdit" class="inline-tip">保存商品后，可在编辑页设置规格、价格和库存。</p>
     </el-card>
   </div>
 </template>
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { ref, reactive, onMounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getProductDetail, addProduct, updateProduct, getCategoryTree, getRecommendCategories } from '@/api/product'
@@ -176,7 +178,8 @@ import { thumbnailUrl } from '@/utils/image'
 const route = useRoute(), router = useRouter()
 const site = useSiteStore()
 const isEdit = computed(() => !!route.params.id)
-const pageLoading = ref(false), submitting = ref(false), formRef = ref(null), categoryTree = ref([]), recommendCategories = ref([])
+const detailReady = ref(!isEdit.value)
+const pageLoading = ref(isEdit.value), submitting = ref(false), formRef = ref(null), categoryTree = ref([]), recommendCategories = ref([])
 const limitTypeOptions = [
   { label: '不限购', value: 0 },
   { label: '永久限购一次', value: 1 },
@@ -230,9 +233,12 @@ async function loadDetail() {
     } else {
       imageList.value = []
     }
-  } finally { pageLoading.value = false }
+    detailReady.value = true
+  } catch { /* The page read alert owns retry; never mount a default edit form on failure. */ }
+  finally { pageLoading.value = false }
 }
 async function handleSubmit() {
+  if (!detailReady.value || pageLoading.value || submitting.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
@@ -253,13 +259,13 @@ function markParentsDisabled(nodes) {
 }
 
 onMounted(async () => {
+  void loadDetail()
   void site.fetchSiteConfig(true)
   try {
     const [catRes, recRes] = await Promise.all([getCategoryTree(), getRecommendCategories()])
     categoryTree.value = markParentsDisabled(catRes.data || [])
     recommendCategories.value = recRes.data || []
   } catch (e) { /* ignore */ }
-  loadDetail()
 })
 </script>
 <style scoped>

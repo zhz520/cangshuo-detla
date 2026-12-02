@@ -24,6 +24,11 @@ const roomRoute=String(route.name), role=roomRoute.startsWith('player-')?'player
 const byOrder=roomRoute.endsWith('-by-order')
 const id=computed(() => route.name === roomRoute ? String(route.params.id) : '')
 const token=()=>session.tokens[role]
+import { useShellUnread } from './shellUnread'
+const counts=useShellUnread(role,token)
+async function readRoom(){
+  if(await action((r,t,s)=>markRead(r,t,s,role),'已标记为已读'))void counts.reload()
+}
 const conversation=shallowRef<Conversation>(), messages=shallowRef<Message[]>([])
 const ordered=computed(()=>[...messages.value].reverse())
 const page=ref(0), hasOlder=ref(false), pending=ref(false), busy=ref(false)
@@ -208,7 +213,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
         </div>
         <div class="chat-actions">
           <button v-if="!connected" class="button chat-pill" type="button" @click="reconnectNow"><UiIcon name="ui-refresh" :size="15"/>重连实时消息</button>
-          <button class="button chat-pill" type="button" :disabled="busy" @click="action((r,t,s)=>markRead(r,t,s,role),'已标记为已读')"><UiIcon name="ui-check" :size="15"/>标为已读</button>
+          <button class="button chat-pill" type="button" :disabled="busy" @click="readRoom"><UiIcon name="ui-check" :size="15"/>标为已读</button>
           <button v-if="active && target==='CS'" class="button chat-pill" type="button" :disabled="busy" @click="ask('close')"><UiIcon name="ui-close" :size="15"/>结束会话</button>
         </div>
       </header>

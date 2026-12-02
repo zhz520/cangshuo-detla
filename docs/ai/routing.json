@@ -6,17 +6,21 @@
     {
       "id": "money",
       "risk": "P0",
-      "terms": ["支付", "退款", "提现", "押金", "结算", "钱包", "资金", "payment", "refund", "withdraw", "deposit", "settlement", "wallet"],
+      "terms": ["支付", "退款", "提现", "押金", "结算", "钱包", "资金", "打赏", "reward", "payment", "refund", "withdraw", "deposit", "settlement", "wallet"],
       "paths": [
         "delta-game/delta-pay/*",
         "delta-game/delta-finance/*",
         "delta-game/delta-player/*Wallet*",
         "delta-game/delta-player/*Withdraw*",
         "delta-game/delta-player/*Deposit*",
-        "delta-game/delta-order/*Refund*"
+        "delta-game/delta-order/*Refund*",
+        "delta-game/delta-marketing/*/reward/*",
+        "delta-h5/src/features/order/Reward*",
+        "delta-h5/src/features/order/reward*"
       ],
       "docs": ["BUSINESS_RULES.md", "OPERATIONS.md"],
       "tests": [
+        "delta-game/delta-admin/src/test/java/com/delta/admin/RewardGrabIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminWithdrawConcurrencyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/pay/PlayerDepositPolicyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OrderRefundWorkflowTest.java",

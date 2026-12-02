@@ -28,7 +28,7 @@ function stepTheme(e:KeyboardEvent){
   set(choices[next])
   e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]')[next]?.focus({preventScroll:true})
 }
-const route=useRoute(),{system:unread}=useNoticeCounts('user',()=>route.name==='services'?session.tokens.user:'')
+const route=useRoute(),{system:unread,badges}=useNoticeCounts('user',()=>route.name==='services'?session.tokens.user:'')
 onMounted(()=>void refreshTheme(true))
 const confirming=ref(false),{data:site}=useStorefrontSite()
 const staffLogin=computed(()=>staffDestination(site.value?.staff_web_url,location.origin))
@@ -67,8 +67,8 @@ async function out(){
       </div>
     </SettingsGroup>
     <SettingsGroup v-for="group in sections" :key="group.title" :title="group.title">
-      <SettingsRow v-for="[label,url,icon] in group.items" :key="url" :icon="icon" :label="label" :to="url" :value="url==='/inbox' && unread ? (unread>99?'99+':String(unread)):undefined"/>
-      <SettingsRow v-if="group.title==='服务与记录' && session.tokens.user" icon="menu-order" label="待办事项" to="/work/tasks"/>
+      <SettingsRow v-for="[label,url,icon] in group.items" :key="url" :icon="icon" :label="label" :to="url" :badge="url==='/inbox'?unread:0"/>
+      <SettingsRow v-if="group.title==='服务与记录' && session.tokens.user" icon="menu-order" label="待办事项" to="/work/tasks" :badge="badges.total"/>
       <SettingsRow v-if="group.title==='关于' && staffLogin" icon="svc-identity" label="工作人员登录" to="/work/staff"/>
     </SettingsGroup>
     <button v-if="session.tokens.user||session.tokens.guest" class="button sign-out" :disabled="busy" @click="confirming=true">{{session.tokens.user?'退出登录':'退出游客会话'}}</button>

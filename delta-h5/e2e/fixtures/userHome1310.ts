@@ -48,7 +48,7 @@ export async function userHomeFixture(page:Page, options:{owner?:boolean;theme?:
     if(p==='/app/players/74')return ok({id:74,nickname:'北辰'})
     if(p==='/app/players/74/reviews')return ok({records:[{id:'1',userId:id,userNickname:'公开昵称',anonymous:false,customerMembership:tier,content:'来自服务评价'}],pages:1})
     if(p==='/app/product/31')return ok({id:31,name:'训练服务',productName:'训练服务'})
-    if(['/message/remind','/user/wallet','/system/config/site','/user/auth/login-policy'].includes(p))return ok({})
+    if(['/workbench/summary','/user/wallet','/system/config/site','/user/auth/login-policy'].includes(p))return ok({})
     if(p==='/system/notice/active')return ok([])
     issues.push(req.method()+' '+p)
     return route.fulfill({status:404,json:{code:404,msg:'未登记的测试接口'}})

@@ -7,6 +7,9 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { money } from './finance'
 import { actOrder,invites,type Member } from './api'
+import { useShellUnread } from '../chat/shellUnread'
+import { badgeText } from '../chat/badgeSnapshot'
+const {badges,reload:refreshBadges}=useShellUnread('player')
 const session=useSession(), tab=ref<'received'|'sent'>('received')
 const {data,pending,error,reload}=useScopedResource(()=>session.tokens.player?JSON.stringify([session.tokens.player,tab.value]):'',
   signal=>invites(session.tokens.player,tab.value,signal))
@@ -45,7 +48,7 @@ async function submit(){
   if(!decision.value?.open || !chosen || !token || busy.value || tab.value!=='received'
       || chosen.member.status!=='INVITED' || !data.value?.includes(chosen.member))return
   busy.value=true;issue.value='';dismiss()
-  try { await actOrder(token,chosen.member.orderId,chosen.action,{memberId:chosen.member.id}) }
+  try { await actOrder(token,chosen.member.orderId,chosen.action,{memberId:chosen.member.id}); if(mine===generation)void refreshBadges() }
   catch(err){if(mine===generation)issue.value=err instanceof Error?err.message:'邀请处理未确认'}
   finally{
     if(mine===generation)await reload()
@@ -63,7 +66,7 @@ async function submit(){
   <template v-else>
     <div class="invite-toolbar">
       <div class="segments" role="group" aria-label="邀请方向">
-      <button ref="received" class="button" :class="{primary:tab==='received'}" :aria-pressed="tab==='received'" :disabled="busy" @click="change('received')">收到的</button>
+      <button ref="received" class="button" :class="{primary:tab==='received'}" :aria-pressed="tab==='received'" :disabled="busy" @click="change('received')">收到的<small v-if="badges.pending('INVITE')" class="badge-count" :aria-label="'待处理邀请'+badges.pending('INVITE')+'项'">{{ badgeText(badges.pending('INVITE')) }}</small></button>
       <button class="button" :class="{primary:tab==='sent'}" :aria-pressed="tab==='sent'" :disabled="busy" @click="change('sent')">发出的</button>
       </div>
       <button class="button" :disabled="busy || pending" @click="reload">刷新</button>

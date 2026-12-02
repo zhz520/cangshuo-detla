@@ -157,7 +157,7 @@ test('消费展示区分停用、开启但为空和服务端记录',async({page,
 test('客服评价回读：已评价会话不能再提交；普通会话不是待评价',async({page,baseURL})=>{
   const room={id:17,targetType:'CS',targetName:'测试客服',rating:4,status:'CLOSED'}
   const iso=await isolate(page,baseURL!,{},{
-    '/message/remind':wrap({systemUnread:0,messageUnread:0},'user'),'/system/notice/active':wrap([]),
+    '/workbench/summary':wrap({systemUnread:0,chatUnread:0},'user'),'/system/notice/active':wrap([]),
     '/common/chat/session/list':wrap([room,{id:18,targetType:'PLAYER',targetName:'测试队长',status:'CLOSED'}],'user'),
     '/common/chat/session/17':wrap(room,'user'),'/common/chat/message/list':wrap({records:[],pages:1},'user')
   },'user')

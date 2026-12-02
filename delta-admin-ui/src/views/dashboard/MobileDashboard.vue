@@ -210,9 +210,9 @@ const statusTiles = computed(() => {
   const definitions = [
     { key: 'assign', label: '待指派', count: firstNumber(props.stats.pendingAssign, category('ASSIGN').pending), route: '/order/list?status=PAID', alert: firstNumber(category('ASSIGN').urgent) > 0, allowed: can('order.read') },
     { key: 'progress', label: '服务中', count: firstNumber(props.stats.inProgress), route: '/order/list?status=IN_PROGRESS', allowed: can('order.read') },
-    { key: 'refund', label: '退款审批', count: firstNumber(category('REFUND').pending, props.stats.pendingRefunds), kind: 'REFUND', alert: firstNumber(category('REFUND').urgent) > 0, allowed: can('order.refund') },
-    { key: 'complaint', label: '投诉处理', count: firstNumber(props.stats.pendingComplaints, category('COMPLAINT').pending), route: '/complaint', alert: firstNumber(category('COMPLAINT').urgent) > 0, allowed: can('order.manage') },
-    { key: 'withdraw', label: '提现审核', count: firstNumber(props.stats.pendingWithdraws, category('WITHDRAW').pending), route: '/withdraw', allowed: props.isAdmin && can('withdraw.review') },
+    { key: 'refund', label: '退款审批', count: firstNumber(category('REFUND').pending), kind: 'REFUND', alert: firstNumber(category('REFUND').pending) > 0, allowed: can('order.refund') },
+    { key: 'complaint', label: '投诉处理', count: firstNumber(category('COMPLAINT').pending), route: '/complaint', alert: firstNumber(category('COMPLAINT').pending) > 0, allowed: can('order.manage') },
+    { key: 'withdraw', label: '提现审核', count: firstNumber(category('WITHDRAW').pending), route: '/withdraw', alert: firstNumber(category('WITHDRAW').pending) > 0, allowed: props.isAdmin && can('withdraw.review') },
     { key: 'audit', label: '待审核', count: ['ENROLLMENT', 'MATERIAL', 'IDENTITY', 'PRIVACY', 'RELAY', 'REPLACE'].reduce((sum, kind) => sum + firstNumber(category(kind).pending), 0), kind: '', allowed: can('player.manage') || can('media.review') || can('user.manage') }
   ]
   return definitions.filter(item => item.allowed).slice(0, 4)

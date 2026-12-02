@@ -10616,6 +10616,32 @@
         }
       }
     },
+    "/user/rewards" : {
+      "get" : {
+        "tags" : [ "reward-controller" ],
+        "operationId" : "sent",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RIPageRewardReceipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user/rewards/eligible-orders" : {
       "get" : {
         "tags" : [ "reward-controller" ],
@@ -12055,6 +12081,32 @@
         }
       }
     },
+    "/player/rewards" : {
+      "get" : {
+        "tags" : [ "reward-controller" ],
+        "operationId" : "received",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/PageQuery"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RIPageRewardReceipt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/player/remind" : {
       "get" : {
         "tags" : [ "player-remind-controller" ],
@@ -12066,6 +12118,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/player/orders/{orderId}/reward" : {
+      "get" : {
+        "tags" : [ "reward-controller" ],
+        "operationId" : "receivedForOrder",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RRewardReceipt"
                 }
               }
             }
@@ -21245,6 +21324,12 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "orderNo" : {
+            "type" : "string"
+          },
+          "rewardNo" : {
+            "type" : "string"
+          },
           "amount" : {
             "type" : "number"
           },
@@ -21253,6 +21338,12 @@
           },
           "income" : {
             "type" : "number"
+          },
+          "feePercent" : {
+            "type" : "number"
+          },
+          "remark" : {
+            "type" : "string"
           },
           "status" : {
             "type" : "string"
@@ -22695,6 +22786,10 @@
             "format" : "int64"
           },
           "pendingIdentityReviewCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "chatUnreadSessions" : {
             "type" : "integer",
             "format" : "int64"
           }
@@ -27673,6 +27768,48 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/GrabRiskPageGrabRiskEvent"
+          }
+        }
+      },
+      "IPageRewardReceipt" : {
+        "type" : "object",
+        "properties" : {
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "current" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RewardReceipt"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RIPageRewardReceipt" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/IPageRewardReceipt"
           }
         }
       }

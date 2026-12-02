@@ -2,6 +2,10 @@ package com.delta.marketing.reward;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.delta.common.domain.PageQuery;
+import org.springframework.transaction.annotation.Isolation;
 import com.delta.common.event.BusinessEvent;
 import com.delta.marketing.mapper.RewardMapper;
 import com.delta.common.exception.BusinessException;
@@ -49,22 +53,34 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         if(order.getPlayerId()==null) return "订单没有服务打手";
         if(order.getCompleteTime()==null || order.getCompleteTime().plusDays(rule.validDays()).isBefore(LocalDateTime.now())) return "已超过打赏有效期";
         var player=players.getById(order.getPlayerId());var user=users.getById(userId);
-        if(player==null || user==null || !Integer.valueOf(1).equals(user.getStatus()) || !"ACTIVE".equals(player.getStatus())) return "打赏账号不可用";
-        if(Objects.equals(player.getOpenid(),user.getOpenid()) && player.getOpenid()!=null
+        if(player==null || user==null || Integer.valueOf(1).equals(user.getIsGuest()) || !Integer.valueOf(1).equals(user.getStatus()) || !"ACTIVE".equals(player.getStatus())) return "打赏账号不可用";
+        if(Objects.equals(player.getOpenid(),user.getOpenid()) && player.getOpenid()!=null && !player.getOpenid().isBlank()
                 || player.getPhone()!=null && !player.getPhone().isBlank() && player.getPhone().equals(user.getPhone())) return "不能给自己打赏";
         return null;
+    }
+    public IPage<RewardReceipt> receipts(PageQuery page, Long identity, boolean received) {
+        var query=new LambdaQueryWrapper<Reward>();
+        if(received) query.eq(Reward::getPlayerId,identity); else query.eq(Reward::getUserId,identity);
+        return page(new Page<Reward>(page.getPageNum(),page.getPageSize()),query.orderByDesc(Reward::getId))
+                .convert(RewardReceipt::from);
+    }
+    public RewardReceipt receivedForOrder(Long orderId,Long playerId) {
+        if (orders.count(new LambdaQueryWrapper<Order>().eq(Order::getId,orderId).eq(Order::getPlayerId,playerId))==0)
+            throw new BusinessException(404,"订单不存在");
+        return RewardReceipt.from(getOne(new LambdaQueryWrapper<Reward>().eq(Reward::getOrderId,orderId).eq(Reward::getPlayerId,playerId)));
     }
     public Map<String,Object> options(Long orderId,Long userId) {
         Order order=ownedOrder(orderId,userId,false);var rule=rules.get();
         Reward reward=getOne(new LambdaQueryWrapper<Reward>().eq(Reward::getOrderId,orderId));
         String reason=reward==null?unavailable(order,userId,rule):"该订单已打赏";
+        if(reason==null) reason=dailyLimit(userId,order.getPlayerId(),rule);
         Map<String,Object> result=new HashMap<>();result.put("eligible",reason==null);result.put("reason",reason);
         result.put("minAmount",rule.minAmount());result.put("maxAmount",rule.maxAmount());result.put("feePercent",rule.feePercent());
         result.put("reward",RewardReceipt.from(reward));var wallet=wallets.getByUserId(userId);
         result.put("balance",wallet==null?BigDecimal.ZERO:wallet.getBalance());return result;
     }
     public List<Map<String,Object>> eligibleOrders(Long playerId,Long userId) {
-        var rule=rules.get();if(!rule.rewardEnabled()) return List.of();
+        var rule=rules.get();if(!rule.rewardEnabled() || dailyLimit(userId,playerId,rule)!=null) return List.of();
         return orders.list(new LambdaQueryWrapper<Order>().eq(Order::getUserId,userId).eq(Order::getPlayerId,playerId)
                 .in(Order::getStatus,"COMPLETED","CONFIRMED","REVIEWED")
                 .ge(Order::getCompleteTime,LocalDateTime.now().minusDays(rule.validDays()))
@@ -72,16 +88,20 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
                 .stream().filter(o->unavailable(o,userId,rule)==null)
                 .map(o->Map.<String,Object>of("id",o.getId(),"orderNo",o.getOrderNo(),"productName",Objects.toString(o.getProductName(),"订单"))).toList();
     }
-    @Transactional(rollbackFor=Exception.class)
+    // Wallet locks serialize both sides' quotas. READ_COMMITTED sees the previous payer's
+    // commit after the lock wait without range-locking unrelated reward rows.
+    @Transactional(rollbackFor=Exception.class,isolation=Isolation.READ_COMMITTED)
     public Reward pay(Long orderId,Long userId,BigDecimal amount,String requestId,String remark) {
         Money.positive(amount);
+        String note=normalizeRemark(remark);
         Order order=ownedOrder(orderId,userId,true);
         // Lock order -> customer wallet -> player wallet consistently for payment and reversal.
         Wallet wallet=wallets.getByUserId(userId);
         if(wallet==null) throw new BusinessException("钱包不存在");
         Reward previous=getOne(new LambdaQueryWrapper<Reward>().eq(Reward::getUserId,userId).eq(Reward::getRequestId,requestId));
         if(previous!=null) {
-            if(!previous.getOrderId().equals(orderId) || previous.getAmount().compareTo(amount)!=0) throw new BusinessException(409,"请求编号已用于其他打赏");
+            if(!previous.getOrderId().equals(orderId) || previous.getAmount().compareTo(amount)!=0
+                    || !Objects.equals(normalizeRemark(previous.getRemark()),note)) throw new BusinessException(409,"请求编号已用于其他打赏");
             return previous;
         }
         if(count(new LambdaQueryWrapper<Reward>().eq(Reward::getOrderId,orderId))>0) throw new BusinessException(409,"该订单已打赏，不可重复");
@@ -90,16 +110,14 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         if(amount.compareTo(rule.minAmount())<0 || amount.compareTo(rule.maxAmount())>0) throw new BusinessException(400,"打赏金额须在"+rule.minAmount()+"～"+rule.maxAmount()+"元之间");
         PlayerWallet pw=playerWallets.getByPlayerId(order.getPlayerId());
         if(pw==null) throw new BusinessException("打手钱包不存在，请联系客服");
-        LocalDateTime start=LocalDate.now().atStartOfDay(),end=start.plusDays(1);
-        if(currentDailyCount(daily(start,end).eq(Reward::getUserId,userId))>=rule.userDailyLimit()) throw new BusinessException("今日打赏次数已达上限");
-        if(currentDailyCount(daily(start,end).eq(Reward::getPlayerId,order.getPlayerId()))>=rule.playerDailyLimit()) throw new BusinessException("该打手今日接收打赏次数已达上限");
-        if(currentDailyCount(daily(start,end).eq(Reward::getPlayerId,order.getPlayerId()).eq(Reward::getUserId,userId))>=rule.pairDailyLimit()) throw new BusinessException("今日对该打手的打赏次数已达上限");
+        reason=dailyLimit(userId,order.getPlayerId(),rule);
+        if(reason!=null) throw new BusinessException(400,reason);
         if(wallet.getBalance().compareTo(amount)<0) throw new BusinessException(400,"余额不足，请先充值");
         Reward reward=new Reward();reward.setRewardNo("RW"+UUID.randomUUID().toString().replace("-",""));
         reward.setRequestId(requestId);reward.setUserId(userId);reward.setPlayerId(order.getPlayerId());
         reward.setOrderId(orderId);reward.setOrderNo(order.getOrderNo());reward.setAmount(amount);
         reward.setFeePercent(rule.feePercent());reward.setFee(amount.multiply(rule.feePercent()).divide(new BigDecimal("100"),2,RoundingMode.HALF_UP));
-        reward.setIncome(amount.subtract(reward.getFee()));reward.setRemark(remark);reward.setPaymentMethod("BALANCE");
+        reward.setIncome(amount.subtract(reward.getFee()));reward.setRemark(note);reward.setPaymentMethod("BALANCE");
         reward.setStatus("PAID");reward.setPendingRecovery(BigDecimal.ZERO);reward.setCreatedAt(LocalDateTime.now());reward.setUpdatedAt(reward.getCreatedAt());
         BigDecimal ub=wallet.getBalance(),pb=pw.getBalance();
         wallet.setBalance(ub.subtract(amount));pw.setBalance(pb.add(reward.getIncome()));pw.setTotalIncome(pw.getTotalIncome().add(reward.getIncome()));
@@ -115,8 +133,15 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         // Include reversed records, so reversal cannot be used to evade daily limits.
         return new LambdaQueryWrapper<Reward>().ge(Reward::getCreatedAt,start).lt(Reward::getCreatedAt,end);
     }
-    private int currentDailyCount(LambdaQueryWrapper<Reward> query) {
-        return list(query.last("FOR UPDATE")).size();
+    private String dailyLimit(Long userId,Long playerId,RewardGrabRulesService.Rules rule) {
+        var start=LocalDate.now().atStartOfDay();var end=start.plusDays(1);
+        if(count(daily(start,end).eq(Reward::getUserId,userId))>=rule.userDailyLimit()) return "今日打赏次数已达上限";
+        if(count(daily(start,end).eq(Reward::getPlayerId,playerId))>=rule.playerDailyLimit()) return "该打手今日接收打赏次数已达上限";
+        if(count(daily(start,end).eq(Reward::getPlayerId,playerId).eq(Reward::getUserId,userId))>=rule.pairDailyLimit()) return "今日对该打手的打赏次数已达上限";
+        return null;
+    }
+    private static String normalizeRemark(String remark) {
+        return remark==null || remark.isBlank()?null:remark.strip();
     }
     private void notifyAfterCommit(BusinessEvent event) {
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
@@ -152,7 +177,8 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
             notifyAfterCommit(new BusinessEvent(this,"打赏冲正","USER",reward.getUserId(),reward.getOrderId(),"异常打赏已退回余额"));
             notifyAfterCommit(new BusinessEvent(this,"打赏冲正","PLAYER",reward.getPlayerId(),reward.getOrderId(),"异常打赏已冲正扣回"));
         }
-        updateById(reward);audit.record("打赏冲正",id,before,Map.of("status",reward.getStatus(),"reason",reason,"pendingRecovery",reward.getPendingRecovery()));
+        if(!updateById(reward)) throw new IllegalStateException("打赏冲正记录未保存");
+        audit.record("打赏冲正",id,before,Map.of("status",reward.getStatus(),"reason",reason,"pendingRecovery",reward.getPendingRecovery()));
         return reward;
     }
 }

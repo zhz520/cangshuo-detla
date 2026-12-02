@@ -1,6 +1,7 @@
 <template>
-  <div class="identity-review-panel" v-loading="loading">
-    <el-empty v-if="!loading && !detail" description="该用户尚未提交实名认证" />
+  <div class="identity-review-panel" :aria-busy="loading">
+    <LoadFeedback shape="detail" :loading="loading" :error="readError" label="认证资料" @retry="load" />
+    <el-empty v-if="!loading && !readError && !detail" description="该用户尚未提交实名认证" />
     <template v-else-if="detail">
       <el-descriptions :column="1" border>
         <el-descriptions-item label="姓名">{{ detail.real_name || '-' }}</el-descriptions-item>
@@ -28,6 +29,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from './LoadFeedback.vue'
 import { reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useWorkbenchStore } from '@/stores/workbench'
@@ -37,6 +39,7 @@ const props = defineProps({ userId: { type: [Number, String], required: true } }
 const workbench = useWorkbenchStore()
 const emit = defineEmits(['reviewed'])
 const loading = ref(false), saving = ref(false), detail = ref(null)
+const readError = ref('')
 const decision = reactive({ approved: true, note: '' })
 const labels = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已驳回' }
 const tag = value => value === 'APPROVED' ? 'success' : value === 'REJECTED' ? 'danger' : 'warning'
@@ -44,6 +47,7 @@ const tag = value => value === 'APPROVED' ? 'success' : value === 'REJECTED' ? '
 async function load() {
   const userId = props.userId
   if (!userId) return
+  readError.value = ''
   loading.value = true
   detail.value = null
   decision.approved = true
@@ -52,7 +56,7 @@ async function load() {
     const result = (await getIdentityApplication(userId)).data
     if (userId === props.userId) detail.value = result
   } catch (error) {
-    if (error?.code !== 404) ElMessage.error(error?.message || '实名认证资料加载失败')
+    if (userId === props.userId && error?.code !== 404 && error?.response?.status !== 404) readError.value = error?.message || '暂时无法读取'
   } finally { if (userId === props.userId) loading.value = false }
 }
 

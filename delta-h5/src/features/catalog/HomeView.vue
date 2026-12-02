@@ -23,6 +23,8 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ProductCards from './ProductCards.vue'
 import { useHomeFlashSales } from './useFlashSale'
+import { useShellUnread } from '../chat/shellUnread'
+const {system}=useShellUnread('user')
 const home=useHomeResource()
 const categories=computed(()=>home.data.value?.categories)
 const brand=computed(()=>home.data.value?.site)
@@ -117,7 +119,7 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
         <a v-if="externalService" class="header-action" aria-label="联系客服" :href="externalService" rel="noreferrer"><UiIcon name="header-headset"/></a>
         <CustomerServiceButton v-else label="联系客服" icon-only/>
       </template>
-      <RouterLink class="header-action" to="/inbox" aria-label="通知"><UiIcon name="header-bell"/></RouterLink>
+      <RouterLink class="header-action badge-anchor" to="/inbox" aria-label="通知" :aria-description="system?system+'条未读系统通知':undefined"><UiIcon name="header-bell"/><i v-if="system" class="badge-indicator" aria-hidden="true"/></RouterLink>
     </div>
   </Teleport>
   <section class="section storefront-hero" aria-label="店铺">

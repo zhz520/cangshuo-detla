@@ -1,4 +1,5 @@
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
 import { thumbnailUrl } from '@/utils/image'
 import { formatTime, orderStatusMap, orderTagType, progressNodeType } from './chatPresentation'
@@ -8,8 +9,9 @@ defineEmits(['confirm','complaint'])
 </script>
 <template>
 <el-dialog v-model="orderDialogVisible" title="订单详情" width="720px" destroy-on-close>
-  <div v-loading="orderDetailLoading">
-    <template v-if="orderDetail">
+  <div>
+    <LoadFeedback shape="detail" :loading="orderDetailLoading" label="订单详情" />
+    <template v-if="!orderDetailLoading && orderDetail">
       <!-- 用户 & 打手信息卡片 -->
       <div class="order-people">
         <div class="person-card">

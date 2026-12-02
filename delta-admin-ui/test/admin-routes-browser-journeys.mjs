@@ -281,7 +281,7 @@ export async function runJourneys(browser) {
     }, async page => {
       try {
         await page.goto(at('/product/list'), { waitUntil: 'domcontentloaded' })
-        await page.locator('.el-table .el-loading-mask').waitFor()
+        await page.locator('.layout-page-frame .read-skeleton[data-shape="list"]').waitFor()
       } finally { release() }
       const alert = page.locator('.load-feedback--error')
       const row = page.getByRole('row').filter({ hasText: '合成测试服务' }).first()
@@ -326,7 +326,7 @@ export async function runJourneys(browser) {
       }, async page => {
         try {
           await page.goto(at('/' + section + '/list'), { waitUntil: 'domcontentloaded' })
-          const mask = page.locator('.el-table .el-loading-mask')
+          const mask = page.locator(section === 'product' ? '.layout-page-frame .read-skeleton' : '.el-table .el-loading-mask')
           await mask.waitFor()
           const seen = await mask.evaluate(async el => {
             const until = performance.now() + 600 // exceeds the intentional delayed-progress threshold
@@ -339,7 +339,7 @@ export async function runJourneys(browser) {
                 if (visible(document.querySelector('.app-loading'))) doubleFrames++
               }
             } while (performance.now() < until)
-            const icon = el.querySelector('.circular'), css = icon && getComputedStyle(icon)
+            const icon = el.querySelector('.el-loading-spinner, .read-skeleton__parts'), css = icon && getComputedStyle(icon)
             return { localFrames, doubleFrames, staticIndicator: visible(icon) &&
               (css.animationName === 'none' || (css.animationIterationCount === '1' && css.animationDuration.endsWith('s') && parseFloat(css.animationDuration) <= 0.001)) }
           })
@@ -347,13 +347,13 @@ export async function runJourneys(browser) {
           assert.ok(seen.localFrames && seen.staticIndicator, 'reduced motion retains a visible static local indicator')
           assert.equal(seen.doubleFrames, 0, 'local loading mask and global bar visible on the same frame')
         } finally { release() }
-        await page.locator('.el-table .el-loading-mask').waitFor({ state: 'hidden' })
+        await page.locator('.read-skeleton, .el-table .el-loading-mask').first().waitFor({ state: 'hidden' })
         assert.equal(held, 1)
       })
     }
     let finishCategories, categoryReads = 0
     const categoriesGate = new Promise(resolve => { finishCategories = resolve })
-    await visit('unmasked category read retains top fallback', {
+    await visit('unmasked category read retains outlet fallback', {
       reduced: true, override: async ({ pathname }) => {
         if (pathname === '/product/category/all') { categoryReads++; await categoriesGate }
       }
@@ -362,10 +362,10 @@ export async function runJourneys(browser) {
         await page.goto(at('/product/list'))
         await page.getByText('合成测试服务', { exact: true }).first().waitFor()
         await page.locator('.el-loading-mask').waitFor({ state: 'hidden' })
-        await page.locator('.app-loading').getByText('正在加载数据').waitFor({ state: 'attached' })
-        const bar = page.locator('.app-loading__bar')
-        assert.ok(await bar.isVisible())
-        assert.equal(await bar.evaluate(el => getComputedStyle(el).animationName), 'none')
+        const hint = page.locator('.layout-page-frame .page-read-hint')
+        await hint.waitFor()
+        assert.equal(await page.locator('.app-loading').count(), 0)
+        assert.equal(await hint.evaluate(el => getComputedStyle(el, '::before').animationName), 'none')
         assert.equal(categoryReads, 1)
       } finally { finishCategories() }
       await page.locator('.app-loading').waitFor({ state: 'hidden' })
@@ -388,7 +388,7 @@ export async function runJourneys(browser) {
       })
       try {
         await page.goto(at('/product/list'))
-        const mask = page.locator('.el-table .el-loading-mask')
+        const mask = page.locator('.layout-page-frame .read-skeleton')
         await mask.waitFor()
         await page.getByRole('button', { name: '新增商品' }).click()
         await page.locator('.app-loading').getByText('正在切换页面', { exact: true }).waitFor({ state: 'attached' })

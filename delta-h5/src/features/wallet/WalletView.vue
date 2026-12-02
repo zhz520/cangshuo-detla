@@ -3,11 +3,13 @@ import AccessEntry from '../../shared/AccessEntry.vue'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
+import RewardRecords from '../order/RewardRecords.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { displayPrice } from '../../shared/displayPrice'
 import { ledger, wallet, type Transaction } from './api'
 
 const route = useRoute(), session = useSession()
+onScopeDispose(session.observeAccount('user'))
 const balance = ref<number | string>(), items = shallowRef<Transaction[]>([]), page = ref(0), more = ref(false)
 const busy = ref(false), error = ref('')
 let current: AbortController | undefined, retryPage = 1
@@ -50,6 +52,7 @@ onScopeDispose(() => current?.abort())
       <p v-if="route.query.rechargeReturn === '1'" class="muted">充值是否到账以余额和交易流水为准。</p>
       <RouterLink class="button primary recharge-link" :to="{ name:'wallet-recharge' }">充值</RouterLink>
     </section>
+    <RewardRecords v-if="route.name==='wallet'" :key="session.tokens.user" role="user" :token="session.tokens.user"/>
     <section class="stack" aria-label="交易流水">
       <div class="heading ledger-heading">
         <h2>交易流水</h2>

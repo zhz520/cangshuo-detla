@@ -29,8 +29,8 @@ export function getStatisticsUser(config = {}) {
 export function getStatisticsPlayer(config = {}) {
   return request({ ...config, url: '/admin/statistics/player', method: 'get' })
 }
-export function getStatisticsIncomeDaily(params) {
-  return request({ url: '/admin/statistics/income-daily', method: 'get', params })
+export function getStatisticsIncomeDaily(params, config = {}) {
+  return request({ ...config, url: '/admin/statistics/income-daily', method: 'get', params })
 }
 export function getSpendingRank(params, role = 'admin') {
   const base = role === 'cs' ? '/cs/order/spending-rank' : '/admin/statistics/user-spending-rank'

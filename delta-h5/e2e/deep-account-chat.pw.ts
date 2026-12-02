@@ -29,7 +29,7 @@ async function isolate(page: Page, origin: string, actor: Actor, mode: 'default'
     ...Object.fromEntries(['user_agreement','privacy_policy','about_us'].map(key => ['/system/content/key/'+key, {configValue: '<p>本地正文 '+key+'</p>'}]))
   }
   const both: Record<string, unknown> = {
-    '/message/remind': {systemUnread:1,messageUnread:2}, '/common/chat/session/list':rooms, '/common/chat/session/17':room,
+    '/workbench/summary': {systemUnread:1,chatUnread:2}, '/common/chat/session/list':rooms, '/common/chat/session/17':room,
     '/common/chat/session/by-order/43':room, '/common/chat/message/list': {records:messages,pages:1},
     '/message/list':{records:[{id:8,title:'排期已确认',content:'请查收本次排期。',isRead:0,createdAt:'2026-01-08'}],pages:1},
     '/common/wechat/binding': {licensed:true,enabled:true,bound:true,templateReady:true} satisfies BindingStatus

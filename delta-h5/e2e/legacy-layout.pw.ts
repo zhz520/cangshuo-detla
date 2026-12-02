@@ -93,7 +93,7 @@ test('打手端四个页签保持同一底栏，收益和订单状态使用打�
       expect(u.searchParams.get('chatRole')).toBe('PLAYER')
       return ok(r,[{id:44,targetType:'USER',targetName:'打手测试会话',status:'ACTIVE'}])
     }
-    if(p==='/api/message/remind'){actor(screen==='/account'?'user':'player');return ok(r,{systemUnread:0,messageUnread:0})}
+    if(p==='/api/workbench/summary'){actor(screen==='/account'?'user':'player');return ok(r,{systemUnread:0,chatUnread:0})}
     if(p.startsWith('/api/user/')){
       expect(screen).toBe('/account');actor('user')
       if(p==='/api/user/profile')return ok(r,{id:11,nickname:'验收客户'})

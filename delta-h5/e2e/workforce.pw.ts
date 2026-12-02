@@ -15,6 +15,12 @@ test('buyer tier is shown on player tasks, related orders and authorized order c
     if(p==='/api/system/config/site')return ok(route,{})
     if(p.endsWith('/category/tree'))return ok(route,[])
     const user=route.request().headers().authorization==='Bearer user-fixture'
+    if(p.endsWith('/workbench/summary')){
+      const url=new URL(page.url())
+      const role=url.pathname.startsWith('/work/player') || url.searchParams.get('role')==='player'?'player':'user'
+      expect(route.request().headers().authorization).toBe('Bearer '+role+'-fixture')
+      return ok(route,{categories:[],systemUnread:0,chatUnread:0})
+    }
     if(p.endsWith('/workbench/tasks'))return ok(route,{tasks:[{id:'11',kind:user?'PAY':'START',version:'1',title:'合成待办',customerMembership:badge}],hasMore:false})
     expect(user).toBe(false)
     if(p.endsWith('/player/profile'))return ok(route,{id:2,status:'ACTIVE',isOnline:1})

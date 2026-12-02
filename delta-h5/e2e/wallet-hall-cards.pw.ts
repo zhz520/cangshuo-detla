@@ -44,7 +44,7 @@ async function isolate(page:Page,origin:string,role:Role,theme:string) {
     else if(p==='/api/system/config/theme') data={id:theme,userSwitchEnabled:'false'}
     else if(p==='/api/system/recharge-packages') data=packages
     else if(role==='user' && p==='/api/user/wallet') data={balance:model.wallet?'29.30':null}
-    else if(p==='/api/message/remind') data={systemUnread:0,messageUnread:0}
+    else if(p==='/api/workbench/summary') data={systemUnread:0,chatUnread:0}
     else if(role==='player' && p==='/api/product/category/tree') data=[{id:1,name:'护航训练',children:[{id:2,name:'小队'}]}]
     else if(role==='player' && p==='/api/player/order/hall') data={records:orders,pages:1}
     else if(role==='player' && p==='/api/player/work/my') data={records:[{...orders[0],status:'CONFIRMED',settleAmount:1125,userId:'14'}],pages:1}

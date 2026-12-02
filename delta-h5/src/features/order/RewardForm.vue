@@ -1,55 +1,72 @@
 <script setup lang="ts">
-import { computed,onScopeDispose,ref,watch } from 'vue'
-import { ApiError,positiveId,request } from '../../integrations/http'
-import { useScopedResource } from '../../shared/useScopedResource'
-import { money } from './checkout'
-type Options={eligible:boolean;minAmount:number;maxAmount:number;balance:number;reward?:{amount:number;status:string}}
+import {computed,onScopeDispose,ref,shallowRef,watch} from 'vue'
+import {ApiError} from '../../integrations/http'
+import {useScopedResource} from '../../shared/useScopedResource'
+import {checkAmount,giftOptions,options,quickNotes,rewardIntent,sendReward,type Receipt,type RewardIntent} from './reward'
+import RewardReceipt from './RewardReceipt.vue'
 const props=defineProps<{id:string;token:string}>()
-const endpoint=()=>'/order/'+positiveId(props.id)+'/reward'
-const auth=()=>({role:'user' as const,token:props.token})
-const {data,error,reload}=useScopedResource(()=>props.token&&props.id,signal=>request<Options>(endpoint(),{...auth(),signal}))
-const open=ref(false),busy=ref(false),amount=ref(''),note=ref(''),feedback=ref(''),unknown=ref(false)
-const labels:Record<string,string>={PAID:'已到账',REVERSAL_PENDING:'冲正处理中',REVERSED:'已冲正退款'}
+const {data,error,pending,reload}=useScopedResource(()=>props.token?JSON.stringify([props.token,props.id]):'',s=>options(props.id,props.token,s))
+const open=ref(false),busy=ref(false),amount=ref(''),note=ref(''),feedback=ref('')
+const uncertain=shallowRef<RewardIntent>(),paid=shallowRef<Receipt>()
+const receipt=computed(()=>data.value?.reward??paid.value)
+const amountState=computed(()=>data.value?checkAmount(amount.value,data.value):'range')
 let job:AbortController|undefined
-watch(()=>[props.id,props.token],()=>{job?.abort();open.value=false;feedback.value='';busy.value=false;unknown.value=false;amount.value='';note.value=''},{flush:'sync'})
+watch(()=>[props.id,props.token],()=>{job?.abort();open.value=false;busy.value=false;amount.value='';note.value='';feedback.value='';uncertain.value=undefined;paid.value=undefined},{flush:'sync'})
 onScopeDispose(()=>job?.abort())
-const valid=computed(()=>{
-  try{
-    const value=Number(money(amount.value))
-    return !!data.value?.eligible && value>=Number(data.value.minAmount) && value<=Number(data.value.maxAmount)
-  }catch{return false}
-})
-const enough=computed(()=>valid.value&&Number(amount.value)<=Number(data.value?.balance))
 async function pay(){
-  if(!props.token||!valid.value||!enough.value||unknown.value||busy.value)return
-  const {signal}=job=new AbortController()
+  if(!props.token||busy.value||pending.value||receipt.value||!data.value?.eligible||(!uncertain.value&&amountState.value!=='ok'))return
+  const {signal}=job=new AbortController(),token=props.token,id=props.id
   busy.value=true;feedback.value=''
+  let body=uncertain.value
   try{
-    await request(endpoint(),{...auth(),method:'POST',signal,body:{amount:money(amount.value),remark:note.value.trim(),requestId:'reward-'+crypto.randomUUID()}})
+    body??=await rewardIntent(id,token,amount.value,note.value)
     if(signal.aborted)return
-    open.value=false;feedback.value='打赏已提交，正在核对账单';await reload()
+    const result=await sendReward(id,token,body,signal)
+    if(signal.aborted)return
+    if(!result||String(result.orderId)!==id||!result.status)throw new Error('打赏回执待核对')
+    paid.value=result;uncertain.value=undefined;open.value=false
+    await reload()
   }catch(err){
     if(signal.aborted)return
-    unknown.value=!(err instanceof ApiError)||err.code===0||err.code>=500
-    feedback.value=unknown.value?'打赏结果未确认，请刷新账单，不要重复提交。':err instanceof Error?err.message:'打赏未确认'
+    if(body&&(!(err instanceof ApiError)||err.code===0||err.code===408||err.code>=500)){
+      uncertain.value=body;feedback.value='打赏结果未确认。请先刷新账单，或按原金额和留言重试。'
+    }else{uncertain.value=undefined;feedback.value=err instanceof Error?err.message:'打赏未确认'}
     await reload()
   }finally{if(!signal.aborted)busy.value=false}
 }
 </script>
 <template>
-  <section v-if="data?.eligible||data?.reward||open||feedback" class="card stack" aria-label="打赏">
-    <p v-if="data?.reward" class="price">打赏 ¥{{ data.reward.amount }} · {{ labels[data.reward.status] || data.reward.status }}</p>
-    <button v-else-if="data?.eligible && !open && !unknown" type="button" class="button" @click="open=true;amount=String(data.minAmount)">打赏打手</button>
-    <form v-if="open&&!data?.reward&&!unknown" class="stack ord-confirm" aria-label="打赏金额确认" @submit.prevent="pay">
-      <label class="control">打赏金额（¥{{ data?.minAmount }}–{{ data?.maxAmount }}）<input v-model.trim="amount" inputmode="decimal" maxlength="10" :disabled="busy"></label>
-      <label class="control">留言（选填）<textarea v-model="note" maxlength="100" :disabled="busy"></textarea></label>
-      <RouterLink v-if="valid&&!enough" class="button" to="/wallet/recharge">余额不足，去充值</RouterLink>
-      <div class="ord-actions">
-        <button class="button primary" :disabled="!enough||busy">确认余额打赏</button>
-        <button type="button" class="button" :disabled="busy" @click="open=false">取消</button>
-      </div>
-    </form>
-    <button v-if="unknown||error" type="button" class="button" :disabled="busy" @click="reload">刷新打赏账单</button>
-    <p v-if="feedback&&!data?.reward" role="status">{{ feedback }}</p>
+  <section v-if="receipt||data?.eligible||data?.reason||error||feedback" class="card stack reward-form" aria-label="打赏">
+    <RewardReceipt v-if="receipt" :receipt="receipt" role="user"/>
+    <template v-else>
+      <p v-if="data&&!data.eligible" role="status">{{ data.reason }}</p>
+      <button v-if="data?.eligible&&!open" type="button" class="button" @click="open=true;amount=String(data.minAmount)">打赏打手</button>
+      <form v-if="open&&data?.eligible&&!uncertain" class="stack ord-confirm" aria-label="打赏金额确认" @submit.prevent="pay">
+        <p>可用余额 <strong>¥{{ data.balance }}</strong> · 单笔 ¥{{ data.minAmount }}–{{ data.maxAmount }}</p>
+        <small v-if="Number(data.feePercent)>0" class="muted">打手收入扣除 {{ data.feePercent }}% 服务费</small>
+        <div v-if="giftOptions(data).length" class="choices" role="group" aria-label="礼物金额">
+          <button v-for="gift in giftOptions(data)" :key="gift.value" class="button" type="button" :disabled="busy" :aria-pressed="Number(amount)===gift.value" @click="amount=String(gift.value)">{{ gift.name }} ¥{{ gift.value }}</button>
+        </div>
+        <label class="control">打赏金额（元）<input v-model.trim="amount" inputmode="decimal" maxlength="10" required :disabled="busy"></label>
+        <p v-if="amountState==='range'" class="muted">请输入限额内的金额，最多两位小数。</p>
+        <div class="choices" role="group" aria-label="快捷留言">
+          <button v-for="phrase in quickNotes" :key="phrase" type="button" class="button" :disabled="busy" @click="note=phrase">{{ phrase }}</button>
+        </div>
+        <label class="control">留言（选填）<textarea v-model="note" maxlength="100" :disabled="busy"/></label>
+        <RouterLink v-if="amountState==='balance'" class="button" to="/wallet/recharge">余额不足，去充值</RouterLink>
+        <div class="ord-actions">
+          <button class="button primary" :disabled="amountState!=='ok'||busy||pending">确认余额打赏</button>
+          <button type="button" class="button" :disabled="busy" @click="open=false">取消</button>
+        </div>
+      </form>
+      <p v-if="feedback" role="status">{{ feedback }}</p>
+      <p v-if="error" role="alert">{{ error }}</p>
+      <button v-if="uncertain||error" type="button" class="button" :disabled="busy||pending" @click="reload">刷新打赏账单</button>
+      <button v-if="uncertain&&data?.eligible" type="button" class="button" :disabled="busy||pending" @click="pay">按原请求重试 ¥{{ uncertain.amount }}</button>
+    </template>
   </section>
 </template>
+<style scoped>
+.reward-form{min-width:0;overflow-wrap:anywhere}.choices{display:flex;gap:var(--ui-space-2);flex-wrap:wrap}
+.choices [aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:700}
+</style>

@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest'
 import {createPinia,setActivePinia} from 'pinia'
-import {bindUserRequestGuard,request,type Role} from '../src/integrations/http'
+import {bindSessionGuard,request,type Role} from '../src/integrations/http'
 import {useSession} from '../src/integrations/session'
 
 const key=(r:Role)=>'delta-h5:session:fixture.invalid:'+r
@@ -14,7 +14,7 @@ describe('user credential owning a rejected request',()=>{
     vi.stubGlobal('location',{host:'fixture.invalid'})
     persisted=new Map()
     vi.stubGlobal('localStorage',{getItem:(k:string)=>persisted.get(k)??null,setItem:(k:string,v:string)=>persisted.set(k,v),removeItem:(k:string)=>persisted.delete(k)})
-    setActivePinia(createPinia());session=useSession();bindUserRequestGuard(session.guardUserRequest)
+    setActivePinia(createPinia());session=useSession();bindSessionGuard(session.guardRequest)
     for(const role of ['user','player','cs'] as const)session.setToken(role,'fixture-'+role)
     vi.stubGlobal('fetch',()=>new Promise<Response>(resolve=>{reply=resolve}))
   })
@@ -28,6 +28,12 @@ describe('user credential owning a rejected request',()=>{
     const old=pending('user','fixture-user')
     session.setToken('user',next);reply(response(401,401));await old
     expect(session.tokens.user).toBe(next);expect(persisted.get(key('user'))).toBe(next)
+  })
+  it('expires only the current player and ignores superseded responses',async()=>{
+    const a=pending('player','fixture-player');session.setToken('player','fixture-player');reply(response(401,401));await a
+    expect(session.tokens.player).toBe('fixture-player')
+    const b=pending('player','fixture-player');reply(response(200,401));await b
+    expect(session.tokens.player).toBe('');expect(session.tokens.user).toBe('fixture-user')
   })
   it.each(['cs','player','guest',undefined] as const)('ignores a 401 for role %s',async role=>{
     const job=pending(role,role?'fixture-user':undefined);reply(response(401,401));await job

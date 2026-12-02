@@ -20,7 +20,7 @@ async function isolate(page:Page, origin:string, roles:Role[], routes:Record<str
   const replies:Record<string,Reply>={
     'GET /system/config/site':{data:()=>({age_confirmation_enabled:'false',staff_web_url:staff,wx_pay_enabled:'true',wx_pay_official_enabled:'true'})},
     'GET /system/config/theme':{data:()=>({id:'default',userSwitchEnabled:'true',userThemeOptions:'default,dark'})},
-    'GET /message/remind':read('user',{systemUnread:4,messageUnread:0}), ...routes,
+    'GET /workbench/summary':read('user',{systemUnread:4,chatUnread:0}), ...routes,
   }
   await page.context().route('**/*',async route=>{
     const req=route.request(),u=new URL(req.url())

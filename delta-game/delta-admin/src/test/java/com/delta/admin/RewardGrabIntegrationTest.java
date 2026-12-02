@@ -255,6 +255,30 @@ class RewardGrabIntegrationTest {
         mvc.perform(post("/order/101/reward").with(role("USER",7)).contentType("application/json").content(body("normal","10"))).andExpect(jsonPath("$.code").value(409));
         mvc.perform(post("/order/100/reward").with(role("USER",7)).contentType("application/json").content(body("different","10"))).andExpect(jsonPath("$.code").value(409));
     }
+    @Test void privateRewardViewsBindBothRoleAndOwnerAndReturnOnlyReceiptFields() throws Exception {
+        rewards.pay(100L,7L,new BigDecimal("10"),"receipt-fixture-1360","联系 139-0000-0007");
+        for (String path : List.of("/user/rewards","/player/rewards")) {
+            boolean sent=path.equals("/user/rewards");
+            mvc.perform(get(path).with(role(sent?"USER":"PLAYER",sent?7:1)).param("userId","8").param("playerId","2"))
+                .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.records[0].orderNo").value("ORDER100"))
+                .andExpect(jsonPath("$.data.records[0].remark").value("联系 ****"))
+                .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
+                .andExpect(jsonPath("$.data.records[0].requestId").doesNotExist())
+                .andExpect(jsonPath("$.data.records[0].playerBalanceAfter").doesNotExist());
+            mvc.perform(get(path).with(role(sent?"USER":"PLAYER",sent?8:2))).andExpect(jsonPath("$.data.total").value(0));
+            mvc.perform(get(path).with(role(sent?"PLAYER":"USER",1))).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(get(path)).andExpect(jsonPath("$.code").value(401));
+        }
+        mvc.perform(get("/player/orders/100/reward").with(role("PLAYER",1))).andExpect(jsonPath("$.data.orderId").value(100));
+        for (long order:List.of(100L,999999L)) mvc.perform(get("/player/orders/"+order+"/reward").with(role("PLAYER",2)))
+            .andExpect(jsonPath("$.code").value(404)).andExpect(jsonPath("$.msg").value("订单不存在"));
+        mvc.perform(get("/player/orders/101/reward").with(role("PLAYER",1))).andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data").doesNotExist());
+        mvc.perform(get("/player/orders/100/reward").with(role("USER",7))).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get("/order/100/reward").with(role("USER",7))).andExpect(jsonPath("$.data.eligible").value(false))
+            .andExpect(jsonPath("$.data.reward.remark").value("联系 ****"));
+    }
+
     @Test void enabledRewardIsDiscoverableFromCustomerOrderAndPlayerPages() throws Exception {
         mvc.perform(get("/user/rewards/eligible-orders").param("playerId", "1").with(role("USER", 7)))
                 .andExpect(jsonPath("$.code").value(200)).andExpect(jsonPath("$.data[0].id").value(100))

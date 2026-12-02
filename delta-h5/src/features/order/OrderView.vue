@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { computed,ref,shallowRef,watch } from 'vue'
+import { computed,onScopeDispose,ref,shallowRef,watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { positiveId,request } from '../../integrations/http'
 import PriceBreakdown from './PriceBreakdown.vue'
 import PlayerPicker from './PlayerPicker.vue'
+import {takeReviewNotice} from './reviewNotice'
 import RewardForm from './RewardForm.vue'
 import type { SelectablePlayer } from './checkout'
-import { useOrderActor } from '../../integrations/session'
+import { useOrderActor,useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { getOrder } from './api'
 import { canRepeatOrder,orderStatusLabel } from './order-tabs'
@@ -17,6 +18,11 @@ import OrderAfterSales from './OrderAfterSales.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 const route = useRoute(),{role,token}=useOrderActor(),id=String(route.params.id)
+onScopeDispose(useSession().observeAccount('user'))
+const reviewed=ref(false)
+watch(()=>[route.name,route.params.id,token.value],()=>{
+  reviewed.value=route.name==='order'&&String(route.params.id)===id&&role.value==='user'&&takeReviewNotice(id,token.value)
+},{immediate:true,flush:'sync'})
 const {data:order,pending,error,reload}=useScopedResource(()=>route.name==='order'&&String(route.params.id)===id&&token.value?JSON.stringify([role.value,token.value]):'',
   signal=>getOrder(id,token.value,signal,role.value))
 const details=computed(()=>{
@@ -44,6 +50,7 @@ async function designate(){
   <RouterLink v-if="!token" class="button" :to="{name:'guest-lookup'}">游客查单</RouterLink>
   <LoadFeedback :pending="pending&&!order" :error="error" @retry="reload" />
   <template v-if="order">
+    <p v-if="reviewed" role="status">评价成功，感谢你的反馈。</p>
     <article class="ord-hero" aria-label="订单摘要">
       <p class="ord-hero-line"><span>订单状态：{{ orderStatusLabel(order.status) }}</span></p>
       <h2 class="title">{{ order.productName }}</h2>
@@ -62,6 +69,7 @@ async function designate(){
       <RouterLink v-if="order.playerId && role==='user'" class="button" :to="{name:'conversation-by-order',params:{id}}">联系打手</RouterLink>
       <RouterLink v-if="order.status==='CONFIRMED' && role==='user'" class="button" :to="{name:'review-create',query:{orderId:id}}">评价服务</RouterLink>
     </section>
+    <RewardForm v-if="role==='user' && ['CONFIRMED','REVIEWED','COMPLETED','REFUNDED','ARBITRATED'].includes(order.status??'')" :id="id" :token="token"/>
     <details open class="card ord-sheet order-receipt">
       <summary>订单资料</summary>
       <div class="stack ord-section">
@@ -78,7 +86,6 @@ async function designate(){
       </dl>
       </div>
     </details>
-    <RewardForm v-if="role==='user' && ['CONFIRMED','REVIEWED','COMPLETED'].includes(order.status??'')" :id="id" :token="token"/>
     <OrderAfterSales :order="order" :order-id="id" :disabled="pending" @refresh="reload" />
   </template>
 </template>

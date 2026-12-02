@@ -9,7 +9,7 @@
       <el-button :loading="loading" @click="refresh">刷新分析</el-button>
     </div>
 
-    <LoadFeedback :loading="loading" :error="error" label="运营分析" @retry="refresh" />
+    <LoadFeedback shape="stat" :loading="loading" :error="error" label="运营分析" @retry="refresh" />
 
     <div v-if="analytics" class="presence-row">
       <button type="button" class="presence-card" @click="openPlayers('ONLINE')">

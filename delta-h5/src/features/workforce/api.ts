@@ -41,8 +41,8 @@ export const candidates = (token: string, id: Id, pageNum: number, keyword: stri
   request<{ players:Page<Candidate>; maxConcurrent:number; requiredLevelName?:string }>('/player/order/teammate/available', {
     ...auth(token), signal, query:{ orderId:positiveId(id), pageNum, pageSize:20, keyword },
   })
-export const tasks = (role: 'user'|'player', token: string, filter: string, page: number, signal: AbortSignal) =>
-  request<{ tasks:Task[]; hasMore:boolean }>('/workbench/tasks', { ...auth(token,role), signal, query:{ filter, page } })
+export const tasks = (role: 'user'|'player', token: string, filter: string, page: number, signal: AbortSignal, kind='') =>
+  request<{ tasks:Task[]; hasMore:boolean }>('/workbench/tasks', { ...auth(token,role), signal, query:{ filter, page,kind:kind||undefined } })
 export const seen = (role: 'user'|'player', token: string, task?: Task) =>
   request<void>(task ? '/workbench/read' : '/workbench/read-all', {
     ...auth(token,role), method:'POST', body:task ? [{ kind:task.kind,id:task.id,version:task.version }] : {},

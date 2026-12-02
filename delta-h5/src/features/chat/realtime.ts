@@ -1,9 +1,10 @@
-import { onScopeDispose, ref, watch } from 'vue'
+import { computed, inject, onScopeDispose, provide, ref, watch, type InjectionKey } from 'vue'
 import type { ChatActor } from './api'
 
 /** Pushes are invalidation hints. Authenticated HTTP is the source of all rendered messages. */
 type LiveReason = 'initial-connect' | 'reconnect'
-export function useChatLive(role: ChatActor, token: () => string, refresh: (sessionId?: string, reason?: LiveReason) => void) {
+type Listener = (sessionId?: string, reason?: LiveReason) => void
+function connect(actor: () => ChatActor, token: () => string, refresh: Listener) {
   const connected = ref(false)
   let socket: WebSocket | undefined
   let retry = 0, lastPong=0, authenticatedOnce=false
@@ -18,12 +19,13 @@ export function useChatLive(role: ChatActor, token: () => string, refresh: (sess
   }
   function open() {
     const credential = token()
-    if (disposed || !credential || socket || !navigator.onLine) return
+    if (disposed || !credential || socket || !navigator.onLine || typeof WebSocket==='undefined') return
     const endpoint = new URL('/ws/chat', location.origin)
     endpoint.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const connection = socket = new WebSocket(endpoint)
     authTimer=setTimeout(() => connection.close(), 8000)
-    const current = () => connection === socket && credential === token()
+    const role=actor()
+    const current = () => connection === socket && credential === token() && role===actor()
     connection.onopen = () => {
       if (current()) connection.send(JSON.stringify({ type: 'auth', token: credential, chatRole: role.toUpperCase() }))
     }
@@ -61,8 +63,9 @@ export function useChatLive(role: ChatActor, token: () => string, refresh: (sess
     // Visibility refresh uses HTTP without taking over a healthy socket in another tab.
   }
   function reconnectNow() { stop(); retry=0; open(); recover() }
+  if(import.meta.env.SSR)return { connected, reconnectNow }
   const fallback=setInterval(() => { if (!connected.value && navigator.onLine) recover() }, 18000)
-  watch(token, () => { stop(); retry=0; authenticatedOnce=false; open() }, { immediate:true, flush:'sync' })
+  watch([actor,token], () => { stop(); retry=0; authenticatedOnce=false; open() }, { immediate:true, flush:'sync' })
   window.addEventListener('online',reconnectNow)
   document.addEventListener('visibilitychange',recover)
   onScopeDispose(() => {
@@ -71,4 +74,26 @@ export function useChatLive(role: ChatActor, token: () => string, refresh: (sess
     document.removeEventListener('visibilitychange',recover)
   })
   return { connected, reconnectNow }
+}
+
+// The server owns one chat socket per identity. Views subscribe to the shell
+// connection rather than opening a new socket that kicks the shell offline.
+function hub(actor:()=>ChatActor, token:()=>string, changed:Listener) {
+  const listeners=new Set<Listener>()
+  const live=connect(actor,token,(hint,reason)=>{
+    changed(hint,reason)
+    for(const notify of listeners)notify(hint,reason)
+  })
+  return {actor,token,listeners,...live}
+}
+const key:InjectionKey<ReturnType<typeof hub>>=Symbol('chat-live')
+export function provideChatLive(actor:()=>ChatActor, token:()=>string, changed:Listener){
+  provide(key,hub(actor,token,changed))
+}
+export function useChatLive(role:ChatActor,token:()=>string,refresh:Listener){
+  const shared=inject(key)!
+  const active=()=>!!token() && shared.actor()===role && shared.token()===token()
+  const listen:Listener=(hint,reason)=>{if(active())refresh(hint,reason)}
+  shared.listeners.add(listen);onScopeDispose(()=>shared.listeners.delete(listen))
+  return {connected:computed(()=>active()&&shared.connected.value),reconnectNow:()=>{if(active())shared.reconnectNow()}}
 }

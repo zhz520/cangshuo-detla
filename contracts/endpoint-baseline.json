@@ -2670,6 +2670,12 @@
     "path": "/player/order/{orderId}/teammates/{memberId}/revoke"
   },
   {
+    "controller": "RewardController",
+    "handler": "receivedForOrder",
+    "method": "GET",
+    "path": "/player/orders/{orderId}/reward"
+  },
+  {
     "controller": "PlayerController",
     "handler": "profile",
     "method": "GET",
@@ -2686,6 +2692,12 @@
     "handler": "remind",
     "method": "GET",
     "path": "/player/remind/"
+  },
+  {
+    "controller": "RewardController",
+    "handler": "received",
+    "method": "GET",
+    "path": "/player/rewards"
   },
   {
     "controller": "WithdrawController",
@@ -3520,6 +3532,12 @@
     "handler": "updateProfile",
     "method": "PUT",
     "path": "/user/profile"
+  },
+  {
+    "controller": "RewardController",
+    "handler": "sent",
+    "method": "GET",
+    "path": "/user/rewards"
   },
   {
     "controller": "RewardController",

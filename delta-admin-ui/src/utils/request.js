@@ -2,12 +2,13 @@ import axios from 'axios'
 import { ElMessage } from 'element-plus'
 import { getToken, setToken, removeToken } from './auth'
 import { refreshStaff } from '@/api/staff-session'
-import { createStaffRenewal, foregroundActivity } from './staff-session'
+import { createStaffRenewal, foregroundActivity, sameStaffSession } from './staff-session'
 import router from '@/router'
 import { createRequestClient } from './request-client'
-import { loadingFeedback } from './loading-feedback'
+import { loadingFeedback, withPageRead } from './loading-feedback'
 import { paidRequestAccess } from './feature-access-policy'
 import { isH5Path } from './h5-route'
+import { changesStaffBadges } from './staff-badge-events'
 
 const service = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
@@ -66,6 +67,9 @@ service.interceptors.response.use(
       }
       return Promise.reject(Object.assign(new Error(res.msg || '请求失败'), { code: res.code, requestHandled: true }))
     }
+    if (changesStaffBadges(response.config) && sameStaffSession(response.config._authToken, getToken())) {
+      window.dispatchEvent(new Event('staff:queue-changed'))
+    }
     return res
   },
   (error) => {
@@ -108,7 +112,11 @@ async function sendRequest(config) {
   }
   return service(config)
 }
-const request = createRequestClient(config => sendRequest({ ...config, _pagePath: router.currentRoute.value.fullPath }), config => JSON.stringify([
+const request = createRequestClient(config => {
+  const path = router.currentRoute.value.fullPath
+  const send = () => sendRequest({ ...config, _pagePath: path })
+  return (config.method || 'get').toLowerCase() === 'get' && !config.silent ? withPageRead(path, send) : send()
+}, config => JSON.stringify([
   getToken(), service.getUri(config), config.headers || {}, config.responseType || 'json',
   config.timeout ?? service.defaults.timeout, Boolean(config.silent), config.withCredentials, config.auth, config.data,
   router.currentRoute.value.fullPath

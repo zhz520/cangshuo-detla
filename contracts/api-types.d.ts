@@ -606,6 +606,14 @@ export interface IPageCsUserRow {
   pages?: number
 }
 
+export interface IPageRewardReceipt {
+  size?: number
+  current?: number
+  records?: RewardReceipt[]
+  total?: number
+  pages?: number
+}
+
 export interface IdentitySettings {
   provider?: string
   configured?: boolean
@@ -1876,6 +1884,12 @@ export interface RIPageCsUserRow {
   data?: IPageCsUserRow
 }
 
+export interface RIPageRewardReceipt {
+  code?: number
+  msg?: string
+  data?: IPageRewardReceipt
+}
+
 export interface RIdentitySettings {
   code?: number
   msg?: string
@@ -2725,9 +2739,13 @@ export interface Reward {
 export interface RewardReceipt {
   id?: number
   orderId?: number
+  orderNo?: string
+  rewardNo?: string
   amount?: number
   fee?: number
   income?: number
+  feePercent?: number
+  remark?: string
   status?: string
   createdAt?: string
 }
@@ -3203,6 +3221,7 @@ export interface WorkbenchSummary {
   systemUnread?: number
   chatUnread?: number
   pendingIdentityReviewCount?: number
+  chatUnreadSessions?: number
 }
 
 export interface WxLoginRequest {

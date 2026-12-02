@@ -71,16 +71,30 @@ public class WorkbenchService {
     public record TaskPage(List<Task> tasks, boolean hasMore) {}
     record Query(String sql, List<Object> args) {}
 
+    // Approval assigns the order to the incoming player. A later ordinary assignment
+    // writes ASSIGNED progress; an old relay must not label that new assignment.
+    private static final class RelayAssignment {
+        static final String MATCH = "EXISTS (SELECT 1 FROM order_relay_request rr WHERE rr.order_id=t.id "
+                + "AND rr.new_player_id=t.player_id AND rr.status='APPROVED' AND rr.reviewed_at IS NOT NULL "
+                + "AND NOT EXISTS (SELECT 1 FROM order_progress ap WHERE ap.order_id=t.id "
+                + "AND ap.to_status='ASSIGNED' AND ap.created_at>rr.reviewed_at))";
+    }
+
     enum Kind {
         ASSIGN("待指派订单", "order.manage", "`order` t", "t.id", "t.order_no", "t.status",
                 "COALESCE((SELECT MAX(p.created_at) FROM order_progress p WHERE p.order_id=t.id AND p.to_status='PAID'),t.updated_at)", "t.status='PAID' AND t.player_id IS NULL", "30",
                 "t.assign_time", "t.assign_time IS NOT NULL"),
         COMPLAINT("投诉与仲裁", "order.manage", "complaint t", "t.id", "NULL", "t.status",
-                "t.updated_at", "t.status IN ('PENDING','PROCESSING','APPEALING','APPEALED')", "0",
+                "t.updated_at", "t.status IN ('PENDING','PROCESSING','APPEALING')", "0",
                 "t.updated_at", "t.status='RESOLVED'"),
         WITHDRAW("提现审核", "withdraw.review", "withdraw t", "t.id", "NULL", "t.status",
                 "t.created_at", "t.status='PENDING'", "1440",
                 "t.processed_at", "t.status IN ('COMPLETED','REJECTED')"),
+        DEPOSIT_REFUND("押金退还审核", "withdraw.review", "player_deposit_refund t JOIN player p ON p.id=t.player_id",
+                "t.id", "NULL", "t.status", "t.created_at", "t.status='PENDING'", "1440",
+                "t.reviewed_at", "t.reviewed_at IS NOT NULL"),
+        GRAB_RISK("抢单风控复核", "system.manage", "grab_risk_event t", "t.id", "NULL", "t.status",
+                "t.occurred_at", "t.status='OPEN'", null, "t.reviewed_at", "t.status<>'OPEN'"),
         RELAY("接力申请", "order.manage", "order_relay_request t", "t.id", "NULL", "t.status",
                 "t.updated_at", "t.status='PENDING'", "60", "t.reviewed_at", "t.status<>'PENDING'"),
         REPLACE("换人申请", "order.manage", "player_replace_request t", "t.id", "NULL", "t.status",
@@ -102,7 +116,10 @@ public class WorkbenchService {
                 "t.player_id=? AND t.status='INVITED' AND o.status IN ('ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS') AND (t.invite_deadline IS NULL OR t.invite_deadline>CURRENT_TIMESTAMP)",
                 "0", null, null),
         ACCEPT("待确认指派", null, "`order` t", "t.id", "NULL", "t.status",
-                "COALESCE(t.assign_time,t.updated_at)", "t.player_id=? AND t.status='ASSIGNED'", "15", null, null),
+                "COALESCE(t.assign_time,t.updated_at)", "t.player_id=? AND t.status='ASSIGNED' AND NOT " + RelayAssignment.MATCH, "15", null, null),
+        RELAY_ACCEPT("待接力订单", null, "`order` t", "t.id", "NULL", "t.status",
+                "COALESCE(t.assign_time,t.updated_at)", "t.player_id=? AND t.status='ASSIGNED' AND " + RelayAssignment.MATCH,
+                "15", null, null),
         START("接单后尚未开始", null, "`order` t", "t.id", "NULL", "t.status",
                 "COALESCE(t.accept_time,t.updated_at)",
                 "t.player_id=? AND t.status='ACCEPTED' AND COALESCE(t.accept_time,t.updated_at)<=TIMESTAMPADD(MINUTE,-30,CURRENT_TIMESTAMP)",
@@ -151,20 +168,20 @@ public class WorkbenchService {
                 tasks.add(new PlatformTask(Kind.DEPOSIT, "deposit", amount,
                         "需补缴 ¥" + amount, LocalDate.now(ZONE).atStartOfDay(), false));
             }
-            return new Scope(type, id, List.of(Kind.INVITE, Kind.ACCEPT, Kind.START, Kind.DEPOSIT), List.copyOf(tasks));
+            return new Scope(type, id, List.of(Kind.INVITE, Kind.ACCEPT, Kind.RELAY_ACCEPT, Kind.START, Kind.DEPOSIT), List.copyOf(tasks));
         }
         if ("USER".equals(type)) return new Scope(type, id, List.of(Kind.PAY, Kind.CONFIRM), List.of());
         if (!STAFF.contains(type)) throw new BusinessException(403, "当前账号无法访问待办");
         boolean admin = "ADMIN".equals(type);
         Set<String> granted = new HashSet<>(permissions.forStaff(id, type));
+        if (granted.contains("demo.read")) throw new BusinessException(403, "演示账号不可查看业务待办");
         var kinds = new ArrayList<Kind>();
         var platformTasks = new ArrayList<PlatformTask>();
         for (Kind kind : Kind.values()) {
             if (kind.grant == null || !can(granted, kind.grant)) continue;
             if (kind == Kind.ASSIGN && !can(granted, "order.read")) continue;
-            if (kind == Kind.REFUND && (!admin || !can(granted, "order.read"))) continue;
             if (kind == Kind.IDENTITY && (!admin || !platform.featureEnabled("identity_verification", domain))) continue;
-            if (!admin && EnumSet.of(Kind.PRIVACY, Kind.UPDATE, Kind.MAINTENANCE).contains(kind)) continue;
+            if (!admin && EnumSet.of(Kind.WITHDRAW, Kind.GRAB_RISK, Kind.PRIVACY, Kind.UPDATE, Kind.MAINTENANCE).contains(kind)) continue;
             kinds.add(kind);
         }
         if (kinds.contains(Kind.UPDATE)) {
@@ -204,13 +221,16 @@ public class WorkbenchService {
         }, query.args.toArray());
         var categories = scope.kinds.stream()
                 .map(kind -> counts.getOrDefault(kind, new WorkbenchCategory(kind.name(), kind.label, 0, 0, 0))).toList();
+        var chat = chatUnread(scope);
         return WorkbenchSummary.fromCategories(categories, handledToday(scope),
-                notices.unreadCount(scope.type, scope.id), chatUnread(scope));
+                notices.unreadCount(scope.type, scope.id), chat.messages(), chat.sessions());
     }
 
-    private long chatUnread(Scope scope) {
+    private record UnreadChat(long messages, long sessions) {}
+
+    private UnreadChat chatUnread(Scope scope) {
         boolean staff = STAFF.contains(scope.type);
-        if (staff && !scope.kinds.contains(Kind.CHAT)) return 0;
+        if (staff && !scope.kinds.contains(Kind.CHAT)) return new UnreadChat(0, 0);
         long participant = ChatParticipantId.encode(scope.type, scope.id);
         String senders = staff ? "'CS','ADMIN'" : "'"+scope.type+"'";
         String visible = staff ? "s.status='ACTIVE'" : """
@@ -218,17 +238,32 @@ public class WorkbenchService {
                   (s.id1 BETWEEN 3000000000 AND 3999999999 OR s.id2 BETWEEN 3000000000 AND 3999999999)))
                 """;
         return jdbc.queryForObject("""
-            SELECT COUNT(*) FROM chat_session s JOIN chat_message m ON m.session_id=s.id
+            SELECT COUNT(*), COUNT(DISTINCT s.id) FROM chat_session s JOIN chat_message m ON m.session_id=s.id
             WHERE %s AND (s.id1=? OR s.id2=?)
               AND m.is_read=0 AND m.sender_type NOT IN (%s)
-            """.formatted(visible, senders), Long.class, participant, participant);
+            """.formatted(visible, senders), (rs, row) -> new UnreadChat(rs.getLong(1), rs.getLong(2)), participant, participant);
     }
 
     private long handledToday(Scope scope) {
+        var args = new ArrayList<Object>();
         var branches = scope.kinds.stream().filter(k -> k.doneAt != null)
                 .map(k -> "SELECT COUNT(*) n FROM " + k.table + " WHERE " + k.doneWhen + " AND " + k.doneAt
-                        + ">=CURRENT_DATE AND " + k.doneAt + "<TIMESTAMPADD(DAY,1,CURRENT_DATE)").toList();
-        return branches.isEmpty() ? 0 : jdbc.queryForObject("SELECT SUM(n) FROM (" + String.join(" UNION ALL ", branches) + ") completed", Long.class);
+                        + ">=CURRENT_DATE AND " + k.doneAt + "<TIMESTAMPADD(DAY,1,CURRENT_DATE)" + orderScope(scope, k, args, false)).toList();
+        return branches.isEmpty() ? 0 : jdbc.queryForObject("SELECT SUM(n) FROM (" + String.join(" UNION ALL ", branches) + ") completed", Long.class, args.toArray());
+    }
+
+    // Complaint, relay and replacement pages use the CS queue even from the admin shell.
+    private String orderScope(Scope scope, Kind kind, List<Object> args, boolean pending) {
+        String predicate = switch (kind) {
+            case COMPLAINT, RELAY, REPLACE -> " AND EXISTS (SELECT 1 FROM `order` owned WHERE owned.id=t.order_id AND (owned.cs_id=? OR owned.cs_id IS NULL))";
+            case ASSIGN -> "CS".equals(scope.type) ? " AND (t.cs_id=? OR t.cs_id IS NULL)" : "";
+            case REFUND -> !"CS".equals(scope.type) ? "" : pending
+                    ? " AND (o.cs_id=? OR (o.cs_id IS NULL AND t.status IN ('REQUESTED','CS_REVIEWING')))"
+                    : " AND o.cs_id=?";
+            default -> "";
+        };
+        if (!predicate.isEmpty()) args.add(scope.id);
+        return predicate;
     }
 
     public TaskPage tasks(Scope scope, String kind, Filter filter, int page, int size) {
@@ -309,14 +344,14 @@ public class WorkbenchService {
                     + ",CAST('2000-01-01 00:00:00' AS DATETIME)),':'," + overdue + ")";
             String customer = "PLAYER".equals(scope.type) ? switch (k) {
                 case INVITE -> "o.user_id";
-                case ACCEPT, START -> "t.user_id";
+                case ACCEPT, RELAY_ACCEPT, START -> "t.user_id";
                 default -> "NULL";
             } : "NULL";
             branches.add("SELECT " + text("'" + k.name() + "'") + " kind, "
                     + text("CONCAT(''," + k.id + ")") + " task_id, " + text(version) + " task_version, "
                     + text("CONCAT(''," + k.reference + ")") + " reference, " + text(k.state) + " state, "
                     + k.since + " since, " + overdue + " urgent, " + customer + " customer_id FROM "
-                    + k.table + " WHERE " + k.predicate);
+                    + k.table + " WHERE " + k.predicate + orderScope(scope, k, args, true));
             if (k.grant == null) args.add(scope.id);
         }
         if (scope.kinds.contains(Kind.CHAT) && (kind.isEmpty() || "CHAT".equals(kind))) {
