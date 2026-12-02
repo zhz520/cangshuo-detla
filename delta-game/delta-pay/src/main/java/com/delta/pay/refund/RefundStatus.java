@@ -12,6 +12,7 @@ public final class RefundStatus {
     public static final String PROCESSING = "PROCESSING";
     public static final String REFUNDED = "REFUNDED";
     public static final String FAILED = "FAILED";
+    public static final String CANCELLED = "CANCELLED";
     public static final String REJECTED = "REJECTED";
 
     public static final Set<String> ACTIVE = Set.of(

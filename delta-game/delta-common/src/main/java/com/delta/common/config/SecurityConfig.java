@@ -85,7 +85,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/order/my", "/order/*", "/order/*/progress").hasAnyRole("USER", "GUEST")
                 .requestMatchers(HttpMethod.GET, "/order/*/refunds").hasAnyRole("USER", "GUEST")
                 .requestMatchers("/order/complaint/**").hasAnyRole("USER", "GUEST")
-                .requestMatchers(HttpMethod.POST, "/order/*/cancel", "/order/*/confirm", "/order/*/replace", "/order/*/designate-player", "/order/*/refunds", "/order/complaint").hasAnyRole("USER", "GUEST")
+                .requestMatchers(HttpMethod.POST, "/order/*/cancel", "/order/*/confirm", "/order/*/replace", "/order/*/designate-player", "/order/*/refunds", "/refund/*/cancel", "/order/complaint").hasAnyRole("USER", "GUEST")
                 .requestMatchers(HttpMethod.GET, "/player/apply/status").hasRole("USER")
                 .requestMatchers(HttpMethod.POST, "/player/apply").hasRole("USER")
                 .requestMatchers(HttpMethod.GET,"/player/invitations/*").permitAll()

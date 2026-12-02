@@ -27,6 +27,19 @@ class BackgroundEntryPointTest {
             "WxSubscribeMessageServiceImpl.sendAsync", "NotificationEventListener.onBusinessEvent",
             "NotificationEventListener.onOrderConfirmed");
 
+    // Start at this tick, not the whole bean: a sibling tick must not satisfy its policy.
+    // Worker submission can delegate via a local method reference (e.g. runtime sampling).
+    private static boolean reachesPolicy(JavaMethod method, Class<?> owner, String name, Set<JavaMethod> seen) {
+        if (!seen.add(method)) return false;
+        if (method.getMethodCallsFromSelf().stream().anyMatch(call ->
+                call.getTargetOwner().isEquivalentTo(owner) && call.getName().equals(name))) return true;
+        return method.getAccessesFromSelf().stream()
+                .filter(access -> access.getTargetOwner().equals(method.getOwner()))
+                .flatMap(access -> access.getTarget().resolveMember().stream())
+                .filter(JavaMethod.class::isInstance).map(JavaMethod.class::cast)
+                .anyMatch(next -> reachesPolicy(next, owner, name, seen));
+    }
+
     @ArchTest static void allProductionTriggersHaveAnExecutionPolicy(JavaClasses classes) {
         var periodic = new HashSet<String>(); var events = new HashSet<String>();
         for (var type : classes) for (JavaMethod method : type.getMethods()) {
@@ -35,8 +48,7 @@ class BackgroundEntryPointTest {
                 assertThat(periodic.add(key)).as(key).isTrue();
                 var owner = (SYSTEM.equals(key) || NODE.contains(key)) ? TenantScheduler.class : LeasedTenantJobs.class;
                 var name = SYSTEM.equals(key) ? "runSystem" : NODE.contains(key) ? "runLocal" : "run";
-                assertThat(type.getMethodCallsFromSelf()).as(key + " must use " + name)
-                        .anyMatch(call -> call.getTargetOwner().isEquivalentTo(owner) && call.getTarget().getName().equals(name));
+                assertThat(reachesPolicy(method, owner, name, new HashSet<>())).as(key + " must reach " + name).isTrue();
             }
             if (method.isAnnotatedWith(Async.class)) {
                 assertThat(events.add(key)).as(key).isTrue();

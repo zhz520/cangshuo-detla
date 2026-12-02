@@ -13,6 +13,12 @@
             <el-option v-for="(v, k) in orderStatusMap" :key="k" :label="v" :value="k" />
           </el-select>
         </el-form-item>
+        <el-form-item>
+          <el-select v-model="query.exceptionType" aria-label="订单异常" placeholder="订单异常" clearable style="width: 160px">
+            <el-option label="全部异常" value="ANY" />
+            <el-option v-for="(name, code) in exceptionLabels" :key="code" :value="code" :label="name" />
+          </el-select>
+        </el-form-item>
         <el-form-item v-if="isAdmin">
           <el-select v-model="query.csId" placeholder="归属客服" clearable>
             <el-option label="公共池（未分配）" :value="0" />
@@ -44,8 +50,8 @@
         <el-table-column prop="userPhone" label="客户手机号" width="120">
           <template #default="{ row }">{{ row.userPhone || '-' }}</template>
         </el-table-column>
-        <el-table-column prop="playerName" label="打手" width="90" show-overflow-tooltip>
-          <template #default="{ row }">{{ row.playerName || (row.playerId ? 'ID: ' + row.playerId : '未指派') }}</template>
+        <el-table-column prop="playerName" label="主打手 / 结算" min-width="145" show-overflow-tooltip>
+          <template #default="{ row }">{{ row.playerName || (row.playerId ? 'ID: ' + row.playerId : '未指派') }} · {{ settlementLabel(row.settled) }}</template>
         </el-table-column>
         <el-table-column label="归属客服" width="110">
           <template #default="{ row }">
@@ -53,8 +59,10 @@
           </template>
         </el-table-column>
         <el-table-column prop="amount" label="金额" width="90"><template #default="{ row }">¥{{ row.amount }}</template></el-table-column>
-        <el-table-column prop="status" label="状态" width="90">
-          <template #default="{ row }"><el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag></template>
+        <el-table-column prop="status" label="状态 / 异常" min-width="140">
+          <template #default="{ row }"><el-tag :type="orderTagType(row.status)" size="small">{{ orderStatusLabel(row.status) }}</el-tag>
+            <div v-for="code in (row.exceptionCodes || '').split(',').filter(Boolean)" :key="code"><el-tag type="danger" size="small">{{ exceptionLabels[code] || code }}</el-tag></div>
+          </template>
         </el-table-column>
         <el-table-column prop="createdAt" label="下单时间" width="145" show-overflow-tooltip />
         <el-table-column v-if="canManage" label="备注" min-width="180">
@@ -106,6 +114,7 @@
           <MembershipBadge :tier="detail.customerMembership" show-name />
         </el-descriptions-item>
         <el-descriptions-item label="客户手机号">{{ detail.userPhone || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="订单结算">{{ settlementLabel(detail.settled) }}</el-descriptions-item>
         <el-descriptions-item label="打手">{{ detail.playerName || (detail.playerId ? 'ID: ' + detail.playerId : '未指派') }}</el-descriptions-item>
         <el-descriptions-item label="归属客服">
           <el-select v-if="canManage && allowed('ASSIGN_CS',detail)" v-model="detailCsId" size="small" style="width:150px" @change="saveCsAssignment">
@@ -230,6 +239,7 @@ const orderTagTypeMap = {
   CONFIRMED: 'success', REVIEWED: 'success', CANCELLED: 'info',
   REFUNDING: 'danger', REFUNDED: 'info', DISPUTED: 'danger', ARBITRATED: 'info'
 }
+function settlementLabel(value) { return value == null ? '未返回' : Number(value) === 1 ? '已结算' : '未结算' }
 function orderStatusLabel(s) { return orderStatusMap[s] || s }
 function orderTagType(s) { return orderTagTypeMap[s] || '' }
 function parsedExtraFields(order) {
@@ -239,7 +249,8 @@ function parsedExtraFields(order) {
     return Object.entries(obj).map(([key, value]) => ({ key, value }))
   } catch { return [] }
 }
-const query = reactive({ pageNum: 1, pageSize: 10, orderNo: '', status: '', csId: null })
+const exceptionLabels = { REFUND_HOLD:'退款挂起', REFUND_IN_SERVICE:'履约单有待审退款', UNSETTLED_CONFIRMED:'已完成未结算', REFUND_FAILED:'退款失败', REFUNDED_IN_SERVICE:'已退款仍在履约链', MISSING_PLAYER:'履约缺少主打手', RECOVERY_PENDING:'收益待追回' }
+const query = reactive({ exceptionType:'', pageNum: 1, pageSize: 10, orderNo: '', status: '', csId: null })
 const csStaff = ref([])
 const detailCsId = ref(0)
 const { data: result, loading, error: loadError, run: loadOrders } = useLoadTask(async params => {
@@ -288,7 +299,7 @@ async function changeOrders(action,rows,single=false){
   } finally {mutating.value=false}
 }
 function searchOrders() { query.pageNum = 1; return fetchData() }
-function resetSearch() { query.orderNo = ''; query.status = ''; query.csId = null; searchOrders() }
+function resetSearch() { query.orderNo = ''; query.status = ''; query.exceptionType = ''; query.csId = null; searchOrders() }
 // 详情
 const detailVisible = ref(false), detail = ref(null), detailLoading = ref(false), progressList = ref([])
 const confirmLoading = ref(false)

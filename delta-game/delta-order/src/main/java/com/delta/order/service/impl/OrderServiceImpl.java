@@ -1,5 +1,7 @@
 package com.delta.order.service.impl;
 
+import com.delta.order.service.OrderTeamShares;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.common.chat.service.ChatSessionService;
@@ -214,6 +216,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             order.setCsId(jdbc.queryForObject("SELECT cs_id FROM `order` WHERE id=? FOR UPDATE",Long.class,orderId));
         }
         OrderAssignmentRules.requireStaffAssignmentScope(order,operatorType,operatorId);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         String currentStatus = order.getStatus();
         Long previousPlayerId = order.getPlayerId();
         boolean reassign = OrderStatusEnum.ASSIGNED.name().equals(currentStatus);
@@ -289,6 +292,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 throw new BusinessException(409,"订单已被抢或当前状态不允许接单");
             if(order.getDesignatedPlayerId()!=null && !playerId.equals(order.getDesignatedPlayerId()))
                 throw new BusinessException(403,"该订单已指定其他打手");
+            OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
             OrderAssignmentRules.requireNotParticipating(orderPlayerService,orderId,playerId);
             String playerStatus=crossModuleMapper.selectPlayerStatus(playerId);
             if(!"ACTIVE".equals(playerStatus)) throw new BusinessException(403,"打手未通过审核或账号已冻结，无法接单");
@@ -342,6 +346,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Order order = getById(orderId);
         validateStatus(order, OrderStatusEnum.ASSIGNED);
         if (!playerId.equals(order.getPlayerId())) throw new BusinessException("无权操作");
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         // 回到PAID状态，等待重新指派：显式置空打手相关字段，避免 null 更新被忽略
         update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)
@@ -368,14 +373,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             throw new BusinessException("当前状态不允许开始服务");
         }
         if (!playerId.equals(order.getPlayerId())) throw new BusinessException("只有主接打手可以开始服务");
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         int requiredTeam = Math.max(0, (order.getRequiredPlayerCount() == null ? 1 : order.getRequiredPlayerCount()) - 1);
-        long acceptedTeam = orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>()
-                .eq(OrderPlayer::getOrderId, orderId)
-                .eq(OrderPlayer::getRole, "TEAMMATE")
+        var earners = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
+                .eq(OrderPlayer::getOrderId, orderId).in(OrderPlayer::getRole, "TEAMMATE", "RELAY_OUT")
                 .eq(OrderPlayer::getStatus, "ACCEPTED"));
+        long acceptedTeam = earners.stream().filter(m -> "TEAMMATE".equals(m.getRole())).count();
         if (acceptedTeam < requiredTeam) {
             throw new BusinessException(409, "队伍尚未满员，还需" + (requiredTeam - acceptedTeam) + "名队友");
         }
+        if (acceptedTeam > Math.max(1, requiredTeam)) throw new BusinessException(409, "订单队伍人数超过上限");
+        OrderTeamShares.validateShares(order, earners, sysConfigService);
         // 自动作废未响应的队友邀请
         List<OrderPlayer> pendingInvites = orderPlayerService.list(
                 new LambdaQueryWrapper<OrderPlayer>()
@@ -394,10 +402,39 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void submitPlayerProgress(Long orderId, Long playerId, String rawContent, String rawImages, boolean primaryOnly) {
+        Order order = getById(orderId);
+        if (order == null) throw new BusinessException(404, "订单不存在");
+        if (!playerId.equals(order.getPlayerId()) && (primaryOnly || !orderPlayerService.exists(
+                new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId, orderId)
+                        .eq(OrderPlayer::getPlayerId, playerId).eq(OrderPlayer::getRole, "TEAMMATE")
+                        .eq(OrderPlayer::getStatus, "ACCEPTED")))) throw new BusinessException(403, "无权更新订单进度");
+        validateStatus(order, OrderStatusEnum.IN_PROGRESS);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        String content = rawContent == null ? "" : rawContent.trim();
+        if (content.length() > 2000) throw new BusinessException(400, "进度内容不能超过2000字");
+        String images = ImageListUtils.normalizeLocal(rawImages, 9);
+        if (content.isEmpty() && images == null) throw new BusinessException(400, "请填写进度或上传图片");
+        OrderProgress progress = new OrderProgress();
+        progress.setOrderId(orderId);
+        progress.setType("PROGRESS_UPDATE");
+        progress.setOperatorType("PLAYER");
+        progress.setOperatorId(playerId);
+        progress.setContent(content.isEmpty() ? null : content);
+        progress.setImages(images);
+        progress.setCreatedAt(LocalDateTime.now());
+        orderProgressService.save(progress);
+        if (!primaryOnly) eventPublisher.publishEvent(new BusinessEvent(this, "PROGRESS_UPDATE",
+                "USER", order.getUserId(), orderId, "打手更新了服务进度"));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void completeOrder(Long orderId, Long playerId, String endServiceImages) {
         Order order = getById(orderId);
         validateStatus(order, OrderStatusEnum.IN_PROGRESS);
         if (!playerId.equals(order.getPlayerId())) throw new BusinessException("只有主接打手可以标记完成");
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         String normalizedImages = normalizeImages(endServiceImages);
         if (normalizedImages == null) {
             throw new BusinessException("结束服务进度必须上传至少一张图片");
@@ -411,6 +448,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         progress.setImages(normalizedImages);
         progress.setCreatedAt(LocalDateTime.now());
         orderProgressService.save(progress);
+        // Replacement invites may outlive start, but cannot be accepted after submission.
+        jdbc.update("UPDATE order_player SET status='CANCELLED',rejected_at=NOW() "
+                + "WHERE order_id=? AND role='TEAMMATE' AND status='INVITED'", orderId);
         order.setCompleteTime(LocalDateTime.now());
         int autoConfirmHours = Integer.parseInt(sysConfigService.getConfigValue("order.auto_confirm_hours", "48"));
         if (autoConfirmHours <= 0 || autoConfirmHours > 720) autoConfirmHours = 48; // 兜底：最大30天
@@ -427,6 +467,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Order order = getById(orderId);
         if (order == null || !userId.equals(order.getUserId())) throw new BusinessException(404, "订单不存在");
         validateStatus(order, OrderStatusEnum.COMPLETED);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         order.setConfirmTime(LocalDateTime.now());
         transition(order, OrderStatusEnum.CONFIRMED, "USER", userId, "用户确认完成");
         // 发布订单确认事件，触发结算
@@ -439,6 +480,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Order order = getById(orderId);
         validateStatus(order, OrderStatusEnum.COMPLETED);
         String normalizedOperatorType = "ADMIN".equals(operatorType) ? "ADMIN" : "CS";
+        if ("CS".equals(normalizedOperatorType)) {
+            order.setCsId(jdbc.queryForObject("SELECT cs_id FROM `order` WHERE id=? FOR UPDATE", Long.class, orderId));
+            OrderAssignmentRules.requireStaffAssignmentScope(order, normalizedOperatorType, operatorId);
+        }
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         order.setConfirmTime(LocalDateTime.now());
         transition(order, OrderStatusEnum.CONFIRMED, normalizedOperatorType, operatorId,
                 buildManualConfirmContent(normalizedOperatorType));

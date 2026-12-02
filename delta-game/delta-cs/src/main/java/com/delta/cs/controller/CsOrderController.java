@@ -33,8 +33,9 @@ public class CsOrderController {
                                 @RequestParam(value = "orderNo", required = false) String orderNo,
                                 @RequestParam(value = "keyword", required = false) String keyword,
                                 @RequestParam(value = "userId", required = false) Long userId,
-                                @RequestParam(value = "playerId", required = false) Long playerId) {
-        LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
+                                @RequestParam(value = "playerId", required = false) Long playerId,
+                                @RequestParam(value = "exceptionType", required = false) String exceptionType) {
+        LambdaQueryWrapper<Order> w = com.delta.order.service.StaffOrderExceptions.listQuery(exceptionType)
                 .eq(Order::getArchived,0)
                 .apply("(cs_id = {0} OR cs_id IS NULL)", SecurityUtils.getUserId())
                 .eq(userId != null, Order::getUserId, userId)

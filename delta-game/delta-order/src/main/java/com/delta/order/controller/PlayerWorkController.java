@@ -6,13 +6,10 @@ import com.delta.common.customer.BuyerPrivacy;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
-import com.delta.common.utils.ImageListUtils;
 import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderPlayer;
-import com.delta.order.entity.OrderProgress;
 import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderPlayerService;
-import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +26,6 @@ import java.time.LocalDateTime;
 public class PlayerWorkController {
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
-    private final OrderProgressService orderProgressService;
     private final com.delta.order.service.OrderViewService orderViews;
     private final com.delta.common.membership.CustomerMembershipQuery memberships;
 
@@ -189,25 +185,8 @@ public class PlayerWorkController {
      */
     @PostMapping("/{id}/progress")
     public R<Void> updateProgress(@PathVariable Long id, @RequestBody ProgressRequest req) {
-        Long playerId = SecurityUtils.getUserId();
-        Order order = orderService.getById(id);
-        if (order == null) return R.fail("订单不存在");
-        if (!playerId.equals(order.getPlayerId())) return R.fail("无权操作");
-        String content = req == null || req.getContent() == null ? "" : req.getContent().trim();
-        if (content.length() > 2000) return R.fail(400,"进度内容不能超过2000字");
-        String images;
-        try { images = ImageListUtils.normalizeLocal(req == null ? null : req.getImages(), 9); }
-        catch (com.delta.common.exception.BusinessException error) { return R.fail(error.getCode(), error.getMessage()); }
-        if (content.isEmpty() && images == null) return R.fail(400,"请填写进度或上传图片");
-        OrderProgress progress = new OrderProgress();
-        progress.setOrderId(id);
-        progress.setType("PROGRESS_UPDATE");
-        progress.setOperatorType("PLAYER");
-        progress.setOperatorId(playerId);
-        progress.setContent(content.isEmpty() ? null : content);
-        progress.setImages(images);
-        progress.setCreatedAt(LocalDateTime.now());
-        orderProgressService.save(progress);
+        orderService.submitPlayerProgress(id, SecurityUtils.getUserId(), req == null ? null : req.getContent(),
+                req == null ? null : req.getImages(), true);
         return R.ok();
     }
 

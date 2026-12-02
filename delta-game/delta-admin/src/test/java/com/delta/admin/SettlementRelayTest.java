@@ -35,16 +35,18 @@ import static org.mockito.Mockito.when;
 class SettlementRelayTest {
     private final Map<Long,PlayerWallet> wallets=new HashMap<>();
     private SettlementEventListener listener;
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void setup() throws Exception {
         var dataSource=new DriverManagerDataSource("jdbc:h2:mem:settlement_relay_"+UUID.randomUUID()+";MODE=MySQL;DB_CLOSE_DELAY=-1","sa","");
-        JdbcTemplate jdbc=new JdbcTemplate(dataSource);
+        jdbc=new JdbcTemplate(dataSource);
         try(var connection=dataSource.getConnection()) {
             ScriptUtils.executeSqlScript(connection,new ClassPathResource("db/governance-v1.sql"));
         }
         jdbc.execute("CREATE TABLE IF NOT EXISTS player_income_settlement(id BIGINT AUTO_INCREMENT PRIMARY KEY,order_id BIGINT,player_id BIGINT,role VARCHAR(20),amount DECIMAL(12,2),reversed_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20),release_at TIMESTAMP,released_at TIMESTAMP,attempts INT DEFAULT 0,last_error VARCHAR(255),next_attempt_at TIMESTAMP,remark VARCHAR(255),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
+        SettlementPendingFlowTest.createSettlementFunds(jdbc);
         OrderService orders=mock(OrderService.class);
         SettlementRecoveryService recovery=mock(SettlementRecoveryService.class);
         OrderPlayerService participants=mock(OrderPlayerService.class);
@@ -66,6 +68,34 @@ class SettlementRelayTest {
         });
         when(configs.getConfigValue(eq("settlement.hold_hours"),anyString())).thenReturn("72");
         listener=new SettlementEventListener(orders,jdbc,participants,playerWallets,configs);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={
+        "INSERT INTO complaint VALUES(1,100,'APPEALING')",
+        "UPDATE payment SET refund_amount=0.01 WHERE id=10",
+        "UPDATE payment SET status='REFUNDED',refund_amount=amount WHERE id=10",
+        "INSERT INTO payment(id,order_id,biz_type,status) VALUES(12,100,'ORDER','PAYING')",
+        "INSERT INTO order_settlement_refund(order_id,refund_amount,club_refund,player_refund,cs_refund) VALUES(100,10,2,8,0)",
+        "INSERT INTO `transaction` VALUES(11,100,10,'REFUND','USER')",
+        "INSERT INTO `transaction` VALUES(12,100,NULL,'INCOME','PLAYER')"
+    })
+    void confirmedWithBlockingClaimPaymentOrLedgerDoesNotPost(String sql) {
+        jdbc.update(sql);
+        listener.settleOrder(100L);
+        assertThat(wallets).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_settlement_ledger", Integer.class)).isZero();
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings={"UNRECOGNIZED","CUSTOM"})
+    void malformedHistoricalSplitCannotBecomeANormalShare(String type) {
+        var row = new OrderPlayer();
+        row.setSplitType(type);
+        row.setSplitAmount(new BigDecimal("-1.00"));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                com.delta.order.service.OrderTeamShares.share(row, new BigDecimal("80.00"), 2))
+                .isInstanceOf(com.delta.common.exception.BusinessException.class);
     }
 
     @Test

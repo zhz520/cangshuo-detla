@@ -1,5 +1,7 @@
 package com.delta.order.service;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.domain.R;
 import com.delta.order.entity.Order;
@@ -13,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class CustomerOrderReplacement {
+    private final JdbcTemplate jdbc;
     private final OrderService orderService;
     private final PlayerReplaceRequestService replaceRequestService;
     private final ApplicationEventPublisher eventPublisher;
@@ -27,6 +30,7 @@ public class CustomerOrderReplacement {
         queries.requireOwner(order);
         Long userId = order.getUserId();
         if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail("当前状态不允许申请换人");
+        OrderLifecycleGuard.requireFulfillable(jdbc, id);
         // 防重复
         long pending = replaceRequestService.count(new LambdaQueryWrapper<PlayerReplaceRequest>()
                 .eq(PlayerReplaceRequest::getOrderId, id)

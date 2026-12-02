@@ -33,14 +33,25 @@ public class RefundController {
     @PostMapping("/order/{orderId}/refunds")
     public R<CustomerRefundView> requestByCustomer(@PathVariable Long orderId,
                                                    @RequestBody RefundCreateRequest request) {
-        return R.ok(CustomerRefundView.from(refunds.requestByCustomer(orderId, SecurityUtils.getUserId(),
-                SecurityUtils.getUserType(), request)));
+        Long actor = SecurityUtils.getUserId();
+        String type = SecurityUtils.getUserType();
+        return R.ok(CustomerRefundView.from(refunds.requestByCustomer(orderId, actor, type, request), actor, type));
+    }
+
+    @PostMapping("/refund/{id}/cancel")
+    @PreAuthorize("hasAnyRole('USER','GUEST')")
+    public R<CustomerRefundView> cancelPendingCustomerRefund(@PathVariable Long id) {
+        Long actor = SecurityUtils.getUserId();
+        String type = SecurityUtils.getUserType();
+        return R.ok(CustomerRefundView.from(refunds.cancelByCustomer(id, actor, type), actor, type));
     }
 
     @GetMapping("/order/{orderId}/refunds")
     public R<List<CustomerRefundView>> customerHistory(@PathVariable Long orderId) {
-        return R.ok(refunds.historyForCustomer(orderId, SecurityUtils.getUserId(), SecurityUtils.getUserType())
-                .stream().map(CustomerRefundView::from).toList());
+        Long actor = SecurityUtils.getUserId();
+        String type = SecurityUtils.getUserType();
+        return R.ok(refunds.historyForCustomer(orderId, actor, type).stream()
+                .map(request -> CustomerRefundView.from(request, actor, type)).toList());
     }
 
     @OpLog(module = "refund", operation = "客服创建退款申请")
@@ -67,7 +78,7 @@ public class RefundController {
     @GetMapping("/cs/refunds/{id}")
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> csDetail(@PathVariable Long id) {
-        RefundRequest request = refunds.getRequired(id);
+        RefundRequest request = refunds.staffDetail(id, "CS".equals(SecurityUtils.getUserType()) ? SecurityUtils.getUserId() : null);
         assertCsOrder(request.getOrderId());
         enrichMembership(List.of(request));
         return R.ok(request);
@@ -110,7 +121,7 @@ public class RefundController {
     @GetMapping("/admin/refunds/{id}")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('order.refund')")
     public R<RefundRequest> adminDetail(@PathVariable Long id) {
-        var refund = refunds.getRequired(id);
+        var refund = refunds.staffDetail(id, null);
         enrichMembership(List.of(refund));
         return R.ok(refund);
     }

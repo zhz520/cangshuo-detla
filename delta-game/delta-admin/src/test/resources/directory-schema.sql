@@ -3,7 +3,7 @@ DROP TABLE IF EXISTS operation_log;
 CREATE TABLE operation_log(id BIGINT AUTO_INCREMENT PRIMARY KEY,module VARCHAR(50),operation VARCHAR(50),
  operator_type VARCHAR(20),operator_id BIGINT,target_type VARCHAR(50),target_id BIGINT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 DROP TABLE IF EXISTS order_player;
-CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20));
+CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,role VARCHAR(20),status VARCHAR(20));
 DROP TABLE IF EXISTS player;
 DROP TABLE IF EXISTS player_level;
 DROP TABLE IF EXISTS product;

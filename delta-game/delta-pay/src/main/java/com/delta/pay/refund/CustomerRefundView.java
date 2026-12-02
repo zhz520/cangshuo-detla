@@ -13,12 +13,14 @@ public record CustomerRefundView(
         String reason,
         String status,
         String publicNote,
+        boolean canCancel,
         LocalDateTime submittedAt,
         LocalDateTime completedAt,
         LocalDateTime createdAt,
         LocalDateTime updatedAt
 ) {
-    public static CustomerRefundView from(RefundRequest request) {
+    /** Order ownership has already been checked. Only a registered owner may act for a linked guest. */
+    public static CustomerRefundView from(RefundRequest request, Long actorId, String actorType) {
         String note = null;
         if (RefundStatus.ADMIN_REJECTED.equals(request.getStatus()) || RefundStatus.REJECTED.equals(request.getStatus())) {
             note = request.getAdminNote();
@@ -27,6 +29,13 @@ public record CustomerRefundView(
         }
         return new CustomerRefundView(request.getId(), request.getRefundNo(), request.getOrderId(),
                 request.getOrderNo(), request.getAmount(), request.getReason(), request.getStatus(), note,
+                actorId != null && (actorId.equals(request.getRequesterId())
+                        || ("USER".equals(actorType) && request.getUserId() != null
+                                && request.getUserId().equals(request.getRequesterId())))
+                        && ("USER".equals(request.getRequesterType()) || "GUEST".equals(request.getRequesterType()))
+                        && java.util.Set.of("CUSTOMER", "CANCELLATION").contains(request.getSourceType())
+                        && java.util.Set.of(RefundStatus.REQUESTED, RefundStatus.CS_REVIEWING,
+                                RefundStatus.CS_REVIEWED).contains(request.getStatus()),
                 request.getSubmittedAt(), request.getCompletedAt(), request.getCreatedAt(), request.getUpdatedAt());
     }
 }

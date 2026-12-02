@@ -11,11 +11,13 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 try {
   for (const [auth, h5, theme] of [['admin', false, 'default'], ['cs', true, 'dark']]) {
     const rows = ['REQUESTED', 'CS_REVIEWING', 'FAILED', 'CS_REVIEWED', 'REQUESTED']
-      .map((status, idx) => ({ id: idx + 1, orderNo: 'QA-' + (idx + 1), status, amount: 8, decisionInScope: idx !== 4 }))
+      .map((status, idx) => ({ id: idx + 1, orderNo: 'QA-' + (idx + 1), status, amount: 8, orderStatusBefore:'PAID', orderStatus:'ASSIGNED', paymentStatus:'PAID', settled:false, playerName:'甲打手', playerId:10, decisionInScope: idx !== 4 }))
     const posts = []
     const { ctx, page, issues } = await session(browser, { auth, h5, theme, override({ pathname, method, req }) {
       if (pathname === '/cs/permissions') return ok(['order.refund'])
       if (method === 'GET' && pathname === '/' + auth + '/refunds') return ok({ records: rows, total: rows.length })
+      const detail = new RegExp('^/'+auth+'/refunds/([0-9]+)$').exec(pathname)
+      if (method === 'GET' && detail) return ok(rows[Number(detail[1])-1])
       const match = /^\/cs\/refunds\/(\d+)\/(approve|reject|retry)$/.exec(pathname)
       if (method === 'POST' && match) {
         posts.push([match[2], req.postDataJSON()])
@@ -32,6 +34,23 @@ try {
       assert.equal(await btn(5, '同意退款').count(), auth === 'admin' ? 1 : 0)
       assert.equal(await btn(3, '驳回').count(), 0)
       const box = page.locator('.el-message-box')
+      // The queue can be stale. The dialog must use a fresh projection; changes during review veto the POST.
+      rows[3].playerName='乙打手'
+      await btn(4, '同意退款').click()
+      await box.getByText('当前打手：乙打手', {exact:true}).waitFor()
+      await box.getByText('订单结算：未结算', {exact:true}).waitFor()
+      rows[3].settled=true
+      await box.getByRole('button', {name:'确认退款'}).click()
+      await tableRow(4).getByText('乙打手 · 已结算').waitFor()
+      assert.equal(posts.length,0)
+      if(auth==='cs'){
+        await btn(4,'驳回').click()
+        rows[3].decisionInScope=false
+        await box.locator('textarea').fill('核对归属')
+        await box.getByRole('button',{name:'确认驳回'}).click()
+        await btn(4,'驳回').waitFor({state:'detached'})
+        assert.equal(posts.length,0)
+      }
       for (const [id, action, confirmation] of [[1, '同意退款', '确认退款'], [2, '驳回', '确认驳回'], [3, '重试退款', '确认重试']]) {
         const count = posts.length
         await btn(id, action).click()

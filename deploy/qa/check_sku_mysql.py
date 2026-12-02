@@ -17,7 +17,8 @@ CASES = {
     "canonicalStockAndOrderUseInnoDb", "adminCanSaveAndReadIndependentPriceAndStockButCustomerCannotWrite",
     "invalidSelectionsAndFlashConflictDoNotConsumeInventory", "lateFailureRollsBackOrderAndStock",
     "oneOfTwoIndependentBuyersGetsTheLastUnitAndCancelReleasesExactlyOnce",
-    "deadlineRestoresOnlyUnpaidOrdersEvenWhenSkuIsNoLongerPublished",
+    "deadlineRestoresOnlyUnpaidOrdersEvenWhenSkuIsNoLongerPublished", "timeoutAndUserCancelShareOneSkuAndCouponRelease",
+    "adminCancellingAPlainOrderDoesNotReleaseAnotherHoldOrReassignedCoupon",
 }
 
 

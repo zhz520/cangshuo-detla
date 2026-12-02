@@ -17,6 +17,7 @@ public interface OrderService extends IService<Order> {
     void acceptOrder(Long orderId, Long playerId, String captchaId, String captchaCode, String device, String agent, String ip);
     void rejectAssign(Long orderId, Long playerId, String reason);
     void startOrder(Long orderId, Long playerId);
+    void submitPlayerProgress(Long orderId, Long playerId, String content, String images, boolean primaryOnly);
     void completeOrder(Long orderId, Long playerId, String endServiceImages);
     void confirmOrder(Long orderId, Long userId);
     void manualConfirmOrder(Long orderId, Long operatorId, String operatorType);

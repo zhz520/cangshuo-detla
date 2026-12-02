@@ -22,6 +22,12 @@ public class RefundRequest {
     private String reason;
     private String status;
     private String orderStatusBefore;
+    // Live staff list projection, not the submission snapshot.
+    private String orderStatus;
+    private Boolean settled;
+    private String playerName;
+    private Long playerId;
+    private String paymentStatus;
     private String requesterType;
     private Long requesterId;
     private String clientRequestId;

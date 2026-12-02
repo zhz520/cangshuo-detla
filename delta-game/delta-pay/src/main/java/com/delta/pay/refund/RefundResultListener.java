@@ -5,7 +5,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-/** Keeps the durable refund request in sync with the existing payment callback/recovery path. */
+/** Both payment posting and channel recovery publish these events. The workflow rechecks the
+ * locked payment before closing a request or releasing an invitation; event text is not payment proof. */
 @Component
 @RequiredArgsConstructor
 public class RefundResultListener {

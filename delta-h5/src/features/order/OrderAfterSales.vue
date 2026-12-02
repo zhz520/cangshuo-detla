@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed,ref,watch } from 'vue'
+import { computed,onBeforeUnmount,ref,watch } from 'vue'
 import type { Order } from '../../../../contracts/api-types'
 import { useOrderActor } from '../../integrations/session'
 import { ApiError } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
+import type { Refund } from './afterSales'
 import OrderPhotos from './OrderPhotos.vue'
 import { displayPrice } from '../../shared/displayPrice'
-import { mayComplain,orderAction,orderRefunds,orderTimeline,refundLabels } from './afterSales'
+import { cancelRefund,mayComplain,orderAction,orderRefunds,orderTimeline,refundLabels } from './afterSales'
 const props=defineProps<{order:Order;orderId:string;disabled:boolean}>()
 const emit=defineEmits<{refresh:[]}>(),{role,token:actorToken}=useOrderActor()
 const scope=()=>actorToken.value ? JSON.stringify([role.value,actorToken.value,props.orderId,props.order.status]) : ''
@@ -28,6 +30,39 @@ const available=computed<Action[]>(()=>{
   return list
 })
 watch([role,actorToken],()=>{selected.value=undefined;reason.value='';unknown.value=false;issue.value='';done.value=''})
+const cancelTarget=ref<Refund>(), cancelError=ref('')
+const mayWithdraw=(item:Refund)=>['REQUESTED','CS_REVIEWING','CS_REVIEWED'].includes(item.status) && item.canCancel===true
+watch(scope,()=>{cancelTarget.value=undefined;cancelError.value=''}, {flush:'sync'})
+let mounted=true
+onBeforeUnmount(()=>{mounted=false;cancelTarget.value=undefined})
+function openCancel(item:Refund){
+  if(props.disabled || busy.value || refunds.pending.value || !mayWithdraw(item))return
+  cancelError.value='';done.value='';issue.value='';cancelTarget.value=item
+}
+async function confirmCancel(){
+  const item=cancelTarget.value, token=actorToken.value, as=role.value, key=scope()
+  if(!item || !token || !mayWithdraw(item) || busy.value || props.disabled)return
+  busy.value=true;cancelError.value='';done.value='';issue.value=''
+  const current=()=>scope()===key && cancelTarget.value===item
+  try{
+    await refunds.reload()
+    if(!current())return
+    if(refunds.error.value){cancelError.value='无法核对退款状态，请重试。';return}
+    const live=refunds.data.value?.find(v=>String(v.id)===String(item.id))
+    if(!live || !mayWithdraw(live)){cancelTarget.value=undefined;issue.value='退款状态已变化，未提交撤销。';return}
+    await cancelRefund(token,item.id,as)
+    if(current()){cancelTarget.value=undefined;done.value='退款申请已撤销。'}
+  }catch(error){
+    if(current()){
+      cancelTarget.value=undefined
+      issue.value=error instanceof ApiError && error.code>0 && error.code<500
+        ? error.message : '撤销结果未确认，请核对退款记录，不要重复提交。'
+    }
+  }finally{
+    if(mounted && scope()===key && !cancelTarget.value){emit('refresh');await Promise.all([refunds.reload(),history.reload()])}
+    busy.value=false
+  }
+}
 async function submit(){
   const action=selected.value, token=actorToken.value, as=role.value, message=reason.value.trim()
   const active=()=>actorToken.value===token && role.value===as
@@ -70,8 +105,12 @@ async function submit(){
       <time v-if="item.updatedAt || item.createdAt" class="muted">{{ item.updatedAt || item.createdAt }}</time>
       <p v-if="item.reason">申请原因：{{ item.reason }}</p>
       <p v-if="item.publicNote">{{ item.publicNote }}</p>
+      <button v-if="mayWithdraw(item)" type="button" class="button" :disabled="disabled||busy||refunds.pending.value" @click="openCancel(item)">撤销退款申请</button>
     </li>
     </ol>
+    <ConfirmPrompt :open="!!cancelTarget" title="撤销退款申请？" action-label="确认撤销"
+      :description="cancelTarget ? '撤销订单 '+(order.orderNo || orderId)+' 的退款申请 '+(cancelTarget.refundNo || cancelTarget.id)+' 后，本次申请将不再审批。' : ''"
+      :busy="busy" :action-disabled="disabled" :error="cancelError" @dismiss="cancelTarget=undefined" @confirm="confirmCancel" />
   </section>
   <section class="card stack ord-sheet">
     <h2>服务进度</h2>

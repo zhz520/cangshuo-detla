@@ -4721,6 +4721,33 @@
         }
       }
     },
+    "/refund/{id}/cancel" : {
+      "post" : {
+        "tags" : [ "refund-controller" ],
+        "operationId" : "cancelPendingCustomerRefund",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RCustomerRefundView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/batch/status" : {
       "post" : {
         "tags" : [ "product-controller" ],
@@ -13614,6 +13641,13 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "exceptionType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -16370,6 +16404,13 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "name" : "exceptionType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -20559,6 +20600,10 @@
           "playerName" : {
             "type" : "string"
           },
+          "exceptionCodes" : {
+            "type" : "string",
+            "readOnly" : true
+          },
           "playerAvatar" : {
             "type" : "string"
           },
@@ -20821,6 +20866,9 @@
           "publicNote" : {
             "type" : "string"
           },
+          "canCancel" : {
+            "type" : "boolean"
+          },
           "submittedAt" : {
             "type" : "string",
             "format" : "date-time"
@@ -21071,6 +21119,22 @@
             "type" : "string"
           },
           "orderStatusBefore" : {
+            "type" : "string"
+          },
+          "orderStatus" : {
+            "type" : "string"
+          },
+          "settled" : {
+            "type" : "boolean"
+          },
+          "playerName" : {
+            "type" : "string"
+          },
+          "playerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "paymentStatus" : {
             "type" : "string"
           },
           "requesterType" : {

@@ -10,6 +10,7 @@ import com.delta.common.security.service.TokenService;
 import com.delta.common.security.service.VerificationService;
 import com.delta.order.dto.CreateOrderRequest;
 import com.delta.order.entity.Order;
+import com.delta.order.service.CouponRedemptionService;
 import com.delta.order.service.FlashSaleService;
 import com.delta.order.service.OrderPricingService;
 import com.delta.order.service.OrderService;
@@ -100,6 +101,7 @@ class ProductSkuIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private OrderService orders;
     @Autowired private OrderPricingService pricing;
+    @Autowired private CouponRedemptionService coupons;
     @Autowired private ProductSkuService skus;
     @Autowired private ExpiredOrderCancellation expired;
     @Autowired private FlashSaleService flash;
@@ -143,7 +145,12 @@ class ProductSkuIntegrationTest {
             assertThat(connection.getCatalog()).isEqualTo(fixtureCatalog());
         }
         assertThat(jdbc.queryForObject("SELECT SUBSTRING_INDEX(CURRENT_USER(),'@',1)",String.class)).isEqualTo("delta_sku_qa");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM schema_migrations WHERE source='CANONICAL'",Integer.class)).isEqualTo(4);
+        var receipts = new ClassPathResource("db/mysql-schema.tsv").getContentAsString(StandardCharsets.UTF_8)
+                .lines().filter(line -> line.startsWith("R\tschema_migrations\t"))
+                .map(line -> line.split("\t")).map(row -> row[2] + ":" + row[3]).toList();
+        assertThat(receipts).isNotEmpty();
+        assertThat(jdbc.queryForList("SELECT CONCAT(id,':',checksum) FROM schema_migrations WHERE source='CANONICAL'",String.class))
+                .containsExactlyInAnyOrderElementsOf(receipts);
         // All DML is confined to this run's isolated database and synthetic product IDs.
         jdbc.update("DELETE FROM order_sku_hold");
         jdbc.update("DELETE FROM `order` WHERE product_id IN (11,12,13)");
@@ -164,7 +171,8 @@ class ProductSkuIntegrationTest {
         String extra="""
                 CREATE TABLE product(id BIGINT PRIMARY KEY,status INT NOT NULL,deleted INT NOT NULL DEFAULT 0,name VARCHAR(128),flash_sale_auto_status INT);
                 INSERT INTO product(id,status,deleted,name) VALUES(11,1,0,'SKU demo'),(12,1,0,'Other demo'),(13,1,0,'A standard product');
-                CREATE TABLE user_coupon(id BIGINT PRIMARY KEY,status VARCHAR(16),used_order_id BIGINT,expires_at DATETIME);
+                CREATE TABLE user_coupon(id BIGINT AUTO_INCREMENT PRIMARY KEY,template_id BIGINT,user_id BIGINT,status VARCHAR(16),
+                  used_order_id BIGINT,claimed_at DATETIME,expires_at DATETIME);
                 CREATE TABLE flash_sale_activity (
                   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,name VARCHAR(80),product_id BIGINT,price DECIMAL(12,2),
                   total_stock INT,remaining_stock INT,starts_at DATETIME,ends_at DATETIME,status INT,sync_product_status TINYINT DEFAULT 0,created_at DATETIME DEFAULT CURRENT_TIMESTAMP);
@@ -264,6 +272,67 @@ class ProductSkuIntegrationTest {
         }finally{pool.shutdownNow();}
     }
 
+    // Coupon fixtures are identified by a synthetic template id equal to this test's order id.
+    private void lockCouponFixture(long order, int daysToExpiry) {
+        jdbc.update("INSERT INTO user_coupon(template_id,user_id,status,used_order_id,claimed_at,expires_at) " +
+                "VALUES(?,7,'LOCKED',?,CURRENT_TIMESTAMP,?)", order, order, java.time.LocalDateTime.now().plusDays(daysToExpiry));
+    }
+
+    private String couponFor(long order) {
+        return jdbc.queryForObject("SELECT status FROM user_coupon WHERE template_id=?", String.class, order);
+    }
+
+    private void assertReleasedCoupon(long order, String expected) {
+        assertThat(couponFor(order)).isEqualTo(expected);
+        assertThat(jdbc.queryForObject("SELECT used_order_id FROM user_coupon WHERE template_id=?", Long.class, order)).isNull();
+    }
+
+    @Test void adminCancellingAPlainOrderDoesNotReleaseAnotherHoldOrReassignedCoupon() {
+        long plain = orders.createOrder(7L, request(13, null, "70.00")).getId();
+        long reserved = orders.createOrder(7L, request(11, sku, "35.60")).getId();
+        lockCouponFixture(plain, 1);
+        orders.cancelPendingByAdmin(plain, 1L);
+        assertReleasedCoupon(plain, "AVAILABLE");
+        assertThat(stock()).isZero();
+        assertThat(holds()).isOne();
+
+        long coupon = jdbc.queryForObject("SELECT id FROM user_coupon WHERE template_id=?", Long.class, plain);
+        coupons.lock(7L, coupon, reserved);
+        assertThat(expired.cancel(plain)).isFalse();
+        assertThatThrownBy(() -> orders.cancelPendingByAdmin(plain, 1L)).isInstanceOf(BusinessException.class);
+        assertThat(couponFor(plain)).isEqualTo("LOCKED");
+        assertThat(jdbc.queryForObject("SELECT used_order_id FROM user_coupon WHERE id=?", Long.class, coupon)).isEqualTo(reserved);
+        orders.cancelOrder(reserved, 7L);
+        assertReleasedCoupon(plain, "AVAILABLE");
+        assertThat(stock()).isOne();
+    }
+
+    @Test void timeoutAndUserCancelShareOneSkuAndCouponRelease() throws Exception {
+        long order = orders.createOrder(7L,request(11,sku,"35.60")).getId();
+        lockCouponFixture(order, 1);
+        jdbc.update("UPDATE `order` SET pay_deadline=? WHERE id=?",java.time.LocalDateTime.now().minusMinutes(2),order);
+        var start = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var timeout = pool.submit(() -> { start.await(5,TimeUnit.SECONDS); return expired.cancel(order); });
+            var manual = pool.submit(() -> {
+                start.await(5,TimeUnit.SECONDS);
+                try { orders.cancelOrder(order,7L); return true; }
+                catch (BusinessException rejected) {
+                    assertThat(rejected).hasMessageContaining("不允许取消");
+                    return false;
+                }
+            });
+            assertThat(timeout.get(15,TimeUnit.SECONDS)).isNotEqualTo(manual.get(15,TimeUnit.SECONDS));
+        } finally { pool.shutdownNow(); }
+        assertThat(expired.cancel(order)).isFalse();
+        assertThat(status(order)).isEqualTo("CANCELLED");
+        assertThat(stock()).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_sku_hold WHERE order_id=? AND released_at IS NOT NULL",Long.class,order)).isOne();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_progress WHERE order_id=? AND to_status='CANCELLED'",Long.class,order)).isOne();
+        assertReleasedCoupon(order,"AVAILABLE");
+    }
+
     private Order purchase(CyclicBarrier start,long userId) throws Exception {
         start.await(5,TimeUnit.SECONDS);
         try{return orders.createOrder(userId,request(11,sku,"35.60"));}
@@ -284,7 +353,9 @@ class ProductSkuIntegrationTest {
 
     @Test void deadlineRestoresOnlyUnpaidOrdersEvenWhenSkuIsNoLongerPublished() {
         long order=orders.createOrder(7L,request(11,sku,"35.60")).getId();
+        lockCouponFixture(order, -1);
         assertThat(expired.cancel(order)).isFalse();
+        assertThat(couponFor(order)).isEqualTo("LOCKED");
         var row=skus.manage(11).get(0);
         skus.save(11,input(sku,row.revision(),row.name(),"35.60",0,false));
         jdbc.update("UPDATE `order` SET pay_deadline=? WHERE id=?",java.time.LocalDateTime.now().minusMinutes(2),order);
@@ -293,6 +364,7 @@ class ProductSkuIntegrationTest {
         assertThat(stock()).isEqualTo(1L);
         assertThat(skus.catalog(11).required()).isTrue();
         assertThat(skus.catalog(11).items()).isEmpty();
+        assertReleasedCoupon(order,"EXPIRED");
 
         row=skus.manage(11).get(0);
         skus.save(11,input(sku,row.revision(),row.name(),"35.60",1,true));

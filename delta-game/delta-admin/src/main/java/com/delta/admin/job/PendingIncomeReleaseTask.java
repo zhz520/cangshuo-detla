@@ -1,5 +1,6 @@
 package com.delta.admin.job;
 
+import com.delta.common.order.OrderLifecycleGuard;
 import com.delta.finance.service.SettlementRecoveryService;
 import com.delta.admin.listener.SettlementEventListener;
 import com.delta.common.event.BusinessEvent;
@@ -44,12 +45,22 @@ public class PendingIncomeReleaseTask {
     private void runForTenant() {
         TransactionTemplate retryTransaction = new TransactionTemplate(transactionManager);
         try {
-            List<Long> unsettled = jdbc.queryForList("SELECT id FROM `order` WHERE status IN ('CONFIRMED','REVIEWED') " +
-                    "AND settled=0 ORDER BY id LIMIT 50", Long.class);
-            for (Long orderId : unsettled) {
+            // An unrepairable first page must not starve later valid orders. Bound the scan
+            // to the orders present at its start; the final settlement guard remains authoritative.
+            Long ceiling = jdbc.queryForObject("SELECT MAX(id) FROM `order`", Long.class);
+            long cursor = 0;
+            while (ceiling != null && cursor < ceiling) {
                 LeasedTenantJobs.checkpoint();
-                try { settlement.settleOrder(orderId); }
-                catch (Exception error) { LeasedTenantJobs.itemFailed(); log.error("补结算订单失败 orderId={}", orderId, error); }
+                List<Long> unsettled = jdbc.queryForList("SELECT o.id FROM `order` o WHERE o.status IN ('CONFIRMED','REVIEWED') " +
+                        "AND o.id>? AND o.id<=? AND o.settled=0 AND o.player_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM refund_request r WHERE r.order_id=o.id AND r." + OrderLifecycleGuard.BLOCKING_REFUND + ") " +
+                        "AND NOT EXISTS (SELECT 1 FROM complaint c WHERE c.order_id=o.id AND c." + OrderLifecycleGuard.OPEN_COMPLAINT + ") ORDER BY o.id LIMIT 50", Long.class, cursor, ceiling);
+                if (unsettled.isEmpty()) break;
+                cursor = unsettled.get(unsettled.size() - 1);
+                for (Long orderId : unsettled) {
+                    LeasedTenantJobs.checkpoint();
+                    try { settlement.settleOrder(orderId); }
+                    catch (Exception error) { LeasedTenantJobs.itemFailed(); log.error("补结算订单失败 orderId={}", orderId, error); }
+                }
             }
         } catch (Exception error) {
             LeasedTenantJobs.itemFailed();
@@ -79,6 +90,10 @@ public class PendingIncomeReleaseTask {
     }
 
     void releaseOne(Long settlementId) {
+        // Refund recovery locks the order before the pending-income row. Use that order here too.
+        var owners = jdbc.queryForList("SELECT order_id FROM player_income_settlement WHERE id=?", Long.class, settlementId);
+        if (owners.isEmpty()) return;
+        OrderLifecycleGuard.lockOrder(jdbc, owners.get(0));
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT * FROM player_income_settlement WHERE id=? FOR UPDATE", settlementId);
         if (rows.isEmpty()) return;
@@ -105,17 +120,7 @@ public class PendingIncomeReleaseTask {
             return;
         }
 
-        Long activeComplaints = jdbc.queryForObject("SELECT COUNT(*) FROM complaint WHERE order_id=? " +
-                "AND status IN ('PENDING','PROCESSING','APPEALING')", Long.class, orderId);
-        if (activeComplaints != null && activeComplaints > 0) {
-            postpone(settlementId, null);
-            return;
-        }
-        Long activeRefunds = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM refund_request WHERE order_id=? AND status IN "
-                        + "('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED')",
-                Long.class, orderId);
-        if (activeRefunds != null && activeRefunds > 0) {
+        if (OrderLifecycleGuard.hasBlockingClaim(jdbc, orderId)) {
             postpone(settlementId, null);
             return;
         }

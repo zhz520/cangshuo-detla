@@ -1,5 +1,7 @@
 package com.delta.player.service;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.domain.R;
 import com.delta.common.event.BusinessEvent;
@@ -20,6 +22,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class PlayerOrderReplacementService {
+    private final JdbcTemplate jdbc;
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
     private final OrderProgressService orderProgressService;
@@ -32,6 +35,7 @@ public class PlayerOrderReplacementService {
         if (order == null) return R.fail("订单不存在");
         if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail("当前状态不允许换人");
         if (!playerId.equals(order.getPlayerId())) return R.fail("只有主接单员可以操作");
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         // 清除主接单员，订单回到 PAID 等待重新接单（使用显式更新，确保字段被置空）
         orderService.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)

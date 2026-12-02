@@ -96,7 +96,7 @@ public class WorkbenchService {
         REFUND("退款审批", "order.refund", "refund_request t JOIN `order` o ON o.id=t.order_id", "t.id",
                 "o.order_no", "t.status", "t.submitted_at",
                 "t.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','FAILED')", "240",
-                "COALESCE(t.completed_at,t.admin_decided_at)", "t.status IN ('REFUNDED','ADMIN_REJECTED','REJECTED')"),
+                "COALESCE(t.completed_at,t.admin_decided_at)", "t.status IN ('REFUNDED','ADMIN_REJECTED','REJECTED','CANCELLED')"),
         INVITE("待接受组队邀请", null, "order_player t JOIN `order` o ON o.id=t.order_id", "t.id",
                 "t.order_id", "t.status", "t.created_at",
                 "t.player_id=? AND t.status='INVITED' AND o.status IN ('ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS') AND (t.invite_deadline IS NULL OR t.invite_deadline>CURRENT_TIMESTAMP)",

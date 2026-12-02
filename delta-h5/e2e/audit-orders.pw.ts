@@ -94,6 +94,31 @@ test('售后：读退款公开投影，投诉处理与申诉结果不当成实�
   for(const text of ['期望处理方式：重新服务','退款金额：¥2.10','处罚措施：警告','申诉结果：维持原处理'])await expect(page.locator('main')).toContainText(text)
   await expect(page.getByRole('button',{name:'我要申诉'})).toHaveCount(0)
 })
+test('客户撤销：只显示本人待审，放弃或核对时已批准不提交；成功后读回终态',async({page})=>{
+  const own={id:3,refundNo:'RF-3',status:'REQUESTED',canCancel:true,amount:10.5}
+  const others=[{id:4,status:'CS_REVIEWED',canCancel:false},{id:5,status:'PROCESSING',canCancel:true}]
+  await fixture(page,{'/order/91':order,'/order/91/progress':[],'/order/91/refunds':()=>[own,...others]})
+  let posts=0
+  await page.route('**/api/refund/3/cancel',async route=>{
+    expect(route.request().method()).toBe('POST')
+    posts++;own.status='CANCELLED';own.canCancel=false
+    await route.fulfill({json:{code:200,data:own}})
+  })
+  await page.goto('/orders/91')
+  const action=page.getByRole('button',{name:'撤销退款申请',exact:true}), dialog=page.getByRole('dialog',{name:'撤销退款申请？'})
+  await expect(action).toHaveCount(1)
+  await action.click(); await expect(dialog).toContainText('RF-3')
+  await dialog.getByRole('button',{name:'取消',exact:true}).click()
+  expect(posts).toBe(0)
+  await action.click(); own.status='ADMIN_APPROVED';own.canCancel=false
+  await dialog.getByRole('button',{name:'确认撤销'}).click()
+  await expect(action).toHaveCount(0); expect(posts).toBe(0)
+  own.status='CS_REVIEWED';own.canCancel=true
+  await page.reload()
+  await action.click(); await dialog.getByRole('button',{name:'确认撤销'}).click()
+  await expect(page.getByRole('list',{name:'退款申请记录'})).toContainText('已撤销')
+  await expect(action).toHaveCount(0); expect(posts).toBe(1)
+})
 test('钱包充值：流水备注与正负金额，套餐预计到账不是入账',async({page})=>{
   await fixture(page,{'/user/wallet':{balance:9.9},'/pay/transactions':{records:[{id:7,type:'REFUND',amount:2.1,remark:'订单退款'},{id:8,type:'PAY',amount:-1,remark:'INTERNAL_CODE'}],pages:1},
     '/system/recharge-packages':[{id:'p1',name:'加赠',amount:9.9,bonus:0.2}],'/system/config/site':{wx_pay_enabled:'true',wx_pay_official_enabled:'true'}})

@@ -243,6 +243,20 @@ class FlashSaleServiceTest {
                 .isEqualByComparingTo("9.90");
     }
 
+    @Test
+    void releaseRequiresAnExistingCancelledOrderNotAPaidRefundOrMissingOrder() {
+        var campaign = window(1, 0, 60, false);
+        campaign.put("stock", 3);
+        save(null, campaign);
+        for (long id : java.util.List.of(101L, 102L, 103L)) {
+            service.attachOrder(service.reserveIfActive(id, 1L), id);
+        }
+        jdbc.update("INSERT INTO `order` VALUES(101,'PAID',CURRENT_TIMESTAMP),(102,'REFUNDED',CURRENT_TIMESTAMP)");
+        service.releaseExpired();
+        assertThat(jdbc.queryForObject("SELECT remaining_stock FROM flash_sale_activity", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM flash_sale_claim WHERE status='ORDERED'", Integer.class)).isEqualTo(3);
+    }
+
     private long save(Long id, Map<String, Object> body) {
         return tx.execute(status -> (Long) service.save(id, body).get("id"));
     }

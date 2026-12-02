@@ -36,10 +36,16 @@
           <template #default="{ row }">¥{{ money(row.amount) }}</template>
         </el-table-column>
         <el-table-column label="支付方式" width="125">
-          <template #default="{ row }">{{ paymentMethodLabel(row.paymentMethod) }}</template>
+          <template #default="{ row }">{{ paymentMethodLabel(row.paymentMethod) }} · {{ livePayment(row) }}</template>
         </el-table-column>
         <el-table-column label="状态" width="130">
           <template #default="{ row }"><el-tag :type="statusType(row.status)">{{ statusLabel(row.status) }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="申请时 → 当前订单" min-width="155">
+          <template #default="{ row }">{{ orderStatusMap[row.orderStatusBefore] || row.orderStatusBefore || "—" }} → {{ liveOrder(row) }}</template>
+        </el-table-column>
+        <el-table-column label="打手 / 结算" min-width="165">
+          <template #default="{ row }">{{ livePlayer(row) }} · {{ liveSettlement(row) }}</template>
         </el-table-column>
         <el-table-column prop="reason" label="退款原因" min-width="210" show-overflow-tooltip />
         <el-table-column prop="createdAt" label="申请时间" width="168" />
@@ -120,7 +126,7 @@
           </el-descriptions-item>
           <el-descriptions-item label="支付方式">{{ paymentMethodLabel(detail.paymentMethod) }}</el-descriptions-item>
           <el-descriptions-item label="申请原因">{{ detail.reason }}</el-descriptions-item>
-          <el-descriptions-item label="申请前订单状态">{{ detail.orderStatusBefore }}</el-descriptions-item>
+          <el-descriptions-item v-for="[label,value] in liveFacts(detail)" :key="label" :label="label">{{ value }}</el-descriptions-item>
           <el-descriptions-item label="客服初审">{{ reviewText(detail) }}</el-descriptions-item>
           <el-descriptions-item label="审批结果">{{ adminText(detail) }}</el-descriptions-item>
           <el-descriptions-item label="渠道退款单号">{{ detail.channelRefundNo || '-' }}</el-descriptions-item>
@@ -150,9 +156,10 @@
 
 <script setup>
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
+import { orderStatusMap } from '@/views/chat/chatPresentation'
 import Pagination from '@/components/Pagination.vue'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useResponsive } from '@/utils/responsive'
@@ -185,7 +192,8 @@ const statusOptions = [
   ['REFUNDED', '已退款'],
   ['FAILED', '退款失败'],
   ['ADMIN_REJECTED', '已驳回'],
-  ['REJECTED', '已拒绝']
+  ['REJECTED', '已拒绝'],
+  ['CANCELLED', '已撤销']
 ].map(([value, label]) => ({ value, label }))
 const statusMap = Object.fromEntries(statusOptions.map(item => [item.value, item.label]))
 
@@ -287,39 +295,66 @@ async function submitReview() {
 const busy = reactive(new Set())
 function decidable(row) { return ['REQUESTED', 'CS_REVIEWING', 'CS_REVIEWED'].includes(row.status) }
 
+function liveOrder(row) { return orderStatusMap[row.orderStatus] || row.orderStatus || '未返回' }
+function livePayment(row) {
+  return ({PAID:'已支付',REFUNDING:'退款中',REFUND_FAILED:'退款失败',REFUNDED:'已退款',CLOSED:'已关闭',PENDING:'待支付'})[row.paymentStatus] || row.paymentStatus || '未返回'
+}
+function livePlayer(row) { return row.playerName || (row.playerId == null ? '未指派' : 'ID '+row.playerId) }
+function liveSettlement(row) {
+  if (row.settled == null) return '未返回'
+  return Number(row.settled) === 1 ? '已结算' : '未结算'
+}
+function liveFacts(row) {
+  return [['申请时订单',orderStatusMap[row.orderStatusBefore] || row.orderStatusBefore || '未返回'], ['当前订单',liveOrder(row)], ['当前支付',livePayment(row)], ['当前打手',livePlayer(row)], ['订单结算',liveSettlement(row)]]
+}
+let mounted = true
+onBeforeUnmount(() => { mounted = false })
 async function decide(action, row) {
-  if (busy.has(row.id) || !hasRefundGrant.value || (!isAdmin.value && !row.decisionInScope)) return
-  if (action === 'retry' ? row.status !== 'FAILED' : !decidable(row)) return
+  const role = userStore.role, actor = userStore.adminId
+  const available = r => mounted && userStore.role === role && userStore.adminId === actor && hasRefundGrant.value
+    && r && String(r.id) === String(row.id) && (isAdmin.value || r.decisionInScope === true)
+    && (action === 'retry' ? r.status === 'FAILED' : decidable(r))
+  if (busy.has(row.id) || !available(row)) return
+  const read = async () => (await (isAdmin.value ? adminRefundDetail : csRefundDetail)(row.id)).data
+  const usable = r => available(r) && r.orderNo && r.amount != null && r.orderStatus && r.paymentStatus && typeof r.settled === 'boolean'
+  const snapshot = r => JSON.stringify([r.orderId,r.orderNo,r.status,r.amount,r.reason,r.paymentId,r.paymentMethod,r.playerId,r.paymentStatus,r.csRecommendation,r.csNote,liveFacts(r)])
+  const changed = async () => { if (mounted) { ElMessage.warning('核对信息已变化或不完整，未提交，请刷新后重新核对。'); await load() } }
   busy.add(row.id)
-  const subject = `订单 ${row.orderNo} 的 ¥${money(row.amount)}`
   try {
-    if (action === 'approve') {
-      const { value } = await ElMessageBox.prompt(`确认将${subject}按原支付方式退回？`, '同意退款', {
-        type: 'warning', confirmButtonText: '确认退款', cancelButtonText: '取消',
-        inputPlaceholder: '审批说明（可选）', inputValidator: text => !text || text.trim().length <= 500 || '审批说明不能超过 500 字'
+    const live = await read()
+    if (!usable(live)) { await changed(); return }
+    const retry = action === 'retry', reject = action === 'reject'
+    const title = retry ? '重试退款' : reject ? '驳回退款' : '同意退款'
+    const body = h('div', [
+      h('strong', '订单 '+live.orderNo+' · ¥'+money(live.amount)+' · '+paymentMethodLabel(live.paymentMethod)),
+      h('p', '申请：'+statusLabel(live.status)+' · '+(live.reason || '无原因')),
+      ...liveFacts(live).map(([label,value]) => h('div', label+'：'+value)),
+      ...(live.orderStatusBefore && live.orderStatusBefore !== live.orderStatus ? [h('strong','订单状态与申请时不同，请核对履约记录。')] : [])
+    ])
+    const options = { type:'warning', cancelButtonText:'取消', confirmButtonText:retry?'确认重试':reject?'确认驳回':'确认退款' }
+    let note
+    if (retry) await ElMessageBox.confirm(body,title,options)
+    else {
+      const result = await ElMessageBox.prompt(body,title,{ ...options, inputType:reject?'textarea':'text',
+        inputPlaceholder:reject?'驳回原因（必填）':'审批说明（可选）',
+        inputValidator:text => {
+          const length = (text || '').trim().length
+          return (length <= 500 && (!reject || length >= 2)) || (reject ? '驳回原因须为 2 至 500 字' : '审批说明不能超过 500 字')
+        }
       })
-      await approveRefund(row.id, { note: value?.trim() || undefined })
-      ElMessage.success('退款审批已通过')
-    } else if (action === 'reject') {
-      const { value } = await ElMessageBox.prompt(`确认驳回${subject}退款申请？请填写原因。`, '驳回退款', {
-        confirmButtonText: '确认驳回', cancelButtonText: '取消', inputType: 'textarea',
-        inputValidator: text => (text?.trim().length >= 2 && text.trim().length <= 500) || '驳回原因须为 2 至 500 字'
-      })
-      await rejectRefund(row.id, { note: value.trim() })
-      ElMessage.success('退款申请已驳回')
-    } else {
-      await ElMessageBox.confirm(`确认重试${subject}的原路退款？`, '重试退款', {
-        type: 'warning', confirmButtonText: '确认重试', cancelButtonText: '取消'
-      })
-      await retryRefund(row.id)
-      ElMessage.success('退款重试已提交')
+      note = result.value?.trim() || undefined
     }
+    if (!available(live)) return
+    const latest = await read()
+    if (!usable(latest) || snapshot(latest) !== snapshot(live)) { await changed(); return }
+    if (retry) await retryRefund(row.id)
+    else if (reject) await rejectRefund(row.id,{note})
+    else await approveRefund(row.id,{note})
+    ElMessage.success(retry ? '退款重试已提交' : reject ? '退款申请已驳回' : '退款审批已通过')
     await load()
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') throw error
-  } finally {
-    busy.delete(row.id)
-  }
+    if (error !== 'cancel' && error !== 'close' && mounted) await load()
+  } finally { busy.delete(row.id) }
 }
 
 const detailVisible = ref(false)
@@ -355,7 +390,7 @@ async function loadDetail(id) {
 }
 function retryDetail() { loadDetail(activeDetailId.value) }
 function auditAction(value) {
-  return ({ SUBMIT: '提交申请', CS_START_REVIEW: '客服开始初审', CS_SUBMIT_REVIEW: '客服提交初审',
+  return ({ CUSTOMER_CANCEL: '撤销退款申请', SUBMIT: '提交申请', CS_START_REVIEW: '客服开始初审', CS_SUBMIT_REVIEW: '客服提交初审',
     ADMIN_APPROVE: '同意退款', CS_APPROVE: '同意退款', ADMIN_REJECT: '驳回退款', CS_REJECT: '驳回退款', PROCESSING: '提交支付渠道',
     CHANNEL_SUCCESS: '渠道退款成功', CHANNEL_FAILED: '渠道退款失败', ADMIN_RETRY: '重试退款', CS_RETRY: '重试退款' })[value] || value
 }

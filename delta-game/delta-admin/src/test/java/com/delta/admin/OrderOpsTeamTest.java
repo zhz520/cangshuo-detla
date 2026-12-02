@@ -66,6 +66,7 @@ class OrderOpsTeamTest {
     }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.delta.common.mapper.ScheduledTaskMapper scheduledTasks;
     @Autowired OrderTeamService teams;
     @Autowired com.delta.common.mapper.OrderCapacityMapper capacity;
     @MockBean(name = "staffPermissions") StaffPermissions staffPermissions;
@@ -142,6 +143,18 @@ class OrderOpsTeamTest {
         teams.directMember(200L,STAFF,invite(3,null));
         assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=200",String.class)).isEqualTo("ACCEPTED");
     }
+    @Test void changingPrimaryVoidsTheOutgoingPlayersInvitationButAllowsANewOne() {
+        teams.invite(200L, new OrderTeamService.Actor("PLAYER", 2L), invite(3, null));
+        long oldInvite = member(3);
+        teams.primary(200L, STAFF, new OrderTeamService.Primary(4L, 2L, "交接"));
+        assertThat(state(oldInvite)).isEqualTo("CANCELLED");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> teams.accept(200L, 3L, oldInvite))
+                .isInstanceOf(BusinessException.class);
+        teams.invite(200L, new OrderTeamService.Actor("PLAYER", 4L), invite(3, null));
+        teams.accept(200L, 3L, member(3));
+        assertThat(state(member(3))).isEqualTo("ACCEPTED");
+    }
+
     @Test void staffChecksScopePermissionSharesCapacityLevelAndPrimaryVersion() throws Exception {
         String add="""
                 {"inviteePlayerId":3,"splitType":"FIFTY_FIFTY"}
@@ -166,6 +179,16 @@ class OrderOpsTeamTest {
         jdbc.update("UPDATE `order` SET status='COMPLETED' WHERE id=200");
         send(TEAM+"/primary",81,"{\"playerId\":5,\"expectedPrimaryId\":4,\"reason\":\"调整\"}",409);
     }
+    @Test void teamTimeoutReleasesCurrentSlotsWithoutVoidingHandoffIncome() {
+        jdbc.update("DELETE FROM order_player WHERE order_id=200");
+        jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES " +
+                "(200,1,'PRIMARY','ACCEPTED'),(200,2,'TEAMMATE','INVITED'),(200,3,'RELAY_OUT','ACCEPTED')");
+        assertThat(scheduledTasks.releaseOrderPlayers(200L)).isEqualTo(2);
+        assertThat(scheduledTasks.releaseOrderPlayers(200L)).isZero();
+        assertThat(jdbc.queryForObject("SELECT status FROM order_player WHERE order_id=200 AND role='RELAY_OUT'",
+                String.class)).isEqualTo("ACCEPTED");
+    }
+
     @Test void directoryAndAutomaticAssignmentCountMixedRolesOnlyOnce() {
         jdbc.update("UPDATE player SET is_online=0 WHERE id<>3");
         if (jdbc.queryForObject("SELECT COUNT(*) FROM player_level WHERE id=2",Integer.class)==0)
@@ -174,8 +197,13 @@ class OrderOpsTeamTest {
         jdbc.update("INSERT INTO `order`(id,order_no,user_id,product_id,product_name,amount,status,player_id,cs_id,game_account) VALUES(8200,'slot-a',1,1,'测试',100,'ASSIGNED',3,81,''),(8201,'slot-b',1,1,'测试',100,'PAID',NULL,81,''),(8202,'slot-c',1,1,'测试',100,'PAID',NULL,81,'')");
         teams.directMember(200L,STAFF,invite(3,null));
         jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES(8200,3,'PRIMARY','ACCEPTED')");
+        // Relay-out retains an income share, not a capacity reservation on another active order.
+        jdbc.update("UPDATE `order` SET status='IN_PROGRESS',player_id=4 WHERE id=8201");
+        jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES(8201,3,'RELAY_OUT','ACCEPTED')");
         assertThat(capacity.full(List.of(3L),3)).isEmpty();
         assertThat(capacity.autoCandidate(8202L,3,2)).isEqualTo(3L);
+        jdbc.update("DELETE FROM order_player WHERE order_id=8201 AND role='RELAY_OUT'");
+        jdbc.update("UPDATE `order` SET status='PAID',player_id=NULL WHERE id=8201");
         teams.primary(8201L,STAFF,new OrderTeamService.Primary(3L,null,null));
         assertThat(capacity.full(List.of(3L),3)).containsExactly(3L);
         assertThat(capacity.autoCandidate(8202L,3,2)).isNull();

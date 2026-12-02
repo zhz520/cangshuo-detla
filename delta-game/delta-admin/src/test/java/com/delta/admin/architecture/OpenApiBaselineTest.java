@@ -98,10 +98,31 @@ class OpenApiBaselineTest {
             assertThat(target).as("openapi.baseline.path").isNotBlank();
             Path path = Path.of(target).toAbsolutePath().normalize();
             Files.createDirectories(path.getParent());
-            Files.writeString(path, mapper.writeValueAsString(document) + System.lineSeparator(), StandardCharsets.UTF_8);
+            JsonNode previous = mapper.readTree((Files.isRegularFile(path) ? path : findBaseline()).toFile());
+            var schemas = document.requiredAt("/components/schemas");
+            ((ObjectNode) document.required("components")).set("schemas",
+                    retainSchemaOrder(previous.requiredAt("/components/schemas"), schemas));
+            String output = mapper.writeValueAsString(document).replace("\r\n", "\n") + "\n";
+            Files.writeString(path, output, StandardCharsets.UTF_8);
         } else {
             assertContract(mapper.readTree(findBaseline().toFile()), document);
         }
+    }
+
+    // Springdoc discovers components in handler order. Keep SDK diffs local without
+    // masking changes: JSON object equality ignores key order, not missing properties or values.
+    static ObjectNode retainSchemaOrder(JsonNode previous, JsonNode runtime) {
+        var result = JSON.objectNode();
+        previous.properties().forEach(entry -> {
+            JsonNode current = runtime.get(entry.getKey());
+            if (current != null) {
+                result.set(entry.getKey(), current.equals(entry.getValue()) ? entry.getValue() : current);
+            }
+        });
+        runtime.properties().forEach(entry -> {
+            if (!result.has(entry.getKey())) result.set(entry.getKey(), entry.getValue());
+        });
+        return result;
     }
 
     private static Path findBaseline() {
@@ -160,7 +181,7 @@ class OpenApiBaselineTest {
                     continue;
                 }
                 var operation = item.get(method);
-                var contract = JSON.objectNode();
+                var contract = select(operation, "operationId");
                 if (pathParameters != null) {
                     contract.set("pathParameters", pathParameters);
                 }

@@ -298,8 +298,8 @@ public class FlashSaleService {
     private void releaseForTenant() {
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT c.id,c.activity_id,f.product_id FROM flash_sale_claim c JOIN flash_sale_activity f ON f.id=c.activity_id
-                LEFT JOIN `order` o ON o.id=c.order_id
-                WHERE c.status='ORDERED' AND (o.id IS NULL OR o.status='CANCELLED')
+                JOIN `order` o ON o.id=c.order_id
+                WHERE c.status='ORDERED' AND o.status='CANCELLED'
                 """);
         for (var row : rows) {
             LeasedTenantJobs.checkpoint();

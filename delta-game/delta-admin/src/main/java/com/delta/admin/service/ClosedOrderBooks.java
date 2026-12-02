@@ -32,7 +32,7 @@ final class ClosedOrderBooks {
                 r.getTimestamp(5)!=null && r.getObject(6)==null),id);
         Map<Long,BigDecimal> approved = new HashMap<>();
         for (Refund r : requests) {
-            if (Set.of("REJECTED","ADMIN_REJECTED").contains(r.status())) continue;
+            if (Set.of("REJECTED","ADMIN_REJECTED","CANCELLED").contains(r.status())) continue;
             if (!refunded || !"REFUNDED".equals(r.status()) || !r.closed() || r.owner()!=o.getUserId()
                     || r.amount().signum()<=0) reject(id,"退款尚未闭环");
             approved.merge(r.payment(),r.amount(),BigDecimal::add);
@@ -84,7 +84,7 @@ final class ClosedOrderBooks {
                     OR EXISTS(SELECT 1 FROM invite_reward WHERE order_id=? AND status NOT IN ('PAID','CANCELLED','REVOKED'))
                     OR EXISTS(SELECT 1 FROM invite_reward_debt d JOIN invite_reward r ON r.id=d.reward_id
                               WHERE r.order_id=? AND d.status NOT IN ('RECOVERED','CANCELLED'))
-                    OR EXISTS(SELECT 1 FROM complaint WHERE order_id=? AND status IN ('PENDING','PROCESSING'))
+                    OR EXISTS(SELECT 1 FROM complaint WHERE order_id=? AND status IN ('PENDING','PROCESSING','APPEALING'))
                 """,Boolean.class,id,id,id,id,id));
         if (pending) reject(id,"仍有待追回款、待结算奖励或售后处理中");
     }

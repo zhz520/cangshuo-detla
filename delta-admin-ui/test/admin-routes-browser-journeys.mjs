@@ -214,12 +214,19 @@ export async function runJourneys(browser) {
       override: ({ pathname, method, req }) => {
         if (method !== 'GET') return
         if (pathname === '/admin/order/list') {
-          const filter = new URL(req.url()).searchParams.get('orderNo') || ''
+          const params = new URL(req.url()).searchParams
+          const filter = params.get('orderNo') || ''
+          if(params.get('exceptionType')==='MISSING_PLAYER'){
+            assert.equal(params.get('pageNum'),'1')
+            actions.push('exceptions')
+            return ok({records:[{...order,status:'ASSIGNED',exceptionCodes:'MISSING_PLAYER'}],total:1})
+          }
           const records = filter === order.orderNo ? [order] : []
           actions.push(filter ? 'search:' + filter : 'unfiltered')
           return ok({ records, total: records.length })
         }
         if (pathname === '/admin/order/900001') { actions.push('detail'); return ok({ ...order, specInfo: '夹具专属规格' }) }
+        if (pathname === '/admin/order/900001/teammates') return ok([])
         if (pathname === '/admin/order/900001/progress') { actions.push('progress'); return ok([]) }
       }
     }, async page => {
@@ -233,7 +240,13 @@ export async function runJourneys(browser) {
       await page.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden' })
       await page.getByRole('button', { name: '重置', exact: true }).click()
       await row.waitFor({ state: 'hidden' })
-      assert.deepEqual(actions, ['unfiltered', 'search:' + order.orderNo, 'detail', 'progress', 'unfiltered'])
+      await page.locator('.el-select__wrapper').filter({has:page.getByRole('combobox',{name:'订单异常'})}).click()
+      await page.getByRole('option',{name:'履约缺少主打手'}).click()
+      await page.getByRole('button',{name:'查询',exact:true}).click()
+      await row.getByText('履约缺少主打手').waitFor()
+      await page.getByRole('button',{name:'重置',exact:true}).click()
+      await row.waitFor({state:'hidden'})
+      assert.deepEqual(actions, ['unfiltered', 'search:' + order.orderNo, 'detail', 'progress', 'unfiltered','exceptions','unfiltered'])
     })
 
     for (const [kind, options, start] of [

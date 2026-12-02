@@ -12,7 +12,6 @@ CREATE TABLE player_income_settlement(order_id BIGINT,player_id BIGINT,amount DE
 CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(16,2));
 CREATE TABLE invite_reward(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(16));
 CREATE TABLE invite_reward_debt(reward_id BIGINT,status VARCHAR(16));
-CREATE TABLE complaint(order_id BIGINT,status VARCHAR(20));
 CREATE TABLE product_sku(id BIGINT AUTO_INCREMENT PRIMARY KEY,product_id BIGINT,name VARCHAR(80),price DECIMAL(10,2),available_stock BIGINT,revision BIGINT DEFAULT 1,enabled BOOLEAN);
 CREATE TABLE order_sku_hold(order_id BIGINT PRIMARY KEY,sku_id BIGINT,released_at TIMESTAMP);
 CREATE TABLE user_coupon(id BIGINT PRIMARY KEY,used_order_id BIGINT,status VARCHAR(16),expires_at TIMESTAMP);

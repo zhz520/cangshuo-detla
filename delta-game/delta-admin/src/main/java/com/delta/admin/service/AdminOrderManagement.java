@@ -188,7 +188,7 @@ public class AdminOrderManagement {
     private void guardMoney(Order o, boolean dispatch) {
         long id = o.getId();
         var refunds = jdbc.queryForList("SELECT status FROM refund_request WHERE order_id=? FOR UPDATE",String.class,id);
-        if (!refunds.isEmpty() && (!dispatch || refunds.stream().anyMatch(s->!"ADMIN_REJECTED".equals(s) && !"REJECTED".equals(s))))
+        if (!refunds.isEmpty() && (!dispatch || refunds.stream().anyMatch(s->!Set.of("ADMIN_REJECTED","REJECTED","CANCELLED").contains(s))))
             throw conflict(id,"有退款记录或退款正在审批");
         var payments = jdbc.queryForList("SELECT status,biz_type,user_id,amount,refund_amount,refund_no FROM payment WHERE order_id=? ORDER BY id FOR UPDATE",id);
         int paid = 0;

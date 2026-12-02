@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.33.1",
-  "inputDigest": "sha256:9e15a7a8f4545cfe1ee1b9587d472ab9ee290d6bbebe85e90353f3872843d96a",
+  "catalogVersion": "1.34.0",
+  "inputDigest": "sha256:3b63ac83c0f066a5469f106cccfee64c38acd3fbb817367ff30fb83c80f348a9",
   "counts": {
     "modules": 19,
     "controllers": 123,
@@ -10,7 +10,7 @@
     "h5Pages": 66,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 177,
+    "backendTests": 180,
     "adminTests": 81,
     "h5Tests": 80
   },
@@ -118,6 +118,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/BootstrapAdminRunnerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CategoryRadiusValidationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ChatSessionManagerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/ComplaintAppealWorkflowTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ContentConfigControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CouponRedemptionServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CsProfilePasswordTest.java",
@@ -206,6 +207,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/CorsTenantIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/FileAccessBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/LegacyFileCompatibilityTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/OrderTimeoutTenantTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/RedisScheduledLeaseTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantDataSourceConfigurationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantFileStorageTest.java",
@@ -222,6 +224,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/WebSocketTenantIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailCacheCleanerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailRepresentationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/common/job/task/AutoConfirmIsolationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/maintenance/MaintenanceFilterTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/config/WxPayConfigurationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/controller/PaymentKeyStorePathTest.java",
@@ -250,7 +253,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 135,
+      "mainJavaCount": 137,
       "controllers": [
         {
           "name": "ChatController",
@@ -415,7 +418,7 @@
         {
           "name": "RefundController",
           "file": "delta-game/delta-finance/src/main/java/com/delta/finance/controller/RefundController.java",
-          "endpoints": 16
+          "endpoints": 17
         },
         {
           "name": "SettlementLedgerController",
@@ -681,7 +684,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 65,
+      "mainJavaCount": 68,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -792,7 +795,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 58,
+      "mainJavaCount": 57,
       "controllers": [
         {
           "name": "PlayerAccountController",
@@ -2432,8 +2435,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 584,
-    "operations": 584,
+    "endpoints": 585,
+    "operations": 585,
     "schemas": 354
   }
 }

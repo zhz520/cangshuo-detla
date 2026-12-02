@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.event.BusinessEvent;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.order.dto.ComplaintDetailVO;
@@ -14,6 +15,7 @@ import com.delta.order.entity.OrderProgress;
 import com.delta.order.mapper.ComplaintMapper;
 import com.delta.order.service.ComplaintAttachmentService;
 import com.delta.order.service.ComplaintService;
+import com.delta.order.service.ComplaintOrderSettlement;
 import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
 import lombok.RequiredArgsConstructor;
@@ -98,28 +100,26 @@ public class ComplaintServiceImpl extends ServiceImpl<ComplaintMapper, Complaint
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void createComplaint(Complaint complaint, Long actorId, String actorType) {
-        Order order = orderService.getById(complaint.getOrderId());
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>()
+                .eq(Order::getId, complaint.getOrderId()).last("FOR UPDATE"));
         if (!canAccessUser(actorId, actorType, order == null ? null : order.getUserId())) {
             throw new BusinessException(404, "订单不存在");
         }
 
         String status = order.getStatus();
         boolean afterSaleWindow = false;
-        try {
-            if ("CONFIRMED".equals(status) || "REVIEWED".equals(status)) {
-                Long pending = jdbc.queryForObject("SELECT COUNT(*) FROM player_income_settlement WHERE order_id=? " +
-                        "AND status='PENDING' AND release_at>CURRENT_TIMESTAMP", Long.class, order.getId());
-                afterSaleWindow = pending != null && pending > 0;
-            }
-        } catch (Exception ignored) {}
+        if ("CONFIRMED".equals(status) || "REVIEWED".equals(status)) {
+            afterSaleWindow = !jdbc.queryForList("SELECT id FROM player_income_settlement WHERE order_id=? " +
+                    "AND status='PENDING' AND release_at>CURRENT_TIMESTAMP LIMIT 1 FOR UPDATE", Long.class, order.getId()).isEmpty();
+        }
         if (!"IN_PROGRESS".equals(status) && !"COMPLETED".equals(status) && !afterSaleWindow) {
             throw new BusinessException("当前订单状态不允许投诉");
         }
 
-        long existCount = count(new LambdaQueryWrapper<Complaint>()
-                .eq(Complaint::getOrderId, complaint.getOrderId())
-                .in(Complaint::getStatus, "PENDING", "PROCESSING", "APPEALING"));
-        if (existCount > 0) throw new BusinessException("该订单已有进行中的投诉");
+        if (OrderLifecycleGuard.hasBlockingRefund(jdbc, order.getId()))
+            throw new BusinessException(409, "订单已有关联退款，不能发起投诉");
+        if (OrderLifecycleGuard.hasOpenComplaint(jdbc, order.getId()))
+            throw new BusinessException("该订单已有进行中的投诉");
 
         complaint.setUserId(order.getUserId());
         complaint.setPlayerId(order.getPlayerId());
@@ -136,12 +136,29 @@ public class ComplaintServiceImpl extends ServiceImpl<ComplaintMapper, Complaint
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void appealComplaint(Complaint complaint, Complaint appeal, Long actorId, String actorType) {
+        Long orderId = complaint.getOrderId();
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>().eq(Order::getId, orderId).last("FOR UPDATE"));
+        if (order == null) throw new BusinessException(404, "订单不存在");
+        complaint = getOne(new LambdaQueryWrapper<Complaint>()
+                .eq(Complaint::getId, complaint.getId()).eq(Complaint::getOrderId, orderId).last("FOR UPDATE"));
+        if (complaint == null) throw new BusinessException(404, "投诉不存在");
         if (!"RESOLVED".equals(complaint.getStatus())) {
             throw new BusinessException("当前状态不允许申诉");
         }
         if (!canAccessUser(actorId, actorType, complaint.getUserId())) {
             throw new BusinessException(404, "投诉不存在");
         }
+        if (OrderLifecycleGuard.hasBlockingRefund(jdbc, orderId))
+            throw new BusinessException(409, "订单已有关联退款，不能重新进入争议");
+        String from = order.getStatus();
+        boolean rejected = "REJECT".equals(complaint.getResult())
+                && ("CONFIRMED".equals(from) || "REVIEWED".equals(from));
+        boolean redo = "REDO".equals(complaint.getResult())
+                && ("ACCEPTED".equals(from) || "IN_PROGRESS".equals(from) || "COMPLETED".equals(from));
+        if ((!rejected && !redo) || (redo && ComplaintOrderSettlement.isSettled(jdbc, order)))
+            throw new BusinessException(409, "当前订单状态与原裁决不允许重新进入争议");
+        if (OrderLifecycleGuard.hasOpenComplaint(jdbc, complaint.getOrderId()))
+            throw new BusinessException(409, "该订单已有进行中的投诉");
         String reason = appeal.getAppealReason() == null ? "" : appeal.getAppealReason().trim();
         if (reason.isEmpty() || reason.length() > 2000) {
             throw new BusinessException(400, "申诉原因须为1至2000字");
@@ -150,7 +167,19 @@ public class ComplaintServiceImpl extends ServiceImpl<ComplaintMapper, Complaint
         complaint.setAppealImages(attachmentService.bindToComplaint(complaint.getOrderId(), actorId, actorType,
                 appeal.getAttachmentIds(), appeal.getAppealImages()));
         complaint.setStatus("APPEALING");
-        updateById(complaint);
+        if (jdbc.update("UPDATE `order` SET status='DISPUTED',updated_at=CURRENT_TIMESTAMP WHERE id=? AND status=?",
+                orderId, from) != 1 || !updateById(complaint))
+            throw new BusinessException(409, "投诉或订单状态已变化");
+        OrderProgress progress = new OrderProgress();
+        progress.setOrderId(orderId);
+        progress.setType("STATUS_CHANGE");
+        progress.setFromStatus(from);
+        progress.setToStatus("DISPUTED");
+        progress.setOperatorType(actorType);
+        progress.setOperatorId(actorId);
+        progress.setContent("客户申诉，重新进入争议处理");
+        progress.setCreatedAt(java.time.LocalDateTime.now());
+        orderProgressService.save(progress);
         eventPublisher.publishEvent(new BusinessEvent(this, "COMPLAINT_APPEALED", "USER",
                 complaint.getUserId(), complaint.getOrderId(), "投诉申诉已提交，等待客服重新处理"));
         if (complaint.getPlayerId() != null) {

@@ -407,6 +407,7 @@ export interface CustomerRefundView {
   reason?: string
   status?: string
   publicNote?: string
+  canCancel?: boolean
   submittedAt?: string
   completedAt?: string
   createdAt?: string
@@ -714,6 +715,7 @@ export interface Order {
   createdAt?: string
   updatedAt?: string
   playerName?: string
+  exceptionCodes?: string
   playerAvatar?: string
   userNickname?: string
   userAvatar?: string
@@ -2480,6 +2482,11 @@ export interface RefundRequest {
   reason?: string
   status?: string
   orderStatusBefore?: string
+  orderStatus?: string
+  settled?: boolean
+  playerName?: string
+  playerId?: number
+  paymentStatus?: string
   requesterType?: string
   requesterId?: number
   clientRequestId?: string

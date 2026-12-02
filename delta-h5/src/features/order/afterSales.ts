@@ -5,7 +5,7 @@ type Id=number|string
 const auth=(token:string,role:CustomerRole='user')=>({role,token})
 const order=(id:Id)=>'/order/'+positiveId(id)
 const complaint='/order/complaint'
-export type Refund={id:Id;amount?:number|string;status:string;reason?:string;publicNote?:string;createdAt?:string;updatedAt?:string}
+export type Refund={id:Id;amount?:number|string;status:string;reason?:string;publicNote?:string;canCancel?:boolean;refundNo?:string;createdAt?:string;updatedAt?:string}
 export type Timeline={id:Id;type:string;content?:string;images?:string;createdAt?:string}
 export type Complaint={id:Id;orderId:Id;type:string;content:string;status:string;expectedResult?:string;refundAmount?:number|string;playerPenalty?:string;resolvedAt?:string;appealResult?:string;appealResolvedAt?:string;result?:string;resultReason?:string|null;appealReason?:string;createdAt?:string}
 export type Evidence={token?:string;kind?:string}
@@ -13,6 +13,8 @@ export type ComplaintDetail={complaint:Complaint;attachments?:Evidence[];appealA
 export const orderAction=(token:string,id:Id,action:'cancel'|'confirm'|'replace'|'refunds',reason?:string,role:CustomerRole='user')=>
   request<void>(order(id)+'/'+action,{...auth(token,role),method:'POST',body:reason?{reason}:{}})
 export const orderRefunds=(token:string,id:Id,signal:AbortSignal,role:CustomerRole='user')=>request<Refund[]>(order(id)+'/refunds',{...auth(token,role),signal})
+export const cancelRefund=(token:string,refundId:Id,role:CustomerRole)=>
+  request<Refund>('/refund/'+positiveId(refundId)+'/cancel',{...auth(token,role),method:'POST'})
 export const orderTimeline=(token:string,id:Id,signal:AbortSignal,role:CustomerRole='user')=>request<Timeline[]>(order(id)+'/progress',{...auth(token,role),signal})
 export const complaints=(token:string,pageNum:number,signal:AbortSignal,role:CustomerRole='user')=>request<{records:Complaint[];pages:number|string}>(complaint+'/my',{
   ...auth(token,role),signal,query:{pageNum,pageSize:20},
@@ -42,4 +44,4 @@ export async function readEvidence(token:string,evidence:Evidence,signal:AbortSi
 // CONFIRMED/REVIEWED also require a pending settlement window, checked by Java on submit.
 export const mayComplain=(status?:string)=>['IN_PROGRESS','COMPLETED','CONFIRMED','REVIEWED'].includes(status??'')
 export const refundLabels:Record<string,string>={REQUESTED:'待审批',CS_REVIEWING:'客服核验中',CS_REVIEWED:'待审批决定',
-  ADMIN_APPROVED:'已批准',PROCESSING:'退款处理中',REFUNDED:'退款成功',FAILED:'退款失败',ADMIN_REJECTED:'已驳回',REJECTED:'已拒绝'}
+  ADMIN_APPROVED:'已批准',PROCESSING:'退款处理中',REFUNDED:'退款成功',FAILED:'退款失败',ADMIN_REJECTED:'已驳回',REJECTED:'已拒绝',CANCELLED:'已撤销'}

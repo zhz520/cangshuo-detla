@@ -3,6 +3,8 @@ package com.delta.cs.service;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.domain.R;
 import com.delta.common.event.BusinessEvent;
+import com.delta.common.exception.BusinessException;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.delta.common.event.OrderConfirmedEvent;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.common.customer.CsRoutingService;
@@ -10,6 +12,7 @@ import com.delta.order.entity.Complaint;
 import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderProgress;
 import com.delta.order.service.ComplaintService;
+import com.delta.order.service.ComplaintOrderSettlement;
 import com.delta.order.service.OrderService;
 import com.delta.pay.refund.OrderRefundWorkflowService;
 import com.delta.pay.refund.RefundRequest;
@@ -28,6 +31,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Slf4j
 public class CsComplaintWorkflow {
+    private final org.springframework.jdbc.core.JdbcTemplate jdbc;
     private final ComplaintService complaintService;
     private final OrderService orderService;
     private final OrderProgressService orderProgressService;
@@ -38,20 +42,27 @@ public class CsComplaintWorkflow {
     private final CsRoutingService csRouting;
     private final com.delta.order.service.ComplaintAttachmentService complaintAttachments;
 
+    private Complaint lockComplaintOrderFirst(Long id) {
+        var ids = jdbc.queryForList("SELECT order_id FROM complaint WHERE id=?", Long.class, id);
+        if (ids.isEmpty()) return null;
+        OrderLifecycleGuard.lockOrder(jdbc, ids.get(0));
+        return complaintService.getOne(new LambdaQueryWrapper<Complaint>().eq(Complaint::getId, id)
+                .eq(Complaint::getOrderId, ids.get(0)).last("FOR UPDATE"));
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public R<Void> create(Complaint complaint) {
         if(complaint==null) return R.fail(400,"投诉内容不能为空");
         // 1. 校验订单存在
-        Order order = orderService.getById(complaint.getOrderId());
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>().eq(Order::getId, complaint.getOrderId()).last("FOR UPDATE"));
         if (order == null) return R.fail("订单不存在");
         csRouting.assertCsCanHandleOrder(order.getId(), SecurityUtils.getUserId());
         // 2. 校验用户ID与订单匹配
         if (!order.getUserId().equals(complaint.getUserId())) return R.fail("用户ID与订单不匹配");
+        if (OrderLifecycleGuard.hasBlockingRefund(jdbc, order.getId()))
+            return R.fail(409, "订单已有关联退款，不能发起投诉");
         // 3. 校验是否已有进行中的投诉
-        long existCount = complaintService.count(new LambdaQueryWrapper<Complaint>()
-                .eq(Complaint::getOrderId, complaint.getOrderId())
-                .in(Complaint::getStatus, "PENDING", "PROCESSING", "APPEALING"));
-        if (existCount > 0) return R.fail("该订单已有进行中的投诉");
+        if (OrderLifecycleGuard.hasOpenComplaint(jdbc, order.getId())) return R.fail("该订单已有进行中的投诉");
         if(!java.util.Set.of("服务态度","服务质量","代练质量","账号安全","违规操作","其他").contains(complaint.getType()))
             return R.fail(400,"投诉类型不正确");
         String content=complaint.getContent()==null?"":complaint.getContent().trim();
@@ -76,7 +87,7 @@ public class CsComplaintWorkflow {
 
     @Transactional(rollbackFor = Exception.class)
     public R<Void> process(Long id) {
-        Complaint c = complaintService.getOne(new LambdaQueryWrapper<Complaint>().eq(Complaint::getId,id).last("FOR UPDATE"));
+        Complaint c = lockComplaintOrderFirst(id);
         if (c == null) return R.fail("投诉不存在");
         csRouting.assertCsCanHandleOrder(c.getOrderId(), SecurityUtils.getUserId());
         if (!java.util.Set.of("PENDING","APPEALING").contains(c.getStatus())) return R.fail("只有待处理或申诉中的投诉可以受理");
@@ -88,7 +99,7 @@ public class CsComplaintWorkflow {
 
     @Transactional(rollbackFor = Exception.class)
     public R<Void> resolve(Long id, Complaint complaint) {
-        Complaint c = complaintService.getOne(new LambdaQueryWrapper<Complaint>().eq(Complaint::getId,id).last("FOR UPDATE"));
+        Complaint c = lockComplaintOrderFirst(id);
         if (c == null) return R.fail("投诉不存在");
         csRouting.assertCsCanHandleOrder(c.getOrderId(), SecurityUtils.getUserId());
         if(!java.util.Set.of("PENDING","PROCESSING","APPEALING").contains(c.getStatus())) return R.fail(409,"投诉已处理");
@@ -104,11 +115,19 @@ public class CsComplaintWorkflow {
         if(resultReason.length()>500) return R.fail(400,"处理说明不能超过500字");
         if("PARTIAL_REFUND".equals(complaint.getResult())){
             try{com.delta.common.utils.Money.positive(complaint.getRefundAmount());}
-            catch(com.delta.common.exception.BusinessException error){return R.fail(error.getCode(),error.getMessage());}
+            catch(BusinessException error){return R.fail(error.getCode(),error.getMessage());}
         }
         Long operatorId = SecurityUtils.getUserId();
-        Order order = orderService.getById(c.getOrderId());
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>().eq(Order::getId, c.getOrderId()).last("FOR UPDATE"));
         if (order == null) return R.fail(404,"订单不存在");
+        if (OrderLifecycleGuard.hasBlockingRefund(jdbc, order.getId()))
+            return R.fail(409, "订单已有关联退款，请先核对退款结果");
+        if (!"DISPUTED".equals(order.getStatus()))
+            return R.fail(409, "订单不在争议处理中，不能仲裁");
+        boolean settled = ("REDO".equals(complaint.getResult()) || "REJECT".equals(complaint.getResult()))
+                && ComplaintOrderSettlement.isSettled(jdbc, order);
+        if ("REDO".equals(complaint.getResult()) && settled)
+            return R.fail(409, "已结算订单不可重新履约");
         RefundRequest refundRequest = null;
         if (java.util.Set.of("FULL_REFUND","PARTIAL_REFUND").contains(complaint.getResult())) {
             BigDecimal amount = "FULL_REFUND".equals(complaint.getResult())
@@ -116,7 +135,7 @@ public class CsComplaintWorkflow {
             try {
                 refundRequest = refunds.createReviewedForComplaint(order.getId(), operatorId, amount,
                         "投诉仲裁申请退款：" + resultReason, c.getId());
-            } catch (com.delta.common.exception.BusinessException error) {
+            } catch (BusinessException error) {
                 return R.fail(error.getCode(), error.getMessage());
             }
         }
@@ -128,7 +147,8 @@ public class CsComplaintWorkflow {
         c.setOperatorId(operatorId);
         c.setResolvedAt(refundRequest == null ? LocalDateTime.now() : null);
         c.setStatus(refundRequest == null ? "RESOLVED" : "PROCESSING");
-        complaintService.updateById(c);
+        if (!complaintService.updateById(c))
+            throw new BusinessException(409, "投诉状态已变化");
 
         // 更新订单仲裁状态
         orderService.arbitrateOrder(c.getOrderId(), complaint.getResult(), operatorId);
@@ -145,26 +165,20 @@ public class CsComplaintWorkflow {
                         "订单仲裁结果：部分退款 " + complaint.getRefundAmount() + " 元待审批");
             }
             case "REJECT" -> {
-                // 驳回投诉：将订单状态改为CONFIRMED并触发结算
-                String rejectFrom = order.getStatus();
-                order.setStatus("CONFIRMED");
-                order.setConfirmTime(LocalDateTime.now());
-                order.setUpdatedAt(LocalDateTime.now());
-                orderService.updateById(order);
-                addProgress(order.getId(), rejectFrom, "CONFIRMED", "CS", operatorId, "仲裁驳回投诉，订单正常确认");
-                eventPublisher.publishEvent(new OrderConfirmedEvent(this, order.getId(), "CS"));
+                if (jdbc.update("UPDATE `order` SET status='CONFIRMED',confirm_time=COALESCE(confirm_time,CURRENT_TIMESTAMP),"
+                        + "updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='ARBITRATED'", order.getId()) != 1)
+                    throw new BusinessException(409, "订单不在仲裁状态");
+                addProgress(order.getId(), "ARBITRATED", "CONFIRMED", "CS", operatorId, "仲裁驳回投诉，订单正常确认");
+                if (!settled) eventPublisher.publishEvent(new OrderConfirmedEvent(this, order.getId(), "CS"));
                 notifyBoth(order, c, "投诉已驳回，原因：" + resultReason,
                         "投诉已驳回，订单正常结算");
             }
             case "REDO" -> {
-                // 重新服务：回退到ACCEPTED
-                String redoFrom = order.getStatus();
-                order.setStatus("ACCEPTED");
-                order.setCompleteTime(null);
-                order.setAutoConfirmDeadline(null);
-                order.setUpdatedAt(LocalDateTime.now());
-                orderService.updateById(order);
-                addProgress(order.getId(), redoFrom, "ACCEPTED", "CS", operatorId, "仲裁要求重新服务");
+                if (jdbc.update("UPDATE `order` SET status='ACCEPTED',start_time=NULL,complete_time=NULL,"
+                        + "auto_confirm_deadline=NULL,confirm_time=NULL,updated_at=CURRENT_TIMESTAMP "
+                        + "WHERE id=? AND status='ARBITRATED'", order.getId()) != 1)
+                    throw new BusinessException(409, "订单不在仲裁状态");
+                addProgress(order.getId(), "ARBITRATED", "ACCEPTED", "CS", operatorId, "仲裁要求重新服务");
                 notifyBoth(order, c, "仲裁结果：打手将重新为您提供服务",
                         "订单仲裁结果：需重新提供服务");
             }

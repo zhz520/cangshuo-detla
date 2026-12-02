@@ -1,5 +1,6 @@
 package com.delta.common.mapper;
 
+import com.delta.common.order.OrderLifecycleGuard;
 import org.apache.ibatis.annotations.*;
 
 import java.util.List;
@@ -11,21 +12,16 @@ import java.util.Map;
 @Mapper
 public interface ScheduledTaskMapper {
 
+    String NO_CLAIM = " AND COALESCE(o.settled,0)=0 "
+            + "AND NOT EXISTS (SELECT 1 FROM refund_request r WHERE r.order_id=o.id AND r." + OrderLifecycleGuard.BLOCKING_REFUND + ") "
+            + "AND NOT EXISTS (SELECT 1 FROM complaint c WHERE c.order_id=o.id AND c." + OrderLifecycleGuard.OPEN_COMPLAINT + ") ";
+
     // ========== OrderAutoAssignTask ==========
 
-    @Select("SELECT id, required_player_count, requested_player_level_id FROM `order` WHERE status = 'PAID' " +
+    @Select("SELECT id, required_player_count, requested_player_level_id FROM `order` o WHERE status = 'PAID' " +
             "AND player_id IS NULL AND designated_player_id IS NULL " +
-            "AND created_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE) LIMIT 20")
+            "AND created_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)" + NO_CLAIM + " ORDER BY o.id LIMIT 20")
     List<Map<String, Object>> selectUnassignedOrders();
-
-    @Select("SELECT p.id FROM player p JOIN player_level l ON l.id=p.level AND l.status=1 AND l.deleted=0 WHERE p.status = 'ACTIVE' AND p.deleted = 0 " +
-            "AND p.is_online = 1 " +
-            "AND (#{levelId} IS NULL OR p.level=#{levelId}) " +
-            "AND (p.frozen_until IS NULL OR p.frozen_until < NOW()) " +
-            "AND (SELECT COUNT(*) FROM `order` o WHERE o.player_id = p.id " +
-            "AND o.status IN ('ASSIGNED','ACCEPTED','IN_PROGRESS','WAITING_TEAMMATE')) < #{maxActive} " +
-            "ORDER BY p.avg_rating DESC LIMIT 1")
-    List<Map<String, Object>> selectAvailablePlayers(@Param("maxActive") int maxActive,@Param("levelId") Integer levelId);
 
     @Select("SELECT config_value FROM sys_config WHERE config_key = #{key}")
     String selectConfigValue(@Param("key") String key);
@@ -37,55 +33,49 @@ public interface ScheduledTaskMapper {
 
     // ========== OrderAutoCancelTask ==========
 
-    @Select("SELECT id FROM `order` WHERE status = 'PENDING_PAYMENT' AND pay_deadline < NOW()")
+    @Select("SELECT id FROM `order` WHERE status = 'PENDING_PAYMENT' AND pay_deadline <= NOW()")
     List<Long> selectExpiredPendingOrderIds();
 
     @Update("UPDATE `order` SET status = 'CANCELLED', updated_at = NOW() WHERE id = #{orderId} AND status = 'PENDING_PAYMENT' AND pay_deadline <= NOW()")
     int cancelSingleExpiredOrder(@Param("orderId") Long orderId);
 
-    @Update("UPDATE user_coupon SET status='AVAILABLE',used_order_id=NULL WHERE used_order_id=#{orderId} AND status='LOCKED'")
+    @Update("UPDATE user_coupon SET status=CASE WHEN expires_at<=CURRENT_TIMESTAMP THEN 'EXPIRED' ELSE 'AVAILABLE' END," +
+            "used_order_id=NULL WHERE used_order_id=#{orderId} AND status='LOCKED'")
     int releaseCouponForCancelledOrder(@Param("orderId") Long orderId);
 
     // ========== OrderAutoCompleteTask ==========
 
-    @Select("SELECT o.id FROM `order` o WHERE o.status = 'COMPLETED' AND o.auto_confirm_deadline < NOW() " +
-            "AND NOT EXISTS (SELECT 1 FROM refund_request r WHERE r.order_id=o.id AND r.status IN " +
-            "('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED'))")
+    @Select("SELECT o.id FROM `order` o WHERE o.status='COMPLETED' AND o.auto_confirm_deadline < NOW()" + NO_CLAIM)
     List<Long> selectAutoConfirmOrderIds();
 
-    @Select("SELECT o.id,o.user_id FROM `order` o WHERE o.status = 'COMPLETED' AND o.auto_confirm_deadline < NOW() " +
-            "AND NOT EXISTS (SELECT 1 FROM refund_request r WHERE r.order_id=o.id AND r.status IN " +
-            "('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED'))")
-    List<Map<String, Object>> selectAutoConfirmOrderInfos();
+    @Update("UPDATE `order` SET status='CONFIRMED',confirm_time=NOW(),updated_at=NOW() "
+            + "WHERE id=#{orderId} AND status='COMPLETED' AND auto_confirm_deadline < NOW()")
+    int confirmExpiredOrder(@Param("orderId") Long orderId);
 
-    @Update("UPDATE `order` o SET o.status = 'CONFIRMED', o.confirm_time = NOW(), o.updated_at = NOW() " +
-            "WHERE o.status = 'COMPLETED' AND o.auto_confirm_deadline < NOW() " +
-            "AND NOT EXISTS (SELECT 1 FROM refund_request r WHERE r.order_id=o.id AND r.status IN " +
-            "('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED'))")
-    int confirmExpiredOrders();
+    @Select("SELECT user_id,player_id FROM `order` WHERE id=#{orderId}")
+    Map<String,Object> selectOrderRecipients(@Param("orderId") Long orderId);
 
     // ========== TeammateInviteTimeoutTask ==========
 
-    @Select("SELECT op.order_id, o.player_id FROM order_player op " +
-            "JOIN `order` o ON o.id = op.order_id " +
-            "WHERE op.role = 'TEAMMATE' AND op.status = 'INVITED' AND op.invite_deadline < NOW()")
-    List<Map<String, Object>> selectExpiredInvites();
+    @Select("SELECT DISTINCT o.id FROM `order` o JOIN order_player op ON op.order_id=o.id "
+            + "WHERE o.status IN ('ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS') AND op.role='TEAMMATE' "
+            + "AND op.status='INVITED' AND op.invite_deadline <= NOW()" + NO_CLAIM)
+    List<Long> selectExpiredInviteOrderIds();
 
-    @Update("UPDATE order_player SET status = 'EXPIRED' WHERE role = 'TEAMMATE' AND status = 'INVITED' AND invite_deadline < NOW()")
-    int expireTeammateInvites();
+    @Update("UPDATE order_player SET status='EXPIRED',rejected_at=NOW() WHERE order_id=#{orderId} "
+            + "AND role='TEAMMATE' AND status='INVITED' AND invite_deadline <= NOW()")
+    int expireTeammateInvites(@Param("orderId") Long orderId);
 
     // ========== TeammateTimeoutTask ==========
 
-    @Select("SELECT id FROM `order` WHERE status = 'WAITING_TEAMMATE' AND teammate_deadline < NOW()")
+    @Select("SELECT o.id FROM `order` o WHERE o.status='WAITING_TEAMMATE' AND o.teammate_deadline < NOW()" + NO_CLAIM)
     List<Long> selectTeammateTimeoutOrderIds();
 
-    @Select("SELECT id, player_id, user_id FROM `order` WHERE status = 'WAITING_TEAMMATE' AND teammate_deadline < NOW()")
-    List<Map<String, Object>> selectTeammateTimeoutOrderInfos();
+    @Update("UPDATE `order` SET status='PAID',player_id=NULL,assign_time=NULL,accept_time=NULL,teammate_deadline=NULL,updated_at=NOW() "
+            + "WHERE id=#{orderId} AND status='WAITING_TEAMMATE' AND teammate_deadline < NOW()")
+    int releaseTeammateTimeoutOrder(@Param("orderId") Long orderId);
 
-    @Update("UPDATE `order` SET status = 'PAID', player_id = NULL, updated_at = NOW() WHERE status = 'WAITING_TEAMMATE' AND teammate_deadline < NOW()")
-    int releaseTeammateTimeoutOrders();
-
-    @Update("UPDATE order_player SET status = 'RELEASED' WHERE order_id = #{orderId} AND status IN ('ACCEPTED','INVITED')")
+    @Update("UPDATE order_player SET status = 'RELEASED' WHERE order_id = #{orderId} AND role IN ('PRIMARY','TEAMMATE') AND status IN ('ACCEPTED','INVITED')")
     int releaseOrderPlayers(@Param("orderId") Long orderId);
 
     // ========== 公共：插入 order_progress ==========

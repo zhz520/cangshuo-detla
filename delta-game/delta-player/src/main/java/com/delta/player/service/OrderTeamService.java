@@ -1,5 +1,7 @@
 package com.delta.player.service;
 
+import com.delta.order.service.OrderTeamShares;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -106,6 +108,7 @@ public class OrderTeamService {
         Order order = requireOrder(orderId);
         authorize(order, actor);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         requireCooperation();
         if (request == null || request.inviteePlayerId() == null || request.inviteePlayerId().equals(order.getPlayerId()))
             throw new BusinessException(400, "请选择其他可用打手");
@@ -188,6 +191,7 @@ public class OrderTeamService {
     public void accept(Long orderId, Long playerId, Long memberId) {
         Order order = requireOrder(orderId);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         LocalDateTime now = LocalDateTime.now();
         OrderPlayer invite = pending(orderId, playerId, memberId, now);
         if (identities.lockActivePlayer(playerId) == null)
@@ -197,6 +201,8 @@ public class OrderTeamService {
         int max = maxConcurrent();
         if (identities.countActivePlayerOrders(playerId) >= max)
             throw new BusinessException(400, "您当前进行中的订单已达上限(" + max + "单)");
+        now = LocalDateTime.now();
+        if (expired(invite, now)) throw new BusinessException(409, "邀请已过期");
         var active = activeMembers(orderId, now);
         var outgoing = invite.getReplacesParticipantId() == null ? null : active.stream()
                 .filter(m -> "TEAMMATE".equals(m.getRole()) && invite.getReplacesParticipantId().equals(m.getId())
@@ -231,6 +237,7 @@ public class OrderTeamService {
     public void reject(Long orderId, Long playerId, Long memberId) {
         Order order = requireOrder(orderId);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         LocalDateTime now = LocalDateTime.now();
         OrderPlayer invite = pending(orderId, playerId, memberId, now);
         changeStatus(members, invite, "REJECTED", now);
@@ -246,6 +253,7 @@ public class OrderTeamService {
         Order order = requireOrder(orderId);
         authorize(order, actor);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         String reason = reason(rawReason, false);
         LocalDateTime now = LocalDateTime.now();
         var row = activeMembers(orderId, now).stream()
@@ -259,6 +267,7 @@ public class OrderTeamService {
         Order order = requireOrder(orderId);
         authorize(order, actor);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         String reason = reason(rawReason, true);
         LocalDateTime now = LocalDateTime.now();
         var active = activeMembers(orderId, now);
@@ -273,6 +282,7 @@ public class OrderTeamService {
         Order order = requireOrder(orderId);
         authorize(order, actor);
         requireOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         LocalDateTime now = LocalDateTime.now();
         var active = activeMembers(orderId, now);
         var matches = active.stream().filter(m -> "TEAMMATE".equals(m.getRole()) && (playerId == null || playerId.equals(m.getPlayerId()))).toList();
@@ -332,6 +342,7 @@ public class OrderTeamService {
         Order order = requireOrder(orderId);
         authorize(order, actor);
         requirePrimaryOpen(order);
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         LocalDateTime now = LocalDateTime.now();
         new OrderTeamPrimaryChange(orders, members, identities, chats, config, journal())
                 .apply(order, actor, request, now, activePlayers(orderId, now));
@@ -400,6 +411,7 @@ public class OrderTeamService {
         var update = new LambdaUpdateWrapper<OrderPlayer>().eq(OrderPlayer::getId, member.getId())
                 .eq(OrderPlayer::getStatus, member.getStatus()).set(OrderPlayer::getStatus, status)
                 .set("ACCEPTED".equals(status) ? OrderPlayer::getAcceptedAt : OrderPlayer::getRejectedAt, now);
+        if ("ACCEPTED".equals(status)) update.apply("(invite_deadline IS NULL OR invite_deadline > CURRENT_TIMESTAMP)");
         if (!members.update(update)) throw new BusinessException(409, "队友状态已变化，请刷新订单");
         member.setStatus(status);
     }

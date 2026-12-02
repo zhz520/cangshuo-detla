@@ -49,8 +49,9 @@ public class AdminOrderController {
                                 @RequestParam(value = "orderNo", required = false) String orderNo,
                                 @RequestParam(value = "playerId", required = false) Long playerId,
                                 @RequestParam(value = "userId", required = false) Long userId,
-                                @RequestParam(value = "csId", required = false) Long csId) {
-        LambdaQueryWrapper<Order> w = new LambdaQueryWrapper<Order>()
+                                @RequestParam(value = "csId", required = false) Long csId,
+                                @RequestParam(value = "exceptionType", required = false) String exceptionType) {
+        LambdaQueryWrapper<Order> w = com.delta.order.service.StaffOrderExceptions.listQuery(exceptionType)
                 .eq(Order::getArchived,0)
                 .eq(status != null && !status.isEmpty(), Order::getStatus, status)
                 .eq(playerId != null, Order::getPlayerId, playerId)

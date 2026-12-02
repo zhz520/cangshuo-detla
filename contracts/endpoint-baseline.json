@@ -2850,6 +2850,12 @@
     "path": "/public/bootstrap"
   },
   {
+    "controller": "RefundController",
+    "handler": "cancelPendingCustomerRefund",
+    "method": "POST",
+    "path": "/refund/{id}/cancel"
+  },
+  {
     "controller": "AdminController",
     "handler": "add",
     "method": "POST",

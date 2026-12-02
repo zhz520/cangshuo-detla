@@ -36,10 +36,11 @@ class SettlementPendingFlowTest {
         jdbc.execute("CREATE TABLE IF NOT EXISTS refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
         jdbc.execute("CREATE TABLE player_income_settlement(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT, player_id BIGINT, role VARCHAR(20), amount DECIMAL(12,2), reversed_amount DECIMAL(12,2), status VARCHAR(20), release_at TIMESTAMP, released_at TIMESTAMP, attempts INT, last_error VARCHAR(255), next_attempt_at TIMESTAMP, remark VARCHAR(255), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
+        createSettlementFunds(jdbc);
         jdbc.update("INSERT INTO `order` VALUES(100,100,'CONFIRMED',0,1,'ORDER100','护航',0.2)");
 
         Order order = new Order();
-        order.setId(100L); order.setPlayerId(1L); order.setAmount(new BigDecimal("100.00"));
+        order.setId(100L); order.setUserId(7L); order.setPlayerId(1L); order.setAmount(new BigDecimal("100.00"));
         order.setCommissionRate(new BigDecimal("0.20")); order.setStatus("CONFIRMED"); order.setSettled(0);
         OrderService orders = mock(OrderService.class);
         when(orders.getOne(any())).thenReturn(order);
@@ -59,6 +60,15 @@ class SettlementPendingFlowTest {
         assertThat(wallet.getPendingIncome()).isEqualByComparingTo("80.00");
         assertThat(jdbc.queryForObject("SELECT status FROM player_income_settlement WHERE order_id=100", String.class)).isEqualTo("PENDING");
         assertThat(jdbc.queryForObject("SELECT amount FROM player_income_settlement WHERE order_id=100", BigDecimal.class)).isEqualByComparingTo("80.00");
+    }
+
+    static void createSettlementFunds(JdbcTemplate jdbc) {
+        jdbc.execute("CREATE TABLE complaint(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
+        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,user_id BIGINT,biz_type VARCHAR(20)," +
+                "amount DECIMAL(12,2),pay_method VARCHAR(20),status VARCHAR(20),refund_no VARCHAR(40),refund_amount DECIMAL(12,2),refund_time TIMESTAMP NULL)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE `transaction`(id BIGINT PRIMARY KEY,related_order_id BIGINT,related_payment_id BIGINT,type VARCHAR(32),user_type VARCHAR(16))");
+        jdbc.update("INSERT INTO payment(id,order_id,user_id,biz_type,amount,pay_method,status) VALUES(10,100,7,'ORDER',100,'BALANCE','PAID')");
     }
 
     @Test
@@ -123,6 +133,29 @@ class SettlementPendingFlowTest {
         assertThat(wallet.getPendingIncome()).isEqualByComparingTo("48.00");
         assertThat(jdbc.queryForObject("SELECT reversed_amount FROM player_income_settlement WHERE order_id=100", BigDecimal.class)).isEqualByComparingTo("32.00");
         assertThat(jdbc.queryForObject("SELECT remaining FROM player_refund_recovery WHERE order_id=100 AND player_id=1", BigDecimal.class)).isEqualByComparingTo("0.00");
+    }
+
+    @Test
+    void compensationAdvancesPastAnUnrepairablePageAndSkipsBlockedClaims() {
+        var ds = database();
+        var jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,status VARCHAR(32),settled INT,player_id BIGINT)");
+        jdbc.execute("CREATE TABLE refund_request(order_id BIGINT,status VARCHAR(32))");
+        jdbc.execute("CREATE TABLE complaint(order_id BIGINT,status VARCHAR(32))");
+        jdbc.execute("CREATE TABLE player_income_settlement(id BIGINT,status VARCHAR(32),next_attempt_at TIMESTAMP)");
+        for (long id=1; id<=54; ++id)
+            jdbc.update("INSERT INTO `order` VALUES (?,'CONFIRMED',0,5)", id);
+        jdbc.update("INSERT INTO refund_request VALUES (52,'CS_REVIEWED'),(54,'CANCELLED')");
+        jdbc.update("INSERT INTO complaint VALUES (53,'APPEALING')");
+        var listener = mock(SettlementEventListener.class); // all first-page rows remain unsettled
+        try (var jobs = com.delta.admin.tenant.LocalScheduledFixture.single()) {
+            new PendingIncomeReleaseTask(jdbc,null,null,null,listener,null,new DataSourceTransactionManager(ds),jobs).run();
+        }
+        verify(listener, times(52)).settleOrder(anyLong());
+        verify(listener).settleOrder(51L);
+        verify(listener, never()).settleOrder(52L);
+        verify(listener, never()).settleOrder(53L);
+        verify(listener).settleOrder(54L);
     }
 
     private DriverManagerDataSource database() {

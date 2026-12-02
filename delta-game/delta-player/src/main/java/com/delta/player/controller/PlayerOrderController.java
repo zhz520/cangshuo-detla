@@ -6,9 +6,6 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
-import com.delta.common.event.BusinessEvent;
-import com.delta.common.exception.BusinessException;
-import com.delta.common.utils.ImageListUtils;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Order;
 import com.delta.order.entity.OrderPlayer;
@@ -21,7 +18,6 @@ import com.delta.player.service.PlayerService;
 import com.delta.player.service.OrderTeamService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.*;
 
@@ -43,7 +39,6 @@ public class PlayerOrderController {
     private final OrderProgressService orderProgressService;
     private final PlayerService playerService;
     private final OrderTeamService teamwork;
-    private final ApplicationEventPublisher eventPublisher;
 
     public record ReplaceTeammateRequest(Long teammatePlayerId) {}
 
@@ -210,35 +205,8 @@ public class PlayerOrderController {
      */
     @PostMapping("/{orderId}/progress")
     public R<Void> updateProgress(@PathVariable Long orderId, @RequestBody ProgressRequest req) {
-        Long playerId = SecurityUtils.getUserId();
-        // 校验操作者是该订单的参与打手
-        long isMember = orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>()
-                .eq(OrderPlayer::getOrderId, orderId)
-                .eq(OrderPlayer::getPlayerId, playerId)
-                .eq(OrderPlayer::getStatus, "ACCEPTED"));
-        if (isMember == 0) return R.fail("您不是该订单的参与打手");
-        Order order = orderService.getById(orderId);
-        if (order == null || !"IN_PROGRESS".equals(order.getStatus())) {
-            return R.fail("订单状态不允许更新进度");
-        }
-        String content = req == null || req.getContent() == null ? "" : req.getContent().trim();
-        if (content.length() > 2000) return R.fail(400,"进度内容不能超过2000字");
-        String images;
-        try { images = ImageListUtils.normalizeLocal(req == null ? null : req.getImages(), 9); }
-        catch (BusinessException error) { return R.fail(error.getCode(), error.getMessage()); }
-        if (content.isEmpty() && images == null) return R.fail(400,"请填写进度或上传图片");
-        OrderProgress progress = new OrderProgress();
-        progress.setOrderId(orderId);
-        progress.setType("PROGRESS_UPDATE");
-        progress.setOperatorType("PLAYER");
-        progress.setOperatorId(playerId);
-        progress.setContent(content.isEmpty() ? null : content);
-        progress.setImages(images);
-        progress.setCreatedAt(LocalDateTime.now());
-        orderProgressService.save(progress);
-        // 通知用户
-        eventPublisher.publishEvent(new BusinessEvent(this, "PROGRESS_UPDATE",
-                "USER", order.getUserId(), orderId, "打手更新了服务进度"));
+        orderService.submitPlayerProgress(orderId, SecurityUtils.getUserId(), req == null ? null : req.getContent(),
+                req == null ? null : req.getImages(), false);
         return R.ok();
     }
 

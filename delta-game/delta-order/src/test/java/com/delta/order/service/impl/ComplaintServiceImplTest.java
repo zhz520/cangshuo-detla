@@ -11,6 +11,8 @@ import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
@@ -53,9 +55,8 @@ class ComplaintServiceImplTest {
     @Test
     void createComplaintUsesAfterSaleWindowAndPublishesTheOriginalEvent() {
         Order order = order(10L, 7L, 3L, "CONFIRMED");
-        when(orderService.getById(10L)).thenReturn(order);
-        when(jdbc.queryForObject(anyString(), eq(Long.class), eq(10L))).thenReturn(1L);
-        when(complaintMapper.selectCount(any())).thenReturn(0L);
+        when(orderService.getOne(any())).thenReturn(order);
+        when(jdbc.queryForList(org.mockito.ArgumentMatchers.startsWith("SELECT id FROM player_income_settlement"), eq(Long.class), eq(10L))).thenReturn(java.util.List.of(42L));
 
         Complaint complaint = complaint(10L);
         service.createComplaint(complaint, 7L, "USER");
@@ -75,8 +76,11 @@ class ComplaintServiceImplTest {
 
     @Test
     void createComplaintRejectsAnExistingActiveComplaint() {
-        when(orderService.getById(10L)).thenReturn(order(10L, 7L, 3L, "IN_PROGRESS"));
-        when(complaintMapper.selectCount(any())).thenReturn(1L);
+        when(orderService.getOne(any())).thenReturn(order(10L, 7L, 3L, "IN_PROGRESS"));
+        org.mockito.Mockito.doReturn(java.util.List.of()).when(jdbc).queryForList(
+                org.mockito.ArgumentMatchers.startsWith("SELECT id FROM refund_request"), eq(Long.class), eq(10L));
+        org.mockito.Mockito.doReturn(java.util.List.of(5L)).when(jdbc).queryForList(
+                org.mockito.ArgumentMatchers.startsWith("SELECT id FROM complaint"), eq(Long.class), eq(10L));
 
         assertThatThrownBy(() -> service.createComplaint(complaint(10L), 7L, "USER"))
                 .isInstanceOf(BusinessException.class)
@@ -87,13 +91,19 @@ class ComplaintServiceImplTest {
         verifyNoInteractions(eventPublisher);
     }
 
-    @Test
-    void appealComplaintUpdatesTheStatusAndPublishesBothNotifications() {
+    @ParameterizedTest
+    @CsvSource({"REJECT,CONFIRMED", "REJECT,REVIEWED", "REDO,ACCEPTED", "REDO,IN_PROGRESS", "REDO,COMPLETED"})
+    void appealReopensOnlyAnOrderInThePriorVerdictsState(String result, String from) {
         Complaint complaint = complaint(10L);
         complaint.setId(5L);
         complaint.setUserId(7L);
         complaint.setPlayerId(3L);
         complaint.setStatus("RESOLVED");
+        complaint.setResult(result);
+        when(orderService.getOne(any())).thenReturn(order(10L, 7L, 3L, from));
+        when(jdbc.update(org.mockito.ArgumentMatchers.startsWith("UPDATE `order` SET status='DISPUTED'"),
+                eq(10L), eq(from))).thenReturn(1);
+        when(complaintMapper.selectOne(any(), eq(true))).thenReturn(complaint);
         Complaint appeal = new Complaint();
         appeal.setAppealReason("  申请重新核对  ");
         when(complaintMapper.updateById(complaint)).thenReturn(1);
@@ -104,6 +114,24 @@ class ComplaintServiceImplTest {
         assertThat(complaint.getAppealReason()).isEqualTo("申请重新核对");
         verify(complaintMapper).updateById(complaint);
         verify(eventPublisher, times(2)).publishEvent(any(ApplicationEvent.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"REJECT,REFUNDED", "REDO,CANCELLED", "FULL_REFUND,CONFIRMED", "PARTIAL_REFUND,ACCEPTED",
+            "REDO,CONFIRMED", "REJECT,ACCEPTED", "REJECT,REFUNDING"})
+    void mismatchedVerdictOrTerminalOrderNeverReopens(String result, String from) {
+        Complaint stored = complaint(10L);
+        stored.setId(5L);
+        stored.setUserId(7L);
+        stored.setStatus("RESOLVED");
+        stored.setResult(result);
+        when(orderService.getOne(any())).thenReturn(order(10L, 7L, 3L, from));
+        when(complaintMapper.selectOne(any(), eq(true))).thenReturn(stored);
+        assertThatThrownBy(() -> service.appealComplaint(stored, new Complaint(), 7L, "USER"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(409));
+        assertThat(stored.getStatus()).isEqualTo("RESOLVED");
+        verify(complaintMapper, never()).updateById(any(Complaint.class));
+        verifyNoInteractions(attachmentService, orderProgressService, eventPublisher);
     }
 
     private static Order order(Long id, Long userId, Long playerId, String status) {

@@ -2,8 +2,13 @@ package com.delta.admin.listener;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.event.OrderConfirmedEvent;
+import com.delta.common.event.BusinessEvent;
+import com.delta.common.order.OrderLifecycleGuard;
+import com.delta.pay.refund.RefundEvents;
+import com.delta.pay.refund.RefundDecisionPolicy;
 import com.delta.common.exception.BusinessException;
 import com.delta.order.entity.Order;
+import com.delta.order.service.OrderTeamShares;
 import com.delta.order.entity.OrderPlayer;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderService;
@@ -45,6 +50,14 @@ public class SettlementEventListener {
         settleOrder(event.getOrderId());
     }
 
+    /** Recheck only this order. Do not replay confirmation notifications, progress or referral rewards. */
+    @EventListener(condition = "#a0.orderId != null && (#a0.eventType == '" + RefundEvents.ADMIN_REJECTED +
+            "' || #a0.eventType == '" + RefundEvents.CANCELLED + "')")
+    @Transactional(rollbackFor = Exception.class)
+    public void onRefundClosed(BusinessEvent event) {
+        settleOrder(event.getOrderId());
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void settleOrder(Long orderId) {
         Order order = orderService.getOne(new LambdaQueryWrapper<Order>()
@@ -55,12 +68,11 @@ public class SettlementEventListener {
         }
         if (Integer.valueOf(1).equals(order.getSettled())) return;
         if (!java.util.Set.of("CONFIRMED", "REVIEWED").contains(order.getStatus())) return;
-        Long activeRefunds = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM refund_request WHERE order_id=? AND status IN "
-                        + "('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED')",
-                Long.class, orderId);
-        if (activeRefunds != null && activeRefunds > 0) {
-            log.warn("结算跳过: 订单存在进行中的退款申请, orderId={}", orderId);
+        if (OrderLifecycleGuard.hasBlockingClaim(jdbc, orderId)) return;
+        var payment = RefundDecisionPolicy.singleFundedPayment(jdbc, orderId);
+        if (payment == null || !order.getUserId().equals(((Number) payment.get("user_id")).longValue())
+                || order.getAmount().compareTo((BigDecimal) payment.get("amount")) != 0) {
+            log.warn("结算跳过: 订单未匹配唯一足额实付或已发生退款, orderId={}", orderId);
             return;
         }
 
@@ -83,11 +95,18 @@ public class SettlementEventListener {
         if (csIncome.signum() < 0 || csIncome.compareTo(commission) > 0)
             throw new BusinessException("客服提成超出俱乐部抽成");
 
-        Integer ledgerExists = jdbc.queryForObject("SELECT COUNT(*) FROM order_settlement_ledger WHERE order_id=?", Integer.class, orderId);
-        if (ledgerExists == null || ledgerExists == 0) {
-            jdbc.update("INSERT INTO order_settlement_ledger(order_id,amount,club_amount,player_amount,cs_amount,cs_id) VALUES (?,?,?,?,?,?)",
-                    orderId, orderAmount, commission.subtract(csIncome), playerTotalIncome, csIncome, csId);
+        // An unsettled flag with existing postings is not a fresh settlement. Never infer a missing credit.
+        if (!jdbc.queryForList("SELECT order_id FROM order_settlement_ledger WHERE order_id=? FOR UPDATE",
+                        Long.class, orderId).isEmpty()
+                || !jdbc.queryForList("SELECT id FROM player_income_settlement WHERE order_id=? LIMIT 1 FOR UPDATE",
+                        Long.class, orderId).isEmpty()
+                || !jdbc.queryForList("SELECT id FROM `transaction` WHERE related_order_id=? AND user_type='PLAYER' " +
+                        "AND type='INCOME' LIMIT 1 FOR UPDATE", Long.class, orderId).isEmpty()) {
+            log.warn("结算跳过: 未结订单已有入账明细, orderId={}", orderId);
+            return;
         }
+        jdbc.update("INSERT INTO order_settlement_ledger(order_id,amount,club_amount,player_amount,cs_amount,cs_id) VALUES (?,?,?,?,?,?)",
+                orderId, orderAmount, commission.subtract(csIncome), playerTotalIncome, csIncome, csId);
 
         Long primaryPlayerId = order.getPlayerId();
         List<OrderPlayer> teammates = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
@@ -100,6 +119,13 @@ public class SettlementEventListener {
                 .eq(OrderPlayer::getStatus, "ACCEPTED"));
         int sharingPeople = teammates.size() + relayOuts.size();
 
+        BigDecimal primaryIncome = playerTotalIncome;
+        BigDecimal totalShares = java.util.stream.Stream.concat(teammates.stream(), relayOuts.stream())
+                .map(player -> OrderTeamShares.share(player, playerTotalIncome, sharingPeople))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (totalShares.signum() < 0 || totalShares.compareTo(playerTotalIncome) > 0)
+            throw new BusinessException("协作分成总额超过可结算收益");
+
         var participantIds = new java.util.TreeSet<Long>();
         participantIds.add(primaryPlayerId);
         teammates.forEach(player -> participantIds.add(player.getPlayerId()));
@@ -111,16 +137,9 @@ public class SettlementEventListener {
             }
         }
 
-        BigDecimal primaryIncome = playerTotalIncome;
-        BigDecimal totalShares = java.util.stream.Stream.concat(teammates.stream(), relayOuts.stream())
-                .map(player -> calcTeammateIncome(playerTotalIncome, player, sharingPeople))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        if (totalShares.signum() < 0 || totalShares.compareTo(playerTotalIncome) > 0)
-            throw new BusinessException("协作分成总额超过可结算收益");
-
         LinkedHashMap<Long, SettlementShare> shares = new LinkedHashMap<>();
         for (OrderPlayer relayOut : relayOuts) {
-            BigDecimal income = calcTeammateIncome(playerTotalIncome, relayOut, sharingPeople);
+            BigDecimal income = OrderTeamShares.share(relayOut, playerTotalIncome, sharingPeople);
             if (income.signum() <= 0) continue;
             primaryIncome = primaryIncome.subtract(income);
             addShare(shares, relayOut.getPlayerId(), income, "RELAY_OUT");
@@ -129,7 +148,7 @@ public class SettlementEventListener {
             orderPlayerService.updateById(relayOut);
         }
         for (OrderPlayer teammate : teammates) {
-            BigDecimal income = calcTeammateIncome(playerTotalIncome, teammate, sharingPeople);
+            BigDecimal income = OrderTeamShares.share(teammate, playerTotalIncome, sharingPeople);
             if (income.signum() <= 0) continue;
             primaryIncome = primaryIncome.subtract(income);
             addShare(shares, teammate.getPlayerId(), income, "TEAMMATE");
@@ -187,16 +206,6 @@ public class SettlementEventListener {
         shares.merge(playerId, new SettlementShare(playerId, amount, role),
                 (old, added) -> new SettlementShare(playerId, old.amount().add(added.amount()),
                         "PRIMARY".equals(old.role()) ? old.role() : added.role()));
-    }
-
-    private BigDecimal calcTeammateIncome(BigDecimal playerTotalIncome, OrderPlayer teammate, int sharingPeople) {
-        String splitType = teammate.getSplitType() == null ? "FIFTY_FIFTY" : teammate.getSplitType();
-        return switch (splitType) {
-            case "CUSTOM" -> teammate.getSplitAmount() == null ? BigDecimal.ZERO : teammate.getSplitAmount().setScale(2, RoundingMode.HALF_UP);
-            case "FORTY_SIXTY" -> playerTotalIncome.multiply(new BigDecimal("0.4")).setScale(2, RoundingMode.HALF_UP);
-            case "THIRTY_SEVENTY" -> playerTotalIncome.multiply(new BigDecimal("0.3")).setScale(2, RoundingMode.HALF_UP);
-            default -> playerTotalIncome.divide(BigDecimal.valueOf(sharingPeople + 1), 2, RoundingMode.HALF_UP);
-        };
     }
 
     private int holdHours() {

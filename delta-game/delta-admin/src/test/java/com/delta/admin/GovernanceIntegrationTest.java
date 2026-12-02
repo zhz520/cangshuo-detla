@@ -98,6 +98,21 @@ class GovernanceIntegrationTest {
   mvc.perform(get("/order/100/refunds").with(role("GUEST",7)))
     .andExpect(jsonPath("$.code").value(200));
  }
+ @Test void refundCancellationOnlyPassesAuthenticatedCustomerRolesToWorkflow() throws Exception {
+  String url="/refund/12/cancel";
+  mvc.perform(post(url)).andExpect(status().isUnauthorized());
+  for(String staff:List.of("ADMIN","CS","PLAYER"))
+   mvc.perform(post(url).with(role(staff,7))).andExpect(status().isForbidden());
+  mvc.perform(get(url).with(role("GUEST",7))).andExpect(status().isForbidden());
+  verifyNoInteractions(refunds);
+  for(String type:List.of("USER","GUEST")){
+   var cancelled=new RefundRequest();cancelled.setStatus("CANCELLED");
+   when(refunds.cancelByCustomer(12L,7L,type)).thenReturn(cancelled);
+   mvc.perform(post(url).with(role(type,7))).andExpect(status().isOk())
+     .andExpect(jsonPath("$.data.status").value("CANCELLED")).andExpect(jsonPath("$.data.canCancel").value(false));
+   verify(refunds).cancelByCustomer(12L,7L,type);
+  }
+ }
  @Test void staffCannotEscalateOrRemoveBuiltInRoles()throws Exception{
   mvc.perform(put("/system/roles").with(role("CS",2)).contentType("application/json").content("{\"code\":\"evil\",\"name\":\"x\",\"enabled\":true,\"permissions\":[\"*\"]}")).andExpect(jsonPath("$.code").value(403));
   mvc.perform(put("/system/roles/members/2").with(role("ADMIN",1)).contentType("application/json").content("{\"roleCode\":\"ADMIN\"}")).andExpect(jsonPath("$.code").value(400));

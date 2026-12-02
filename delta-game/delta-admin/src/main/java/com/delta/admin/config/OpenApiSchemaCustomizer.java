@@ -22,6 +22,19 @@ public class OpenApiSchemaCustomizer {
         };
     }
 
+    /** Published SDK names: both legacy Java handlers are named cancel; discovery order is not a contract. */
+    @Bean
+    public OpenApiCustomizer publishedCancellationIds() {
+        return api -> {
+            if (api.getPaths() == null) return;
+            java.util.Map.of("/player/deposit/refund/{id}/cancel", "cancel",
+                    "/order/{id}/cancel", "cancel_1").forEach((path, id) -> {
+                var entry = api.getPaths().get(path);
+                if (entry != null && entry.getPost() != null) entry.getPost().setOperationId(id);
+            });
+        };
+    }
+
     /** Only the two settings writes reject an unregistered tenant URL at the HTTP layer. */
     @Bean
     public OpenApiCustomizer tenantUrlWriteResponses() {

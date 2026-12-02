@@ -79,7 +79,6 @@ class PlayerBusinessRegressionTest {
     @BeforeEach void withdrawalFixtures() {
         jdbc.update("UPDATE player SET real_name='测试收款人' WHERE id=1");
         jdbc.update("UPDATE player SET real_name='另一收款人' WHERE id=2");
-        jdbc.execute("CREATE TABLE complaint(id BIGINT PRIMARY KEY,player_id BIGINT,status VARCHAR(20))");
         jdbc.execute("""
                 CREATE TABLE player_account(id BIGINT AUTO_INCREMENT PRIMARY KEY,player_id BIGINT,type VARCHAR(20),
                 account_name VARCHAR(64),account_no VARCHAR(100),qrcode_url VARCHAR(512),is_default INT DEFAULT 0,
@@ -394,6 +393,44 @@ class PlayerBusinessRegressionTest {
         jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES(200,3,'TEAMMATE','ACCEPTED')");
         mvc.perform(post("/player/order/200/start").with(player(1))).andExpect(jsonPath("$.code").value(200));
         assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=200", String.class)).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test void appealFreezesInvitesAndFulfillmentUntilResolved() throws Exception {
+        invitation("WAITING_TEAMMATE");
+        jdbc.update("INSERT INTO complaint(order_id,status) VALUES(200,'APPEALING')");
+        mvc.perform(post("/player/order/200/accept-invite").with(player(2))).andExpect(jsonPath("$.code").value(409));
+        invitationUnchanged();
+        jdbc.update("UPDATE complaint SET status='RESOLVED' WHERE order_id=200");
+        mvc.perform(post("/player/order/200/accept-invite").with(player(2))).andExpect(jsonPath("$.code").value(200));
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'FAILED')");
+        mvc.perform(post("/player/order/200/start").with(player(1))).andExpect(jsonPath("$.code").value(409));
+        assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=200", String.class)).isEqualTo("ACCEPTED");
+    }
+
+    @Test void halfCentCommissionIsRoundedBeforeValidatingTeamBudget() throws Exception {
+        jdbc.update("UPDATE `order` SET status='ACCEPTED',player_id=1,amount=1.05,commission_rate=0.10 WHERE id=200");
+        // 1.05 - round(0.105) = 0.94; rounding net income directly would allow 0.95.
+        mvc.perform(post("/player/order/200/invite-teammate").with(player(1)).contentType("application/json")
+                .content("{\"inviteePlayerId\":2,\"splitType\":\"CUSTOM\",\"customAmount\":0.95}"))
+                .andExpect(jsonPath("$.code").value(409));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_player WHERE order_id=200", Integer.class)).isZero();
+        mvc.perform(post("/player/order/200/invite-teammate").with(player(1)).contentType("application/json")
+                .content("{\"inviteePlayerId\":2,\"splitType\":\"CUSTOM\",\"customAmount\":0.94}"))
+                .andExpect(jsonPath("$.code").value(200));
+    }
+
+    @Test void failedRefundBlocksCustomerAndStaffConfirmationWithoutRecordingProgress() {
+        jdbc.update("UPDATE `order` SET status='COMPLETED',cs_id=81 WHERE id=200");
+        long owner = jdbc.queryForObject("SELECT user_id FROM `order` WHERE id=200", Long.class);
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'FAILED')");
+        for (Runnable confirm : List.<Runnable>of(() -> orders.confirmOrder(200L, owner),
+                () -> orders.manualConfirmOrder(200L, 81L, "CS"), () -> orders.manualConfirmOrder(200L, 9L, "ADMIN"))) {
+            assertThatThrownBy(confirm::run).isInstanceOfSatisfying(com.delta.common.exception.BusinessException.class,
+                    error -> assertThat(error.getCode()).isEqualTo(409));
+        }
+        assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=200 AND confirm_time IS NULL", String.class))
+                .isEqualTo("COMPLETED");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_progress WHERE order_id=200 AND to_status='CONFIRMED'", Integer.class)).isZero();
     }
 
     @Test void invitationRejectsCombinedSharesAboveTheSettlementIncome() throws Exception {

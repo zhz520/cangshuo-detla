@@ -1,5 +1,8 @@
 package com.delta.cs.service;
 
+import com.delta.order.service.OrderTeamShares;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.delta.common.domain.OrderCapacity;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -26,6 +29,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class CsRelayReviewService {
+    private final JdbcTemplate jdbc;
+    private final com.delta.system.service.SysConfigService config;
     private final OrderRelayRequestService relayRequestService;
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
@@ -64,11 +69,13 @@ public class CsRelayReviewService {
         Long newPlayerId = body.get("newPlayerId");
         if (newPlayerId == null) return R.fail("请选择接力打手");
 
-        Order order = orderService.getById(relay.getOrderId());
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>()
+                .eq(Order::getId, relay.getOrderId()).last("FOR UPDATE"));
         if (order == null) return R.fail("订单不存在");
         csRouting.assertCsCanHandleOrder(order.getId(), SecurityUtils.getUserId());
         if(!"IN_PROGRESS".equals(order.getStatus()))return R.fail(409,"当前订单状态不允许接力");
         if(!relay.getOriginalPlayerId().equals(order.getPlayerId()))return R.fail(409,"订单接单员已变化，请刷新后重试");
+        OrderLifecycleGuard.requireFulfillable(jdbc, order.getId());
         if(newPlayerId.equals(relay.getOriginalPlayerId()))return R.fail(400,"不能选择原接单员接力");
         if(orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>().eq(OrderPlayer::getOrderId,order.getId())
                 .eq(OrderPlayer::getPlayerId,newPlayerId).and(q -> q.eq(OrderPlayer::getStatus,"ACCEPTED").or()
@@ -85,18 +92,29 @@ public class CsRelayReviewService {
                 .eq(OrderPlayer::getRole, "PRIMARY").eq(OrderPlayer::getStatus,"ACCEPTED")
                 .last("LIMIT 1 FOR UPDATE"));
         if(originalOp==null)return R.fail(409,"原接单记录已变化，请刷新后重试");
+        // Update original player's OrderPlayer role
+        originalOp.setRole("RELAY_OUT");
+        originalOp.setSplitType(relay.getSplitType());
+        originalOp.setSplitAmount(relay.getSplitAmount());
+        jdbc.update("UPDATE order_player SET status='CANCELLED',rejected_at=NOW() WHERE order_id=? "
+                + "AND role='TEAMMATE' AND status='INVITED' AND invited_by_type='PLAYER' AND invited_by=?",
+                order.getId(), relay.getOriginalPlayerId());
+        var shares = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
+                .eq(OrderPlayer::getOrderId, order.getId()).in(OrderPlayer::getRole, "TEAMMATE", "RELAY_OUT")
+                .and(w -> w.eq(OrderPlayer::getStatus, "ACCEPTED").or()
+                        .eq(OrderPlayer::getStatus, "INVITED").and(d -> d.isNull(OrderPlayer::getInviteDeadline)
+                                .or().gt(OrderPlayer::getInviteDeadline, LocalDateTime.now()))));
+        var nextShares = new java.util.ArrayList<>(shares);
+        nextShares.add(originalOp);
+        OrderTeamShares.validateShares(order, nextShares, config);
+        orderPlayerService.updateById(originalOp);
+
         relay.setStatus("APPROVED");
         relay.setNewPlayerId(newPlayerId);
         relay.setReviewedBy(SecurityUtils.getUserId());
         relay.setReviewedAt(LocalDateTime.now());
         relay.setUpdatedAt(LocalDateTime.now());
         relayRequestService.updateById(relay);
-
-        // Update original player's OrderPlayer role
-        originalOp.setRole("RELAY_OUT");
-        originalOp.setSplitType(relay.getSplitType());
-        originalOp.setSplitAmount(relay.getSplitAmount());
-        orderPlayerService.updateById(originalOp);
 
         // Set order to ASSIGNED for new player to accept
         orderService.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()

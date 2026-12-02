@@ -33,9 +33,11 @@ record OrderTeamPrimaryChange(OrderService orders, OrderPlayerService members, C
         if (identities.countActivePlayerOrders(next) >= OrderAssignmentRules.maxConcurrent(config)) throw new BusinessException(409, "该打手进行中的订单已达上限");
 
         for (OrderPlayer m : roster) {
+            if ("INVITED".equals(m.getStatus()) && "PLAYER".equals(m.getInvitedByType()) && Objects.equals(old, m.getInvitedBy()))
+                OrderTeamService.changeStatus(members, m, "CANCELLED", now);
             if ("PRIMARY".equals(m.getRole())) OrderTeamService.changeStatus(members, m, "REPLACED", now);
         }
-        var team = roster.stream().filter(m -> !"PRIMARY".equals(m.getRole())).toList();
+        var team = roster.stream().filter(m -> !"PRIMARY".equals(m.getRole()) && !"CANCELLED".equals(m.getStatus())).toList();
         OrderTeamShares.validateShares(order, team, config);
         OrderPlayer primary = new OrderPlayer();
         primary.setOrderId(orderId); primary.setPlayerId(next); primary.setRole("PRIMARY");

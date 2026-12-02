@@ -1,5 +1,7 @@
 package com.delta.cs.service;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
@@ -28,6 +30,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Slf4j
 public class CsReplacementReviewService {
+    private final JdbcTemplate jdbc;
     private final PlayerReplaceRequestService replaceRequestService;
     private final OrderService orderService;
     private final OrderPlayerService orderPlayerService;
@@ -67,18 +70,22 @@ public class CsReplacementReviewService {
         if (!"PENDING".equals(req.getStatus())) return R.fail("该申请已处理");
         Long operatorId = SecurityUtils.getUserId();
 
-        Order order = orderService.getById(req.getOrderId());
+        Order order = orderService.getOne(new LambdaQueryWrapper<Order>()
+                .eq(Order::getId, req.getOrderId()).last("FOR UPDATE"));
         if (order == null) return R.fail("订单不存在");
         csRouting.assertCsCanHandleOrder(order.getId(), operatorId);
         if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail(409,"订单状态已变化，不能换人");
+        if (!java.util.Objects.equals(req.getOldPlayerId(), order.getPlayerId())) return R.fail(409,"原打手已变化，请重新申请");
+        OrderLifecycleGuard.requireFulfillable(jdbc, order.getId());
         String remark=body==null?null:body.get("remark");
         if(remark!=null&&remark.length()>500)return R.fail(400,"处理备注不能超过500字");
 
         Long oldPlayerId = order.getPlayerId();
 
-        // 1. 将所有相关 OrderPlayer 标记为 REPLACED
+        // 1. 仅替换在队成员；已交棒的接力分成仍须结算
         List<OrderPlayer> allPlayers = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
                 .eq(OrderPlayer::getOrderId, order.getId())
+                .in(OrderPlayer::getRole, "PRIMARY", "TEAMMATE")
                 .in(OrderPlayer::getStatus, "ACCEPTED", "INVITED"));
         for (OrderPlayer op : allPlayers) {
             op.setStatus("REPLACED");

@@ -1,5 +1,6 @@
 package com.delta.order.service;
 
+import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.exception.BusinessException;
 import com.delta.order.entity.Order;
@@ -9,9 +10,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 public final class OrderAcceptanceRefund {
     private OrderAcceptanceRefund() {}
 
-    // Only a final rejection releases a request. A channel failure can be retried.
+    // Use the same release states as fulfillment. A channel failure can still be retried.
     public static final String BLOCKING_REQUEST = "SELECT 1 FROM refund_request r WHERE r.order_id=`order`.id "
-            + "AND r.status NOT IN ('ADMIN_REJECTED','REJECTED')";
+            + "AND r." + OrderLifecycleGuard.BLOCKING_REFUND;
     public static final String MESSAGE = "该订单已进入退款流程，无法接单";
 
     // Keep the ordinary scope error for a different player's assigned/designated order.

@@ -203,6 +203,75 @@ class AdminOrderManagementTest {
                 key(),review,orders.getById(review).getOrderNo(),user,user);reject(review);
         long paid=draft();pay(paid,"PAID");reject(paid);
     }
+    // Seed isolated read-model inputs directly. The behavior under test is the real GET -> paged SQL,
+    // not a lifecycle transition, and assertions never infer visibility from the order status alone.
+    private long readModelOrder(int sequence, String status, Long csId, boolean archived) {
+        String no=key();
+        jdbc.update("INSERT INTO `order`(order_no,user_id,product_id,product_name,game_account,amount,"
+                        +"status,cs_id,deleted,created_at) VALUES(?,?,11,'fixture','fixture',30,?,?,?,?)",
+                no,user,status,csId,archived?1:0,java.time.LocalDateTime.of(2026,1,1,0,0).plusMinutes(sequence));
+        return jdbc.queryForObject("SELECT id FROM `order` WHERE order_no=?",Long.class,no);
+    }
+
+    private void refundHistory(long order, String status, boolean active) {
+        jdbc.update("INSERT INTO refund_request(refund_no,order_id,order_no,user_id,amount,reason,status,"
+                        +"order_status_before,requester_type,requester_id,active_order_id) "
+                        +"SELECT ?,id,order_no,user_id,amount,'fixture',?,status,'USER',user_id,? FROM `order` WHERE id=?",
+                key(),status,active?order:null,order);
+    }
+
+    private com.fasterxml.jackson.databind.JsonNode listPage(String role, String exceptionType, int page, int size) throws Exception {
+        var getPage=get("/"+role.toLowerCase(Locale.ROOT)+"/order/list").with(authentication(token(role)))
+                .param("userId",Long.toString(user)).param("pageNum",Integer.toString(page)).param("pageSize",Integer.toString(size));
+        if(exceptionType!=null)getPage.param("exceptionType",exceptionType);
+        byte[] body=mvc.perform(getPage).andExpect(jsonPath("$.code").value(200)).andReturn().getResponse().getContentAsByteArray();
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).required("data");
+    }
+
+    @Test void refundHoldCountsDistinctOrdersBeforePaginationAndRespectsCsScope() throws Exception {
+        long mine=readModelOrder(1,"REFUNDING",admin,false);
+        refundHistory(mine,"REJECTED",false); // old history must neither mask nor multiply the open case
+        refundHistory(mine,"PROCESSING",true);
+        long pool=readModelOrder(2,"CONFIRMED",null,false);
+        refundHistory(pool,"REQUESTED",true);
+        long other=readModelOrder(3,"IN_PROGRESS",admin+1,false);
+        refundHistory(other,"CS_REVIEWING",true);
+        refundHistory(readModelOrder(4,"REFUNDING",admin,true),"PROCESSING",true);
+
+        var adminPage=listPage("ADMIN","REFUND_HOLD",1,1);
+        assertThat(adminPage.required("total").asLong()).isEqualTo(3);
+        var otherRow=adminPage.required("records").required(0);
+        assertThat(otherRow.required("id").asLong()).isEqualTo(other);
+        assertThat(otherRow.required("exceptionCodes").asText().split(",")).contains("REFUND_IN_SERVICE","REFUND_HOLD");
+
+        for(int page=1;page<=2;page++) {
+            var csPage=listPage("CS","REFUND_HOLD",page,1);
+            assertThat(csPage.required("total").asLong()).isEqualTo(2);
+            assertThat(csPage.required("records").size()).isOne();
+            var row=csPage.required("records").required(0);
+            assertThat(row.required("id").asLong()).isEqualTo(page==1 ? pool : mine);
+            assertThat(row.required("exceptionCodes").asText().split(",")).contains("REFUND_HOLD");
+            if(page==1)assertThat(row.required("exceptionCodes").asText()).contains("UNSETTLED_CONFIRMED");
+        }
+        var any=listPage("CS","ANY",1,10);
+        assertThat(any.required("total").asLong()).isEqualTo(2);
+        assertThat(any.required("records").size()).isEqualTo(2);
+    }
+
+    @Test void terminalRefundsAndOrderStatusAloneAreNotPendingRefunds() throws Exception {
+        for(String status:List.of("REJECTED","ADMIN_REJECTED","CANCELLED"))
+            refundHistory(readModelOrder(1,"PAID",admin,false),status,false);
+        refundHistory(readModelOrder(2,"REFUNDED",admin,false),"REFUNDED",false);
+        readModelOrder(3,"REFUNDING",null,false); // no refund_request, so no application to follow up
+
+        var all=listPage("CS",null,1,10);
+        assertThat(all.required("records").size()).isEqualTo(5);
+        all.required("records").forEach(row -> assertThat(row.path("exceptionCodes").asText("")).doesNotContain("REFUND_HOLD"));
+        var held=listPage("CS","REFUND_HOLD",1,1);
+        assertThat(held.required("total").asLong()).isZero();
+        assertThat(held.required("records").size()).isZero();
+    }
+
     @Test void roleScopeAndFieldWhitelist() throws Exception {
         long id=draft();
         for(String role:List.of("USER","CS")){

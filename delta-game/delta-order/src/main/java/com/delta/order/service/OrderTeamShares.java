@@ -1,4 +1,4 @@
-package com.delta.player.service;
+package com.delta.order.service;
 
 import com.delta.common.exception.BusinessException;
 import com.delta.order.entity.Order;
@@ -10,9 +10,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /** One settlement budget for invitations and immediate staff changes. */
-final class OrderTeamShares {
+public final class OrderTeamShares {
     private OrderTeamShares() {}
-    static void validateShares(Order order, List<OrderPlayer> roster, SysConfigService config) {
+    public static void validateShares(Order order, List<OrderPlayer> roster, SysConfigService config) {
+        if (roster.isEmpty()) return;
         var current = roster.stream().filter(m -> "ACCEPTED".equals(m.getStatus())).toList();
         var standalone = roster.stream().filter(m -> "INVITED".equals(m.getStatus()) && m.getReplacesParticipantId() == null).toList();
         var replacements = roster.stream().filter(m -> "INVITED".equals(m.getStatus()) && m.getReplacesParticipantId() != null)
@@ -21,8 +22,8 @@ final class OrderTeamShares {
                 ? new BigDecimal(config.getConfigValue("settlement.commission_rate", "0.2")) : order.getCommissionRate();
         if (rate.signum() < 0 || rate.compareTo(BigDecimal.ONE) > 0)
             throw new BusinessException(409, "抽佣比例无效");
-        BigDecimal available = order.getAmount().multiply(BigDecimal.ONE.subtract(rate)).setScale(2, RoundingMode.HALF_UP);
-        if (!roster.isEmpty() && available.signum() <= 0) throw new BusinessException(409, "订单没有可分配的收益");
+        BigDecimal available = order.getAmount().subtract(order.getAmount().multiply(rate).setScale(2, RoundingMode.HALF_UP));
+        if (available.signum() <= 0) throw new BusinessException(409, "订单没有可分配的收益");
         // Check every possible headcount. Within each headcount, select the largest share
         // for each replacement slot and the largest ordinary invitations.
         for (int added = 0; added <= standalone.size(); added++) {
@@ -40,13 +41,18 @@ final class OrderTeamShares {
         }
     }
 
-    private static BigDecimal share(OrderPlayer m, BigDecimal amount, int sharing) {
+    public static BigDecimal share(OrderPlayer m, BigDecimal amount, int sharing) {
         String split = Objects.toString(m.getSplitType(), "FIFTY_FIFTY");
         return switch (split) {
-            case "CUSTOM" -> Optional.ofNullable(m.getSplitAmount()).orElse(BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
+            case "CUSTOM" -> {
+                if (m.getSplitAmount() == null || m.getSplitAmount().signum() <= 0)
+                    throw new BusinessException(409, "自定义分成必须大于零");
+                yield m.getSplitAmount().setScale(2, RoundingMode.HALF_UP);
+            }
             case "FORTY_SIXTY" -> amount.multiply(new BigDecimal("0.4")).setScale(2, RoundingMode.HALF_UP);
             case "THIRTY_SEVENTY" -> amount.multiply(new BigDecimal("0.3")).setScale(2, RoundingMode.HALF_UP);
-            default -> amount.divide(BigDecimal.valueOf(sharing + 1L), 2, RoundingMode.HALF_UP);
+            case "FIFTY_FIFTY" -> amount.divide(BigDecimal.valueOf(sharing + 1L), 2, RoundingMode.HALF_UP);
+            default -> throw new BusinessException(409, "分成方式无效");
         };
     }
 

@@ -39,7 +39,7 @@ public interface CrossModuleMapper {
     @Select("SELECT COALESCE(NULLIF(p.grab_captcha_override,-1),l.grab_captcha_required,1) FROM player p LEFT JOIN player_level l ON l.id=p.level AND l.deleted=0 WHERE p.id=#{id} AND p.deleted=0")
     Integer selectGrabCaptchaRequired(@Param("id") Long id);
 
-    @Select("SELECT COUNT(*) FROM `order` o WHERE o.status IN ('ASSIGNED','ACCEPTED','IN_PROGRESS','WAITING_TEAMMATE') AND (o.player_id=#{id} OR EXISTS (SELECT 1 FROM order_player op WHERE op.order_id=o.id AND op.player_id=#{id} AND op.status='ACCEPTED'))")
+    @Select("SELECT COUNT(*) FROM `order` o WHERE o.status IN ('ASSIGNED','ACCEPTED','IN_PROGRESS','WAITING_TEAMMATE') AND (o.player_id=#{id} OR EXISTS (SELECT 1 FROM order_player op WHERE op.order_id=o.id AND op.player_id=#{id} AND op.role='TEAMMATE' AND op.status='ACCEPTED'))")
     int countActivePlayerOrders(@Param("id") Long id);
     @Update("UPDATE player SET openid=#{newOpenid},phone=#{phone} WHERE openid=#{oldOpenid} AND deleted=0")
     int syncVerifiedIdentity(@Param("oldOpenid") String oldOpenid,@Param("newOpenid") String newOpenid,@Param("phone") String phone);

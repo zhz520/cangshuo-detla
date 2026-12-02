@@ -426,7 +426,7 @@ class PlayerDirectoryIntegrationTest {
     }
 
     @Test void adminCanDeletePlayerOnlyAfterWorkAndFundsAreClear() throws Exception {
-        jdbc.execute("CREATE TABLE IF NOT EXISTS order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS order_player(order_id BIGINT,player_id BIGINT,role VARCHAR(20),status VARCHAR(20))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS withdraw(id BIGINT AUTO_INCREMENT PRIMARY KEY,player_id BIGINT,status VARCHAR(20))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS complaint(id BIGINT AUTO_INCREMENT PRIMARY KEY,player_id BIGINT,status VARCHAR(20))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS player_reward(id BIGINT AUTO_INCREMENT PRIMARY KEY,player_id BIGINT,user_id BIGINT,status VARCHAR(20))");
@@ -488,7 +488,7 @@ class PlayerDirectoryIntegrationTest {
         checkBookable(true);
         jdbc.update("INSERT INTO `order`(id,order_no,user_id,player_id,product_id,product_name,status) VALUES(152,'sample-team',7,3,11,'测试服务','IN_PROGRESS'),(153,'sample-third',7,1,11,'测试服务','ASSIGNED')");
         checkBookable(true);
-        jdbc.update("INSERT INTO order_player(order_id,player_id,status) VALUES(152,1,'REJECTED'),(152,1,'ACCEPTED')");
+        jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES(152,1,'TEAMMATE','REJECTED'),(152,1,'TEAMMATE','ACCEPTED')");
         checkBookable(false);
         jdbc.update("UPDATE `order` SET status='COMPLETED' WHERE id=151");
         checkBookable(true);

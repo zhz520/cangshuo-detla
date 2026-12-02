@@ -88,6 +88,11 @@ public class Order {
     /** 打手昵称（非DB字段，列表展示用） */
     @TableField(exist = false)
     private String playerName;
+    /** Computed by the staff list query only; never a persisted or writable order field. */
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private String exceptionCodes;
     /** 打手头像（非DB字段，列表展示用） */
     @TableField(exist = false)
     private String playerAvatar;
