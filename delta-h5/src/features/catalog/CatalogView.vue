@@ -8,6 +8,8 @@ import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ProductCards from './ProductCards.vue'
 import CategoryIcon from './CategoryIcon.vue'
+import {useStorefrontSite} from '../../app/site'
+const site=useStorefrontSite()
 const route=useRoute(),router=useRouter()
 const cleanId=(value:unknown)=>typeof value==='string' && /^[1-9]\d{0,18}$/.test(value)?value:''
 const parent=computed(()=>cleanId(route.query.parent))
@@ -85,7 +87,7 @@ const {rows:items,pending,error,more,load}=usePagedList(
         <option value="sort">综合排序</option><option value="sales">销量</option><option value="newest">最新</option>
         <option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option>
       </select>
-      <ProductCards v-if="items.length" :items="items" :player="player" layout="list" />
+      <ProductCards v-if="items.length" :items="items" :player="player" :card-media-default="site.data.value?.product_card_media" layout="list" />
       <LoadFeedback :pending="pending&&!items.length" :error="error" :empty="!items.length" @retry="load" />
       <button v-if="more" class="button" :disabled="pending" @click="load">加载更多服务</button>
     </section>

@@ -28,6 +28,8 @@ public class Product extends BaseEntity {
     private String images;
     /** Detail-only media configuration; null inherits the site. */
     private String detailMedia;
+    /** Preview card configuration; null inherits the site. */
+    private String cardMedia;
     private BigDecimal price;
     @TableField(exist=false)
     private Boolean skuRequired;

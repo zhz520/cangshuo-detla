@@ -340,6 +340,11 @@
       "id": "mysql/V011",
       "file": "deploy/migration/mysql/V011__review_public_anonymous.sql",
       "sha256": "2bf842ee8d044f993393765c4ff50a18c8db9575248a0a31bfb982037bc718e3"
+    },
+    {
+      "id": "mysql/V012",
+      "file": "deploy/migration/mysql/V012__product_card_media.sql",
+      "sha256": "eaeb5ca50c6519c66d788b0f4ebee796f6ed343e1b2d0fd2df5ab568d7952033"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

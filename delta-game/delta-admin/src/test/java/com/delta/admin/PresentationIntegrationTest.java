@@ -74,7 +74,7 @@ class PresentationIntegrationTest {
     @BeforeEach void setup() {
         ReflectionTestUtils.setField(thumbnails,"uploadPath",directory.toString());
         jdbc.execute("DROP TABLE IF EXISTS product");
-        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, service_content VARCHAR(512),service_duration VARCHAR(80),service_method VARCHAR(160),service_notice VARCHAR(300), detail CLOB, cover_image VARCHAR(512), images CLOB, detail_media VARCHAR(256), price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE product(id BIGINT AUTO_INCREMENT PRIMARY KEY, category_id BIGINT, name VARCHAR(80), subtitle VARCHAR(80), description CLOB, service_content VARCHAR(512),service_duration VARCHAR(80),service_method VARCHAR(160),service_notice VARCHAR(300), detail CLOB, cover_image VARCHAR(512), images CLOB, detail_media VARCHAR(256), card_media VARCHAR(256), price DECIMAL(10,2),status INT,sort_order INT,sales_count INT,is_recommend INT,recommend_category_id BIGINT,avg_rating DECIMAL(3,2),review_count INT,commission_rate DECIMAL(4,2),per_user_limit_type INT,per_user_limit_enabled INT,per_user_limit_count INT,deleted INT DEFAULT 0,created_at TIMESTAMP,updated_at TIMESTAMP)");
         jdbc.execute("INSERT INTO product(id,category_id,name,price,status,sort_order,sales_count,is_recommend,recommend_category_id,created_at) VALUES (1,7,'first',50,1,2,20,1,3,'2026-10-01'),(2,7,'second',10,1,1,80,1,3,'2026-10-02'),(3,8,'third',100,1,1,80,1,4,'2026-10-03'),(4,7,'hidden',1,0,0,999,1,3,'2026-10-04')");
         jdbc.execute("DROP TABLE IF EXISTS `order`");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_id BIGINT,status VARCHAR(32),created_at TIMESTAMP)");
@@ -156,6 +156,33 @@ class PresentationIntegrationTest {
         }
         assertThat(jdbc.queryForObject("SELECT detail_media FROM product WHERE id=1", String.class)).isNull();
         assertThat(jdbc.queryForObject("SELECT config_value FROM sys_config WHERE id=1", String.class)).isEqualTo(ProductDetailMedia.DEFAULT);
+    }
+
+    @Test void cardMediaValidatesBothConfigAndProductAndClearsIndependentlyFromDetail() throws Exception {
+        String original = "{\"mode\":\"original\"}";
+        String custom = "{\"mode\":\"custom\",\"ratio\":\"4:3\",\"maxHeight\":140,\"fit\":\"fill\",\"align\":\"bottom\",\"radius\":9}";
+        jdbc.update("INSERT INTO sys_config(id,config_key,config_value) VALUES (12,?,?)", ProductDetailMedia.CARD_SITE_KEY, ProductDetailMedia.DEFAULT);
+        var setting = json.createObjectNode().put("id", 12);
+        mvc.perform(put("/system/config").contentType("application/json").content(setting.put("configValue", original).toString()))
+                .andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/system/config/site")).andExpect(jsonPath("$.data.product_card_media").value(original))
+                .andExpect(jsonPath("$.data.product_detail_media").value(ProductDetailMedia.DEFAULT));
+        var input = json.createObjectNode().put("id", 1);
+        mvc.perform(put("/product").contentType("application/json").content(input.put("cardMedia", custom).toString()))
+                .andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/product/list")).andExpect(jsonPath("$.data.records[?(@.id == 1)].cardMedia").value(org.hamcrest.Matchers.hasItem(custom)));
+        for (String bad : new String[]{custom.replace("140", "95"), custom.replace("bottom", "top 2px"), "{\"mode\":\"fill\",\"css\":\"x\"}"}) {
+            mvc.perform(put("/system/config").contentType("application/json").content(setting.put("configValue", bad).toString()))
+                    .andExpect(jsonPath("$.code").value(400));
+            mvc.perform(put("/product").contentType("application/json").content(input.put("cardMedia", bad).toString()))
+                    .andExpect(jsonPath("$.code").value(400));
+        }
+        assertThat(jdbc.queryForObject("SELECT card_media FROM product WHERE id=1", String.class)).isEqualTo(custom);
+        writeProductMedia(original, 200);
+        mvc.perform(put("/product").contentType("application/json").content(input.put("cardMedia", "").toString()))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(jdbc.queryForObject("SELECT card_media FROM product WHERE id=1", String.class)).isNull();
+        assertThat(jdbc.queryForObject("SELECT detail_media FROM product WHERE id=1", String.class)).isEqualTo(original);
     }
 
     private void writeProductMedia(String media, int code) throws Exception {

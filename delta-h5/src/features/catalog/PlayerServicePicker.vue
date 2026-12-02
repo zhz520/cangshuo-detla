@@ -3,6 +3,8 @@ import UiIcon from '../../shared/UiIcon.vue'
 import { nextTick,onScopeDispose,ref,shallowRef,watch } from 'vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import ProductCards from './ProductCards.vue'
+import {useStorefrontSite} from '../../app/site'
+const site=useStorefrontSite()
 import type { PublicPlayerVO } from './api-types'
 import { onBeforeRouteLeave,useRouter } from 'vue-router'
 import { getProducts,records,type CatalogItem } from './api'
@@ -74,7 +76,7 @@ onScopeDispose(()=>{++epoch;job?.abort()})
       <RouterLink replace @click.capture="returnToProfile" :to="{name:'player',params:{id}}" aria-label="查看打手主页">主页<UiIcon name="ui-next" :size="14"/></RouterLink>
     </header>
     <div class="service-heading"><h2>选择服务</h2><p>指定打手价格以确认订单页的报价为准。</p></div>
-    <div v-if="items.length" ref="list" @click.capture="remember"><ProductCards :items="items" layout="list" :booking-player="id"/></div>
+    <div v-if="items.length" ref="list" @click.capture="remember"><ProductCards :items="items" :card-media-default="site.data.value?.product_card_media" layout="list" :booking-player="id"/></div>
     <LoadFeedback :pending="busy&&!items.length" :error="issue" :empty="!busy&&!issue&&!items.length" @retry="load"/>
     <button v-if="more&&items.length&&!issue" class="button" :disabled="busy" @click="load">加载更多服务</button>
   </section>

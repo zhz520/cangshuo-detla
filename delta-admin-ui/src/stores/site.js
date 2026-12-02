@@ -10,6 +10,7 @@ export const useSiteStore = defineStore('site', () => {
   const adminTitle = ref('护航管理后台')
   const browserTitle = ref()
   const productDetailMedia = ref('')
+  const productCardMedia = ref('')
   const loaded = ref(false)
   const loading = ref(false)
   const error = ref('')
@@ -28,6 +29,7 @@ export const useSiteStore = defineStore('site', () => {
       if (data.site_admin_title) adminTitle.value = data.site_admin_title
       browserTitle.value = cacheAdminTitle(data)
       productDetailMedia.value = data.product_detail_media ?? ''
+      productCardMedia.value = data.product_card_media ?? ''
       loaded.value = true
     }).catch(() => {
       error.value = '站点信息暂时无法加载'
@@ -35,5 +37,5 @@ export const useSiteStore = defineStore('site', () => {
     return pending
   }
 
-  return { siteName, subtitle, logo, adminTitle, browserTitle, productDetailMedia, loaded, loading, error, fetchSiteConfig }
+  return { siteName, subtitle, logo, adminTitle, browserTitle, productDetailMedia, productCardMedia, loaded, loading, error, fetchSiteConfig }
 })

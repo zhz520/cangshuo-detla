@@ -274,7 +274,7 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
       <footer class="ui-overlay-foot"><RouterLink class="button" to="/catalog" @click="sortDialog?.close()">查看全部商品</RouterLink></footer>
     </dialog>
 
-    <ProductCards v-if="featured.length" :items="featured" />
+    <ProductCards v-if="featured.length" :items="featured" :card-media-default="brand?.product_card_media" />
     <LoadFeedback :pending="pending && !featured.length" :error="error" :empty="!featured.length" @retry="refresh" />
   </section>
 </template>

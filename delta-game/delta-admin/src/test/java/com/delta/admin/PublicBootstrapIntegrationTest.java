@@ -202,7 +202,7 @@ class PublicBootstrapIntegrationTest {
                 "chat_sms_remind_enabled", "age_confirmation_enabled", "notice_popup_every_visit", "tech_support_text", "tech_support_url", "staff_web_url",
                 "customer_web_url", "customer_service_mode", "customer_service_external_url", "customer_service_home_icon_visible",
                 "identity_prompt_mode", "order_cooperation_enabled", "coupon_issue_enabled", "coupon_redeem_enabled",
-                ProductDetailMedia.PUBLIC_KEY);
+                ProductDetailMedia.PUBLIC_KEY, ProductDetailMedia.CARD_PUBLIC_KEY);
         assertThat(site.path("player_commission_rate").textValue()).isEqualTo("35");
         assertThat(site.path("player_deposit_mode").textValue()).isEqualTo("NONE");
         assertThat(site.path("age_confirmation_enabled").textValue()).isEqualTo("true");
@@ -222,6 +222,22 @@ class PublicBootstrapIntegrationTest {
         assertThat(data(read(B, "/system/config/site")).path(ProductDetailMedia.PUBLIC_KEY).textValue())
                 .isEqualTo(ProductDetailMedia.DEFAULT);
         assertThat(home(A).at("/site/" + ProductDetailMedia.PUBLIC_KEY).textValue()).isEqualTo(original);
+    }
+
+    @Test void cardMediaUsesOnlyTheCurrentTenantAndNeverProjectsInvalidValues() throws Exception {
+        String contain = "{\"mode\":\"contain\"}";
+        String fill = "{\"mode\":\"fill\"}";
+        TenantContext.runAs("alpha", () -> {
+            jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES (?,?)", ProductDetailMedia.CARD_SITE_KEY, contain);
+            jdbc.update("UPDATE product SET card_media=? WHERE id=3", fill);
+        });
+        assertThat(home(A).at("/site/" + ProductDetailMedia.CARD_PUBLIC_KEY).textValue()).isEqualTo(contain);
+        assertThat(home(B).at("/site/" + ProductDetailMedia.CARD_PUBLIC_KEY).textValue()).isEqualTo(ProductDetailMedia.DEFAULT);
+        assertThat(home(A).at("/products/0/cardMedia").textValue()).isEqualTo(fill);
+        assertThat(home(B).at("/products/0/cardMedia").textValue()).isNull();
+        TenantContext.runAs("alpha", () -> jdbc.update("UPDATE product SET card_media=? WHERE id=3", "{\"mode\":\"fill\",\"css\":\"bad\"}"));
+        assertThat(home(A).at("/products/0/cardMedia").textValue()).isNull();
+        assertThat(data(read(A, "/product/recommend")).at("/0/cardMedia").textValue()).isNull();
     }
 
     @Test void onlyActiveBannersAndRootsWithAPublishedDirectChildFlagAreProjected() throws Exception {
@@ -281,8 +297,8 @@ class PublicBootstrapIntegrationTest {
                 .isEqualTo(ids(legacy));
         for (int i = 0; i < cards.size(); i++) {
             var card = cards.get(i);
-            assertThat(fields(card)).containsExactlyInAnyOrder("id", "name", "subtitle", "coverImage", "price", "skuRequired", "skuStartingPrice");
-            for (String field : List.of("id", "name", "subtitle", "coverImage", "price", "skuStartingPrice")) {
+            assertThat(fields(card)).containsExactlyInAnyOrder("id", "name", "subtitle", "coverImage", "price", "skuRequired", "skuStartingPrice", "cardMedia");
+            for (String field : List.of("id", "name", "subtitle", "coverImage", "price", "skuStartingPrice", "cardMedia")) {
                 assertThat(card.path(field)).isEqualTo(legacy.get(i).path(field));
             }
             assertThat(card.path("skuRequired").booleanValue()).isEqualTo(legacy.get(i).path("skuRequired").asBoolean(false));

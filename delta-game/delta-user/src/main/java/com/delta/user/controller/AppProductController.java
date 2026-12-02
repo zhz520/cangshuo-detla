@@ -54,6 +54,7 @@ public class AppProductController {
             return R.fail("商品不存在");
         }
         product.setDetailMedia(ProductDetailMedia.readOverride(product.getDetailMedia()));
+        product.setCardMedia(ProductDetailMedia.readOverride(product.getCardMedia()));
         vo.setProduct(product);
         vo.setDetailMediaDefault(PublicSiteSettings.readProductDetailMedia(sysConfigService));
 

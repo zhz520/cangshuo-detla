@@ -17721,6 +17721,9 @@
           "detailMedia" : {
             "type" : "string"
           },
+          "cardMedia" : {
+            "type" : "string"
+          },
           "price" : {
             "type" : "number"
           },
@@ -23207,6 +23210,9 @@
           },
           "skuStartingPrice" : {
             "type" : "number"
+          },
+          "cardMedia" : {
+            "type" : "string"
           }
         }
       },

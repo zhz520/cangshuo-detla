@@ -13,6 +13,8 @@ import java.util.Set;
 public final class ProductDetailMedia {
     public static final String SITE_KEY = "display.product_detail_media";
     public static final String PUBLIC_KEY = "product_detail_media";
+    public static final String CARD_SITE_KEY = "display.product_card_media";
+    public static final String CARD_PUBLIC_KEY = "product_card_media";
     public static final String DEFAULT = "{\"mode\":\"cover\"}";
 
     private static final int MAX_LENGTH = 256;
@@ -86,6 +88,6 @@ public final class ProductDetailMedia {
     }
 
     private static BusinessException invalid() {
-        return new BusinessException(400, "商品详情图设置无效，请检查展示方式、尺寸、对齐和圆角");
+        return new BusinessException(400, "商品图片设置无效，请检查展示方式、尺寸、对齐和圆角");
     }
 }

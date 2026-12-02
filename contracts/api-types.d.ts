@@ -1423,6 +1423,7 @@ export interface Product {
   coverImage?: string
   images?: string
   detailMedia?: string
+  cardMedia?: string
   price?: number
   skuRequired?: boolean
   skuStartingPrice?: number
@@ -1448,6 +1449,7 @@ export interface ProductCard {
   price?: number
   skuRequired?: boolean
   skuStartingPrice?: number
+  cardMedia?: string
 }
 
 export interface Progress {

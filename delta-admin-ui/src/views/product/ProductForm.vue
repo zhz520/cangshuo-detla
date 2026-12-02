@@ -65,6 +65,10 @@
               <ProductDetailMediaEditor v-model="form.detailMedia" inherit :disabled="submitting"
                 :default-value="site.productDetailMedia" :image="form.coverImage || imageList[0]" />
             </el-form-item>
+            <el-form-item label="预览卡片图适应模式">
+              <ProductDetailMediaEditor v-model="form.cardMedia" inherit card :disabled="submitting"
+                :default-value="site.productCardMedia" :image="form.coverImage" />
+            </el-form-item>
             <el-form-item label="服务内容">
               <el-input v-model="form.serviceContent" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="例如：全程陪玩、指定段位、语音沟通" />
               <span class="form-tip">详情页「服务内容」一栏使用这段短说明，纯文本，最多 120 字。</span>
@@ -183,7 +187,7 @@ const limitTypeOptions = [
 const form = reactive({
   name: '', subtitle: '', categoryId: null, coverImage: '', serviceContent: '', serviceDuration: '', serviceMethod: '', serviceNotice: '', detail: '',
   price: null, status: 1, sortOrder: 0, isRecommend: 0, recommendCategoryId: null, commissionRate: null,
-  perUserLimitType: 0, detailMedia: ''
+  perUserLimitType: 0, detailMedia: '', cardMedia: ''
 })
 const imageList = ref([])
 const newImage = ref('')
@@ -213,7 +217,7 @@ async function loadDetail() {
       serviceContent: p.serviceContent || '', serviceDuration: p.serviceDuration || '', serviceMethod: p.serviceMethod || '', serviceNotice: p.serviceNotice || '', detail: p.detail || p.description || '', price: p.price ?? null,
       status: p.status ?? 1, sortOrder: p.sortOrder || 0, isRecommend: p.isRecommend || 0,
       recommendCategoryId: p.recommendCategoryId ?? null, commissionRate: p.commissionRate ?? null,
-      perUserLimitType: normalizePerUserLimitType(p), detailMedia: p.detailMedia ?? ''
+      perUserLimitType: normalizePerUserLimitType(p), detailMedia: p.detailMedia ?? '', cardMedia: p.cardMedia ?? ''
     })
     // 兼容旧数据里的 JSON 数组字符串，提交时统一改为逗号分隔字符串
     if (p.images) {

@@ -1,9 +1,9 @@
 <template>
-  <div class="detail-media-editor">
+  <div class="detail-media-editor" :class="{ 'card-media-editor': card }">
     <label class="media-control">
       展示方式
       <select :value="current?.mode ?? ''" :disabled="disabled" @change="setMode($event.target.value)">
-        <option v-if="inherit" value="">使用全站默认</option>
+        <option v-if="inherit" value="">{{ card ? '跟随全站统一' : '使用全站默认' }}</option>
         <option v-for="[value, label] in detailMediaModes" :key="value" :value="value">{{ label }}</option>
       </select>
     </label>
@@ -46,7 +46,7 @@
     </div>
     <figure class="media-example">
       <div :style="frameStyle"><img :key="image || sample" :src="image || sample" alt="" :style="imageStyle" @error="useSample" /></div>
-      <figcaption>{{ image ? '详情图预览' : '示意预览' }}</figcaption>
+      <figcaption>{{ image ? (card ? '预览卡片图' : '详情图预览') : '示意预览' }}</figcaption>
     </figure>
   </div>
 </template>
@@ -55,26 +55,26 @@
 import { computed } from 'vue'
 import { detailMediaModes, detailMediaRatios, detailMediaAlignments, detailMediaFits, detailMediaCustom, parseDetailMedia } from '@/utils/product-detail-media'
 
-const props = defineProps({ modelValue: String, defaultValue: String, image: String, inherit: Boolean, disabled: Boolean })
+const props = defineProps({ modelValue: String, defaultValue: String, image: String, inherit: Boolean, disabled: Boolean, card: Boolean })
 const emit = defineEmits(['update:modelValue'])
 const cover = { mode: 'cover' }
 const current = computed(() => parseDetailMedia(props.modelValue) ?? (props.inherit ? null : cover))
 const effective = computed(() => current.value ?? parseDetailMedia(props.defaultValue) ?? cover)
 const frameStyle = computed(() => {
   const v = effective.value
-  if (v.mode !== 'custom') return { aspectRatio: v.mode === 'original' ? 'auto' : '16 / 9' }
+  if (v.mode !== 'custom') return { aspectRatio: v.mode === 'original' && !props.card ? 'auto' : '16 / 9' }
   return {
     aspectRatio: v.ratio ? detailMediaRatios[v.ratio] : undefined,
-    height: v.height ? v.height / 2 + 'px' : undefined,
-    maxHeight: v.maxHeight ? v.maxHeight / 2 + 'px' : undefined,
+    height: v.height ? (props.card ? v.height : v.height / 2) + 'px' : undefined,
+    maxHeight: v.maxHeight ? (props.card ? v.maxHeight : v.maxHeight / 2) + 'px' : undefined,
     borderRadius: v.radius + 'px'
   }
 })
 const imageStyle = computed(() => {
   const v = effective.value
   return {
-    height: v.mode === 'original' ? 'auto' : '100%',
-    objectFit: v.mode === 'custom' ? v.fit : v.mode === 'original' ? 'contain' : v.mode,
+    height: v.mode === 'original' && !props.card ? 'auto' : '100%',
+    objectFit: v.mode === 'custom' ? v.fit : v.mode === 'original' ? (props.card ? 'scale-down' : 'contain') : v.mode,
     objectPosition: v.align ?? 'center'
   }
 })
@@ -104,5 +104,8 @@ function setSizing(sizing) {
 .media-example { width: min(100%, 220px); margin: 0; }
 .media-example div { overflow: hidden; border-radius: 8px; background: var(--el-fill-color-light); }
 .media-example img { display: block; width: 100%; }
+.card-media-editor .media-example { width: min(100%, 172px); }
+.card-media-editor .media-example div { position: relative; border-radius: 0; }
+.card-media-editor .media-example img { position: absolute; inset: 0; }
 .media-example figcaption { font-size: 12px; color: var(--el-text-color-secondary); }
 </style>

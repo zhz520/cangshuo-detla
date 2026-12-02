@@ -16,7 +16,7 @@ CREATE TABLE product (
     id BIGINT PRIMARY KEY, category_id BIGINT, name VARCHAR(100), subtitle VARCHAR(100), cover_image VARCHAR(100),
     price DECIMAL(10,2), status INT, sort_order INT, sales_count INT, is_recommend INT, recommend_category_id BIGINT,
     description CLOB, service_content VARCHAR(100), service_duration VARCHAR(80), service_method VARCHAR(80),
-    service_notice VARCHAR(100), detail CLOB, images CLOB, detail_media VARCHAR(256), avg_rating DECIMAL(3,2), review_count INT,
+    service_notice VARCHAR(100), detail CLOB, images CLOB, detail_media VARCHAR(256), card_media VARCHAR(256), avg_rating DECIMAL(3,2), review_count INT,
     commission_rate DECIMAL(4,2), per_user_limit_type INT, per_user_limit_enabled INT, per_user_limit_count INT,
     deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
 );

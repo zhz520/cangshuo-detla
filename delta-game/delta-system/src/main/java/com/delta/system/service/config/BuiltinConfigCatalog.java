@@ -24,6 +24,8 @@ public final class BuiltinConfigCatalog {
         ensureSiteAndLogin();
         defaults.ensure(ProductDetailMedia.SITE_KEY, "商品详情图展示", ProductDetailMedia.DEFAULT,
                 "detail-media", "前台展示", "");
+        defaults.ensure(ProductDetailMedia.CARD_SITE_KEY, "首页/商品卡片预览图默认适应模式", ProductDetailMedia.DEFAULT,
+                "detail-media", "前台展示", "");
         payments.ensure(wxPayEnabledFallback);
         ensureSms();
         payments.refreshLabels();

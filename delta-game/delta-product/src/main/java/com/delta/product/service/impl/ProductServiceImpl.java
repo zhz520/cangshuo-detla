@@ -26,6 +26,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     public boolean save(Product product) {
         normalizeProduct(product);
         if ("".equals(product.getDetailMedia())) product.setDetailMedia(null);
+        if ("".equals(product.getCardMedia())) product.setCardMedia(null);
         return super.save(product);
     }
 
@@ -33,18 +34,21 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     public boolean updateById(Product product) {
         normalizeProduct(product);
         // Omission leaves the current override intact; an explicit empty string restores inheritance.
-        if ("".equals(product.getDetailMedia())) {
-            product.setDetailMedia(null);
+        boolean resetDetail = "".equals(product.getDetailMedia());
+        boolean resetCard = "".equals(product.getCardMedia());
+        if (resetDetail || resetCard) {
+            if (resetDetail) product.setDetailMedia(null);
+            if (resetCard) product.setCardMedia(null);
             return update(product, new LambdaUpdateWrapper<Product>().eq(Product::getId, product.getId())
-                    .set(Product::getDetailMedia, null));
+                    .set(resetDetail, Product::getDetailMedia, null)
+                    .set(resetCard, Product::getCardMedia, null));
         }
         return super.updateById(product);
     }
 
     @Override
     public boolean saveOrUpdate(Product product) {
-        normalizeProduct(product);
-        return super.saveOrUpdate(product);
+        return product.getId() != null && getById(product.getId()) != null ? updateById(product) : save(product);
     }
 
     @Override
@@ -125,6 +129,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             copy.setCoverImage(source.getCoverImage());
             copy.setImages(source.getImages());
             copy.setDetailMedia(source.getDetailMedia());
+            copy.setCardMedia(source.getCardMedia());
             copy.setPrice(source.getPrice());
             copy.setStatus(0);
             copy.setSortOrder(source.getSortOrder());
@@ -175,6 +180,9 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         product.setImages(ImageListUtils.normalizeSafe(product.getImages(), 12));
         if (product.getDetailMedia() != null && !product.getDetailMedia().isEmpty()) {
             product.setDetailMedia(ProductDetailMedia.validate(product.getDetailMedia()));
+        }
+        if (product.getCardMedia() != null && !product.getCardMedia().isEmpty()) {
+            product.setCardMedia(ProductDetailMedia.validate(product.getCardMedia()));
         }
         normalizePerUserLimit(product);
     }

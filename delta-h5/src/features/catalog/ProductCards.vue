@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import { computed } from 'vue'
+import { cardMediaPresentation } from './cardMedia'
 import UiIcon from '../../shared/UiIcon.vue'
 import { displayPrice } from '../../shared/displayPrice'
 import type { CatalogItem } from './api'
 import { rememberSharedMedia } from '../../shared/sharedMedia'
 import MediaImage from '../../shared/MediaImage.vue'
-defineProps<{ items: CatalogItem[];player?:string;bookingPlayer?:string;layout?:'list' }>()
+const props=defineProps<{ items: CatalogItem[];cardMediaDefault?:string;player?:string;bookingPlayer?:string;layout?:'list' }>()
+const cards=computed(()=>props.items.map(item=>({
+  item, media:cardMediaPresentation(item.cardMedia,props.cardMediaDefault)
+})))
 function amount(value?: number | string) {
   const display=displayPrice(value)
   return display?'¥'+display:'查看价格'
@@ -12,9 +17,9 @@ function amount(value?: number | string) {
 </script>
 <template>
   <div :class="layout==='list'?'result-list':'cards'">
-    <template v-for="item in items" :key="item.id">
+    <template v-for="{item,media} in cards" :key="item.id">
       <RouterLink v-if="item.id" :to="bookingPlayer ? {name:'checkout',params:{id:item.id},query:{player:bookingPlayer}} : { name: 'product', params: { id: item.id },query:player?{player}:{} }" :class="layout==='list'?'result-row':'card'" data-product-presentation @click.capture="!bookingPlayer && rememberSharedMedia($event,item)">
-        <MediaImage :src="item.coverImage" :data-shared-media="'product:'+item.id" data-shared-end="card" />
+        <MediaImage class="card-media" :src="item.coverImage" :style="media.style" :data-card-media-mode="media.mode" :data-shared-media="'product:'+item.id" data-shared-end="card" />
         <div class="product-copy">
           <p data-product-text="title" class="title card-title">{{ item.name }}</p>
           <p v-if="item.subtitle" data-product-text="subtitle" class="muted">{{ item.subtitle }}</p>
@@ -31,7 +36,24 @@ function amount(value?: number | string) {
 .cards .card { display: grid; grid-template-rows: auto 1fr; padding: 0; overflow: hidden; }
 .cards .product-copy { display: flex; flex-direction: column; align-items: stretch; }
 .cards .price { margin-block-start: auto; padding-block-start: var(--ui-space-2); }
-.cards .media { aspect-ratio: 16 / 9; border-radius: 0; }
+/* The image is out of flow: SSR, hydration and a decoded or failed load use the same frame. */
+.card-media {
+  aspect-ratio: var(--card-media-ratio, var(--card-frame-ratio));
+  block-size: var(--card-media-height, auto);
+  max-block-size: var(--card-media-max-height, none);
+  border-radius: var(--card-media-radius, var(--card-frame-radius));
+  align-self: start;
+  min-width: 0;
+}
+.card-media :deep(img) {
+  position: absolute; inset: 0;
+  object-fit: var(--card-media-fit, cover);
+  object-position: var(--card-media-position, center);
+}
+.cards .card-media { --card-frame-ratio: 16 / 9; --card-frame-radius: 0; }
+@supports (grid-template-rows: subgrid) {
+  .cards .card { grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; }
+}
 .cards .product-copy { padding: var(--ui-space-3); }
 .product-copy { position: relative; min-width: 0; overflow-wrap: anywhere; }
 .card-title { margin: 0; font-size: .9375rem; font-weight: 650; line-height: 1.4; }
@@ -47,7 +69,7 @@ function amount(value?: number | string) {
 }
 .result-row .product-copy { min-height: 100%; display: flex; flex-direction: column; justify-content: center; }
 .result-row .price { margin-block-start: auto; padding-block-start: var(--ui-space-1); }
-.result-list .media { aspect-ratio: 1; border-radius: var(--ui-radius-sm); }
+.result-list .card-media { --card-frame-ratio: 1; --card-frame-radius: var(--ui-radius-sm); align-self: center; }
 .result-list .card-arrow { inset: auto 0 0 auto; }
 @media (prefers-reduced-motion: no-preference) {
   a:active .card-arrow { transform: translateX(2px); }

@@ -26,7 +26,9 @@ final class ConfigValueRules {
     }
 
     static String normalize(String key, String value) {
-        if (ProductDetailMedia.SITE_KEY.equals(key)) return ProductDetailMedia.validate(value);
+        if (ProductDetailMedia.SITE_KEY.equals(key) || ProductDetailMedia.CARD_SITE_KEY.equals(key)) {
+            return ProductDetailMedia.validate(value);
+        }
         value = validatePaymentAndAccountRules(key, value);
         validateNotificationAndRiskRules(key, value);
         value = normalizeSiteLinks(key, value);

@@ -107,7 +107,6 @@ class CanonicalSchemaTest(unittest.TestCase):
 
     def test_v011_declaration_and_increment_do_not_replay_older_steps(self):
         sql = schema.render(step_id="mysql/V011")
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V010'))=10", sql)
         self.assertIn("SELECT 'mysql/V011'", sql)
         self.assertNotIn(schema.LEGAL_DEFAULTS_MARKER, sql)
@@ -119,6 +118,15 @@ class CanonicalSchemaTest(unittest.TestCase):
         # Existing order reference and uniqueness still match the previous application's contract.
         self.assertIn("C\treview\torder_id\tbigint|no|-", schema.contract())
         self.assertIn("I\treview\tuk_order_id\tunique|order_id", schema.contract())
+
+    def test_v012_is_only_the_nullable_preview_override(self):
+        sql = schema.render(step_id="mysql/V012")
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V011'))=11", sql)
+        self.assertIn("ADD COLUMN `card_media` VARCHAR(256) DEFAULT NULL", sql)
+        self.assertIn("C\tproduct\tcard_media\tvarchar(256)|yes|-", schema.contract())
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertNotIn(schema.REVIEW_FLAG_MARKER, sql)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

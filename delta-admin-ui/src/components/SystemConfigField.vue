@@ -2,7 +2,7 @@
   <el-form-item :class="{ 'config-field-wide': wide }" :label="label">
     <NotificationTemplateEditor v-if="template" compact :model-value="item.configValue" :config-key="item.configKey"
       @update:model-value="$emit('change', $event)" @validity="$emit('validity', $event)" />
-    <ProductDetailMediaEditor v-else-if="detailMedia" :model-value="item.configValue" :disabled="busy"
+    <ProductDetailMediaEditor v-else-if="productMedia" :model-value="item.configValue" :disabled="busy" :card="cardMedia"
       @update:model-value="$emit('change', $event)" />
     <el-input v-else-if="item.valueType === 'file'" :model-value="item.configValue" readonly>
       <template #append>
@@ -76,8 +76,9 @@ const choices = computed(() => choiceMap[props.item.configKey])
 const secret = computed(() => secretKeys.has(props.item.configKey))
 const configured = computed(() => props.savedValue === '********')
 const template = computed(() => /^(wechat\.official\.templates|sms\.notification\.templates)\.(user|player|admin|cs)$/.test(props.item.configKey))
-const detailMedia = computed(() => props.item.configKey === 'display.product_detail_media')
-const wide = computed(() => detailMedia.value || template.value || ['textarea','image'].includes(props.item.valueType))
+const cardMedia = computed(() => props.item.configKey === 'display.product_card_media')
+const productMedia = computed(() => cardMedia.value || props.item.configKey === 'display.product_detail_media')
+const wide = computed(() => productMedia.value || template.value || ['textarea','image'].includes(props.item.valueType))
 const orderLimit = computed(() => props.item.configKey === 'order.max_active_per_player')
 const depositAmount = computed(() => props.item.configKey === 'player.deposit_amount')
 const numberValue = computed(() => props.item.configValue === '' || props.item.configValue == null ? undefined : Number(props.item.configValue))

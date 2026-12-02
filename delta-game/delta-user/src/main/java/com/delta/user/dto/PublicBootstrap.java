@@ -1,5 +1,6 @@
 package com.delta.user.dto;
 
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.product.dto.PublicCategorySummary;
 import com.delta.product.entity.Product;
 import com.delta.system.entity.Banner;
@@ -28,10 +29,11 @@ public record PublicBootstrap(Map<String, String> site, List<BannerCard> banners
     }
 
     public record ProductCard(Long id, String name, String subtitle, String coverImage, BigDecimal price,
-                              boolean skuRequired, BigDecimal skuStartingPrice) {
+                              boolean skuRequired, BigDecimal skuStartingPrice, String cardMedia) {
         public static ProductCard from(Product product) {
             return new ProductCard(product.getId(), product.getName(), product.getSubtitle(), product.getCoverImage(),
-                    product.getPrice(), Boolean.TRUE.equals(product.getSkuRequired()), product.getSkuStartingPrice());
+                    product.getPrice(), Boolean.TRUE.equals(product.getSkuRequired()), product.getSkuStartingPrice(),
+                    ProductDetailMedia.readOverride(product.getCardMedia()));
         }
     }
 }

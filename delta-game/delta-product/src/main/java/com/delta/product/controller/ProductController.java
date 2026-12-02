@@ -8,6 +8,7 @@ import com.delta.common.domain.BatchResult;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
+import com.delta.common.utils.ProductDetailMedia;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.product.entity.Category;
 import com.delta.product.entity.Product;
@@ -74,6 +75,7 @@ public class ProductController {
         ProductSort.apply(wrapper, orderBy, orderDir);
         var result=productService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
         skus.applyPublishedPrices(result.getRecords());
+        result.getRecords().forEach(ProductController::sanitizeCardMedia);
         return R.ok(result);
     }
 
@@ -92,7 +94,12 @@ public class ProductController {
         var result = productService.list(RecommendationQuery.published(categoryId, orderBy, orderDir,
                 RecommendationQuery.MAX_RESULTS));
         skus.applyPublishedPrices(result);
+        result.forEach(ProductController::sanitizeCardMedia);
         return R.ok(result);
+    }
+
+    private static void sanitizeCardMedia(Product product) {
+        product.setCardMedia(ProductDetailMedia.readOverride(product.getCardMedia()));
     }
 
     @GetMapping("/{id}")
@@ -104,6 +111,7 @@ public class ProductController {
         if (!isPrivilegedRequest() && !Integer.valueOf(1).equals(product.getStatus())) {
             return R.fail("商品已下架");
         }
+        sanitizeCardMedia(product);
         return R.ok(product);
     }
 

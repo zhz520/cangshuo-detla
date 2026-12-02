@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.29.0",
-  "inputDigest": "sha256:c1b56574546dca91daa1cbdb06fc25564dd4851927340dc258e58688817cf2ae",
+  "catalogVersion": "1.30.0",
+  "inputDigest": "sha256:150e6021e6805b02b2ae8d75321874cc9452f5931fc6ebe953420f8820d63959",
   "counts": {
     "modules": 19,
     "controllers": 122,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 176,
     "adminTests": 76,
-    "h5Tests": 68
+    "h5Tests": 70
   },
   "modules": [
     {
@@ -2123,6 +2123,7 @@
       "delta-h5/e2e/player-booking-ux.pw.ts",
       "delta-h5/e2e/player-hall-refresh.pw.ts",
       "delta-h5/e2e/product-card-flight.pw.ts",
+      "delta-h5/e2e/product-card-media.pw.ts",
       "delta-h5/e2e/product-detail-media.pw.ts",
       "delta-h5/e2e/product-home-notices.pw.ts",
       "delta-h5/e2e/product-rich-read.pw.ts",
@@ -2151,6 +2152,7 @@
       "delta-h5/test/contracts.test.ts",
       "delta-h5/test/detail-entry.test.ts",
       "delta-h5/test/player-hall-refresh.test.ts",
+      "delta-h5/test/product-card-media.test.ts",
       "delta-h5/test/product-detail-media.test.ts",
       "delta-h5/test/ready-home-handoff.test.ts",
       "delta-h5/test/site-title.test.ts",

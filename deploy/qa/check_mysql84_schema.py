@@ -201,6 +201,7 @@ def verify(connector, image=IMAGE):
             v009 = schema.render(step_id="mysql/V009")
             v010 = schema.render(step_id="mysql/V010")
             v011 = schema.render(step_id="mysql/V011")
+            v012 = schema.render(step_id="mysql/V012")
             increment = schema.render(step_id="mysql/V008")
             legal_keys = "'user_agreement','privacy_policy','about_us'"
             legal_complete = ("SELECT COUNT(*) FROM content_config WHERE config_key IN (" + legal_keys
@@ -208,7 +209,8 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id='mysql/V011'; "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012'); "
+                  "ALTER TABLE product DROP COLUMN card_media; "
                   "ALTER TABLE review DROP COLUMN anonymous, DROP COLUMN display_nickname; ALTER TABLE player DROP COLUMN review_count; "
                   "INSERT INTO review (order_id,user_id,player_id,product_id,rating,content) "
                   "VALUES (5501,1,1,1,5,'legacy-existing'); "
@@ -282,8 +284,14 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql("SELECT DATA_TYPE,IS_NULLABLE,COLUMN_DEFAULT FROM information_schema.columns "
                                "WHERE table_schema=DATABASE() AND table_name='review' AND column_name='anonymous'", db),
                          "tinyint\tNO\t0")
+            f.sql(v012, db, stage="V012 additive card preview field")
+            assert_equal(f.sql("SELECT COLUMN_TYPE,IS_NULLABLE FROM information_schema.columns "
+                               "WHERE table_schema=DATABASE() AND table_name='product' AND column_name='card_media'", db),
+                         "varchar(256)\tYES")
+            f.sql(v012, db, stage="V012 replay")
             validate(db)
             validate(db, exact=False)
+            print("PASS: V012 nullable card preview override and exact validated replay", flush=True)
             print("PASS: V011 historical reviews are public, explicit anonymity is preserved, and replay repairs schema drift",
                   flush=True)
             assert_equal(f.sql("SELECT COUNT(*) FROM admin WHERE phone_unique='111'", db), "1")
