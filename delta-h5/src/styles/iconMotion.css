@@ -1,35 +1,55 @@
-/* Motion is opt-in for parts of one clicked control. Never move its SVG box,
-   change its inherited colour, or delay navigation for an exit animation. */
+/* The frame and its hit target stay still. Animate only the authored SVG parts
+   of the activated control; disabled motion uses the original static drawing. */
 @media (prefers-reduced-motion: no-preference) {
   .ui-icon[data-playing] > [data-part] {
     transform-box: fill-box;
     transform-origin: center;
-    animation: var(--icon-motion, var(--part-motion, icon-tap)) 320ms cubic-bezier(.22,.78,.26,1) var(--icon-delay, 0ms) 1 backwards;
+    animation: var(--part-motion, icon-draw) var(--part-time, calc(640ms - var(--part-delay, 0ms)))
+      cubic-bezier(.38,.05,.24,1) var(--part-delay, 0ms) 1 both;
   }
-  .ui-icon > path[data-part="detail"]:not([stroke-dasharray]) { --part-motion: icon-draw; }
-  .ui-icon > [data-part="dot"] { --icon-motion: icon-pulse; }
-  .ui-icon:is([data-icon="ui-arrow"],[data-icon="ui-next"]) { --icon-motion: icon-push; }
-  .ui-icon[data-icon="header-back"] { --icon-motion: icon-push; --icon-x: -1.5px; }
-  .ui-icon:is([data-icon$="-heart"],[data-icon="svc-gamepad"],[data-icon="svc-player"]) { --icon-motion: icon-pulse; }
-  .ui-icon:is([data-icon="header-settings"],[data-icon="ui-refresh"]) { --icon-motion: icon-turn; }
-  .ui-icon[data-icon="header-bell"] > [data-part] { --icon-motion: icon-swing; transform-origin: center top; }
-  .ui-icon:is([data-icon="svc-star"],[data-icon="menu-review"]) { --icon-motion: icon-spark; }
-  .ui-icon[data-icon="svc-copy"] > [data-part="stroke"] { --icon-motion: icon-push; }
-  .ui-icon[data-icon="svc-copy"] > [data-part="detail"] { --icon-motion: icon-push; --icon-x: -1px; }
-  .ui-icon:is([data-icon="svc-gamepad"],[data-icon="svc-player"]) > [data-part="detail"] { --icon-motion: icon-hop; }
-  .ui-icon:is([data-icon="ui-check"],[data-icon="order-done"],[data-icon="order-after"],[data-icon="ui-badge-check"]) > path:last-child {
-    --icon-motion: icon-draw;
+  .ui-icon > [data-part="stroke"] { --part-time: 540ms; }
+  .ui-icon > [data-part="detail"] { --part-delay: 90ms; }
+  .ui-icon > [data-part="dot"], .ui-icon > [stroke-dasharray] { --part-motion: icon-light; }
+
+  .ui-icon[data-glyph="tab-home"] > :nth-child(2) { --part-delay: 130ms; }
+  .ui-icon[data-glyph="tab-catalog"] > :nth-child(2) { --part-delay: 70ms; }
+  .ui-icon[data-glyph="tab-catalog"] > :nth-child(3) { --part-delay: 140ms; }
+  .ui-icon[data-glyph="tab-catalog"] > :nth-child(4) { --part-delay: 210ms; }
+  .ui-icon[data-glyph="tab-players"] > :last-child { --part-delay: 140ms; --part-motion: icon-starlight; }
+  .ui-icon[data-glyph="tab-account"] > :nth-child(2) { --part-delay: 120ms; }
+  .ui-icon:is([data-glyph="tab-messages"],[data-glyph="tab-orders"]) > :nth-child(2) { --part-delay: 120ms; }
+  .ui-icon:is([data-glyph="tab-messages"],[data-glyph="tab-orders"]) > :nth-child(3) { --part-delay: 190ms; }
+  .ui-icon[data-glyph="tab-orders"] > :nth-child(4) { --part-delay: 260ms; }
+
+  .ui-icon[data-glyph="header-settings"] > path { --part-motion: icon-turn; --part-delay: 0ms; --turn: 90deg; }
+  .ui-icon[data-glyph="header-settings"] > circle { --part-delay: 75ms; }
+  .ui-icon[data-glyph="ui-refresh"] > path { --part-motion: icon-turn; --turn: 360deg; --part-time: 640ms; }
+  .ui-icon[data-playing][data-glyph="header-bell"] > [data-part] {
+    --part-motion: icon-swing;
+    transform-box: view-box;
+    transform-origin: 50% 10%;
   }
-  .ui-icon:is([data-icon="svc-gamepad"],[data-icon="svc-player"]) > :last-child { --icon-delay: 60ms; }
+  .ui-icon[data-glyph="header-bell"] > :last-child { --part-delay: 95ms; --swing: 12deg; }
+  .ui-icon:is([data-glyph="svc-star"],[data-glyph="menu-review"]) > path { --part-motion: icon-starlight; }
+  .ui-icon[data-glyph="header-search"] > path { --part-delay: 135ms; }
+  .ui-icon:is([data-glyph="svc-gamepad"],[data-glyph="svc-player"]) > :nth-child(3) { --part-delay: 140ms; }
+  .ui-icon:is([data-glyph="svc-gamepad"],[data-glyph="svc-player"]) > :nth-child(4) { --part-delay: 180ms; }
+  .ui-icon:is([data-glyph="svc-gamepad"],[data-glyph="svc-player"]) > :nth-child(5) { --part-delay: 235ms; }
+  .ui-icon:is([data-glyph="ui-next"],[data-glyph="header-back"]) > path { --part-delay: 0ms; --part-time: 540ms; }
 }
-@keyframes icon-tap { 40% { transform: translateY(-.75px); } }
-@keyframes icon-hop { 38% { transform: translateY(-1.7px); } 72% { transform: translateY(.35px); } }
-@keyframes icon-pulse { 42% { transform: scale(1.10); } }
-@keyframes icon-push { 42% { transform: translateX(var(--icon-x,1.5px)); } }
-@keyframes icon-turn { 48% { transform: rotate(16deg); } }
-@keyframes icon-swing { 30% { transform: rotate(-9deg); } 68% { transform: rotate(5deg); } }
-@keyframes icon-spark { 42% { transform: rotate(15deg) scale(1.08); opacity: .7; } }
 @keyframes icon-draw {
-  from { stroke-dasharray: 100; stroke-dashoffset: 100; }
-  to   { stroke-dasharray: 100; stroke-dashoffset: 0; }
+  from { stroke-dasharray: 100 101; stroke-dashoffset: 101; }
+  to   { stroke-dasharray: 100 101; stroke-dashoffset: 0; }
+}
+@keyframes icon-light { from { opacity: 0; } to { opacity: 1; } }
+@keyframes icon-starlight {
+  from { stroke-dasharray: 100 101; stroke-dashoffset: 101; opacity: .3; transform: rotate(-18deg); }
+  to   { stroke-dasharray: 100 101; stroke-dashoffset: 0; opacity: 1; transform: rotate(0deg); }
+}
+@keyframes icon-turn { from { transform: rotate(0deg); } to { transform: rotate(var(--turn)); } }
+@keyframes icon-swing {
+  from, to { transform: rotate(0deg); }
+  22% { transform: rotate(var(--swing, 16deg)); }
+  54% { transform: rotate(calc(-.65 * var(--swing, 16deg))); }
+  78% { transform: rotate(calc(.22 * var(--swing, 16deg))); }
 }

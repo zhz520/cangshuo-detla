@@ -7,6 +7,16 @@ export function adminUserList(params) {
 export function adminUserDetail(id) {
   return request({ url: `/admin/user/${id}`, method: 'get' })
 }
+export function adminUserMembershipLevels() {
+  return request({ url: '/admin/user/membership-levels', method: 'get', loading: false, silent: true })
+}
+export function adminUserSetMembershipLevel(id, manualLevelId) {
+  if (!Number.isSafeInteger(id) || id <= 0 ||
+      (manualLevelId !== null && (!Number.isSafeInteger(manualLevelId) || manualLevelId <= 0))) {
+    throw new TypeError('无效的用户或会员等级')
+  }
+  return request({ url: `/admin/user/${id}/membership-level`, method: 'put', data: { manualLevelId }, silent: true })
+}
 export const adminUserCreate = data => request.post('/admin/user',data)
 export const adminUserUpdate = (id,data) => request.put(`/admin/user/${id}`,data)
 export const adminUserDelete = id => request.delete(`/admin/user/${id}`)

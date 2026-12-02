@@ -32,7 +32,7 @@
         </el-table-column>
         <el-table-column prop="icon" label="图标" width="90">
           <template #default="{ row }">
-            <el-image lazy v-if="row.icon" class="category-art" :src="iconPreview(row.icon)" style="width:50px;height:50px" :fit="iconFit(row.icon)" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
+            <el-image lazy v-if="row.icon" class="category-art" :src="iconPreview(row.icon)" style="width:50px;height:50px" :style="{borderRadius: categoryRadius(row)}" :fit="iconFit(row.icon)" :preview-src-list="[iconPreview(row.icon)]" preview-teleported />
           </template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" width="80" />
@@ -56,10 +56,10 @@
         </el-table-column>
       </el-table>
     </el-card>
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="520px" destroy-on-close>
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="min(520px, calc(100vw - 24px))" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="名称" prop="name">
-          <el-input v-model="form.name" />
+          <el-input v-model="form.name" aria-label="名称" />
         </el-form-item>
         <el-form-item label="类型" prop="parentId">
           <el-select v-model="form.parentId" :disabled="!!editingId" clearable placeholder="无（创建为父分类）">
@@ -72,19 +72,33 @@
         <el-form-item label="图标">
           <div class="icon-editor">
             <div class="icon-current">
-              <el-image v-if="form.icon" class="category-art" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px' }" :fit="iconFit(form.icon)" />
+              <el-image v-if="form.icon" class="category-art" :src="iconPreview(form.icon)" :style="{ width: form.iconSize + 'px', height: form.iconSize + 'px', borderRadius: categoryRadius(form) }" :fit="iconFit(form.icon)" />
               <span v-else>未设置</span>
             </div>
             <div class="icon-actions">
               <el-button size="small" @click="iconLibraryVisible = true">从图标库选择</el-button>
               <ImageUpload v-model="form.icon" />
               <el-button v-if="form.icon" link type="danger" @click="form.icon = ''">清空</el-button>
-              <div class="form-tip">图标库为统一线性图标；上传图建议 1:1、透明背景、最小 200×200。非正方形会完整显示并留白，不会被强行裁切。</div>
+              <div class="form-tip">上传图居中裁切，图标库图形完整显示。</div>
             </div>
           </div>
         </el-form-item>
         <el-form-item label="大小 (px)">
           <el-slider v-model="form.iconSize" :min="24" :max="80" :step="1" show-input aria-label="分类图标大小" />
+        </el-form-item>
+        <el-form-item label="图标圆角">
+          <el-switch v-model="form.iconRadiusEnabled" aria-label="图标圆角" />
+        </el-form-item>
+        <el-form-item v-if="form.iconRadiusEnabled" label="圆角大小">
+          <div class="radius-controls">
+            <el-input-number :model-value="form.iconRadius" :min="0" :max="50" :precision="0"
+              placeholder="默认 22%" aria-label="圆角大小（像素）" @update:model-value="form.iconRadius = $event ?? null" />
+            <span>px</span>
+            <div class="radius-presets" role="group" aria-label="圆角预设">
+              <el-button v-for="p in radiusPresets" :key="p.label" size="small"
+                :aria-pressed="form.iconRadius === p.value" @click="form.iconRadius = p.value">{{ p.label }}</el-button>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item label="排序">
           <el-input-number v-model="form.sortOrder" :min="0" />
@@ -151,8 +165,17 @@ const dialogVisible = ref(false)
 const editingId = ref(null)
 const submitting = ref(false)
 const formRef = ref(null)
-const form = reactive({ name: '', parentId: null, icon: '', iconSize: 56, sortOrder: 0, status: 1 })
-const defaultForm = { name: '', parentId: null, icon: '', iconSize: 56, sortOrder: 0, status: 1 }
+const defaultForm = { name: '', parentId: null, icon: '', iconSize: 56, iconRadiusEnabled: true, iconRadius: null, sortOrder: 0, status: 1 }
+const form = reactive({ ...defaultForm })
+const radiusPresets = [
+  {label:'默认 22%', value:null}, {label:'小圆角 8px', value:8},
+  {label:'适中 14px', value:14}, {label:'圆形', value:50}
+]
+const radiusEnabled = row => row.iconRadiusEnabled ?? true
+function categoryRadius(row) {
+  if (!radiusEnabled(row)) return '0px'
+  return Number.isInteger(row.iconRadius) && row.iconRadius >= 0 && row.iconRadius <= 50 ? row.iconRadius + 'px' : '22%'
+}
 const iconLibraryVisible = ref(false)
 const iconGroups = [
   { title: '服务保障', icons: ['shield-check', 'target', 'clock', 'calendar', 'heart', 'pin'] },
@@ -176,7 +199,9 @@ const dialogTitle = computed(() => {
 function openDialog(row, presetParentId) {
   editingId.value = row?.id || null
   if (row) {
-    Object.assign(form, { name: row.name, parentId: row.parentId || null, icon: row.icon || '', iconSize: row.iconSize ?? 56, sortOrder: row.sortOrder || 0, status: row.status ?? 1 })
+    Object.assign(form, { name: row.name, parentId: row.parentId || null, icon: row.icon || '', iconSize: row.iconSize ?? 56,
+      iconRadiusEnabled: radiusEnabled(row), iconRadius: row.iconRadius ?? null,
+      sortOrder: row.sortOrder || 0, status: row.status ?? 1 })
   } else {
     Object.assign(form, { ...defaultForm })
     if (presetParentId) form.parentId = presetParentId
@@ -185,6 +210,7 @@ function openDialog(row, presetParentId) {
 }
 
 async function handleSubmit() {
+  if (submitting.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   submitting.value = true
@@ -199,7 +225,7 @@ async function handleSubmit() {
     ElMessage.success('操作成功')
     dialogVisible.value = false
     await fetchData()
-  } finally {
+  } catch { /* Request layer reports failures; retain the draft if the write failed. */ } finally {
     submitting.value = false
   }
 }
@@ -251,6 +277,10 @@ onMounted(fetchData)
 .category-art { border-radius: 22%; overflow: hidden; }
 .category-art :deep(.el-image__inner) { width: 100%; height: 100%; border-radius: inherit; }
 .icon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.radius-controls, .radius-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.radius-presets { flex-basis: 100%; }
+.radius-presets .el-button { margin: 0; }
+.radius-presets [aria-pressed="true"] { border-color: var(--el-color-primary); color: var(--el-color-primary); }
 .icon-library { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .icon-library-intro { margin-bottom: 16px; padding: 12px 14px; border-radius: 12px; background: #f6f7f8; color: #777; font-size: 12px; line-height: 1.6; }
 .icon-group { margin-top: 16px; }

@@ -24,7 +24,7 @@ class DisplayControllerTest {
         JdbcDataSource dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:display-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,nickname VARCHAR(64),avatar VARCHAR(512),is_guest INT,deleted INT DEFAULT 0,status INT DEFAULT 1)");
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,manual_membership_level_id BIGINT,nickname VARCHAR(64),avatar VARCHAR(512),is_guest INT,deleted INT DEFAULT 0,status INT DEFAULT 1)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,product_name VARCHAR(128),status VARCHAR(32),created_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),paid_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE display_privacy(user_id BIGINT PRIMARY KEY,spend_rank_visible INT,purchase_feed_consent INT,updated_at TIMESTAMP)");

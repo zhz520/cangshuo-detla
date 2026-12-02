@@ -29,6 +29,14 @@ public class User extends BaseEntity {
     @TableLogic
     private Integer deleted;
 
+    // Staff list projection only; not writable account fields.
+    @TableField(exist = false)
+    private com.delta.common.membership.CustomerMembership customerMembership;
+    @TableField(exist = false)
+    private Long manualLevelId;
+    @TableField(exist = false)
+    private Boolean isManualMembership;
+
     /** 余额（非DB字段） */
     @TableField(exist = false)
     private BigDecimal balance;

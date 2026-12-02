@@ -48,7 +48,13 @@ public class CategoryController {
     @PutMapping
     public R<Void> update(@RequestBody Category cat) {
         normalize(cat);
-        if (!categoryService.updateById(cat)) throw new com.delta.common.exception.BusinessException(404, "分类不存在");
+        if (cat.getId() == null) throw new com.delta.common.exception.BusinessException(400, "请选择分类");
+        // An omitted property preserves the old radius; explicit null restores proportional corners.
+        boolean updated = cat.isIconRadiusSupplied() && cat.getIconRadius() == null
+                ? categoryService.update(cat, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Category>()
+                        .eq(Category::getId, cat.getId()).set(Category::getIconRadius, null))
+                : categoryService.updateById(cat);
+        if (!updated) throw new com.delta.common.exception.BusinessException(404, "分类不存在");
         return R.ok();
     }
 
@@ -56,6 +62,8 @@ public class CategoryController {
     public R<Void> delete(@PathVariable Long id) { categoryService.removeById(id); return R.ok(); }
 
     private void normalize(Category cat) {
+        if (cat.getIconRadius() != null && (cat.getIconRadius() < 0 || cat.getIconRadius() > 50))
+            throw new com.delta.common.exception.BusinessException(400, "图标圆角须为 0 至 50 px");
         if (cat.getIcon() == null) return;
         String icon = cat.getIcon().trim();
         if (icon.length() > 500) throw new com.delta.common.exception.BusinessException(400, "分类图标地址过长");

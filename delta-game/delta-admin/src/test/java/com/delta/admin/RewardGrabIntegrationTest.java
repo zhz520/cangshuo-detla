@@ -138,6 +138,8 @@ class RewardGrabIntegrationTest {
     @Test void playerListsExposeOnlyTheBuyerBadgeAndMaskPhoneAfterAcceptance() throws Exception {
         jdbc.update("INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group) VALUES " +
                 "('membership.enabled','会员开关','true','bool','membership')");
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=7",
+                com.delta.common.membership.MembershipTierRules.levelId("GOLD"));
         jdbc.update("INSERT INTO payment VALUES(100,700,50,'REFUNDED')");
         jdbc.update("""
                 UPDATE `order` SET game_account='PLAYABLE_ACCOUNT',contact='EXTERNAL_CONTACT',
@@ -146,7 +148,7 @@ class RewardGrabIntegrationTest {
                 """);
         for (String path : List.of("/player/order/hall", "/player/work/available")) {
             mvc.perform(get(path).with(role("PLAYER",1)))
-                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2))
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(3))
                     .andExpect(jsonPath("$.data.records[0].customerMembership.code").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].userId").doesNotExist())
                     .andExpect(jsonPath("$.data.records[0].userPhone").doesNotExist())
@@ -156,10 +158,10 @@ class RewardGrabIntegrationTest {
         mvc.perform(get("/player/work/my").param("status", "CONFIRMED").with(role("PLAYER",1)))
                 .andExpect(jsonPath("$.data.records.length()").value(1))
                 .andExpect(jsonPath("$.data.records[0].id").value(100))
-                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(2))
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.rank").value(3))
                     .andExpect(jsonPath("$.data.records[0].userId").value("7"));
         mvc.perform(get("/player/work/100").with(role("PLAYER",1)))
-                .andExpect(jsonPath("$.data.customerMembership.rank").value(2))
+                .andExpect(jsonPath("$.data.customerMembership.rank").value(3))
                 .andExpect(jsonPath("$.data.userId").value("7"))
                 .andExpect(jsonPath("$.data.customerMembership.minSpend").doesNotExist())
                 .andExpect(jsonPath("$.data.gameAccount").value("PLAYABLE_ACCOUNT"))

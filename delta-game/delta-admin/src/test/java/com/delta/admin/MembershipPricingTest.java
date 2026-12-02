@@ -22,6 +22,8 @@ class MembershipPricingTest {
         JdbcDataSource ds = new JdbcDataSource();
         ds.setURL("jdbc:h2:mem:pricing-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
+        jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
         jdbc.update("INSERT INTO `order` VALUES(1,7)");
@@ -43,6 +45,14 @@ class MembershipPricingTest {
         assertThat(quote.getMemberTier()).isEqualTo("白银");
         assertThat(quote.getMemberDiscountRate()).isEqualByComparingTo("0.98");
         assertThat(quote.getMemberDiscountAmount()).isEqualByComparingTo("2.00");
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=7",
+                com.delta.common.membership.MembershipTierRules.levelId("NORMAL"));
+        var newQuote = pricing.quote(11L, null, null, 7L);
+        assertThat(newQuote.getAmount()).isEqualByComparingTo("100.00");
+        assertThat(newQuote.getMemberTier()).isEqualTo("普通");
+        assertThat(quote.getAmount()).isEqualByComparingTo("98.00");
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=123 WHERE id=7");
+        assertThat(pricing.quote(11L,null,null,7L).getAmount()).isEqualByComparingTo("98.00");
     }
 
     @Test
@@ -50,6 +60,8 @@ class MembershipPricingTest {
         JdbcDataSource ds = new JdbcDataSource();
         ds.setURL("jdbc:h2:mem:pricing-invalid-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         JdbcTemplate jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
+        jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
         ProductService products = mock(ProductService.class);

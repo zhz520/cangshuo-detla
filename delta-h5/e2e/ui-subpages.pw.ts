@@ -365,7 +365,7 @@ for (const width of [320,390]) test.describe('用户端真实子页 · '+width,(
     const recharge=page.getByRole('link',{name:'充值',exact:true})
     await inspectView(page,'wallet',recharge,info,'neumorphism')
     await recharge.click()
-    const pay=page.getByRole('button',{name:'微信支付充值'}), option=page.getByRole('radio',{name:/周末小队训练补给套餐/})
+    const pay=page.getByRole('button',{name:'立即微信充值'}), option=page.getByRole('radio',{name:/周末小队训练补给套餐/})
     await expect(pay).toBeDisabled()
     await option.check()
     await expect(option).toBeChecked()

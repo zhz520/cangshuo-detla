@@ -28,6 +28,8 @@ class MembershipControllerTest {
         JdbcDataSource ds = new JdbcDataSource();
         ds.setURL("jdbc:h2:mem:membership-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
+        jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
         configs = mock(SysConfigService.class);
@@ -51,6 +53,10 @@ class MembershipControllerTest {
         assertThat(tier.rank()).isEqualTo(2);
         assertThat(tier.iconKey()).isEqualTo("lv2");
         assertThat(tier.iconSize()).isEqualTo(18);
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=?", MembershipTierRules.levelId("NORMAL"));
+        var manual = controller.current().getData();
+        assertThat(((MembershipTierRules.Tier) manual.get("tier")).code()).isEqualTo("NORMAL");
+        assertThat(manual.get("netSpend")).isEqualTo(result.get("netSpend"));
     }
 
     @Test

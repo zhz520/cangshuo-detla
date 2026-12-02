@@ -350,6 +350,11 @@
       "id": "mysql/V013",
       "file": "deploy/migration/mysql/V013__public_user_home.sql",
       "sha256": "9b2781a86184cff96ac7d9c4da18c59060f1ea12661ee94de8ca0fec347eba5f"
+    },
+    {
+      "id": "mysql/V014",
+      "file": "deploy/migration/mysql/V014__category_radius_manual_membership.sql",
+      "sha256": "d33a9673a81a0bc02ae4442fbc35f49c4e6f84be15a1a9253ffe62f800be3a56"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

@@ -68,7 +68,7 @@ const {rows:items,pending,error,more,load}=usePagedList(
       <template v-for="root in roots" :key="root.id">
         <RouterLink v-if="root.id" :class="{'with-icon':root.icon}" :aria-current="String(root.id)===activeParent?'true':undefined"
           :to="rootLink(root.id,!!root.children?.length)">
-          <CategoryIcon v-if="root.icon" :src="root.icon" :size="root.iconSize"/><span>{{ root.name }}</span>
+          <CategoryIcon v-if="root.icon" :category="root"/><span>{{ root.name }}</span>
         </RouterLink>
       </template>
     </nav>
@@ -79,7 +79,7 @@ const {rows:items,pending,error,more,load}=usePagedList(
         <template v-for="child in children" :key="child.id">
           <RouterLink v-if="child.id" class="button" :class="{primary:category===String(child.id)}"
             :aria-current="category===String(child.id)?'true':undefined" :to="selectChild(child.id)">
-            <CategoryIcon v-if="child.icon" :src="child.icon" :size="child.iconSize"/>{{ child.name }}
+            <CategoryIcon v-if="child.icon" :category="child"/>{{ child.name }}
           </RouterLink>
         </template>
       </nav>

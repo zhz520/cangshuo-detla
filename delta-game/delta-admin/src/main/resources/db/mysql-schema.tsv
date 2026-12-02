@@ -40,6 +40,8 @@ C	banner	updated_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	category	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	category	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	category	icon	varchar(512)|no|-	deploy/migration/mysql/V001__baseline.sql
+C	category	icon_radius	int|yes|-	deploy/migration/mysql/V014__category_radius_manual_membership.sql
+C	category	icon_radius_enabled	tinyint|no|-	deploy/migration/mysql/V014__category_radius_manual_membership.sql
 C	category	icon_size	int|no|-	deploy/migration/mysql/V002__additions.sql
 C	category	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	category	name	varchar(64)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -772,6 +774,7 @@ C	user	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	user	is_guest	tinyint|no|-	deploy/migration/mysql/V002__additions.sql
+C	user	manual_membership_level_id	bigint|yes|-	deploy/migration/mysql/V014__category_radius_manual_membership.sql
 C	user	nickname	varchar(64)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	openid	varchar(64)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user	password	varchar(100)|yes|-	deploy/migration/mysql/V002__additions.sql
@@ -1262,6 +1265,7 @@ R	schema_migrations	mysql/V010	6fa904949f4d016f9874fa1fdb5f4a8a100777c312155304f
 R	schema_migrations	mysql/V011	2bf842ee8d044f993393765c4ff50a18c8db9575248a0a31bfb982037bc718e3	deploy/migration/mysql/V011__review_public_anonymous.sql
 R	schema_migrations	mysql/V012	eaeb5ca50c6519c66d788b0f4ebee796f6ed343e1b2d0fd2df5ab568d7952033	deploy/migration/mysql/V012__product_card_media.sql
 R	schema_migrations	mysql/V013	9b2781a86184cff96ac7d9c4da18c59060f1ea12661ee94de8ca0fec347eba5f	deploy/migration/mysql/V013__public_user_home.sql
+R	schema_migrations	mysql/V014	d33a9673a81a0bc02ae4442fbc35f49c4e6f84be15a1a9253ffe62f800be3a56	deploy/migration/mysql/V014__category_radius_manual_membership.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

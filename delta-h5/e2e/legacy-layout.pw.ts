@@ -142,7 +142,7 @@ test('大厅立即接单复用验证码，取消不写入，成功后刷新大�
     if(p.endsWith('/category/tree'))return ok(r,[{id:2,name:'体验单',children:[{id:21,name:'双人'}]}])
     if(p.endsWith('/hall')){
       reads++
-      return ok(r,{records:accepted?[]:[{id:7,productName:'可接体验',amount:100,commissionRate:0.2,status:'PAID'}],pages:1})
+      return ok(r,{records:accepted?[]:[{id:7,productName:'可接体验',amount:100,commissionRate:0.2,requiredPlayerCount:1,status:'PAID'}],pages:1})
     }
     if(p.endsWith('/accept-challenge')){device=u.searchParams.get('deviceId')??'';return ok(r,{required:true,image:captcha,captchaId:'one-proof'})}
     if(p.endsWith('/accept')){

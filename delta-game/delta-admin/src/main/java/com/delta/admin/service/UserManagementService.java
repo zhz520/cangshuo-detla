@@ -4,6 +4,8 @@ import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
+import com.delta.common.membership.CustomerMembershipQuery;
+import com.delta.common.membership.MembershipTierRules;
 import com.delta.common.security.utils.*;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderService;
@@ -49,6 +51,58 @@ public class UserManagementService {
         User user=users.getOne(new LambdaQueryWrapper<User>().eq(User::getId,id).last("FOR UPDATE"));
         if(user==null) throw new BusinessException(404,"用户不存在");return user;
     }
+    public record LevelOption(long id, String code, String name, BigDecimal discountRate,
+                              Integer rank, String iconKey, String iconUrl, Integer iconSize) {
+        static LevelOption from(MembershipTierRules.Tier t) {
+            return new LevelOption(MembershipTierRules.levelId(t.code()), t.code(), t.name(), t.discountRate(),
+                    t.rank(), t.iconKey(), t.iconUrl(), t.iconSize());
+        }
+    }
+
+    public List<LevelOption> membershipLevels() {
+        return new CustomerMembershipQuery(jdbc).enabledTiers().stream().map(LevelOption::from).toList();
+    }
+
+    public void populateMemberships(List<User> page) {
+        if (page.isEmpty()) return;
+        var query = new CustomerMembershipQuery(jdbc);
+        var tiers = query.enabledTiers();
+        var ids = page.stream().map(User::getId).toList();
+        if (tiers.isEmpty()) {
+            var stored = query.storedOverrides(ids);
+            page.forEach(u -> { u.setManualLevelId(stored.get(u.getId())); u.setIsManualMembership(false); });
+            return;
+        }
+        var facts = query.facts(ids);
+        for (User u : page) {
+            var account = facts.get(u.getId());
+            if (account == null) continue;
+            var effective = account.effective(tiers);
+            u.setCustomerMembership(CustomerMembershipQuery.badge(effective));
+            u.setManualLevelId(account.manualLevelId());
+            u.setIsManualMembership(Objects.equals(account.manualLevelId(), MembershipTierRules.levelId(effective.code())));
+        }
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void setMembershipLevel(long id, Long next) {
+        // Tenant routing applies to account, rules and audit; lock the same real customer we update.
+        var previous = jdbc.query("""
+                SELECT manual_membership_level_id FROM `user`
+                WHERE id=? AND deleted=0 AND COALESCE(is_guest,0)=0 FOR UPDATE
+                """, (r, n) -> r.getObject(1, Long.class), id);
+        if (previous.isEmpty()) throw new BusinessException(404, "用户不存在");
+        if (next != null && membershipLevels().stream().noneMatch(t -> t.id() == next))
+            throw new BusinessException(400, "请选择已启用的会员等级");
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=?", next, id);
+        OperationLog log = new OperationLog();
+        log.setModule("user"); log.setOperation("设置会员等级"); log.setOperatorType("ADMIN");
+        log.setOperatorId(SecurityUtils.getUserId()); log.setTargetType("user"); log.setTargetId(id);
+        log.setCreatedAt(LocalDateTime.now());
+        log.setDetail("原等级=" + Objects.toString(previous.get(0), "AUTO") + "；新等级=" + Objects.toString(next, "AUTO"));
+        if (!logs.save(log)) throw new IllegalStateException("会员等级变更未能写入审计");
+    }
+
     private Map<String,Object> snapshot(User user) {
         return Map.of("id",user.getId(),"phoneBound",user.getPhone()!=null && !user.getPhone().isBlank(),
                 "status",user.getStatus(),"passwordSet",user.isPasswordSet());

@@ -4,6 +4,7 @@ import com.delta.common.domain.PlayerPriceConfig;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.membership.MembershipTierRules;
+import com.delta.common.membership.CustomerMembershipQuery;
 import com.delta.common.utils.Money;
 import com.delta.order.dto.OrderQuote;
 import com.delta.product.entity.Product;
@@ -87,14 +88,9 @@ public class OrderPricingService {
         BigDecimal memberRate=BigDecimal.ONE;
         BigDecimal memberDiscount=BigDecimal.ZERO;
         if(userId!=null&&"true".equalsIgnoreCase(configs.getConfigValue("membership.enabled","false"))){
-            BigDecimal net=jdbc.queryForObject(
-                    "SELECT COALESCE(SUM(COALESCE(p.amount,0)-COALESCE(p.refund_amount,0)),0) FROM payment p "+
-                            "JOIN `order` o ON o.id=p.order_id WHERE o.user_id=? AND p.status IN ('PAID','REFUNDED')",
-                    BigDecimal.class,userId);
             List<MembershipTierRules.Tier> tiers=MembershipTierRules.parseStrict(
                     configs.getConfigValue("membership.tiers", MembershipTierRules.DEFAULT_TIERS_JSON));
-            MembershipTierRules.Tier selected=tiers.get(0);
-            for(MembershipTierRules.Tier tier:tiers)if(net!=null&&net.compareTo(tier.minSpend())>=0)selected=tier;
+            var selected = new CustomerMembershipQuery(jdbc).account(userId).effective(tiers);
             memberTier=selected.name();
             memberRate=selected.discountRate();
             memberDiscount=gross.multiply(BigDecimal.ONE.subtract(memberRate)).setScale(2,RoundingMode.HALF_UP);

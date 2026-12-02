@@ -9,7 +9,7 @@ CREATE TABLE banner (
     end_time TIMESTAMP, deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
 );
 CREATE TABLE category (
-    id BIGINT PRIMARY KEY, parent_id BIGINT, name VARCHAR(100), icon VARCHAR(100), icon_size INT,
+    id BIGINT PRIMARY KEY, parent_id BIGINT, name VARCHAR(100), icon VARCHAR(100), icon_size INT, icon_radius_enabled BOOLEAN NOT NULL DEFAULT TRUE, icon_radius INT,
     sort_order INT, status INT, deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
 );
 CREATE TABLE product (

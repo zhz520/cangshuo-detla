@@ -53,6 +53,12 @@
               <el-button link type="danger" :disabled="saving || rows.length <= 1" @click="rows.splice($index, 1)">删除</el-button>
             </template>
           </el-table-column>
+          <el-table-column label="启用" width="84">
+            <template #default="{ row }">
+              <el-switch v-model="row.enabled" :aria-label="'启用 ' + (row.name || '该等级')"
+                :disabled="saving || (row.minSpend === 0 && row.enabled)" />
+            </template>
+          </el-table-column>
         </el-table>
         <el-button class="add-button" :disabled="saving || rows.length >= 20" @click="addTier">新增等级</el-button>
       </template>
@@ -140,6 +146,7 @@ function applyConfig(data) {
     id: ++nextId,
     code: item.code || '',
     name: item.name || '',
+    enabled: item.enabled !== false,
     minSpend: Number(item.minSpend),
     discountRate: Number(item.discountRate),
     iconKey: automatic.has(item.code) ? '' : item.iconKey || '',
@@ -167,7 +174,7 @@ function addTier() {
   while (rows.value.some(row => row.code === `TIER_${ordinal}` || row.name === `等级 ${ordinal}`)) ordinal++
   const last = sortedRows.value[sortedRows.value.length - 1]
   rows.value.push({
-    id: ++nextId, code: `TIER_${ordinal}`, name: `等级 ${ordinal}`,
+    id: ++nextId, code: `TIER_${ordinal}`, name: `等级 ${ordinal}`, enabled: true,
     minSpend: Math.min((last?.minSpend ?? -500) + 500, 100000000), discountRate: last?.discountRate ?? 1,
     iconKey: '', iconUrl: null, iconSize: 18,
   })
@@ -218,8 +225,12 @@ async function save() {
     ElMessage.warning('请填写每个等级的门槛和折扣率')
     return
   }
-  const tiers = sortedRows.value.map(({ code, name, minSpend, discountRate, iconKey, iconUrl, iconSize }) =>
-    ({ code: code.trim(), name: name.trim(), minSpend, discountRate, iconKey: iconKey || null, iconUrl, iconSize }))
+  if (sortedRows.value.some(row => row.minSpend === 0 && !row.enabled)) {
+    ElMessage.warning('基础会员等级不能停用')
+    return
+  }
+  const tiers = sortedRows.value.map(({ code, name, minSpend, discountRate, iconKey, iconUrl, iconSize, enabled }) =>
+    ({ code: code.trim(), name: name.trim(), minSpend, discountRate, iconKey: iconKey || null, iconUrl, iconSize, enabled }))
   saving.value = true
   try {
     const { data } = await saveMembershipConfig({ enabled: enabled.value, tiers })

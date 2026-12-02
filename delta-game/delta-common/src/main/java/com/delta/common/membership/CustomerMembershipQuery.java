@@ -28,24 +28,63 @@ public class CustomerMembershipQuery {
         List<Long> ids = validIds(customerIds);
         if (ids.isEmpty()) return Collections.emptyMap();
 
+        // A missing tenant is an authorization failure, not an invalid optional badge rule.
+        var raw = enabledRules();
+        if (raw == null) return Map.of();
+        List<MembershipTierRules.Tier> tiers;
+        try {
+            tiers = MembershipTierRules.parseStrict(raw);
+        } catch (BusinessException invalidRules) {
+            // Optional badges must not block authorized order, refund or chat reads.
+            return Map.of();
+        }
+        Map<Long, CustomerMembership> result = new HashMap<>();
+        facts(ids).forEach((id, fact) -> result.put(id, badge(fact.effective(tiers))));
+        return result;
+    }
+
+    /** Retain the stored setting in staff lists even when the site disables benefits. */
+    public Map<Long, Long> storedOverrides(Collection<Long> customerIds) {
+        var ids = validIds(customerIds);
+        Map<Long, Long> result = new HashMap<>();
+        if (!ids.isEmpty()) jdbc.query("""
+                SELECT id, manual_membership_level_id FROM `user` WHERE id IN (:ids) AND deleted=0
+                AND COALESCE(is_guest,0)=0 AND manual_membership_level_id IS NOT NULL
+                """, Map.of("ids", ids), rs -> { result.put(rs.getLong(1), rs.getLong(2)); });
+        return result;
+    }
+
+    public List<MembershipTierRules.Tier> enabledTiers() {
+        var raw = enabledRules();
+        return raw == null ? List.of() : MembershipTierRules.parseStrict(raw);
+    }
+
+    private String enabledRules() {
         Map<String, String> config = new HashMap<>();
         jdbc.query("""
                 SELECT config_key, config_value FROM sys_config
                 WHERE config_key IN ('membership.enabled','membership.tiers')
                 """, rs -> { config.put(rs.getString("config_key"), rs.getString("config_value")); });
-        if (!"true".equalsIgnoreCase(config.get("membership.enabled"))) return Collections.emptyMap();
+        if (!"true".equalsIgnoreCase(config.get("membership.enabled"))) return null;
+        return config.getOrDefault("membership.tiers", MembershipTierRules.DEFAULT_TIERS_JSON);
+    }
 
-        List<CustomerMembership> tiers;
-        try {
-            tiers = displayTiers(config.getOrDefault("membership.tiers", MembershipTierRules.DEFAULT_TIERS_JSON));
-        } catch (BusinessException invalidRules) {
-            // An invalid optional display configuration must not block an order, refund or chat read.
-            return Collections.emptyMap();
+    public record Facts(Long manualLevelId, BigDecimal netSpend) {
+        public MembershipTierRules.Tier effective(List<MembershipTierRules.Tier> tiers) {
+            return MembershipTierRules.effective(tiers, netSpend, manualLevelId);
         }
+    }
 
-        Map<Long, CustomerMembership> result = new HashMap<>();
+    public Facts account(long userId) {
+        return facts(List.of(userId)).getOrDefault(userId, new Facts(null, BigDecimal.ZERO));
+    }
+
+    public Map<Long, Facts> facts(Collection<Long> customerIds) {
+        var ids = validIds(customerIds);
+        if (ids.isEmpty()) return Map.of();
+        Map<Long, Facts> result = new HashMap<>();
         jdbc.query("""
-                SELECT u.id, COALESCE(s.net, 0) AS net
+                SELECT u.id, u.manual_membership_level_id, COALESCE(s.net, 0) AS net
                 FROM `user` u
                 LEFT JOIN (
                     SELECT o.user_id, SUM(COALESCE(p.amount,0)-COALESCE(p.refund_amount,0)) AS net
@@ -55,13 +94,8 @@ public class CustomerMembershipQuery {
                 ) s ON s.user_id=u.id
                 WHERE u.id IN (:ids) AND u.deleted=0 AND COALESCE(u.is_guest,0)=0
                 """, Map.of("ids", ids), rs -> {
-            BigDecimal net = rs.getBigDecimal("net");
-            CustomerMembership chosen = tiers.get(0);
-            for (CustomerMembership tier : tiers) {
-                if (net.compareTo(tier.minSpend()) < 0) break;
-                chosen = tier;
-            }
-            result.put(rs.getLong("id"), chosen);
+            result.put(rs.getLong("id"), new Facts(rs.getObject("manual_membership_level_id", Long.class),
+                    rs.getBigDecimal("net")));
         });
         return result;
     }
@@ -80,10 +114,8 @@ public class CustomerMembershipQuery {
         return ids.stream().filter(Objects::nonNull).filter(id -> id > 0).distinct().toList();
     }
 
-    private static List<CustomerMembership> displayTiers(String raw) {
-        return MembershipTierRules.parseStrict(raw).stream()
-                .map(tier -> new CustomerMembership(tier.code(), tier.name(), tier.minSpend(),
-                        tier.discountRate(), tier.rank(), tier.iconKey(), tier.iconUrl(), tier.iconSize()))
-                .toList();
+    public static CustomerMembership badge(MembershipTierRules.Tier tier) {
+        return new CustomerMembership(tier.code(), tier.name(), tier.minSpend(), tier.discountRate(), tier.rank(),
+                tier.iconKey(), tier.iconUrl(), tier.iconSize());
     }
 }

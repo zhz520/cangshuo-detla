@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest'
-import {categoryIconSize} from '../src/features/catalog/categoryIconSize'
+import {categoryBorderRadius, categoryIconSize} from '../src/features/catalog/categoryIconSize'
 import {projectHome} from '../src/ssr/projectHome'
 
 it.each([
@@ -24,4 +24,21 @@ it('server-rendered category reserves the same dimensions as its hydration seed'
   expect(markup).toMatch(/<span\b[^>]*style="[^"]*width:\s*37px;\s*height:\s*37px;?[^"]*"[^>]*>\s*<img[^>]+headset\.svg/)
   const seed=doc.match(/<script type="application\/json" id="delta-home-state">([^<]+)<\/script>/)![1]
   expect(JSON.parse(seed).categories[0].iconSize).toBe(37)
+})
+
+it.each([
+  [undefined,undefined,'22%'], [true,null,'22%'], [false,50,'0px'], [0,14,'0px'],
+  [true,0,'0px'], [1,8,'8px'], [true,14,'14px'], [true,50,'50px'],
+  [true,51,'22%'], [true,-1,'22%'], [true,4.5,'22%'], [true,'14px','22%'],
+])('category radius is the same in SSR markup, its seed and the client (%j, %j)',async(enabled,px,radius)=>{
+  const {renderHome}=await import('../src/ssr/entry-server')
+  const doc=await renderHome({
+    template:'<html lang="zh-CN"><head></head><body data-home-deps="/assets/HomeView-test.css"><!-- home-ssr-slot --><!-- home-ssr-admission --></body></html>',
+    bootstrap:{site:{age_confirmation_enabled:'false'},banners:[],products:[],
+      categories:[{id:1,name:'分类',icon:'/file/fixture.png',iconSize:41,iconRadiusEnabled:enabled,iconRadius:px}]}
+  })
+  const seed=JSON.parse(doc.match(/id="delta-home-state">([^<]+)</)![1]).categories[0]
+  expect(categoryBorderRadius(enabled,px)).toBe(radius)
+  expect(categoryBorderRadius(seed.iconRadiusEnabled,seed.iconRadius)).toBe(radius)
+  expect(doc).toContain('width:41px;height:41px;border-radius:'+radius+';')
 })

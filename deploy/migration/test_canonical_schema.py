@@ -129,11 +129,19 @@ class CanonicalSchemaTest(unittest.TestCase):
 
     def test_v013_extends_only_the_business_user_and_review_index(self):
         sql = schema.render(step_id="mysql/V013")
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V012'))=12", sql)
         self.assertEqual(sql.count("ALTER TABLE `user` ADD COLUMN"), 3)
         self.assertNotIn("ALTER TABLE `admin`", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+
+    def test_v014_adds_only_category_corners_and_account_override(self):
+        sql = schema.render(step_id="mysql/V014")
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V013'))=13", sql)
+        self.assertEqual(sql.count("ALTER TABLE"), 3)
+        self.assertIn("ADD COLUMN `icon_radius_enabled` TINYINT(1) NOT NULL DEFAULT 1", sql)
+        self.assertIn("ADD COLUMN `manual_membership_level_id` BIGINT DEFAULT NULL", sql)
+        self.assertNotIn("UPDATE `user`", sql)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

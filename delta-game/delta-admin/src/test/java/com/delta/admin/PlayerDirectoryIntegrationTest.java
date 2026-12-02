@@ -173,6 +173,8 @@ class PlayerDirectoryIntegrationTest {
     @Test void historicalReviewsDefaultPublicAndAnonymousOnlyShowsSiteLogo() throws Exception {
         jdbc.update("UPDATE `user` SET nickname=? WHERE id=7", "体验客户 13900000000");
         jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES('membership.enabled','true')");
+        jdbc.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=7",
+                com.delta.common.membership.MembershipTierRules.levelId("GOLD"));
         jdbc.update("UPDATE review SET images='/file/legacy-identifiable' WHERE id=9");
         for (String path : List.of("/app/players/1/reviews", "/order/review/player/1", "/order/review/product/11")) {
             mvc.perform(get(path)).andExpect(jsonPath("$.data.total").value(1))
@@ -180,7 +182,7 @@ class PlayerDirectoryIntegrationTest {
                     .andExpect(jsonPath("$.data.records[0].userId").value("7"))
                     .andExpect(jsonPath("$.data.records[0].userNickname").value("体验客户 ****"))
                     .andExpect(jsonPath("$.data.records[0].userAvatar").value("/logo.png"))
-                    .andExpect(jsonPath("$.data.records[0].customerMembership").isMap())
+                    .andExpect(jsonPath("$.data.records[0].customerMembership.code").value("GOLD"))
                     .andExpect(jsonPath("$.data.records[0].orderId").doesNotExist());
         }
         jdbc.update("UPDATE review SET anonymous=1 WHERE id=9");

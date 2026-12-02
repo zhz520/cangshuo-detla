@@ -58,6 +58,8 @@ class UserAccountIntegrationTest {
     @MapperScan({"com.delta.user.mapper","com.delta.player.mapper","com.delta.common.mapper","com.delta.system.mapper"})
     @Import({UserServiceImpl.class,WalletServiceImpl.class,PlayerServiceImpl.class,PlayerWalletServiceImpl.class,OperationLogServiceImpl.class,
             com.delta.common.mybatis.handler.MetaObjectHandlerImpl.class,UserPasswordService.class,WebLoginPolicy.class,UserManagementService.class,UserAuthController.class,AdminUserController.class,
+            com.delta.admin.controller.AdminUserMembershipController.class, StaffPermissions.class,
+            com.delta.cs.controller.CsUserController.class, com.delta.common.membership.CustomerMembershipQuery.class,
             com.delta.user.controller.InviteController.class,com.delta.user.service.InviteService.class,
             SecurityConfig.class,JwtAuthenticationFilter.class,TokenService.class,com.delta.common.security.controller.LogoutController.class,
             AuthenticationEntryPointImpl.class,AccessDeniedHandlerImpl.class,GlobalExceptionHandler.class})
@@ -102,6 +104,54 @@ class UserAccountIntegrationTest {
     }
     private String adminBody(String phone,String password)throws Exception{return json.writeValueAsString(Map.of("phone",phone,"nickname","后台用户","avatar","","status",1,"password",password));}
     private String loginBody(String phone,String password)throws Exception{return json.writeValueAsString(Map.of("phone",phone,"password",password,"captchaId","11111111-1111-1111-1111-111111111111","captchaCode","123456"));}
+
+    @Test void onlyRealAdminCanAssignAnActiveTierOrResetWithoutTouchingMoney() throws Exception {
+        jdbc.execute("CREATE TABLE IF NOT EXISTS staff_role(code VARCHAR(32) PRIMARY KEY, enabled INT,permissions VARCHAR(255))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS staff_role_member(admin_id BIGINT PRIMARY KEY,role_code VARCHAR(32))");
+        jdbc.update("INSERT INTO staff_role VALUES('ADMIN',1,'[\"*\"]'),('demo',1,'[\"*\",\"demo.read\"]')");
+        jdbc.update("INSERT INTO staff_role_member VALUES(52,'demo')");
+        jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES('membership.enabled','true')");
+        String path = "/admin/user/7/membership-level";
+        var admin = role("ADMIN", 51);
+        var opts = mvc.perform(get("/admin/user/membership-levels").with(admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[2].code").value("GOLD")).andReturn();
+        long gold = json.readTree(opts.getResponse().getContentAsByteArray()).at("/data/2/id").longValue();
+        var body = "{\"manualLevelId\":" + gold + "}";
+        for (var denied : List.of(role("CS",1),role("ADMIN",52),role("USER",7),role("PLAYER",1))) {
+            mvc.perform(put(path).with(denied).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        }
+        assertThat(jdbc.queryForObject("SELECT manual_membership_level_id FROM `user` WHERE id=7",Long.class)).isNull();
+        var balance = jdbc.queryForMap("SELECT balance,frozen_amount FROM wallet WHERE user_id=7");
+        var payments = jdbc.queryForList("SELECT * FROM payment");
+        mvc.perform(put(path).with(admin).contentType("application/json").content(body)).andExpect(jsonPath("$.code").value(200));
+        mvc.perform(get("/admin/user/list").with(admin).param("keyword","13900000007"))
+                .andExpect(jsonPath("$.data.records[0].customerMembership.code").value("GOLD"))
+                .andExpect(jsonPath("$.data.records[0].isManualMembership").value(true))
+                .andExpect(jsonPath("$.data.records[0].manualLevelId").value(gold));
+        var csList = mvc.perform(get("/cs/user/list").with(role("CS",1)).param("keyword","客户甲"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].customerMembership.code").value("GOLD"))
+                .andExpect(jsonPath("$.data.records[0].isManualMembership").value(true)).andReturn();
+        var row = json.readTree(csList.getResponse().getContentAsByteArray()).at("/data/records/0");
+        assertThat(row.fieldNames()).toIterable().containsExactlyInAnyOrder("id","nickname","avatar","phone",
+                "passwordSet","status","createdAt","customerMembership","isManualMembership");
+        assertThat(row.required("customerMembership").fieldNames()).toIterable()
+                .containsExactlyInAnyOrder("code","name","rank","iconKey","iconUrl","iconSize");
+        mvc.perform(get("/cs/user/list").with(role("USER",7))).andExpect(status().isForbidden());
+        for(String invalid : List.of("{}", "{\"manualLevelId\":1}", "{\"manualLevelId\":2.9}")) {
+            mvc.perform(put(path).with(admin).contentType("application/json").content(invalid)).andExpect(jsonPath("$.code").value(400));
+        }
+        assertThat(jdbc.queryForObject("SELECT manual_membership_level_id FROM `user` WHERE id=7",Long.class)).isEqualTo(gold);
+        mvc.perform(put(path).with(admin).contentType("application/json").content("{\"manualLevelId\":null}"))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(jdbc.queryForObject("SELECT manual_membership_level_id FROM `user` WHERE id=7",Long.class)).isNull();
+        mvc.perform(get("/cs/user/list").with(role("CS",1)).param("keyword","客户甲"))
+                .andExpect(jsonPath("$.data.records[0].isManualMembership").value(false))
+                .andExpect(jsonPath("$.data.records[0].customerMembership.code").value("NORMAL"));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM operation_log WHERE target_id=7 AND operator_id=51 AND operation='设置会员等级'",Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForMap("SELECT balance,frozen_amount FROM wallet WHERE user_id=7")).isEqualTo(balance);
+        assertThat(jdbc.queryForList("SELECT * FROM payment")).isEqualTo(payments);
+    }
 
     @Test void smsLoginWithoutPasswordReturnsBusinessTokenImmediately()throws Exception {
         var result=smsLogin("13900000007").andExpect(jsonPath("$.data.passwordSetupRequired").value(false))

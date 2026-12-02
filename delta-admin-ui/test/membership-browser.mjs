@@ -1,26 +1,26 @@
-// Dev-source browser regression; does not build or publish. Uses only seeded loopback responses.
+// Isolated browser regression; use an existing build when MEMBERSHIP_ADMIN_DIST is set.
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { createServer } from 'vite'
-import { assertResolvedComponents, ok, session } from './admin-routes-browser-fixture.mjs'
+import { assertResolvedComponents, ok, session, origin, serveDist } from './admin-routes-browser-fixture.mjs'
 
 const moduleId = process.env.QA_PLAYWRIGHT_MODULE || 'playwright'
 const { chromium } = await import(path.isAbsolute(moduleId) ? pathToFileURL(moduleId).href : moduleId)
-const vite = await createServer({
-  root: fileURLToPath(new URL('../', import.meta.url)),
-  server: { host: '127.0.0.1', port: 0, hmr: false },
+const dist = process.env.MEMBERSHIP_ADMIN_DIST
+const vite = dist ? null : await (await import('vite')).createServer({
+  root: fileURLToPath(new URL('../', import.meta.url)), server: { host: '127.0.0.1', port: 0, hmr: false }
 })
+const stop = dist ? await serveDist(path.resolve(dist)) : () => vite.close()
 let browser
 try {
-  await vite.listen()
-  const base = 'http://127.0.0.1:' + vite.httpServer.address().port
+  await vite?.listen()
+  const base = dist ? origin : 'http://127.0.0.1:' + vite.httpServer.address().port
   browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aRVkAAAAASUVORK5CYII=', 'base64')
   const media = '/file/2026/01/01/0123456789abcdef0123456789abcdef.png'
   let state = { enabled: true, automaticIconCodes: ['NORMAL', 'SILVER'], tiers: [
     { code: 'NORMAL', name: '普通会员', minSpend: 0, discountRate: 1 },
-    { code: 'SILVER', name: '白银会员', minSpend: 500, discountRate: 0.98 },
+    { code: 'SILVER', name: '白银会员', minSpend: 500, discountRate: 0.98, enabled: false },
   ] }
   let reads = 0, uploads = 0, writes = 0
   const { page, ctx, issues } = await session(browser, { base, override: ({ pathname, method, req }) => {
@@ -47,6 +47,12 @@ try {
   await page.waitForURL(base + '/marketing/membership?keep=1')
   await page.getByRole('heading', { name: '会员等级', exact: true, level: 2 }).waitFor()
   const rows = page.locator('.el-table__body tbody tr')
+  const baseSwitch = page.getByRole('switch', { name: '启用 普通会员', exact: true })
+  const silverSwitch = page.getByRole('switch', { name: '启用 白银会员', exact: true })
+  await baseSwitch.waitFor({state:'attached'})
+  assert.ok(await baseSwitch.isChecked())
+  assert.ok(await baseSwitch.isDisabled())
+  assert.ok(!await silverSwitch.isChecked())
   await rows.nth(1).locator('svg.membership-badge use[href$="#lv2"]').waitFor()
   const sprite = await ctx.request.get(base + '/static/membership-icons.svg')
   assert.match(sprite.headers()['content-type'], /^image\/svg\+xml/)
@@ -72,10 +78,24 @@ try {
   await image.waitFor()
   await page.waitForFunction(url => [...document.images].some(img => img.getAttribute('src') === url && img.naturalWidth === 1), media)
   assert.deepEqual(state.tiers[0], { code: 'NORMAL', name: '普通会员', minSpend: 0, discountRate: 1, rank: 1,
-    iconKey: 'lv8', iconUrl: media, iconSize: 36 })
+    iconKey: 'lv8', iconUrl: media, iconSize: 36, enabled: true })
+  assert.equal(state.tiers[1].enabled, false, 'saving a badge must not reactivate another tier')
+  assert.ok(!await silverSwitch.isChecked())
   assert.equal(uploads, 1)
   assert.equal(writes, 1)
   assert.ok(reads >= 2)
+  for (const expected of [true, false]) {
+    await silverSwitch.locator('..').locator('.el-switch__core').click()
+    const saved = page.waitForResponse(r => r.url() === base + '/api/admin/membership' && r.request().method() === 'PUT')
+    await page.getByRole('button', { name: '保存配置' }).click()
+    await saved
+    assert.equal(state.tiers[1].enabled, expected)
+    await page.reload()
+    await silverSwitch.waitFor({state:'attached'})
+    assert.equal(await silverSwitch.isChecked(), expected)
+    assert.ok(await baseSwitch.isDisabled())
+  }
+  console.log('PASS per-tier status preserved on unrelated save, base protected, explicit enable/disable and reload')
   await assertResolvedComponents(page)
   assert.deepEqual([...issues], [])
   await ctx.route(base + media, route => route.fulfill({ status: 404 }))
@@ -109,5 +129,5 @@ try {
   }
 } finally {
   await browser?.close()
-  await vite.close()
+  await stop()
 }

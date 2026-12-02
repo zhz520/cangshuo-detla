@@ -3,23 +3,29 @@ const controlSelector = 'button,a[href],summary,label,[role="button"],[role="lin
 
 export function installIconMotion() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  const playing = new Map<SVGSVGElement,number>()
+  const playing = new Map<SVGSVGElement,symbol>()
   function stop(icon:SVGSVGElement) {
-    clearTimeout(playing.get(icon))
     playing.delete(icon)
     icon.removeAttribute('data-playing')
   }
   function play(icon:SVGSVGElement) {
     if (reduced.matches) return
     if (playing.has(icon)) {
-      clearTimeout(playing.get(icon))
       // Commit the inactive style before replaying a rapid click. Only read
       // computed animation style; do not measure layout or delay the action.
       icon.removeAttribute('data-playing')
       if (icon.firstElementChild) void getComputedStyle(icon.firstElementChild).animationName
     }
     icon.setAttribute('data-playing','')
-    playing.set(icon,window.setTimeout(() => stop(icon),430))
+    // Follow the actual CSS timeline (including stagger and delayed frames).
+    // A canceled previous run must never clear a newer tap.
+    const run = Symbol()
+    playing.set(icon,run)
+    const animations = icon.getAnimations({subtree:true})
+      .filter(a => a instanceof CSSAnimation && a.animationName.startsWith('icon-'))
+    void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+      if (playing.get(icon) === run) stop(icon)
+    })
   }
   function click(event:MouseEvent) {
     if (reduced.matches || !(event.target instanceof Element) || event.button !== 0 ||

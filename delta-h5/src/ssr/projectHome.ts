@@ -1,5 +1,5 @@
 import {siteFont} from '../app/siteFont'
-import {categoryIconSize} from '../features/catalog/categoryIconSize'
+import {categoryIconSize, categoryRadiusEnabled, categoryRadiusPixels} from '../features/catalog/categoryIconSize'
 import {parseDetailMedia} from '../features/catalog/detailMedia'
 import type {HomeSnapshot} from './initialHome'
 type Row=Record<string,unknown>
@@ -10,7 +10,7 @@ function record(v:unknown):Row{
 const fields={
   site:['site_name','site_font_family','age_confirmation_enabled','player_directory_enabled','customer_service_home_icon_visible','customer_service_mode','customer_service_external_url','notice_popup_every_visit','product_card_media'],
   banners:['id','imageUrl','title','subtitle','buttonText','linkType','linkValue'],
-  categories:['id','name','icon','iconSize','hasChildren'],
+  categories:['id','name','icon','iconSize','iconRadiusEnabled','iconRadius','hasChildren'],
   products:['id','name','subtitle','coverImage','skuRequired','skuStartingPrice','minPrice','price','cardMedia'],
 } as const
 // Public browser origin supplied out-of-band by the caller, never a bootstrap field,
@@ -29,6 +29,8 @@ function pick(v:unknown,kind:keyof typeof fields,origin?:string){
     if(k==='cardMedia'||k==='product_card_media'){const media=parseDetailMedia(x);if(media)out[k]=JSON.stringify(media);continue}
     if(k==='site_font_family'){if(x!==undefined)out[k]=siteFont(x);continue}
     if(k==='iconSize'){out[k]=categoryIconSize(x);continue}
+    if(k==='iconRadiusEnabled'){out[k]=categoryRadiusEnabled(x);continue}
+    if(k==='iconRadius'){out[k]=categoryRadiusPixels(x);continue}
     if(x===undefined||x===null)continue
     const text=typeof x==='string'&&x.length<=8192
     if(kind==='site'?!text:k==='id'?!(typeof x==='number'?Number.isSafeInteger(x)&&x>0:text&&/^[1-9]\d{0,18}$/.test(x as string)):

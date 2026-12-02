@@ -65,6 +65,7 @@ public class AdminUserController {
                 .eq(status != null, User::getStatus, status)
                 .orderByDesc(User::getCreatedAt);
         Page<User> page = userService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        management.populateMemberships(page.getRecords());
         for (User u : page.getRecords()) {
             Wallet wallet = walletService.getByUserId(u.getId());
             u.setBalance(wallet != null ? wallet.getBalance() : java.math.BigDecimal.ZERO);

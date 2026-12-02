@@ -24,20 +24,41 @@ public final class MembershipTierRules {
     private MembershipTierRules() {}
 
     public record Tier(String code, String name, BigDecimal minSpend, BigDecimal discountRate,
-                       Integer rank, String iconKey, String iconUrl, Integer iconSize) {
+                       Integer rank, String iconKey, String iconUrl, Integer iconSize, Boolean enabled) {
         public Tier(String code, String name, BigDecimal minSpend, BigDecimal discountRate) {
-            this(code, name, minSpend, discountRate, null, null, null, null);
+            this(code, name, minSpend, discountRate, null, null, null, null, true);
         }
     }
 
+    // membership.tiers is keyed by normalized code, not by a database row or its mutable rank.
+    // Use the first 52 SHA-256 bits: deterministic on all runtimes, exactly representable by JS.
+    public static long levelId(String code) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(code.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            return 1 + (java.nio.ByteBuffer.wrap(digest).getLong() >>> 12);
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    public static Tier effective(List<Tier> tiers, BigDecimal net, Long override) {
+        Tier chosen = tiers.get(0);
+        for (Tier tier : tiers) {
+            if (override != null && levelId(tier.code()) == override) return tier;
+            if (net.compareTo(tier.minSpend()) >= 0) chosen = tier;
+        }
+        return chosen;
+    }
+
     public static List<Tier> parseStrict(String raw) {
-        return withDefaultIcons(parseEditable(raw));
+        return withDefaultIcons(parseEditable(raw)).stream().filter(t -> !Boolean.FALSE.equals(t.enabled())).toList();
     }
 
     public static List<Tier> withDefaultIcons(List<Tier> tiers) {
         return tiers.stream().map(tier -> tier.iconKey() != null ? tier : new Tier(
                 tier.code(), tier.name(), tier.minSpend(), tier.discountRate(), tier.rank(),
-                "lv" + Math.min(tier.rank(), 8), tier.iconUrl(), tier.iconSize())).toList();
+                "lv" + Math.min(tier.rank(), 8), tier.iconUrl(), tier.iconSize(), tier.enabled())).toList();
     }
 
     /** Preserves a missing icon key to keep automatic badges tied to the sorted ordinal. */
@@ -52,6 +73,7 @@ public final class MembershipTierRules {
             throw invalid("会员等级数量须为 1 至 20 个");
         List<Tier> normalized = new ArrayList<>(tiers.size());
         Set<String> codes = new HashSet<>();
+        Set<Long> ids = new HashSet<>();
         Set<String> names = new HashSet<>();
         for (Tier source : tiers) {
             if (source == null) throw invalid("会员等级不能为空");
@@ -59,7 +81,7 @@ public final class MembershipTierRules {
             String name = source.name() == null ? "" : source.name().trim();
             if (!code.matches("[A-Z][A-Z0-9_]{0,31}")) throw invalid("会员等级编码须为 1 至 32 位大写字母、数字或下划线");
             if (name.isEmpty() || name.length() > 30) throw invalid("会员等级名称须为 1 至 30 个字符");
-            if (!codes.add(code) || !names.add(name)) throw invalid("会员等级编码和名称不能重复");
+            if (!codes.add(code) || !ids.add(levelId(code)) || !names.add(name)) throw invalid("会员等级编码和名称不能重复");
             BigDecimal threshold = source.minSpend() == null ? BigDecimal.ZERO : source.minSpend();
             BigDecimal rate = source.discountRate();
             if (threshold.signum() < 0 || threshold.compareTo(MAX_THRESHOLD) > 0 || threshold.scale() > 2)
@@ -73,10 +95,11 @@ public final class MembershipTierRules {
             if (iconUrl != null) iconTenant(iconUrl);
             int iconSize = source.iconSize() == null ? DEFAULT_ICON_SIZE : source.iconSize();
             if (iconSize < 14 || iconSize > 40) throw invalid("会员图标尺寸须为 14 至 40 px");
-            normalized.add(new Tier(code, name, threshold.setScale(2), rate, null, iconKey, iconUrl, iconSize));
+            normalized.add(new Tier(code, name, threshold.setScale(2), rate, null, iconKey, iconUrl, iconSize, !Boolean.FALSE.equals(source.enabled())));
         }
         normalized.sort(Comparator.comparing(Tier::minSpend));
         if (normalized.get(0).minSpend().signum() != 0) throw invalid("最低会员等级门槛必须为 0 元");
+        if (Boolean.FALSE.equals(normalized.get(0).enabled())) throw invalid("基础会员等级不能停用");
         for (int i = 1; i < normalized.size(); i++) {
             if (normalized.get(i).minSpend().compareTo(normalized.get(i - 1).minSpend()) <= 0)
                 throw invalid("会员累计消费门槛必须逐级递增");
@@ -86,7 +109,7 @@ public final class MembershipTierRules {
         for (int i = 0; i < normalized.size(); i++) {
             Tier tier = normalized.get(i);
             normalized.set(i, new Tier(tier.code(), tier.name(), tier.minSpend(), tier.discountRate(),
-                    i + 1, tier.iconKey(), tier.iconUrl(), tier.iconSize()));
+                    i + 1, tier.iconKey(), tier.iconUrl(), tier.iconSize(), tier.enabled()));
         }
         return List.copyOf(normalized);
     }

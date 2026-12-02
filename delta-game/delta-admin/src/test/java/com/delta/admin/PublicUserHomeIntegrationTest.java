@@ -71,7 +71,7 @@ class PublicUserHomeIntegrationTest {
                 .andExpect(jsonPath("$.data.bio").value("简介 ****"))
                 .andExpect(jsonPath("$.data.followingCount").value(1))
                 .andExpect(jsonPath("$.data.companionDays").value(org.hamcrest.Matchers.greaterThanOrEqualTo(1)))
-                .andExpect(jsonPath("$.data.membership.rank").value(1)).andReturn();
+                .andExpect(jsonPath("$.data.membership.rank").value(3)).andReturn();
         var body = new com.fasterxml.jackson.databind.ObjectMapper().readTree(result.getResponse().getContentAsByteArray())
                 .path("data");
         assertThat(body.fieldNames()).toIterable().containsExactlyInAnyOrder("id", "nickname", "avatar", "membership",
@@ -276,7 +276,7 @@ class PublicUserHomeIntegrationTest {
                             MySqlTestSupport.username(), MySqlTestSupport.password())
                     : new DriverManagerDataSource("jdbc:h2:mem:public-user-home-" + name + ";MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
             var db = new JdbcTemplate(ds);
-            db.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,nickname VARCHAR(64),avatar VARCHAR(512),created_at TIMESTAMP,"
+            db.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,manual_membership_level_id BIGINT,nickname VARCHAR(64),avatar VARCHAR(512),created_at TIMESTAMP,"
                     + "openid VARCHAR(64),status INT,deleted INT,is_guest INT,phone VARCHAR(32),password VARCHAR(128),bio VARCHAR(160),"
                     + "public_show_reviews TINYINT NOT NULL DEFAULT 1,public_show_follows TINYINT NOT NULL DEFAULT 1)");
             db.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,openid VARCHAR(64),status VARCHAR(20),level INT,deleted INT,nickname VARCHAR(64),"
@@ -297,6 +297,8 @@ class PublicUserHomeIntegrationTest {
             db.update("INSERT INTO player_follow(user_id,player_id) VALUES(?,?)",Long.parseLong(ID),Long.parseLong(PLAYER));
             if (primary) {
                 db.update("INSERT INTO sys_config VALUES('membership.enabled','true')");
+                db.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=?",
+                        com.delta.common.membership.MembershipTierRules.levelId("GOLD"), Long.parseLong(ID));
                 db.update("INSERT INTO `user`(id,nickname,status,deleted,is_guest) VALUES(?,'仅 A 租户',1,0,0)",
                         Long.parseLong(A_ONLY_ID));
                 db.update("INSERT INTO `user`(id,status,deleted,is_guest) VALUES(2,0,0,0),(3,1,1,0),(4,0,1,0),(5,1,0,1)");

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.31.0",
-  "inputDigest": "sha256:816f856d83813cf3e46da01c5b8e1f99277143feac0f7ceb95df02915df27d18",
+  "catalogVersion": "1.32.0",
+  "inputDigest": "sha256:171ad9b623f22d09297a4e10c41b09e2ed81f64cb14d168ff3538bc275a9d7b4",
   "counts": {
     "modules": 19,
-    "controllers": 122,
-    "adminViews": 86,
+    "controllers": 123,
+    "adminViews": 87,
     "adminRoutes": 72,
     "h5Pages": 66,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 176,
-    "adminTests": 77,
-    "h5Tests": 76
+    "backendTests": 177,
+    "adminTests": 79,
+    "h5Tests": 78
   },
   "modules": [
     {
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 35,
+      "mainJavaCount": 36,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -88,6 +88,11 @@
           "endpoints": 9
         },
         {
+          "name": "AdminUserMembershipController",
+          "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminUserMembershipController.java",
+          "endpoints": 2
+        },
+        {
           "name": "PlayerRemindController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/PlayerRemindController.java",
           "endpoints": 1
@@ -111,6 +116,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminOrderManagementTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminWithdrawConcurrencyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/BootstrapAdminRunnerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/CategoryRadiusValidationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ChatSessionManagerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ContentConfigControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/CouponRedemptionServiceTest.java",
@@ -1200,6 +1206,7 @@
       "delta-admin-ui/src/views/user/IdentityReview.vue",
       "delta-admin-ui/src/views/user/SpendingRank.vue",
       "delta-admin-ui/src/views/user/UserList.vue",
+      "delta-admin-ui/src/views/user/UserMembershipDialog.vue",
       "delta-admin-ui/src/views/wechat/Accounts.vue",
       "delta-admin-ui/src/views/wechat/Binding.vue",
       "delta-admin-ui/src/views/wechat/Content.vue",
@@ -1861,6 +1868,8 @@
           "adminUserDelete",
           "adminUserDetail",
           "adminUserList",
+          "adminUserMembershipLevels",
+          "adminUserSetMembershipLevel",
           "adminUserUpdate",
           "adminUserUpdateStatus",
           "csUserDetail",
@@ -1869,6 +1878,7 @@
         ],
         "urls": [
           "/admin/user/list",
+          "/admin/user/membership-levels",
           "/cs/user/list"
         ]
       },
@@ -2007,6 +2017,8 @@
       "delta-admin-ui/test/staff-session.test.mjs",
       "delta-admin-ui/test/system-config.test.mjs",
       "delta-admin-ui/test/update-selection.test.mjs",
+      "delta-admin-ui/test/user-membership-api.test.mjs",
+      "delta-admin-ui/test/user-membership-browser.mjs",
       "delta-admin-ui/test/wechat-accounts-browser.mjs",
       "delta-admin-ui/test/wechat-auto-template-browser.mjs",
       "delta-admin-ui/test/wechat-binding.test.mjs",
@@ -2149,6 +2161,7 @@
       "delta-h5/e2e/ui-subpages.pw.ts",
       "delta-h5/e2e/user-home-1310.pw.ts",
       "delta-h5/e2e/user-session-expiry.pw.ts",
+      "delta-h5/e2e/wallet-hall-cards.pw.ts",
       "delta-h5/e2e/workforce.pw.ts",
       "delta-h5/test/account-membership.test.ts",
       "delta-h5/test/bundled-media.test.ts",
@@ -2164,7 +2177,8 @@
       "delta-h5/test/site-title.test.ts",
       "delta-h5/test/ui-v3-contract.test.ts",
       "delta-h5/test/user-home-api.test.ts",
-      "delta-h5/test/user-session-expiry.test.ts"
+      "delta-h5/test/user-session-expiry.test.ts",
+      "delta-h5/test/work-order-card.test.ts"
     ]
   },
   "database": {
@@ -2412,8 +2426,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 582,
-    "operations": 582,
-    "schemas": 343
+    "endpoints": 584,
+    "operations": 584,
+    "schemas": 348
   }
 }

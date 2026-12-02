@@ -25,7 +25,7 @@ class PublicBootstrapSnapshotTest {
         product.setSkuRequired(true);
         product.setSkuStartingPrice(new BigDecimal("12.50"));
         var banners = new ArrayList<>(List.of(PublicBootstrap.BannerCard.from(banner)));
-        var roots = new ArrayList<>(List.of(new PublicCategorySummary(1L, "Root", null, 56, false)));
+        var roots = new ArrayList<>(List.of(new PublicCategorySummary(1L, "Root", null, 56, true, null, false)));
         var cards = new ArrayList<>(List.of(PublicBootstrap.ProductCard.from(product)));
 
         var snapshot = new PublicBootstrap(site, banners, roots, cards);

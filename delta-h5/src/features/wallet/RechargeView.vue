@@ -9,7 +9,8 @@ import { mobileH5Url, paymentChannel } from '../order/payment'
 import { wechatAuthorizeUrl } from '../account/wechat'
 import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
-import { availablePackages, packages, rechargeH5, rechargeOfficial, type RechargePackage } from './api'
+import { displayPrice } from '../../shared/displayPrice'
+import { availablePackages, wallet, packages, rechargeH5, rechargeOfficial, type RechargePackage } from './api'
 
 type Option = RechargePackage & { priceText: string; bonusText: string; creditText: string }
 const route = useRoute(), session = useSession()
@@ -19,6 +20,25 @@ const error = ref(''), actionError = ref(''), resultUnknown = ref(false)
 let current: AbortController | undefined
 let working = true
 const selected = computed(() => choices.value.find(packageItem => packageItem.id === selectedId.value))
+// Styling follows the amount, not the API position; equal prices always share a tier.
+const tiers = computed(() => {
+  const amounts = [...new Set(choices.value.map(item => Number(item.priceText)))].sort((a,b) => a-b)
+  return new Map(amounts.map((amount,index) => [amount,
+    index === 0 ? 'base' : index === amounts.length-1 ? 'premium' : 'plus']))
+})
+const balance = ref(''), readingBalance = ref(false)
+watch(() => session.tokens.user, (token, _, cleanup) => {
+  const controller = new AbortController()
+  cleanup(() => controller.abort())
+  balance.value = ''; readingBalance.value = !!token
+  if (!token) return
+  // A missing balance is not zero and cannot change or retry a payment.
+  void wallet(token,controller.signal).then(result => {
+    if (!controller.signal.aborted) balance.value = displayPrice(result.balance)
+  }).catch(() => {}).finally(() => {
+    if (!controller.signal.aborted) readingBalance.value = false
+  })
+}, { immediate:true, flush:'sync' })
 const channel = computed(() => config.value && paymentChannel(config.value, navigator.userAgent))
 const active = (token: string) => working && route.name === 'wallet-recharge' && session.tokens.user === token
 function toOptions(rows: RechargePackage[]) {
@@ -89,34 +109,85 @@ onScopeDispose(() => { current?.abort(); working = false })
 </script>
 <template>
   <AccessEntry v-if="!session.tokens.user" :to="{ name:'login',query:{ redirect:'/wallet/recharge' } }">登录后充值</AccessEntry>
-  <template v-else>
+  <div v-else class="recharge-page">
+    <section class="balance-panel" aria-label="账户余额">
+      <h2>当前可用余额</h2>
+      <strong v-if="balance" class="balance-number">¥{{ balance }}</strong>
+      <span v-else>{{ readingBalance ? '读取中…' : '暂未读取到余额' }}</span>
+      <p>充值及赠额计入余额，到账以交易流水为准。</p>
+    </section>
     <LoadFeedback :pending="pending" :error="error" @retry="load" />
     <p v-if="!pending && !error && !choices.length" class="empty">暂无可用充值套餐</p>
-    <fieldset v-if="choices.length" class="card stack" :disabled="busy || !!qr || resultUnknown">
+    <fieldset v-if="choices.length" :disabled="busy || !!qr || resultUnknown">
       <legend>充值套餐</legend>
-      <label v-for="item in choices" :key="item.id" class="check package-choice">
-        <input v-model="selectedId" name="package" type="radio" :value="item.id">
-        <span class="package-info"><strong>{{ item.name || '余额充值' }}</strong><span class="package-detail"><b>实付 ¥{{ item.priceText }}</b><span>赠送 ¥{{ item.bonusText }} · 预计到账 ¥{{ item.creditText }}</span></span></span>
-      </label>
+      <div class="package-grid">
+        <label v-for="item in choices" :key="item.id" class="package-choice" :data-tier="tiers.get(Number(item.priceText))">
+          <input v-model="selectedId" type="radio" name="package" :value="item.id" />
+          <span class="package-name">{{ item.name || '余额充值' }}</span>
+          <span v-if="tiers.get(Number(item.priceText))==='premium'" class="premium-label">{{ Number(item.bonusText)>0 ? '至尊赠礼' : '尊享档' }}</span>
+          <strong class="package-price"><small>¥</small>{{ item.priceText }}</strong>
+          <span v-if="Number(item.bonusText)>0" class="package-gift">赠 ¥{{ item.bonusText }}</span>
+          <span class="credit">预计到账 ¥{{ item.creditText }}</span>
+          <svg v-if="selectedId===item.id" class="selected-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 10 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </label>
+      </div>
     </fieldset>
     <p v-if="config && !channel" class="muted">当前环境没有可用的微信支付方式。</p>
-    <button v-if="choices.length && channel && !qr && !resultUnknown" class="button primary" type="button"
-      :disabled="!selected || busy" @click="start">{{ busy ? '准备支付…' : '微信支付充值' }}</button>
-    <p v-if="actionError" role="alert">{{ actionError }}</p>
+    <p v-if="actionError" role="alert" class="action-error">{{ actionError }}</p>
     <section v-if="qr" class="card stack">
       <img :src="qr" class="qr" alt="微信充值二维码">
       <p>微信扫码支付。请在交易流水中确认到账。</p>
     </section>
-    <RouterLink class="button" :to="{ name:'wallet',query:qr || resultUnknown ? { rechargeReturn:'1' } : {} }">查看余额与流水</RouterLink>
-  </template>
+    <RouterLink class="ledger-link" :to="{ name:'wallet',query:qr || resultUnknown ? { rechargeReturn:'1' } : {} }">查看余额与流水</RouterLink>
+    <div v-if="choices.length && channel && !qr && !resultUnknown" class="payment-dock">
+      <div class="summary" aria-live="polite" aria-atomic="true">
+        <template v-if="selected"><strong>实付 ¥{{ selected.priceText }}</strong><small>共到账 ¥{{ selected.creditText }}</small></template>
+        <span v-else>请选择充值套餐</span>
+      </div>
+      <button class="button primary" type="button" :disabled="!selected || busy" @click="start">{{ busy ? '准备支付…' : '立即微信充值' }}</button>
+    </div>
+  </div>
 </template>
 <style scoped>
-fieldset{min-inline-size:0;margin:0}
-.package-choice{min-block-size:var(--ui-touch);overflow-wrap:anywhere;padding:var(--ui-space-2) var(--ui-space-3);border:1px solid var(--line);border-radius:var(--ui-radius-md)}
-.package-choice:has(input:checked){border-color:var(--accent);background:var(--tab-active)}
-.package-info { display: grid; flex: 1; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; gap: var(--ui-space-1) var(--ui-space-2); }
-.package-detail { display: contents; font-variant-numeric: tabular-nums; }
-.package-detail b { justify-self: end; }
-.package-detail span { grid-column: 1/-1; color: var(--muted); font-size: .875rem; }
-.qr{width:min(100%,280px);justify-self:center;height:auto}
+:global(.shell[data-view="wallet-recharge"] .screen) { padding-block-end:0; }
+.recharge-page { display:flex;flex-direction:column;min-inline-size:0;gap:var(--ui-space-4);min-height:calc(100dvh - var(--ui-topbar-height) - var(--ui-space-2) - env(safe-area-inset-top)); }
+.balance-panel { position:relative;isolation:isolate;overflow:hidden;display:grid;gap:4px;border-radius:var(--ui-radius-lg);padding:20px;background:var(--accent);color:var(--on-accent); }
+.balance-panel::after { content:"";position:absolute;z-index:-1;inset:-65% -14% -70% 52%;border-radius:50%;border:1px solid currentColor;box-shadow:0 0 0 15px var(--accent),0 0 0 16px currentColor,0 0 0 34px var(--accent),0 0 0 35px currentColor;opacity:.12;transform:rotate(33deg);pointer-events:none; }
+.balance-panel h2,.balance-panel p { font-size:var(--ui-font-caption);font-weight:500; }
+.balance-number { font-size:clamp(1.85rem,8vw,2.75rem);letter-spacing:-.035em;line-height:1.2; }
+.balance-number,.package-choice,.summary { overflow-wrap:anywhere;font-variant-numeric:tabular-nums; }
+fieldset { border:0;min-inline-size:0;margin:0;padding:0; }
+legend { font-size:var(--ui-font-section);font-weight:700;padding:0;margin-block-end:12px; }
+.package-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
+.package-choice { position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;overflow:hidden;
+  padding:14px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-md);box-shadow:var(--theme-elevation,var(--ui-shadow));background:var(--surface);color:var(--text); }
+.package-choice input { position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;cursor:pointer;margin:0; }
+.package-choice input:disabled { cursor:default; }
+.package-choice:has(:focus-visible) { outline:2px solid var(--focus);outline-offset:3px; }
+.package-choice:has(:checked) { outline:2px solid var(--accent);outline-offset:0; }
+.package-choice:has(:checked):has(:focus-visible) { outline-style:double;outline-width:4px;outline-offset:2px; }
+.package-name { padding-inline-end:18px;font-size:.875rem;font-weight:600; }
+.package-price { display:block;font-size:clamp(1.2rem,5.5vw,1.8rem);line-height:1.15;letter-spacing:-.025em; }
+.package-price small { font-size:.7em;margin-inline-end:2px; }
+.package-gift,.premium-label { max-width:100%;border-radius:var(--ui-radius-pill);font-size:.75rem;padding:2px 7px;font-weight:650; }
+.package-gift { background:var(--tab-active); }
+.credit { margin-top:auto;padding-top:5px;color:var(--muted);font-size:.8125rem; }
+.package-choice[data-tier=plus] { border-color:color-mix(in srgb,var(--line) 53%,#81909e);background:linear-gradient(135deg,var(--surface) 50%,var(--tab-active)); }
+.package-choice[data-tier=premium] { color:#fff6e1;background:linear-gradient(125deg,#1b1a1d 30%,#3b342b 65%,#201f22);border-color:#bc9653;box-shadow:inset 0 0 0 2px #e5c99324,var(--theme-elevation,0 3px 9px #342b201b); }
+.premium-label { order:-1;background:#ead6a9;color:#372820; }
+.package-choice[data-tier=premium] :is(.package-gift,.credit) { color:#f2deb6; }
+.package-choice[data-tier=premium] .package-gift { background:#f7dfa11a; }
+.selected-mark { position:absolute;inset:10px 8px auto auto;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent); }
+.package-choice[data-tier=premium] .selected-mark { background:#efdaae;color:#342922; }
+@media (prefers-reduced-motion:no-preference) {
+  .package-choice[data-tier=premium]:has(:checked)::before { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 38%,#ffdea325 50%,transparent 62%);animation:gold-glint .65s ease-out both; }
+  @keyframes gold-glint { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
+}
+.ledger-link { display:inline-flex;align-items:center;align-self:flex-start;min-height:var(--ui-touch);font-weight:600; }
+.action-error { color:var(--ui-error); }
+.payment-dock { position:sticky;bottom:0;z-index:1;margin:auto calc(-1 * var(--ui-gutter)) 0;padding:10px var(--ui-gutter) max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--surface);border-top:1px solid var(--line); }
+.payment-dock .button { border-radius:var(--ui-radius-pill);min-height:46px; }
+.summary { display:grid;font-size:.93rem; }
+.summary small { color:var(--muted); }
+.qr { width:min(100%,280px);justify-self:center;height:auto; }
 </style>

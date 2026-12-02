@@ -2426,6 +2426,53 @@
         }
       }
     },
+    "/admin/user/{id}/membership-level" : {
+      "put" : {
+        "tags" : [ "admin-user-membership-controller" ],
+        "operationId" : "setLevel",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LevelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/user/{id}/balance" : {
       "put" : {
         "tags" : [ "admin-user-controller" ],
@@ -12947,7 +12994,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RPageUser"
+                  "$ref" : "#/components/schemas/RIPageCsUserRow"
                 }
               }
             }
@@ -14914,6 +14961,34 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RAvailability"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/user/membership-levels" : {
+      "get" : {
+        "tags" : [ "admin-user-membership-controller" ],
+        "operationId" : "options_2",
+        "responses" : {
+          "403" : {
+            "description" : "Forbidden",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          },
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListLevelOption"
                 }
               }
             }
@@ -17890,6 +17965,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "iconRadiusEnabled" : {
+            "type" : "boolean"
+          },
+          "iconRadius" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "deleted" : {
             "type" : "integer",
             "format" : "int32"
@@ -18545,6 +18627,41 @@
         },
         "required" : [ "nickname", "phone", "status" ]
       },
+      "CustomerMembership" : {
+        "allOf" : [ {
+          "$ref" : "#/components/schemas/CustomerMembershipBadge"
+        }, {
+          "type" : "object",
+          "properties" : {
+            "code" : {
+              "type" : "string"
+            },
+            "name" : {
+              "type" : "string"
+            },
+            "minSpend" : {
+              "type" : "number"
+            },
+            "discountRate" : {
+              "type" : "number"
+            },
+            "rank" : {
+              "type" : "integer",
+              "format" : "int32"
+            },
+            "iconKey" : {
+              "type" : "string"
+            },
+            "iconUrl" : {
+              "type" : "string"
+            },
+            "iconSize" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          }
+        } ]
+      },
       "RUser" : {
         "type" : "object",
         "properties" : {
@@ -18599,6 +18716,16 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/CustomerMembership"
+          },
+          "manualLevelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "isManualMembership" : {
+            "type" : "boolean"
+          },
           "balance" : {
             "type" : "number"
           },
@@ -18606,6 +18733,16 @@
             "type" : "boolean"
           }
         }
+      },
+      "LevelRequest" : {
+        "type" : "object",
+        "properties" : {
+          "manualLevelId" : {
+            "type" : [ "string", "null" ],
+            "format" : "int64"
+          }
+        },
+        "required" : [ "manualLevelId" ]
       },
       "SettingsRequest" : {
         "type" : "object",
@@ -18990,45 +19127,6 @@
             "type" : "number"
           }
         }
-      },
-      "LevelRequest" : {
-        "type" : "object",
-        "properties" : {
-          "name" : {
-            "type" : "string",
-            "maxLength" : 30,
-            "minLength" : 0
-          },
-          "sortOrder" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 99999,
-            "minimum" : 0
-          },
-          "status" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 1,
-            "minimum" : 0
-          },
-          "grabCaptchaRequired" : {
-            "type" : "integer",
-            "format" : "int32",
-            "maximum" : 1,
-            "minimum" : 0
-          },
-          "priceIncreaseRate" : {
-            "type" : "number",
-            "maximum" : 100,
-            "minimum" : 0
-          },
-          "withdrawDepositAmount" : {
-            "type" : "number",
-            "maximum" : 1000000,
-            "minimum" : 0
-          }
-        },
-        "required" : [ "name", "sortOrder", "status" ]
       },
       "PlayerLevel" : {
         "type" : "object",
@@ -20297,41 +20395,6 @@
           }
         },
         "required" : [ "amount", "productId" ]
-      },
-      "CustomerMembership" : {
-        "allOf" : [ {
-          "$ref" : "#/components/schemas/CustomerMembershipBadge"
-        }, {
-          "type" : "object",
-          "properties" : {
-            "code" : {
-              "type" : "string"
-            },
-            "name" : {
-              "type" : "string"
-            },
-            "minSpend" : {
-              "type" : "number"
-            },
-            "discountRate" : {
-              "type" : "number"
-            },
-            "rank" : {
-              "type" : "integer",
-              "format" : "int32"
-            },
-            "iconKey" : {
-              "type" : "string"
-            },
-            "iconUrl" : {
-              "type" : "string"
-            },
-            "iconSize" : {
-              "type" : "integer",
-              "format" : "int32"
-            }
-          }
-        } ]
       },
       "CustomerMembershipBadge" : { },
       "Order" : {
@@ -23357,6 +23420,13 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "iconRadiusEnabled" : {
+            "type" : "boolean"
+          },
+          "iconRadius" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "hasChildren" : {
             "type" : "boolean"
           }
@@ -24815,20 +24885,55 @@
           }
         }
       },
-      "PageUser" : {
+      "CsUserRow" : {
         "type" : "object",
         "properties" : {
-          "records" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/User"
-            }
-          },
-          "total" : {
+          "id" : {
             "type" : "integer",
             "format" : "int64"
           },
+          "nickname" : {
+            "type" : "string"
+          },
+          "avatar" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "passwordSet" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "customerMembership" : {
+            "$ref" : "#/components/schemas/PublicBadge"
+          },
+          "isManualMembership" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "IPageCsUserRow" : {
+        "type" : "object",
+        "properties" : {
           "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CsUserRow"
+            }
+          },
+          "total" : {
             "type" : "integer",
             "format" : "int64"
           },
@@ -24836,41 +24941,13 @@
             "type" : "integer",
             "format" : "int64"
           },
-          "orders" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/OrderItem"
-            },
-            "writeOnly" : true
-          },
-          "optimizeCountSql" : {
-            "$ref" : "#/components/schemas/PageUser",
-            "writeOnly" : true
-          },
-          "searchCount" : {
-            "$ref" : "#/components/schemas/PageUser",
-            "writeOnly" : true
-          },
-          "optimizeJoinOfCountSql" : {
-            "type" : "boolean",
-            "writeOnly" : true
-          },
-          "maxLimit" : {
-            "type" : "integer",
-            "format" : "int64",
-            "writeOnly" : true
-          },
-          "countId" : {
-            "type" : "string",
-            "writeOnly" : true
-          },
           "pages" : {
             "type" : "integer",
             "format" : "int64"
           }
         }
       },
-      "RPageUser" : {
+      "RIPageCsUserRow" : {
         "type" : "object",
         "properties" : {
           "code" : {
@@ -24881,7 +24958,7 @@
             "type" : "string"
           },
           "data" : {
-            "$ref" : "#/components/schemas/PageUser"
+            "$ref" : "#/components/schemas/IPageCsUserRow"
           }
         }
       },
@@ -26053,6 +26130,126 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Availability"
+          }
+        }
+      },
+      "LevelOption" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "discountRate" : {
+            "type" : "number"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "iconKey" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : "string"
+          },
+          "iconSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RListLevelOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LevelOption"
+            }
+          }
+        }
+      },
+      "PageUser" : {
+        "type" : "object",
+        "properties" : {
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/User"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "current" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderItem"
+            },
+            "writeOnly" : true
+          },
+          "optimizeCountSql" : {
+            "$ref" : "#/components/schemas/PageUser",
+            "writeOnly" : true
+          },
+          "searchCount" : {
+            "$ref" : "#/components/schemas/PageUser",
+            "writeOnly" : true
+          },
+          "optimizeJoinOfCountSql" : {
+            "type" : "boolean",
+            "writeOnly" : true
+          },
+          "maxLimit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "writeOnly" : true
+          },
+          "countId" : {
+            "type" : "string",
+            "writeOnly" : true
+          },
+          "pages" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RPageUser" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageUser"
           }
         }
       },

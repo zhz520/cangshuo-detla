@@ -222,7 +222,7 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
     <div v-if="categories?.length" class="cards">
       <template v-for="(category,i) in categories.slice(0, 8)" :key="category.id">
         <RouterLink v-if="category.id" class="button" :to="{ name: 'catalog', query: category.hasChildren ? {parent:category.id} : {category:category.id} }">
-          <CategoryIcon :src="category.icon" :size="category.iconSize" :fallback="['category-escort','category-companion','category-training','category-challenge'][i%4]!"/>
+          <CategoryIcon :category="category" :fallback="['category-escort','category-companion','category-training','category-challenge'][i%4]!"/>
           <span>{{ category.name }}</span>
         </RouterLink>
       </template>

@@ -258,7 +258,7 @@ class PublicBootstrapIntegrationTest {
         var tree = data(read(A, "/product/category/tree"));
         assertThat(ids(roots)).containsExactly(2, 1).isEqualTo(ids(tree));
         for (int i = 0; i < roots.size(); i++) {
-            assertThat(fields(roots.get(i))).containsExactlyInAnyOrder("id", "name", "icon", "iconSize", "hasChildren");
+            assertThat(fields(roots.get(i))).containsExactlyInAnyOrder("id", "name", "icon", "iconSize", "iconRadiusEnabled", "iconRadius", "hasChildren");
             assertThat(roots.get(i).required("hasChildren").booleanValue()).isEqualTo(!tree.get(i).required("children").isEmpty());
         }
         assertThat(roots.at("/0/hasChildren").booleanValue()).isFalse();
@@ -296,6 +296,23 @@ class PublicBootstrapIntegrationTest {
         assertThat(ids(data(read(A, "/product/category/tree")))).doesNotContain(90);
         assertThat(ids(home(A).required("categories"))).doesNotContain(90);
         assertThat(ids(data(read(B, "/product/category/all")))).doesNotContain(90);
+    }
+
+    @Test void categoryCornerEditsPreserveOmissionsAndAllowExplicitProportionalReset() throws Exception {
+        String path = "https://" + A + "/api/product/category";
+        for (String body : List.of("{\"id\":2,\"iconRadiusEnabled\":false,\"iconRadius\":14}", "{\"id\":2,\"iconSize\":60}")) {
+            mvc.perform(request(HttpMethod.PUT,path).contextPath("/api").with(user("editor").roles("ADMIN"))
+                            .contentType("application/json").content(body)).andExpect(jsonPath("$.code").value(200));
+            var root = home(A).at("/categories/0");
+            assertThat(root.path("iconRadiusEnabled").asBoolean(true)).isFalse();
+            assertThat(root.path("iconRadius").asInt()).isEqualTo(14);
+        }
+        mvc.perform(request(HttpMethod.PUT,path).contextPath("/api").with(user("editor").roles("ADMIN"))
+                        .contentType("application/json").content("{\"id\":2,\"iconRadiusEnabled\":true,\"iconRadius\":null}"))
+                .andExpect(jsonPath("$.code").value(200));
+        var root = home(A).at("/categories/0");
+        assertThat(root.required("iconRadiusEnabled").booleanValue()).isTrue();
+        assertThat(root.required("iconRadius").isNull()).isTrue();
     }
 
     @Test void recommendationsUseTheSameOrderedTwentyAndLiveSkuSemantics() throws Exception {

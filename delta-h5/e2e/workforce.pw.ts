@@ -36,7 +36,7 @@ test('buyer tier is shown on player tasks, related orders and authorized order c
   await expect(page.getByText('合成待办',{exact:true})).toBeVisible()
   await expect(label).toHaveCount(0)
   await page.goto('/work/player/hall')
-  await expect(page.getByRole('link',{name:/合成会员订单/}).getByText(badge.name,{exact:true})).toBeVisible()
+  await expect(page.getByRole('article').filter({hasText:'合成会员订单'}).getByText(badge.name,{exact:true})).toBeVisible()
   await page.goto('/work/player/orders')
   await expect(label).toBeVisible()
   await page.getByRole('link',{name:/合成会员订单/}).click()

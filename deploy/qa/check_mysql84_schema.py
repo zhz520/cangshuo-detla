@@ -210,7 +210,9 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014'); "
+                  "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
+                  "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
                   "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
                   "ALTER TABLE review DROP INDEX idx_review_public_author; "
                   "ALTER TABLE product DROP COLUMN card_media; "
@@ -301,6 +303,20 @@ def verify(connector, image=IMAGE):
                   "WHERE openid='fixture-v013-existing'", db)
             f.sql(v013, db, stage="V013 replay preserves opt-outs")
             assert_equal(f.sql(prefs, db), "fixture bio\t0\t0")
+            validate(db, "C:user.manual_membership_level_id", "C:category.icon_radius_enabled", exact=False)
+            f.sql("INSERT INTO category(name) VALUES('fixture-v014')", db)
+            v014 = schema.render(step_id="mysql/V014")
+            f.sql(v014, db, stage="V014 on existing user and category")
+            corners = "SELECT icon_radius_enabled,icon_radius FROM category WHERE name='fixture-v014'"
+            override = "SELECT manual_membership_level_id FROM `user` WHERE openid='fixture-v013-existing'"
+            assert_equal(f.sql(corners, db), "1\tNULL")
+            assert_equal(f.sql(override, db), "NULL")
+            f.sql("UPDATE category SET icon_radius_enabled=0,icon_radius=14 WHERE name='fixture-v014'; "
+                  "UPDATE `user` SET manual_membership_level_id=123 WHERE openid='fixture-v013-existing'", db)
+            f.sql(v014, db, stage="V014 replay")
+            assert_equal(f.sql(corners, db), "0\t14")
+            assert_equal(f.sql(override, db), "123")
+            print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)
             validate(db)

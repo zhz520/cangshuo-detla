@@ -5,7 +5,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.annotation.OpLog;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.domain.R;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.delta.common.membership.CustomerMembership;
+import com.delta.common.membership.CustomerMembershipQuery;
+import com.delta.common.membership.MembershipTierRules;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderService;
 import com.delta.user.entity.User;
@@ -25,6 +28,21 @@ public class CsUserController {
     private final WalletService walletService;
     private final OrderService orderService;
 
+    private final CustomerMembershipQuery memberships;
+
+    // List-only allowlist; no OpenID, raw override ID, spend thresholds or discount rates.
+    public record CsUserRow(Long id, String nickname, String avatar,
+            @com.fasterxml.jackson.databind.annotation.JsonSerialize(using=com.delta.common.security.utils.MaskedPhoneSerializer.class) String phone,
+            boolean passwordSet, Integer status,
+            @com.fasterxml.jackson.annotation.JsonFormat(pattern="yyyy-MM-dd HH:mm:ss") java.time.LocalDateTime createdAt,
+            CustomerMembership.PublicBadge customerMembership, boolean isManualMembership) {
+        static CsUserRow from(User u, CustomerMembership badge, Long stored) {
+            return new CsUserRow(u.getId(), u.getNickname(), u.getAvatar(), u.getPhone(), u.isPasswordSet(),
+                    u.getStatus(), u.getCreatedAt(), badge == null ? null : badge.forPublic(),
+                    badge != null && stored != null && stored == MembershipTierRules.levelId(badge.code()));
+        }
+    }
+
     @GetMapping("/{id}")
     public R<Map<String, Object>> detail(@PathVariable Long id) {
         Map<String, Object> data = new HashMap<>();
@@ -36,11 +54,15 @@ public class CsUserController {
     }
 
     @GetMapping("/list")
-    public R<Page<User>> list(PageQuery query, @RequestParam(value = "keyword", required = false) String keyword) {
+    public R<IPage<CsUserRow>> list(PageQuery query, @RequestParam(value = "keyword", required = false) String keyword) {
         LambdaQueryWrapper<User> w = new LambdaQueryWrapper<User>()
                 .like(keyword != null, User::getNickname, keyword)
                 .orderByDesc(User::getCreatedAt);
-        return R.ok(userService.page(new Page<>(query.getPageNum(), query.getPageSize()), w));
+        var page = userService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        var ids = page.getRecords().stream().map(User::getId).toList();
+        var badges = memberships.find(ids);
+        var stored = badges.isEmpty() ? Map.<Long, Long>of() : memberships.storedOverrides(badges.keySet());
+        return R.ok(page.convert(u -> CsUserRow.from(u, badges.get(u.getId()), stored.get(u.getId()))));
     }
 
     /**

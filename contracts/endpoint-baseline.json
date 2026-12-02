@@ -888,6 +888,12 @@
     "path": "/admin/user/list"
   },
   {
+    "controller": "AdminUserMembershipController",
+    "handler": "options",
+    "method": "GET",
+    "path": "/admin/user/membership-levels"
+  },
+  {
     "controller": "AdminUserController",
     "handler": "delete",
     "method": "DELETE",
@@ -910,6 +916,12 @@
     "handler": "adjustBalance",
     "method": "PUT",
     "path": "/admin/user/{id}/balance"
+  },
+  {
+    "controller": "AdminUserMembershipController",
+    "handler": "setLevel",
+    "method": "PUT",
+    "path": "/admin/user/{id}/membership-level"
   },
   {
     "controller": "AdminUserController",

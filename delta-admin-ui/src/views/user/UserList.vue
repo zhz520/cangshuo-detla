@@ -17,6 +17,15 @@
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="avatar" label="头像" width="70"><template #default="{ row }"><el-avatar :src="thumbnailUrl(row.avatar || '/static/images/delta-default-avatar.png',160)" :size="36" /></template></el-table-column>
         <el-table-column prop="nickname" label="昵称" width="120" />
+        <el-table-column label="会员等级" min-width="150">
+          <template #default="{ row }">
+            <div v-if="row.customerMembership" class="membership-cell">
+              <MembershipBadge :tier="row.customerMembership" show-name />
+              <el-tag v-if="row.isManualMembership" type="info" size="small">手动</el-tag>
+            </div>
+            <span v-else>—</span>
+          </template>
+        </el-table-column>
         <el-table-column prop="phone" label="手机号" width="130" />
         <el-table-column label="登录密码" width="100"><template #default="{row}"><el-tag :type="row.passwordSet?'success':'info'" size="small">{{ row.passwordSet?'已设置':'待设置' }}</el-tag></template></el-table-column>
         <el-table-column prop="balance" label="余额" width="100"><template #default="{ row }"><span class="balance-text">¥{{ row.balance || 0 }}</span></template></el-table-column>
@@ -28,6 +37,7 @@
             <el-button link type="info" @click="showUserOrders(row)">订单</el-button>
             <el-button v-if="isAdmin && can('finance.manage')" link type="warning" @click="openBalanceDialog(row)">余额</el-button>
             <el-button v-if="isAdmin && can('user.manage')" link type="primary" @click="openUserEditor(row)">编辑</el-button>
+            <el-button v-if="canSetMembership" link type="primary" @click="membershipUser = row">设置等级</el-button>
             <el-button v-if="isAdmin && can('user.manage')" link type="danger" @click="deleteUser(row)">删除</el-button>
             <el-popconfirm v-if="can('user.manage')" :title="row.status === 1 ? '确认封禁该用户？' : '确认解封该用户？'" @confirm="handleToggleStatus(row)">
               <template #reference><el-button link :type="row.status === 1 ? 'danger' : 'success'">{{ row.status === 1 ? '封禁' : '解封' }}</el-button></template>
@@ -38,6 +48,8 @@
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
 
+    <UserMembershipDialog v-if="membershipUser && canSetMembership" :key="membershipUser.id"
+      :user="membershipUser" :can-write="canSetMembership" @close="membershipUser = null" @saved="membershipSaved" />
     <el-dialog v-if="isAdmin" v-model="userEditorVisible" :title="userForm.id?'编辑用户':'新增用户'" width="560px" destroy-on-close @closed="userForm.password=''">
       <el-form label-width="100px">
         <el-form-item label="手机号"><el-input v-model="userForm.phone" maxlength="11" placeholder="11位手机号" /></el-form-item>
@@ -140,7 +152,9 @@ import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 import BatchActionBar from '@/components/BatchActionBar.vue'
 import { showBatchResult } from '@/utils/batch-result'
-import { can } from '@/utils/staff-permissions'
+import { can, isDemoSession } from '@/utils/staff-permissions'
+import MembershipBadge from '@/components/membership/MembershipBadge.vue'
+import UserMembershipDialog from './UserMembershipDialog.vue'
 import {thumbnailUrl} from '@/utils/image'
 import { loadPlatformFeatureVisibility, platformFeatureAllowed } from '@/utils/platform-feature-visibility'
 import IdentityReviewPanel from '@/components/IdentityReviewPanel.vue'
@@ -151,6 +165,17 @@ const router = useRouter()
 
 const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
+const canSetMembership = computed(() => userStore.role === 'admin' && can('user.manage') && !isDemoSession())
+const membershipUser = ref(null)
+async function membershipSaved() {
+  membershipUser.value = null
+  try {
+    await fetchData()
+    ElMessage.success('会员等级已保存')
+  } catch {
+    ElMessage.warning('等级已保存，列表未刷新，请重新查询')
+  }
+}
 const loading = ref(false), list = ref([]), total = ref(0)
 const tableRef = ref(null), selectedRows = ref([]), batchBusy = ref(false)
 const batchAllowed = computed(() => isAdmin && can('user.manage'))
@@ -321,6 +346,7 @@ onMounted(async () => {
 <style scoped>
 .user-header{display:flex;align-items:center;justify-content:space-between}.password-tip{font-size:12px;color:#858992;line-height:1.7}
 .search-form { margin-bottom: 16px; }
+.membership-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .balance-text { color: #17191c; font-weight: 600; }
 .form-tip { margin-top: 6px; color: #909399; font-size: 12px; line-height: 1.5; }
 .default-avatar-preview { display: flex; align-items: center; gap: 10px; margin-top: 10px; color: #777777; font-size: 12px; }

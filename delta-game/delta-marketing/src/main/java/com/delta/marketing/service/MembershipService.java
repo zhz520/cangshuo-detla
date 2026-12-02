@@ -1,6 +1,7 @@
 package com.delta.marketing.service;
 
 import com.delta.common.membership.MembershipTierRules;
+import com.delta.common.membership.CustomerMembershipQuery;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,18 +22,13 @@ public class MembershipService {
     public Map<String, Object> current(Long userId) {
         if (!"true".equalsIgnoreCase(configs.getConfigValue("membership.enabled", "false")))
             return Map.of("enabled", false, "tier", Map.of(), "netSpend", BigDecimal.ZERO);
-        BigDecimal net = jdbc.queryForObject(
-                "SELECT COALESCE(SUM(COALESCE(p.amount,0)-COALESCE(p.refund_amount,0)),0) FROM payment p " +
-                        "JOIN `order` o ON o.id=p.order_id WHERE o.user_id=? AND p.status IN ('PAID','REFUNDED')",
-                BigDecimal.class, userId);
-        if (net == null) net = BigDecimal.ZERO;
+        var account = new CustomerMembershipQuery(jdbc).account(userId);
+        BigDecimal net = account.netSpend();
         List<MembershipTierRules.Tier> tiers = MembershipTierRules.parseStrict(
                 configs.getConfigValue("membership.tiers", MembershipTierRules.DEFAULT_TIERS_JSON));
-        MembershipTierRules.Tier current = tiers.get(0), next = null;
-        for (MembershipTierRules.Tier tier : tiers) {
-            if (net.compareTo(tier.minSpend()) >= 0) current = tier;
-            else if (next == null) next = tier;
-        }
+        var current = account.effective(tiers);
+        var next = tiers.stream().filter(t -> t.rank() > current.rank() && t.minSpend().compareTo(net) > 0)
+                .findFirst().orElse(null);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("enabled", true);
         result.put("netSpend", net);

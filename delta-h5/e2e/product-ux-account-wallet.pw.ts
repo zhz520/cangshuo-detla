@@ -159,10 +159,11 @@ test('实名待审页仅显示服务端脱敏证件和审核说明，不能重�
 test('仅赠额变化也必须重选套餐，不提前发起支付',async({page,baseURL})=>{
   let bonus='4.00'
   const {errors,calls}=await isolate(page,baseURL!,['user'],{
+    'GET /user/wallet':customerReads['GET /user/wallet'],
     'GET /system/recharge-packages':{data:()=>[{id:'weekend',name:'周末套餐',amount:'20.00',bonus,enabled:true}]},
   })
   await page.goto('/wallet/recharge')
-  const radio=page.getByRole('radio',{name:/周末套餐/}),pay=page.getByRole('button',{name:'微信支付充值'})
+  const radio=page.getByRole('radio',{name:/周末套餐/}),pay=page.getByRole('button',{name:'立即微信充值'})
   await radio.check();bonus='2.00';await pay.click()
   await expect(page.getByRole('alert')).toContainText('套餐金额或赠送余额已变化')
   await expect(radio).not.toBeChecked();await expect(pay).toBeDisabled();await expect(page.getByText(/预计到账 ¥22.00/)).toBeVisible()

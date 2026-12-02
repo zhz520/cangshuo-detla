@@ -23,5 +23,11 @@ public class StaffPermissions {
         // Refund is an explicit grant even for roles with all other permissions.
         return granted.contains(permission)||(!"order.refund".equals(permission)&&granted.contains("*"));
     }
+    public boolean canSetCustomerMembership() {
+        if (!"ADMIN".equals(SecurityUtils.getUserType())) return false;
+        var grants = forStaff(SecurityUtils.getUserId(), "ADMIN");
+        return !grants.contains("demo.read") && (grants.contains("*") || grants.contains("user.manage"));
+    }
+
     public void require(String permission) {if(!allowed(permission))throw new BusinessException(403,"当前角色没有此操作权限");}
 }

@@ -215,6 +215,8 @@ export interface Category {
   status?: number
   parentId?: number
   iconSize?: number
+  iconRadiusEnabled?: boolean
+  iconRadius?: number
   deleted?: number
   children?: Category[]
 }
@@ -376,6 +378,18 @@ export interface CreateOrderRequest {
   extraFields?: Record<string, string>
 }
 
+export interface CsUserRow {
+  id?: number
+  nickname?: string
+  avatar?: string
+  phone?: string
+  passwordSet?: boolean
+  status?: number
+  createdAt?: string
+  customerMembership?: PublicBadge
+  isManualMembership?: boolean
+}
+
 export interface CustomerMembership {
   [key: string]: unknown
 }
@@ -487,6 +501,14 @@ export interface H5LoginRequest {
   inviteCode?: string
 }
 
+export interface IPageCsUserRow {
+  size?: number
+  records?: CsUserRow[]
+  total?: number
+  current?: number
+  pages?: number
+}
+
 export interface IdentitySettings {
   provider?: string
   configured?: boolean
@@ -518,13 +540,19 @@ export interface LayoutRequest {
   layout?: string
 }
 
+export interface LevelOption {
+  id?: number
+  code?: string
+  name?: string
+  discountRate?: number
+  rank?: number
+  iconKey?: string
+  iconUrl?: string
+  iconSize?: number
+}
+
 export interface LevelRequest {
-  name: string
-  sortOrder: number
-  status: number
-  grabCaptchaRequired?: number
-  priceIncreaseRate?: number
-  withdrawDepositAmount?: number
+  manualLevelId: string
 }
 
 export interface LimitRequest {
@@ -1494,6 +1522,8 @@ export interface PublicCategorySummary {
   name?: string
   icon?: string
   iconSize?: number
+  iconRadiusEnabled?: boolean
+  iconRadius?: number
   hasChildren?: boolean
 }
 
@@ -1700,6 +1730,12 @@ export interface RGuestOrderSession {
   data?: GuestOrderSession
 }
 
+export interface RIPageCsUserRow {
+  code?: number
+  msg?: string
+  data?: IPageCsUserRow
+}
+
 export interface RIdentitySettings {
   code?: number
   msg?: string
@@ -1770,6 +1806,12 @@ export interface RListInteger {
   code?: number
   msg?: string
   data?: number[]
+}
+
+export interface RListLevelOption {
+  code?: number
+  msg?: string
+  data?: LevelOption[]
 }
 
 export interface RListMapStringObject {
@@ -2905,6 +2947,9 @@ export interface User {
   isGuest?: number
   status?: number
   deleted?: number
+  customerMembership?: CustomerMembership
+  manualLevelId?: number
+  isManualMembership?: boolean
   balance?: number
   passwordSet?: boolean
 }

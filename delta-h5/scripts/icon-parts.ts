@@ -16,17 +16,11 @@ export function compileIconParts(source: string) {
   return Object.fromEntries(children(root).map(symbol => {
     const { id, ...frame } = attrs(symbol)
     if (symbol.tag !== 'symbol' || !id) throw new Error('Expected a named icon symbol')
-    const parts = children(symbol).flatMap((node, index) => {
+    const parts = children(symbol).map((node, index) => {
       if (!['path', 'rect', 'circle'].includes(node.tag)) throw new Error('Unsupported icon shape: ' + node.tag)
       const shape = attrs(node)
       const part = shape.fill === 'currentColor' && node.tag === 'circle' ? 'dot' : index === 0 ? 'stroke' : 'detail'
-      // An absolute moveto starts an independent line. Do not split relative
-      // subpaths, or normalize coupon perforations (their dash units matter).
-      const strokes = /^tab-(orders|messages)(-active)?$/.test(id) && node.tag === 'path' && shape.d.startsWith('M')
-        ? shape.d.split(/(?=M)/).map(d => ({...shape, d})) : [shape]
-      return strokes.map(stroke => ({
-        tag: node.tag, attrs: {...stroke, 'data-part':part, ...(!shape['stroke-dasharray'] && {pathLength:'100'})},
-      }))
+      return {tag:node.tag, attrs:{...shape, 'data-part':part}}
     })
     return [id, {frame, parts}]
   }))

@@ -7,7 +7,7 @@ export type Profile = { id: Id; nickname?: string; isOnline: number; status: str
 export type Member = { id: Id; orderId: Id; playerId: Id; orderNo?: string; nickname?: string; fromNickname?: string; toNickname?: string; status: string; replacesParticipantId?: Id; splitType?: string; splitAmount?: number|string }
 export type ServiceOrder = PublicUserIdentity & {
   id: Id; orderNo?: string; productName?: string; createdAt?:string; status: string; playerId?: Id; gameAccount?: string;
-  contact?: string; remark?: string; amount?: string | number; requiredPlayerCount?:number; teammates?: Member[]
+  contact?: string; remark?: string; amount?: string | number; requiredPlayerCount?:number; designatedPlayerId?:Id | null; teammates?: Member[]
   specInfo?:string;extraFields?:unknown;userNickname?:string;userAvatar?:string;settleAmount?:number|string;commissionRate?:number|string
 }
 export type Progress = { id: Id; type: string; content?: string; images?: string; createdAt?: string }

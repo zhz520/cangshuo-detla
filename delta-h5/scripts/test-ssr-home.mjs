@@ -111,6 +111,35 @@ try{
    }finally{await r.close()}
  }
  documentSSR=true;photo='/static/images/home-hero-operator.jpg'
+ // Use the real admission gate and withhold the client entry: measure the
+ // category image before and after Vue adopts it, not two CSR navigations.
+ for(const width of [320,390]){
+  const r=await rig({width})
+  try{
+   const b=boot(),art='/static/local-wide-category.svg'
+   b.categories=[{id:4,name:'无圆角',icon:art,iconSize:40,iconRadiusEnabled:false,iconRadius:14},
+     {id:5,name:'自定义圆角',icon:art,iconSize:48,iconRadiusEnabled:true,iconRadius:8},
+     {id:6,name:'默认圆角',icon:art,iconSize:56,iconRadiusEnabled:true,iconRadius:null}]
+   await r.page.route(origin+'/',async route=>route.fulfill({contentType:'text/html; charset=utf-8',body:await render(b,origin)}))
+   await r.page.route(origin+art,route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="180" height="60"><rect width="180" height="60" fill="#666"/></svg>'}))
+   const images=r.page.locator('.home-categories .category-art img')
+   const measure=()=>images.evaluateAll(nodes=>nodes.map(el=>{
+    const box=el.getBoundingClientRect(),frame=el.parentElement
+    return [box.x,box.y,box.width,box.height,getComputedStyle(frame).borderRadius,getComputedStyle(el).objectFit]
+   }))
+   await before(r);await expect(images).toHaveCount(3)
+   await expect.poll(()=>images.evaluateAll(a=>a.every(i=>i.complete&&i.naturalWidth===180))).toBe(true)
+   await r.page.evaluate(()=>document.fonts.ready)
+   const pre=await measure()
+   assert.deepEqual(pre.map(row=>row.slice(2)),[[40,40,'0px','cover'],[48,48,'8px','cover'],[56,56,'22%','cover']])
+   await images.evaluateAll(a=>window.__categoryArt=a)
+   r.main.release();await expect(r.page.locator('#app')).not.toHaveAttribute('data-ssr-showing','')
+   assert.deepEqual(await measure(),pre)
+   assert(await images.evaluateAll(a=>a.length===3&&a.every((i,n)=>i===window.__categoryArt[n])))
+   assert.deepEqual(r.warnings,[]);assert.deepEqual(r.denied,[])
+   pass('category clipping and image geometry unchanged across real hydration '+width+'px',{pre})
+  }finally{await r.close()}
+ }
  // Notices arrive after SSR. The constrained content column must already match the
  // adopted page; a clipped documentElement alone cannot detect an oversized grid track.
  {const r=await rig({width:360});try{

@@ -9,7 +9,9 @@
     "ease": "cubic-bezier(.2,.8,.2,1)",
     "pulse": "1400ms"
   },
-  "exceptions": {},
+  "exceptions": {
+    "delta-h5/src/shared/VoicePlayerBar.vue": "The audio button indicates local media buffering, not route loading. Reduced motion keeps it static. Remove this allowance when the media control uses a shared buffering indicator."
+  },
   "navigation": {
     "forward": "Reveal the incoming content once. Do not wait for a leave animation.",
     "return": "Restore list position, focus and drafts; do not run a second native slide.",

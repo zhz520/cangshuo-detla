@@ -102,9 +102,9 @@ test('钱包充值：流水备注与正负金额，套餐预计到账不是入�
   for(const v of ['订单退款','+¥2.10','−¥1.00'])await expect(page.getByText(v,{exact:true})).toBeVisible()
   await expect(page.getByText('INTERNAL_CODE')).toHaveCount(0)
   await page.getByRole('link',{name:'充值',exact:true}).click()
-  await expect(page.getByRole('button',{name:'微信支付充值'})).toBeDisabled()
+  await expect(page.getByRole('button',{name:'立即微信充值'})).toBeDisabled()
   await page.getByRole('radio',{name:/预计到账 ¥10.10/}).check()
-  await expect(page.getByRole('button',{name:'微信支付充值'})).toBeEnabled()
+  await expect(page.getByRole('button',{name:'立即微信充值'})).toBeEnabled()
 })
 test('客服：只用站点外链；无效地址和内部模式不外跳、不报价',async({page})=>{
   const policy={order_purchase_enabled:'false',order_contact_purchase_enabled:'true',customer_service_mode:'external',customer_service_external_url:'https://support.fixture.test/order'}
