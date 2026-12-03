@@ -20,3 +20,10 @@ export const pinMedia = (id, pinned) => request.patch(base + '/' + id + '/pin', 
 export const renameMedia = (id, name) => request.patch(base + '/' + id + '/name', { name }, silent)
 export const compressMedia = id => request.post(base + '/' + id + '/compress', null, silent)
 export const getMediaReferences = (id, signal) => request.get(base + '/' + id + '/references', { ...silent, signal })
+export const deleteMedia = (id, force = false) => request.delete(base + '/' + id, {
+  ...silent, timeout: 35000, params: force ? { force: true } : undefined
+})
+// Up to twenty rows are scanned serially; do not abort at the default request timeout.
+const longTask = { ...silent, timeout: 125000 }
+export const deleteMediaBatch = (ids, force = false) => request.post(base + '/delete-batch', { ids, force }, longTask)
+export const maintainMedia = action => request.post(base + '/maintenance/' + action, null, longTask)

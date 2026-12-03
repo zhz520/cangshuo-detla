@@ -58,7 +58,7 @@ class MediaLibraryListingTest {
             assertEquals(3, largest.total());
             assertEquals(new MediaLibraryService.Summary(4, 3_000_000_139L), largest.summary());
             assertEquals(List.of(1L, 3L), ids(largest));
-            assertFalse(largest.deletionEnabled());
+            assertTrue(largest.deletionEnabled());
 
             assertEquals(List.of(2L), ids(media.list(2, 2, "photo", true, "size_desc", day, day, false)));
             assertEquals(List.of(3L, 2L, 1L), ids(media.list(1, 10, null, null, "size_asc", null, day, false)));
@@ -77,7 +77,8 @@ class MediaLibraryListingTest {
         var paths = new MediaPaths(root.toString(), new TenantRegistry(new TenantProperties()), "/file/", "");
         var media = spy(new MediaLibraryService(assets, paths, mock(MediaReferenceScanner.class), 500));
         doReturn(null).when(media).upload(any(), anyBoolean());
-        var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(media, permissions)).build();
+        var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(media, permissions,
+                mock(MediaMaintenance.class), mock(MediaDeletion.class))).build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
         try {

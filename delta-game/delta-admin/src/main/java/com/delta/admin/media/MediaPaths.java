@@ -78,6 +78,19 @@ class MediaPaths {
         boolean managed(String path) { return owns(path) && RELATIVE.matcher(relative(path)).matches(); }
         String sqlPattern() { return "^" + prefix() + RELATIVE_IMAGE + "$"; }
 
+        boolean datedDirectory(Path directory) {
+            if (root.equals(directory)) return true;
+            if (!directory.startsWith(root)) return false;
+            return root.relativize(directory).toString().replace('\\', '/')
+                    .matches("[0-9]{4}(?:/(?:0[1-9]|1[0-2])(?:/(?:0[1-9]|[12][0-9]|3[01]))?)?");
+        }
+
+        String diskPath(Path file) {
+            if (!file.startsWith(root) || !datedDirectory(file.getParent())) return null;
+            String canonical = prefix() + root.relativize(file).toString().replace('\\', '/');
+            return owns(canonical) ? canonical : null;
+        }
+
         boolean acceptsHost(String url) {
             String host = urlHost(url);
             return host != null && hosts.contains(host);

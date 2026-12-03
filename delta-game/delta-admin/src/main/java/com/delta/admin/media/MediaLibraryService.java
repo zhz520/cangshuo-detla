@@ -73,7 +73,7 @@ public class MediaLibraryService {
         var scope = paths.current();
         var summary = assets.summary(scope);
         var result = assets.list(scope, page, size, keyword, pinned, order, from, until, summary.totalCount());
-        return new Page(result.records(), result.total(), page, size, readOnly, false, summary);
+        return new Page(result.records(), result.total(), page, size, readOnly, !readOnly, summary);
     }
 
     private static boolean invalidDate(LocalDate date) {
@@ -95,14 +95,7 @@ public class MediaLibraryService {
         return references.scan(scope, assets.require(scope, id, false));
     }
 
-    void rejectDeletion(long id) {
-        MediaAsset asset = assets.require(paths.current(), id, false);
-        if (asset.pinned()) throw new BusinessException(409, "图片已固定保留");
-        if ("GRACE_PERIOD".equals(asset.retention())) throw new BusinessException(409, "图片处于 24 小时保护期");
-        // Other features can commit references without locking this row. A point-in-time
-        // scan (even inside this transaction) cannot prove safe deletion.
-        throw new BusinessException(409, "目前无法排除新增引用，原图删除已禁用");
-    }
+    long targetBytes() { return targetBytes; }
 
     MediaAsset upload(MultipartFile file, boolean pinned) {
         requireUpload(file);
@@ -187,7 +180,6 @@ public class MediaLibraryService {
     public Compression compress(long id) {
         var scope = paths.current();
         var asset = assets.require(scope, id, true); // tenant-routed InnoDB lock, held through replacement
-        if (!scope.managed(asset.path())) throw new BusinessException(409, "历史图片只允许查引用和固定保留");
         Path original = resolveOriginal(scope, asset);
         Path output = null;
         try (var identity = scope.capture(original)) {
@@ -209,7 +201,7 @@ public class MediaLibraryService {
                 if (!BoundedImageEncoding.encode(input, format, output, targetBytes))
                     return new Compression(asset, false, "TARGET_UNREACHABLE");
             }
-            var encoded = BoundedImageEncoding.inspect(output);
+            var encoded = BoundedImageEncoding.validate(output);
             long size = Files.size(output);
             if (!format.equals(encoded.format()) || encoded.animated() || size >= old.size())
                 return new Compression(asset, false, "NO_SAFE_REDUCTION");
@@ -275,7 +267,7 @@ public class MediaLibraryService {
         invalidate(scope, asset, old);
     }
 
-    private static void invalidate(MediaPaths.Scope scope, MediaAsset asset, BasicFileAttributes old) {
+    static void invalidate(MediaPaths.Scope scope, MediaAsset asset, BasicFileAttributes old) {
         try {
             Path cache = scope.cache();
             if (cache != null) ThumbnailRenderer.invalidate(cache, scope.thumbnailIdentity(asset.path()), old);

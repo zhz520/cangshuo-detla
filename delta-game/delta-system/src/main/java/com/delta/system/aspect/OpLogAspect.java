@@ -34,7 +34,9 @@ public class OpLogAspect {
     @AfterReturning(pointcut = "@annotation(opLog)", returning = "result")
     public void afterReturning(JoinPoint joinPoint, OpLog opLog, Object result) {
         try {
-            int code=result instanceof com.delta.common.domain.R<?> r?r.getCode():200;
+            Object payload = result instanceof org.springframework.http.ResponseEntity<?> response
+                    ? response.getBody() : result;
+            int code = payload instanceof com.delta.common.domain.R<?> r ? r.getCode() : 200;
             recordLog(joinPoint, opLog,code==200||code==0?"成功":"未成功（"+code+"）");
         } catch (Exception e) {
             log.warn("记录操作日志失败: errorType={}", e.getClass().getSimpleName());

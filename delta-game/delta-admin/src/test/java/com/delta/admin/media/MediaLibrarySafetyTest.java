@@ -5,11 +5,9 @@ import com.delta.common.security.service.StaffPermissions;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantProperties;
 import com.delta.common.tenant.TenantRegistry;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,22 +39,8 @@ class MediaLibrarySafetyTest {
     }
 
     @Test
-    void historicalReferencesOnlyImportAllowedTenantNamespaceAndHosts() {
+    void onlyOwnDatedPublicPathsAreAccepted() {
         var scope = new MediaPaths.Scope(root.resolve("alpha"), "alpha", Set.of("alpha.test"));
-        var scanner = new MediaReferenceScanner(mock(JdbcTemplate.class), new ObjectMapper());
-        var observed = new LinkedHashSet<String>();
-        scanner.collect("""
-                   <img src="https://alpha.test/file/thumbnail/320/%s?v=2">
-                   <img src="/file/beta/%s">
-                   <img src="https://beta.test/file/2026/01/02/11111111111111111111111111111111.jpg">
-                   <img src="https://alpha.test@beta.test/file/2026/01/02/22222222222222222222222222222222.jpg">
-                   <img src="/file/.private/%s">
-                """.formatted(LEGACY, LEGACY, LEGACY), scope, observed, 0);
-        scanner.collect("""
-                {"nested":{"url":"\\/file\\/alpha\\/2026\\/01\\/02\\/33333333333333333333333333333333.png"}}
-                """, scope, observed, 0);
-        assertEquals(Set.of("/file/alpha/" + LEGACY,
-                "/file/alpha/2026/01/02/33333333333333333333333333333333.png"), observed);
         assertFalse(scope.owns("/file/alpha/../" + LEGACY));
         assertFalse(scope.owns("/file/alpha/%2e%2e/" + LEGACY));
         assertFalse(scope.owns("/file/beta/" + LEGACY));
@@ -78,7 +61,7 @@ class MediaLibrarySafetyTest {
     }
 
     @Test
-    void noDeletionEvenForAnOldUnpinnedAssetAndNoScanIsUsedAsAuthorization() throws IOException {
+    void deletionFailsClosedThenRequiresExplicitConfirmationForKnownReferences() throws IOException {
         var assets = mock(MediaAssetRepository.class);
         var scanner = mock(MediaReferenceScanner.class);
         var paths = independentPaths();
@@ -88,12 +71,20 @@ class MediaLibrarySafetyTest {
         var asset = MediaAsset.fromRow(42, publicPath, "fixture.png", 4, 1, 1, "image/png", false, old, old);
         Path target = scope.resolve(publicPath, true);
         Files.write(target, new byte[]{1, 2, 3, 4});
-        when(assets.require(scope, 42, false)).thenReturn(asset);
-        var service = new MediaLibraryService(assets, paths, scanner, 500);
-        assertEquals("CANDIDATE", asset.retention());
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.rejectDeletion(42)).getCode());
+        when(assets.require(scope, 42, true)).thenReturn(asset);
+        var deletion = new MediaDeletion(assets, paths, scanner);
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
+        var location = new MediaReferenceScanner.Reference("product", "images");
+        when(scanner.scan(scope, asset))
+                .thenReturn(new MediaReferenceScanner.Result("UNKNOWN", List.of(), false, "SCAN_INCOMPLETE", 0, false))
+                .thenReturn(new MediaReferenceScanner.Result("REFERENCED", List.of(location), false, "REFERENCES_FOUND", 1, true));
+        assertFalse(deletion.delete(42, true, false).complete());
+        assertEquals(List.of(location), deletion.delete(42, false, false).references());
         assertArrayEquals(new byte[]{1, 2, 3, 4}, Files.readAllBytes(target));
-        verifyNoInteractions(scanner);
+        assertTrue(deletion.delete(42, true, false).deleted());
+        assertFalse(Files.exists(target));
+        verify(assets).delete(asset);
     }
 
     @Test
@@ -183,46 +174,29 @@ class MediaLibrarySafetyTest {
     }
 
     @Test
-    void tenantJobActuallyImportsReferencedHistoricalFileAndNotAnUnknownSibling() throws Exception {
+    void tenantJobImportsBothReferencedAndUnreferencedPublicFilesButNeverPrivateDirectories() throws Exception {
         var tenants = new TenantRegistry(new TenantProperties());
         var paths = new MediaPaths(root.toString(), tenants, "/file/", "");
         var scope = paths.current();
         var assets = mock(MediaAssetRepository.class);
         var scanner = mock(MediaReferenceScanner.class);
-        var events = mock(org.springframework.context.ApplicationEventPublisher.class);
         String path = "/file/" + LEGACY;
         var diskPath = scope.resolve(path, true);
         assertTrue(ImageIO.write(new BufferedImage(2, 3, BufferedImage.TYPE_INT_RGB), "jpg", diskPath.toFile()));
         Path unknown = diskPath.resolveSibling("11111111111111111111111111111111.jpg");
         Files.copy(diskPath, unknown);
-        when(scanner.publicBatch(any(), eq(0L), eq(scope))).thenAnswer(call -> {
-            MediaReferenceScanner.PublicSource source = call.getArgument(0);
-            return new MediaReferenceScanner.PublicBatch(0, source.table().equals("user") ? Set.of(path) : Set.of(), false);
-        });
-        new MediaLibraryJob(tenants, paths, assets, scanner, events).inventory();
+        Path privatePath = root.resolve("private/identity").resolve(LEGACY);
+        Files.createDirectories(privatePath.getParent());
+        Files.copy(diskPath, privatePath);
+        var service = new MediaLibraryService(assets, paths, scanner, 500);
+        new MediaLibraryJob(tenants, new MediaMaintenance(paths, assets, service, mock(MediaDeletion.class))).inventory();
         verify(assets).importHistorical(eq(path), eq(diskPath.getFileName().toString()), eq(Files.size(diskPath)),
                 eq(2), eq(3), eq("image/jpeg"), any());
-        verify(assets, never()).alreadyIndexed(contains("11111111"));
+        verify(assets).importHistorical(contains("11111111"), eq(unknown.getFileName().toString()), eq(Files.size(unknown)),
+                eq(2), eq(3), eq("image/jpeg"), any());
+        verify(assets, never()).alreadyIndexed(contains("private"));
         assertTrue(Files.isRegularFile(unknown));
-    }
-
-    @Test
-    void advisoryScanReportsPositiveHtmlButNeverTreatsMissingTablesOrOtherTenantAsSafe() {
-        var datasource = new org.springframework.jdbc.datasource.DriverManagerDataSource(
-                "jdbc:h2:mem:media-scan;MODE=MySQL;DB_CLOSE_DELAY=-1", "sa", "");
-        var jdbc = new JdbcTemplate(datasource);
-        jdbc.execute("CREATE TABLE banner(image_url VARCHAR(500))");
-        jdbc.execute("CREATE TABLE notice(content VARCHAR(500))");
-        jdbc.update("INSERT INTO banner VALUES (?)", "https://beta.test/file/" + LEGACY);
-        jdbc.update("INSERT INTO notice VALUES (?)", "<img src='/file/thumbnail/320/" + LEGACY + "'>");
-        var scope = new MediaPaths.Scope(root.resolve("alpha"), "alpha", Set.of("alpha.test"));
-        var now = LocalDateTime.now();
-        var asset = MediaAsset.fromRow(8, "/file/alpha/" + LEGACY, "old.jpg", 99, 2, 2, "image/jpeg", false, now, now);
-        var result = new MediaReferenceScanner(jdbc, new ObjectMapper()).scan(scope, asset);
-        assertEquals("REFERENCED", result.status());
-        assertEquals(List.of(new MediaReferenceScanner.Reference("notice", "content")), result.references());
-        assertEquals("SCAN_INCOMPLETE", result.reason());
-        assertFalse(result.deleteAllowed());
+        assertTrue(Files.isRegularFile(privatePath));
     }
 
     @Test
@@ -232,7 +206,9 @@ class MediaLibrarySafetyTest {
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
         when(permissions.forStaff(7L, "ADMIN")).thenReturn(List.of("*", "demo.read"));
-        var controller = new MediaLibraryController(service, permissions);
+        var maintenance = mock(MediaMaintenance.class);
+        var deletion = mock(MediaDeletion.class);
+        var controller = new MediaLibraryController(service, permissions, maintenance, deletion);
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.upload(null, true)).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.compress(1)).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.replace(1, null)).getCode());
@@ -240,7 +216,9 @@ class MediaLibrarySafetyTest {
                 () -> controller.rename(1, new MediaLibraryController.NameRequest("new"))).getCode());
         assertEquals(403, assertThrows(BusinessException.class,
                 () -> controller.pin(1, new MediaLibraryController.PinRequest(true))).getCode());
-        assertEquals(403, assertThrows(BusinessException.class, () -> controller.delete(1)).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> controller.delete(1, true)).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> controller.maintain("cleanup")).getCode());
+        verifyNoInteractions(maintenance, deletion);
         verifyNoInteractions(service);
         when(service.list(1, 20, null, null, "created_desc", null, null, true))
                 .thenReturn(new MediaLibraryService.Page(List.of(), 0, 1, 20, true, false,

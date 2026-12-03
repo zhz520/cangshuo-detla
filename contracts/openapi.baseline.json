@@ -10284,6 +10284,60 @@
         }
       }
     },
+    "/admin/media/maintenance/{action}" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "maintain",
+        "parameters" : [ {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/delete-batch" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "deleteBatch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DeleteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RBatch"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/lucky-wheel/records/{id}/fulfill" : {
       "post" : {
         "tags" : [ "lucky-wheel-admin-controller" ],
@@ -17318,7 +17372,7 @@
       "get" : {
         "tags" : [ "media-library-controller" ],
         "summary" : "查找已识别的媒体引用",
-        "description" : "仅列出当前租户中有正向证据的引用位置。UNKNOWN 或无匹配项并不表示无引用，deleteAllowed 始终为 false。扫描不返回业务字段原文。",
+        "description" : "仅列出当前租户中有正向证据的引用位置。UNKNOWN 或无匹配项并不表示无引用，只有完整扫描的零引用才能自动清理。扫描不返回业务字段原文。",
         "operationId" : "references_1",
         "parameters" : [ {
           "name" : "id",
@@ -18475,8 +18529,8 @@
     "/admin/media/{id}" : {
       "delete" : {
         "tags" : [ "media-library-controller" ],
-        "summary" : "删除媒体（当前禁用）",
-        "description" : "没有覆盖全部业务引用写入的提交保护，始终拒绝删除原图。",
+        "summary" : "删除媒体",
+        "description" : "扫描不完整或锁定时拒绝；确认被引用时可 force=true 重新提交。",
         "operationId" : "delete_20",
         "parameters" : [ {
           "name" : "id",
@@ -18486,6 +18540,14 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "force",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "200" : {
@@ -18493,7 +18555,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RVoid"
+                  "$ref" : "#/components/schemas/RDeletion"
                 }
               }
             }
@@ -29160,6 +29222,13 @@
           },
           "reason" : {
             "type" : "string"
+          },
+          "referenceCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "complete" : {
+            "type" : "boolean"
           }
         }
       },
@@ -29207,6 +29276,118 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Page"
+          }
+        }
+      },
+      "RReport" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Report"
+          }
+        }
+      },
+      "Report" : {
+        "type" : "object",
+        "properties" : {
+          "indexed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "compressed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deleted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "more" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DeleteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "force" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "Deletion" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "referenceCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "references" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Reference"
+            }
+          },
+          "complete" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RBatch" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Batch"
+          }
+        }
+      },
+      "RDeletion" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Deletion"
           }
         }
       }

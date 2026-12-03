@@ -96,6 +96,24 @@ class MediaAssetRepository {
             jdbc.update("UPDATE media_asset SET name=?,updated_at=GREATEST(updated_at,CURRENT_TIMESTAMP) WHERE id=?", name, asset.id());
     }
 
+    void delete(MediaAsset asset) {
+        if (jdbc.update("DELETE FROM media_asset WHERE id=? AND path=?", asset.id(), asset.path()) != 1)
+            throw notFound();
+    }
+
+    List<Long> maintenanceIds(MediaPaths.Scope scope, boolean cleanup, long targetBytes, long after, int limit) {
+        if (cleanup) return jdbc.queryForList("""
+                SELECT id FROM media_asset WHERE id>? AND path REGEXP ? AND pinned=FALSE
+                AND created_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)
+                AND updated_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)
+                ORDER BY id LIMIT ?
+                """, Long.class, after, scope.sqlPattern(), limit);
+        return jdbc.queryForList("""
+                SELECT id FROM media_asset WHERE id>? AND path REGEXP ? AND size_bytes>?
+                ORDER BY id LIMIT ?
+                """, Long.class, after, scope.sqlPattern(), targetBytes, limit);
+    }
+
     void updateEncoding(MediaAsset asset, long bytes, int width, int height) {
         if (asset.sizeBytes() != bytes || asset.width() != width || asset.height() != height)
             updateContent(asset, bytes, width, height);

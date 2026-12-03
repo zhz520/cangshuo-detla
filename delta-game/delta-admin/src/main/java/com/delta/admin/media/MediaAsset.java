@@ -16,6 +16,6 @@ public record MediaAsset(long id, String path, String name, long sizeBytes, int 
                 ? "GRACE_PERIOD" : "CANDIDATE";
         return new MediaAsset(id, path, name, size, width, height, mime, pinned, created, updated,
                 path + "?v=" + updated.toEpochSecond(ZoneOffset.UTC) + "-" + size,
-                managed ? "MANAGED" : "HISTORICAL", managed, retention);
+                managed ? "MANAGED" : "HISTORICAL", !"image/gif".equals(mime), retention);
     }
 }

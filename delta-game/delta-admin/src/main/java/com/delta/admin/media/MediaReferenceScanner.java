@@ -1,187 +1,226 @@
 package com.delta.admin.media;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import com.delta.common.tenant.TenantContext;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.web.util.HtmlUtils;
 
+import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
 
-/** Advisory, positive observations only: no result from this scanner authorizes a delete. */
+/** Counts literal basename references in the routed database; eligibility is a snapshot, not a lock. */
 @Component
 class MediaReferenceScanner {
     record Reference(String table, String column) {}
-    record Result(String status, List<Reference> references, boolean deleteAllowed, String reason) {}
-    record PublicSource(String table, String filter, List<String> columns) {}
-    record PublicBatch(long nextId, Set<String> paths, boolean partial) {}
-
-    static final List<PublicSource> PUBLIC = List.of(
-            new PublicSource("user", " AND deleted=0 AND is_guest=0", List.of("avatar")),
-            new PublicSource("player", " AND deleted=0", List.of("avatar", "cover_image", "album_images")),
-            new PublicSource("banner", " AND deleted=0 AND status=1", List.of("image_url")),
-            new PublicSource("product", " AND deleted=0", List.of("cover_image", "images", "detail", "card_media", "detail_media")),
-            new PublicSource("notice", " AND deleted=0 AND status=1", List.of("content")),
-            new PublicSource("sys_config", " AND config_key='site_logo'", List.of("config_value")));
-    private static final List<Reference> REFERENCES = fields(Map.ofEntries(
-            Map.entry("admin", "avatar"), Map.entry("user", "avatar"), Map.entry("player", "avatar cover_image album_images proof_images story"),
-            Map.entry("product", "cover_image images description detail card_media detail_media pre_order_notice"),
-            Map.entry("category", "icon"), Map.entry("banner", "image_url"), Map.entry("notice", "content"),
-            Map.entry("sys_config", "config_value"), Map.entry("content_config", "config_value"),
-            Map.entry("chat_message", "content"), Map.entry("review", "content images"),
-            Map.entry("order", "extra_fields spec_info"), Map.entry("order_progress", "images content"),
-            Map.entry("complaint", "images appeal_images content"), Map.entry("player_account", "qrcode_url"),
-            Map.entry("withdraw", "proof_image account_qrcode_snapshot"),
-            Map.entry("identity_verification", "front_image back_image"),
-            Map.entry("player_homepage_revision", "payload"), Map.entry("lucky_wheel_prize", "icon"),
-            Map.entry("user_game_info", "saved_fields"), Map.entry("wechat_article_draft", "content_html cover_url"),
-            Map.entry("wechat_material", "url"), Map.entry("wechat_channel_qr", "image_url")));
-    // Extract paths only; do not fetch URLs. Absolute links are accepted at import time
-    // only when they use one of this tenant's configured host names.
-    private static final Pattern LINK = Pattern.compile(
-            "(?i)(?<![a-z0-9_.:%/-])((?:https?://|//)[^\\s\"'<>/]+)?"
-                    + "(/(?:file|upload)/(?:thumbnail/(?:160|320|640|1080)/)?"
-                    + "(?:[a-z0-9][a-z0-9-]{0,47}/)?[0-9]{4}/[0-9]{2}/[0-9]{2}/"
-                    + "[a-f0-9-]{32,36}\\.(?:jpe?g|png|gif))(?=$|[^a-z0-9_.%/-])");
+    record Result(String status, List<Reference> references, boolean deleteAllowed, String reason,
+                  long referenceCount, boolean complete) {}
+    private static final Set<String> EXCLUDED = Set.of(
+            "media_asset", "schema_migrations", "flyway_schema_history", "databasechangelog", "databasechangeloglock");
+    private static final Set<String> SEARCHABLE = Set.of(
+            "char", "varchar", "tinytext", "text", "mediumtext", "longtext", "json", "enum", "set");
+    private static final Set<String> SCALARS = Set.of(
+            "bit", "tinyint", "smallint", "mediumint", "int", "bigint", "decimal", "float", "double",
+            "date", "datetime", "time", "timestamp", "year");
+    private static final long BUDGET_NANOS = Duration.ofSeconds(5).toNanos();
+    private static final int MAX_METADATA_ROWS = 4096;
+    private static final int MAX_FIELDS_PER_QUERY = 64;
+    private static final Pattern BASENAME = Pattern.compile("[a-fA-F0-9-]{32,36}\\.(?i:jpe?g|png|gif)");
+    private static final Pattern GRANT = Pattern.compile("^GRANT ([A-Z ,_]+) ON (.+) TO .+$");
     private final JdbcTemplate jdbc;
-    private final ObjectMapper json;
-    private final java.util.concurrent.Semaphore scans = new java.util.concurrent.Semaphore(2);
+    private final Semaphore scans = new Semaphore(2);
 
-    MediaReferenceScanner(JdbcTemplate jdbc, ObjectMapper json) {
-        this.jdbc = jdbc;
-        this.json = json;
-    }
+    MediaReferenceScanner(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
     Result scan(MediaPaths.Scope scope, MediaAsset asset) {
-        if (!scans.tryAcquire()) return new Result("UNKNOWN", List.of(), false, "SCAN_BUSY");
-        try { return scanBounded(scope, asset); }
-        finally { scans.release(); }
-    }
-
-    private Result scanBounded(MediaPaths.Scope scope, MediaAsset asset) {
-        var found = new ArrayList<Reference>();
-        boolean incomplete = false;
-        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos();
-        String needle = asset.path().substring(asset.path().lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
-        for (Reference ref : REFERENCES) {
-            if (System.nanoTime() >= deadline || Thread.currentThread().isInterrupted()) {
-                incomplete = true;
-                break;
-            }
-            try {
-                var match = jdbc.query(conn -> {
-                    String column = id(ref.column());
-                    var statement = conn.prepareStatement("SELECT " + boundedColumn(ref.column()) + " FROM " + id(ref.table())
-                            + " WHERE LOCATE(?, LOWER(" + column + "))>0 LIMIT 21");
-                    statement.setQueryTimeout(1);
-                    statement.setString(1, needle);
-                    return statement;
-                }, rows -> {
-                    boolean partial = false;
-                    for (int i = 0; rows.next(); i++) {
-                        if (i == 20 || System.nanoTime() >= deadline) return "PARTIAL";
-                        String value = boundedText(rows, 1);
-                        if (value == null) { partial = true; continue; }
-                        var matches = new LinkedHashSet<String>();
-                        collect(value, scope, matches, 0);
-                        if (matches.contains(asset.path())) return "HIT";
-                    }
-                    return partial ? "PARTIAL" : "MISS";
-                });
-                if ("HIT".equals(match)) found.add(ref);
-                else if ("PARTIAL".equals(match)) incomplete = true;
-            } catch (DataAccessException error) {
-                incomplete = true;
-            }
+        if (!Objects.equals(scope.tenant(), TenantContext.currentIdOrNull()) || !scope.owns(asset.path()))
+            return result(List.of(), 0, false, "SCAN_INCOMPLETE");
+        String basename = asset.path().substring(asset.path().lastIndexOf('/') + 1);
+        if (!BASENAME.matcher(basename).matches()) return result(List.of(), 0, false, "SCAN_INCOMPLETE");
+        if (!scans.tryAcquire()) return result(List.of(), 0, false, "SCAN_INCOMPLETE");
+        long deadline = System.nanoTime() + BUDGET_NANOS;
+        try {
+            return jdbc.execute((ConnectionCallback<Result>) connection ->
+                    scanConnection(connection, basename.toLowerCase(Locale.ROOT), deadline));
+        } catch (DataAccessException error) {
+            return result(List.of(), 0, false, "SCAN_INCOMPLETE");
+        } finally {
+            scans.release();
         }
-        return new Result(found.isEmpty() ? "UNKNOWN" : "REFERENCED", List.copyOf(found), false,
-                incomplete ? "SCAN_INCOMPLETE" : found.isEmpty() ? "COVERAGE_UNPROVEN" : "REFERENCES_FOUND");
     }
 
-    PublicBatch publicBatch(PublicSource source, long after, MediaPaths.Scope scope) {
-        var paths = new LinkedHashSet<String>();
-        return jdbc.query(connection -> {
-            String cols = source.columns().stream().map(MediaReferenceScanner::boundedColumn)
-                    .collect(java.util.stream.Collectors.joining(","));
-            PreparedStatement statement = connection.prepareStatement("SELECT id," + cols + " FROM "
-                    + id(source.table()) + " WHERE id>?" + source.filter() + " ORDER BY id LIMIT 20");
-            statement.setQueryTimeout(2);
-            statement.setLong(1, after);
-            return statement;
-        }, rows -> {
-            long lastId = 0;
-            boolean partial = false;
-            while (rows.next()) {
-                lastId = rows.getLong(1);
-                for (int i = 0; i < source.columns().size(); i++) {
-                    String value = boundedText(rows, i + 2);
-                    if (value != null) collect(value, scope, paths, 0);
-                    else partial = true;
+    private static Result scanConnection(Connection db, String basename, long deadline) {
+        var found = new ArrayList<Reference>();
+        long total = 0;
+        boolean complete = false;
+        try {
+            if (!"MySQL".equalsIgnoreCase(db.getMetaData().getDatabaseProductName()))
+                return result(found, total, false, "SCAN_INCOMPLETE");
+            String catalog = db.getCatalog();
+            if (catalog == null || catalog.isBlank()) return result(found, total, false, "SCAN_INCOMPLETE");
+            // INFORMATION_SCHEMA can silently omit inaccessible tables/columns. Only
+            // a direct read grant covering the schema (or unrestricted global read)
+            // suffices; role-only/partial privileges stay advisory.
+            boolean readable = canSeeCatalog(db, catalog, deadline);
+            var plan = metadata(db, catalog, deadline);
+            if (plan.columns().isEmpty()) return result(found, total, false, "SCAN_INCOMPLETE");
+            for (var entry : plan.columns().entrySet()) {
+                var columns = entry.getValue();
+                for (int offset = 0; offset < columns.size(); offset += MAX_FIELDS_PER_QUERY) {
+                    var batch = columns.subList(offset, Math.min(offset + MAX_FIELDS_PER_QUERY, columns.size()));
+                    long[] counts = counts(db, catalog, entry.getKey(), batch, basename, deadline);
+                    for (int i = 0; i < counts.length; i++) {
+                        if (counts[i] == 0) continue;
+                        total = Math.addExact(total, counts[i]);
+                        found.add(new Reference(entry.getKey(), batch.get(i)));
+                    }
                 }
             }
-            return new PublicBatch(lastId, paths, partial || paths.size() >= 100);
-        });
+            // If metadata changed during the scan, the observed counts are still
+            // useful positives, but they are not a complete snapshot.
+            complete = readable && plan.supported() && plan.equals(metadata(db, catalog, deadline))
+                    && canSeeCatalog(db, catalog, deadline);
+            remainingMillis(deadline);
+        } catch (SQLException | ArithmeticException error) {
+            complete = false;
+        }
+        return result(found, total, complete,
+                !complete ? "SCAN_INCOMPLETE" : total == 0 ? "NO_REFERENCES" : "REFERENCES_FOUND");
     }
 
-    private static String boundedText(java.sql.ResultSet rows, int column) throws SQLException {
-        try (var reader = rows.getCharacterStream(column)) {
-            if (reader == null) return "";
-            var body = new StringBuilder();
-            char[] chunk = new char[4096];
-            for (int n; (n = reader.read(chunk)) > 0;) {
-                if (body.length() + n > 131_072) return null;
-                body.append(chunk, 0, n);
+    private record Plan(Map<String, List<String>> columns, List<SchemaField> schema, boolean supported) {}
+    private record SchemaField(String table, String column, String type) {}
+
+    private static Plan metadata(Connection db, String catalog, long deadline) throws SQLException {
+        var fields = new ArrayList<SchemaField>();
+        var searchable = new LinkedHashMap<String, List<String>>();
+        boolean supported = true;
+        try (var sql = statement(db, "SELECT " + hint(deadline) + """
+                t.TABLE_NAME,c.COLUMN_NAME,c.DATA_TYPE
+                FROM INFORMATION_SCHEMA.TABLES t
+                LEFT JOIN INFORMATION_SCHEMA.COLUMNS c
+                  ON c.TABLE_SCHEMA=t.TABLE_SCHEMA AND c.TABLE_NAME=t.TABLE_NAME
+                WHERE t.TABLE_SCHEMA=? AND t.TABLE_TYPE='BASE TABLE'
+                ORDER BY t.TABLE_NAME,c.ORDINAL_POSITION LIMIT 4097
+                """, deadline)) {
+            sql.setString(1, catalog);
+            try (var rows = sql.executeQuery()) {
+                while (rows.next()) {
+                    remainingMillis(deadline);
+                    if (fields.size() >= MAX_METADATA_ROWS) throw new SQLException("Media scan metadata limit");
+                    String table = rows.getString(1);
+                    String column = rows.getString(2);
+                    String type = rows.getString(3);
+                    checkedId(table);
+                    if (!EXCLUDED.contains(table.toLowerCase(Locale.ROOT))) {
+                        if (column == null || type == null) throw new SQLException("Missing media scan column metadata");
+                        checkedId(column);
+                        type = type.toLowerCase(Locale.ROOT);
+                        if (SEARCHABLE.contains(type)) searchable.computeIfAbsent(table, ignored -> new ArrayList<>()).add(column);
+                        else if (!SCALARS.contains(type)) supported = false;
+                    }
+                    fields.add(new SchemaField(table, column, type));
+                }
             }
-            return body.toString();
-        } catch (java.io.IOException error) {
-            throw new SQLException("Media reference read failed", error);
         }
+        return new Plan(searchable, List.copyOf(fields), supported);
     }
 
-    void collect(String text, MediaPaths.Scope scope, Set<String> paths, int depth) {
-        if (depth > 5 || paths.size() >= 100) return;
-        String plain = HtmlUtils.htmlUnescape(text).replace("\\/", "/");
-        var matcher = LINK.matcher(plain);
-        while (paths.size() < 100 && matcher.find()) {
-            String absolute = matcher.group(1);
-            if (absolute != null && !scope.acceptsHost(absolute)) continue;
-            String path = matcher.group(2)
-                    .replaceFirst("(?i)^/(?:file|upload)/(?:thumbnail/(?:160|320|640|1080)/)?", "/file/");
-            String canonical = scope.legacyCanonical(path);
-            if (canonical != null) paths.add(canonical);
+    private static long[] counts(Connection db, String catalog, String table, List<String> columns,
+                                 String basename, long deadline) throws SQLException {
+        var projections = new ArrayList<String>();
+        for (String column : columns) {
+            // No row contents leave MySQL. One hit per row/column, even if
+            // a JSON/HTML field repeats the URL. Same-basename foreign links
+            // are deliberately conservative positives.
+            projections.add("COUNT(CASE WHEN LOCATE(CAST(? AS BINARY),"
+                    + "CAST(LOWER(CONVERT(" + checkedId(column) + " USING utf8mb4)) AS BINARY))>0 THEN 1 END)");
         }
-        String trimmed = plain.stripLeading();
-        if (trimmed.startsWith("[") || trimmed.startsWith("{") || trimmed.startsWith("\"")) {
-            try {
-                var root = json.readTree(text);
-                if (root != null) visit(root, scope, paths, depth + 1);
-            } catch (com.fasterxml.jackson.core.JsonProcessingException ignored) {
-                // A positive literal match is still useful. Parsing failure never proves absence.
+        String query = "SELECT " + hint(deadline) + String.join(",", projections)
+                + " FROM " + checkedId(catalog) + "." + checkedId(table);
+        try (var sql = statement(db, query, deadline)) {
+            for (int i = 0; i < columns.size(); i++) sql.setString(i + 1, basename);
+            try (var rows = sql.executeQuery()) {
+                if (!rows.next()) throw new SQLException("Missing media scan count");
+                var values = new long[columns.size()];
+                for (int i = 0; i < values.length; i++) {
+                    values[i] = rows.getLong(i + 1);
+                    if (rows.wasNull() || values[i] < 0) throw new SQLException("Invalid media scan count");
+                }
+                if (rows.next() || sql.getWarnings() != null) throw new SQLException("Uncertain media scan result");
+                remainingMillis(deadline);
+                return values;
             }
         }
     }
 
-    private void visit(com.fasterxml.jackson.databind.JsonNode node, MediaPaths.Scope scope, Set<String> paths, int depth) {
-        if (depth > 5 || paths.size() >= 100) return;
-        if (node.isTextual()) collect(node.textValue(), scope, paths, depth);
-        if (node.isContainerNode()) node.forEach(child -> visit(child, scope, paths, depth + 1));
+    private static boolean canSeeCatalog(Connection db, String catalog, long deadline) throws SQLException {
+        boolean direct = false, global = false, revoke = false;
+        String exact = checkedId(catalog) + ".*";
+        String escapedPattern = checkedId(catalog.replace("_", "\\_").replace("%", "\\%")) + ".*";
+        try (var sql = statement(db, "SHOW GRANTS", deadline); var rows = sql.executeQuery()) {
+            while (rows.next()) {
+                remainingMillis(deadline);
+                String line = rows.getString(1);
+                if (line == null) return false;
+                if (line.startsWith("REVOKE ")) { revoke = true; continue; }
+                var match = GRANT.matcher(line);
+                if (!match.matches()) continue;
+                String privs = match.group(1);
+                if (!"ALL PRIVILEGES".equals(privs) && !List.of(privs.split(",\\s*")).contains("SELECT"))
+                    continue;
+                String target = match.group(2);
+                if (exact.equals(target) || escapedPattern.equals(target)) direct = true;
+                if ("*.*".equals(target)) global = true;
+            }
+        }
+        return (direct || global) && !revoke;
     }
 
-    private static String id(String value) { return "`" + value + "`"; }
-
-    private static String boundedColumn(String value) { return "LEFT(" + id(value) + ",131073)"; }
-
-    private static List<Reference> fields(Map<String, String> map) {
-        return new java.util.TreeMap<>(map).entrySet().stream()
-                .flatMap(entry -> java.util.Arrays.stream(entry.getValue().split(" "))
-                        .map(field -> new Reference(entry.getKey(), field))).toList();
+    private static int remainingMillis(long deadline) throws SQLException {
+        long remaining = deadline - System.nanoTime();
+        if (remaining <= 0 || Thread.currentThread().isInterrupted()) throw new SQLException("Media scan deadline");
+        return (int) (1 + (remaining - 1) / 1_000_000);
     }
+
+    private static String hint(long deadline) throws SQLException {
+        return "/*+ MAX_EXECUTION_TIME(" + Math.min(1000, remainingMillis(deadline)) + ") */ ";
+    }
+
+    private static PreparedStatement statement(Connection db, String query, long deadline) throws SQLException {
+        int timeout = Math.max(1, Math.min(2, (remainingMillis(deadline) + 999) / 1000));
+        var sql = db.prepareStatement(query);
+        try {
+            sql.setQueryTimeout(timeout);
+            return sql;
+        } catch (SQLException error) {
+            try { sql.close(); } catch (SQLException cleanup) { error.addSuppressed(cleanup); }
+            throw error;
+        }
+    }
+
+    private static String checkedId(String value) throws SQLException {
+        if (value == null || value.isEmpty() || value.codePointCount(0, value.length()) > 64
+                || value.codePoints().anyMatch(Character::isISOControl)) throw new SQLException("Invalid media schema identifier");
+        return id(value);
+    }
+
+    private static Result result(List<Reference> found, long total, boolean complete, String reason) {
+        boolean none = complete && total == 0;
+        return new Result(none ? "NONE" : total == 0 ? "UNKNOWN" : "REFERENCED",
+                List.copyOf(found), none, reason, total, complete);
+    }
+
+    private static String id(String value) { return "`" + value.replace("`", "``") + "`"; }
 }

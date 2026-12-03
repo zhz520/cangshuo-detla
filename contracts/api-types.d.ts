@@ -464,6 +464,20 @@ export interface Decision {
   note: string
 }
 
+export interface DeleteRequest {
+  ids?: number[]
+  force?: boolean
+}
+
+export interface Deletion {
+  id?: number
+  status?: string
+  reason?: string
+  referenceCount?: number
+  references?: Reference[]
+  complete?: boolean
+}
+
 export interface DepositAmountRequest {
   amount?: number
 }
@@ -1933,6 +1947,12 @@ export interface RAvailability {
   data?: Availability
 }
 
+export interface RBatch {
+  code?: number
+  msg?: string
+  data?: Batch
+}
+
 export interface RBatchResult {
   code?: number
   msg?: string
@@ -1997,6 +2017,12 @@ export interface RCustomerRefundView {
   code?: number
   msg?: string
   data?: CustomerRefundView
+}
+
+export interface RDeletion {
+  code?: number
+  msg?: string
+  data?: Deletion
 }
 
 export interface RDrawResult {
@@ -2605,6 +2631,12 @@ export interface RRefundView {
   data?: RefundView
 }
 
+export interface RReport {
+  code?: number
+  msg?: string
+  data?: Report
+}
+
 export interface RResult {
   code?: number
   msg?: string
@@ -2858,6 +2890,14 @@ export interface ReplaceTeammateRequest {
   teammatePlayerId?: number
 }
 
+export interface Report {
+  indexed?: number
+  compressed?: number
+  deleted?: number
+  skipped?: number
+  more?: boolean
+}
+
 export interface Request {
   kind: string
   note?: string
@@ -2878,6 +2918,8 @@ export interface Result {
   references?: Reference[]
   deleteAllowed?: boolean
   reason?: string
+  referenceCount?: number
+  complete?: boolean
 }
 
 export interface ReversalRequest {

@@ -25,9 +25,36 @@ public final class BoundedImageEncoding {
     public record Info(int width, int height, String format, boolean animated) {}
 
     public static Info inspect(Path path) throws IOException {
+        return inspect(path, false);
+    }
+
+    public static Info validate(Path path) throws IOException {
+        return inspect(path, true);
+    }
+
+    /** Metadata-only inventory; unlike decoding, does not load large legacy files into memory. */
+    public static Info header(Path path) throws IOException {
+        acquire();
+        try (var image = new javax.imageio.stream.FileImageInputStream(path.toFile())) {
+            var readers = ImageIO.getImageReaders(image);
+            if (!readers.hasNext()) throw new IOException("unsupported or invalid image");
+            var reader = readers.next();
+            try {
+                reader.setInput(image, true, true);
+                String type;
+                try { type = format(reader.getFormatName()); }
+                catch (IllegalArgumentException bad) { throw new IOException("unsupported raster type"); }
+                int w = reader.getWidth(0), h = reader.getHeight(0);
+                if (w < 1 || h < 1) throw new IOException("invalid dimensions");
+                return new Info(w, h, type, false);
+            } finally { reader.dispose(); }
+        } finally { SLOTS.release(); }
+    }
+
+    private static Info inspect(Path path, boolean decode) throws IOException {
         acquire();
         try (var in = Files.newInputStream(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
-            return read(in, false).info();
+            return read(in, decode).info();
         } finally { SLOTS.release(); }
     }
 

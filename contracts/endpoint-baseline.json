@@ -349,6 +349,18 @@
   },
   {
     "controller": "MediaLibraryController",
+    "handler": "deleteBatch",
+    "method": "POST",
+    "path": "/admin/media/delete-batch"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "maintain",
+    "method": "POST",
+    "path": "/admin/media/maintenance/{action}"
+  },
+  {
+    "controller": "MediaLibraryController",
     "handler": "upload",
     "method": "POST",
     "path": "/admin/media/upload"

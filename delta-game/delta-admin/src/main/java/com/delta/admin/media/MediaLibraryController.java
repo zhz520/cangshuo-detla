@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import java.util.List;
 
 
 @RestController
@@ -19,10 +20,15 @@ public class MediaLibraryController {
     private static final String ADMIN = "hasRole('ADMIN') and @staffPermissions.allowed('system.manage')";
     private final MediaLibraryService media;
     private final StaffPermissions permissions;
+    private final MediaMaintenance maintenance;
+    private final MediaDeletion deletion;
 
-    MediaLibraryController(MediaLibraryService media, StaffPermissions permissions) {
+    MediaLibraryController(MediaLibraryService media, StaffPermissions permissions,
+                           MediaMaintenance maintenance, MediaDeletion deletion) {
         this.media = media;
         this.permissions = permissions;
+        this.maintenance = maintenance;
+        this.deletion = deletion;
     }
 
     @GetMapping({"", "/"})
@@ -37,8 +43,11 @@ public class MediaLibraryController {
                                            @RequestParam(defaultValue = "created_desc") String sort,
                                            @RequestParam(required = false) String createdFrom,
                                            @RequestParam(required = false) String createdTo) {
-        return R.ok(media.list(page, size, keyword, pinned, sort,
-                MediaLibraryService.parseDate(createdFrom), MediaLibraryService.parseDate(createdTo), demo()));
+        var from = MediaLibraryService.parseDate(createdFrom);
+        var to = MediaLibraryService.parseDate(createdTo);
+        boolean readOnly = demo();
+        if (!readOnly) maintenance.firstOpen();
+        return R.ok(media.list(page, size, keyword, pinned, sort, from, to, readOnly));
     }
 
     @PostMapping(value = "/upload", consumes = "multipart/form-data")
@@ -91,20 +100,47 @@ public class MediaLibraryController {
     @PreAuthorize(ADMIN)
     @io.swagger.v3.oas.annotations.Operation(summary = "查找已识别的媒体引用",
             description = "仅列出当前租户中有正向证据的引用位置。UNKNOWN 或无匹配项并不表示无引用，"
-                    + "deleteAllowed 始终为 false。扫描不返回业务字段原文。")
+                    + "只有完整扫描的零引用才能自动清理。扫描不返回业务字段原文。")
     public R<MediaReferenceScanner.Result> references(@PathVariable long id) {
         return R.ok(media.references(id));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize(ADMIN)
-    @io.swagger.v3.oas.annotations.Operation(summary = "删除媒体（当前禁用）",
-            description = "没有覆盖全部业务引用写入的提交保护，始终拒绝删除原图。")
-    @OpLog(module = "media", operation = "请求删除媒体")
-    public R<Void> delete(@PathVariable long id) {
+    @io.swagger.v3.oas.annotations.Operation(summary = "删除媒体",
+            description = "扫描不完整或锁定时拒绝；确认被引用时可 force=true 重新提交。")
+    @OpLog(module = "media", operation = "删除媒体")
+    public ResponseEntity<R<MediaDeletion.Deletion>> delete(@PathVariable long id,
+                @RequestParam(defaultValue = "false") boolean force) {
         requireWritable();
-        media.rejectDeletion(id);
-        return R.ok();
+        var result = deletion.delete(id, force, false);
+        if (result.deleted()) return ResponseEntity.ok(R.ok(result));
+        String message = switch (result.reason()) {
+            case "PINNED" -> "图片已锁定，请先取消保留";
+            case "REFERENCES_FOUND" -> "图片仍被引用，请查看引用位置";
+            default -> "无法完整核对引用或文件状态，未删除图片";
+        };
+        R<MediaDeletion.Deletion> rejection = R.fail(409, message);
+        rejection.setData(result);
+        return ResponseEntity.status(409).body(rejection);
+    }
+
+    public record DeleteRequest(List<Long> ids, boolean force) {}
+
+    @PostMapping("/delete-batch")
+    @PreAuthorize(ADMIN)
+    @OpLog(module = "media", operation = "批量删除媒体")
+    public R<MediaMaintenance.Batch> deleteBatch(@RequestBody DeleteRequest request) {
+        requireWritable();
+        return R.ok(maintenance.deleteBatch(request.ids(), request.force()));
+    }
+
+    @PostMapping("/maintenance/{action}")
+    @PreAuthorize(ADMIN)
+    @OpLog(module = "media", operation = "维护媒体")
+    public R<MediaMaintenance.Report> maintain(@PathVariable String action) {
+        requireWritable();
+        return R.ok(maintenance.run(action));
     }
 
     @ExceptionHandler(BusinessException.class)

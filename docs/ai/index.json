@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.39.0",
-  "inputDigest": "sha256:760562578307e4743caccd360bbe130acce55175313ac73a5885a732325be034",
+  "inputDigest": "sha256:07948126706870a15ff66f58581c86755637bc0157c7accbe46280854b3bdff5",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -10,7 +10,7 @@
     "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 192,
+    "backendTests": 194,
     "adminTests": 101,
     "h5Tests": 85
   },
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 45,
+      "mainJavaCount": 47,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -100,7 +100,7 @@
         {
           "name": "MediaLibraryController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/media/MediaLibraryController.java",
-          "endpoints": 8
+          "endpoints": 10
         },
         {
           "name": "PlayerRemindController",
@@ -199,6 +199,8 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigWriteContractTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaLibraryListingTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaLibrarySafetyTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaMysqlLifecycleTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaReferenceScannerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/AccountAuditPrivacyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/RequestLogContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/ScheduledLogContextTest.java",
@@ -1617,8 +1619,11 @@
         "module": "media-library.js",
         "exports": [
           "compressMedia",
+          "deleteMedia",
+          "deleteMediaBatch",
           "getMediaReferences",
           "listMedia",
+          "maintainMedia",
           "pinMedia",
           "renameMedia",
           "replaceMedia",
@@ -2568,8 +2573,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 615,
-    "operations": 616,
-    "schemas": 396
+    "endpoints": 617,
+    "operations": 618,
+    "schemas": 402
   }
 }

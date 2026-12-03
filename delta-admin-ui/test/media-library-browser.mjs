@@ -17,7 +17,7 @@ const seed = (id, name, pinned = false) => {
   const path = '/file/alpha/2026/12/03/a39de17a-' + id.toString(16).padStart(24, '0') + '.png'
   return { id, path, name, pinned, width: 1, height: 1, sizeBytes: png.length, mime: 'image/png',
     createdAt: '2026-12-03T18:00:00', updatedAt: '2026-12-03T18:00:00', previewUrl: path + '?v=original',
-    compressAllowed: id !== 2, source: id === 2 ? 'HISTORICAL' : 'MANAGED', retention: 'GRACE_PERIOD' }
+    compressAllowed: id !== 2, source: [2, 6].includes(id) ? 'HISTORICAL' : 'MANAGED', retention: 'GRACE_PERIOD' }
 }
 async function imageRoutes(ctx) {
   await ctx.route(origin + '/file/**', async route => {
@@ -35,7 +35,12 @@ function fixture(readOnly = false) {
   const writes = []
   let failRead = false
   let failCompression = false
-  let rows = [seed(1, '引用中的图片'), seed(2, '扫描中的图片'), seed(3, '可处理的图片')]
+  let inventoryRuns = 0
+  let rows = [seed(1, '引用中的图片'), seed(2, '扫描中的图片'), seed(3, '可处理的图片'),
+    seed(5, '批量引用'), seed(6, '批量未知'), seed(7, '可直接删除'), seed(8, '单项可删除')]
+  const reference = { table: 'sys_banner', column: 'image_url' }
+  const referenced = { status: 'REFERENCED', referenceCount: 2, references: [reference], complete: true }
+  const unknown = { status: 'UNKNOWN', referenceCount: 1, references: [reference], complete: false }
   return {
     writes, setFailRead: value => { failRead = value }, setFailCompression: value => { failCompression = value },
     override({ pathname, method, req }) {
@@ -48,22 +53,54 @@ function fixture(readOnly = false) {
         let visible = rows.filter(row => row.name.includes(keyword))
         if (query.has('pinned')) visible = visible.filter(row => String(row.pinned) === query.get('pinned'))
         if (keyword === '分页') visible = [seed(query.get('page') === '1' ? 17 : 18, '分页 ' + query.get('page'))]
+        if (keyword === '上限') visible = Array.from({ length: 24 }, (_, i) => seed(i + 100, '上限 ' + i))
         return ok({ records: visible, total: keyword === '分页' ? 25 : visible.length,
-          page: Number(query.get('page')), size: Number(query.get('size')), readOnly, deletionEnabled: false,
+          page: Number(query.get('page')), size: Number(query.get('size')), readOnly, deletionEnabled: !readOnly,
           summary: { totalCount: rows.length, totalBytes: rows.reduce((n, row) => n + row.sizeBytes, 0) } })
       }
       if (method === 'GET' && pathname === api + '/1/references') {
-        return ok({ status: 'REFERENCED', references: [{ table: 'sys_banner', column: 'image_url' }],
-          deleteAllowed: false, reason: 'REFERENCES_FOUND' })
+        return ok({ ...referenced, deleteAllowed: false, reason: 'REFERENCES_FOUND' })
       }
       if (method === 'GET' && pathname === api + '/2/references') {
-        return ok({ status: 'UNKNOWN', references: [], deleteAllowed: false, reason: 'SCAN_INCOMPLETE' })
+        return ok({ ...unknown, deleteAllowed: false, reason: 'SCAN_INCOMPLETE' })
       }
       if (method === 'GET' && pathname === api + '/3/references') {
         return ok({ status: 'UNKNOWN', references: [], deleteAllowed: false, reason: 'COVERAGE_UNPROVEN' })
       }
       writes.push([method, pathname])
       assert.equal(readOnly, false, 'no demo writes')
+      if (method === 'DELETE' && /^\/admin\/media\/[128]$/.test(pathname)) {
+        const id = Number(pathname.split('/').at(-1))
+        const force = new URL(req.url()).searchParams.get('force')
+        if (id === 2 || id === 1 && force !== 'true') {
+          assert.equal(force, null)
+          return { status: 409, body: { code: 409, msg: '拒绝删除', data: id === 1 ? referenced : unknown } }
+        }
+        assert.equal(force, id === 1 ? 'true' : null)
+        rows = rows.filter(row => row.id !== id)
+        return ok({ status: 'DELETED' })
+      }
+      if (method === 'POST' && pathname === api + '/delete-batch') {
+        const { ids, force } = req.postDataJSON()
+        assert.deepEqual(ids, force ? [5] : [5, 6, 7])
+        rows = rows.filter(row => row.id !== (force ? 5 : 7))
+        return ok(force ? { deleted: [5], blocked: [] } : { deleted: [7], blocked: [
+          { id: 5, reason: 'REFERENCED', ...referenced }, { id: 6, reason: 'REFERENCED', ...unknown }
+        ] })
+      }
+      if (method === 'POST' && pathname.startsWith(api + '/maintenance/')) {
+        const action = pathname.split('/').at(-1)
+        const result = { indexed: 0, compressed: 0, deleted: 0, skipped: 0, more: false }
+        if (action === 'inventory') {
+          if (++inventoryRuns === 1) rows.push(seed(9, '磁盘同步图片'))
+          Object.assign(result, { indexed: inventoryRuns === 1 ? 1 : 0, more: inventoryRuns === 1 })
+        } else if (action === 'compress') result.compressed = 1
+        else if (action === 'cleanup') {
+          rows = rows.filter(row => row.id !== 9)
+          Object.assign(result, { deleted: 1, skipped: 2 })
+        } else throw new Error('unexpected maintenance action ' + action)
+        return ok(result)
+      }
       if (pathname === api + '/upload' && method === 'POST') {
         assert.match(req.headers()['content-type'], /^multipart\/form-data;/)
         assert.match(req.postDataBuffer().toString('latin1'), /name="file"; filename="local.png"/)
@@ -100,6 +137,9 @@ function fixture(readOnly = false) {
       if (pathname === api + '/1/compress' && method === 'POST') return failCompression
         ? { status: 503, body: { code: 503, msg: '无法核对压缩结果' } }
         : ok({ asset: rows.find(row => row.id === 1), changed: false, reason: 'ANIMATED_OR_GIF' })
+      if (pathname === api + '/6/compress' && method === 'POST') {
+        return ok({ asset: rows.find(row => row.id === 6), changed: false, reason: 'WITHIN_LIMIT' })
+      }
       throw new Error('unexpected media request: ' + method + ' ' + pathname)
     }
   }
@@ -140,7 +180,7 @@ try {
       await expectShellTheme(page, h5, theme)
       const root = page.getByRole('region', { name: '媒体库' })
       await root.getByRole('button', { name: '预览 引用中的图片' }).waitFor()
-      await root.getByText('3 张', { exact: true }).waitFor()
+      await root.getByText('7 张', { exact: true }).waitFor()
       await page.locator('.media-thumbnail img').first().evaluate(image => image.decode())
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1), label)
       if (h5) assert.ok((await button(root, '上传图片').boundingBox()).height >= 44, label)
@@ -238,7 +278,7 @@ try {
 
         await root.getByRole('checkbox', { name: '选择 引用中的图片' }).check()
         await root.getByRole('checkbox', { name: '选择 可处理的图片' }).check()
-        assert.equal(await root.getByRole('checkbox', { name: '选择 扫描中的图片' }).count(), 0)
+        await root.getByRole('checkbox', { name: '选择 扫描中的图片' }).check()
         assert.equal(await button(tile(page, '扫描中的图片'), '压缩').count(), 0)
         await button(root, '批量压缩').click()
         await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
@@ -260,7 +300,7 @@ try {
         await modal.getByText('无法核对压缩结果').waitFor()
         await button(modal, '关闭').click()
 
-        for (const [name, reason] of [['引用中的图片', '检测到引用，已禁止删除'],
+        for (const [name, reason] of [['引用中的图片', '检测到引用，普通删除将被拒绝'],
           ['扫描中的图片', '引用扫描未完成，已禁止删除'], ['可处理的图片', '尚无法确认全部引用，已禁止删除']]) {
           await button(tile(page, name), '查引用').click()
           modal = page.getByRole('dialog', { name: '图片引用' })
@@ -269,9 +309,82 @@ try {
           assert.equal(await modal.getByRole('button', { name: /删除|强制/ }).count(), 0)
           await button(modal, '关闭').click()
         }
-        assert.equal(await root.getByRole('button', { name: /删除|强制/ }).count(), 0)
         assert.equal(await button(tile(page, '扫描中的图片'), '替换').count(), 0)
         assert.equal(media.writes.length, 9)
+        const historical = tile(page, '批量未知')
+        assert.equal(await button(historical, '替换').count(), 0)
+        await button(historical, '压缩').click()
+        await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText('已符合体积上限').waitFor()
+        await button(modal, '关闭').click()
+        assert.deepEqual(media.writes.at(-1), ['POST', api + '/6/compress'])
+
+        const confirmDelete = async (name, expected) => {
+          await button(tile(page, name), '删除').click()
+          await button(page.getByRole('dialog', { name: '删除图片' }), '确认删除').click()
+          const result = page.getByRole('dialog', { name: '删除结果' })
+          await result.getByText(expected).waitFor()
+          return result
+        }
+        modal = await confirmDelete('单项可删除', '已删除 1 张，未删除 0 张')
+        await button(modal, '关闭').click()
+        await tile(page, '单项可删除').waitFor({ state: 'detached' })
+        modal = await confirmDelete('扫描中的图片', '已删除 0 张，未删除 1 张')
+        await modal.getByText(/引用扫描未完成/).waitFor()
+        assert.equal(await button(modal, '继续强制删除').count(), 0)
+        await button(modal, '关闭').click()
+        modal = await confirmDelete('引用中的图片', '已删除 0 张，未删除 1 张')
+        await modal.getByText('sys_banner.image_url').waitFor()
+        await button(modal, '继续强制删除').click()
+        modal = page.getByRole('dialog', { name: '强制删除确认' })
+        const forceInput = modal.getByRole('textbox', { name: '输入「强制删除」确认' })
+        assert.equal(await button(modal, '确认强制删除').isDisabled(), true)
+        await forceInput.fill('强制')
+        assert.equal(await button(modal, '确认强制删除').isDisabled(), true)
+        await forceInput.fill('强制删除')
+        await button(modal, '确认强制删除').click()
+        modal = page.getByRole('dialog', { name: '删除结果' })
+        await modal.getByText('已删除 1 张，未删除 0 张').waitFor()
+        await button(modal, '关闭').click()
+
+        for (const name of ['批量引用', '批量未知', '可直接删除']) await root.getByRole('checkbox', { name: '选择 ' + name }).check()
+        await button(root, '批量删除').click()
+        await button(page.getByRole('dialog', { name: '批量删除图片' }), '确认删除').click()
+        modal = page.getByRole('dialog', { name: '删除结果' })
+        await modal.getByText('已删除 1 张，未删除 2 张').waitFor()
+        await button(modal, '继续强制删除').click()
+        modal = page.getByRole('dialog', { name: '强制删除确认' })
+        await modal.getByText('批量引用').waitFor()
+        assert.equal(await modal.getByText('批量未知').count(), 0)
+        await forceInput.fill('强制删除')
+        await button(modal, '确认强制删除').click()
+        modal = page.getByRole('dialog', { name: '删除结果' })
+        await modal.getByText('已删除 1 张，未删除 0 张').waitFor()
+        await button(modal, '关闭').click()
+        await button(tile(page, '批量未知'), '删除').waitFor()
+        await filters(page, '上限')
+        await root.getByRole('checkbox', { name: '选择本页图片' }).check()
+        assert.equal(await button(root, '批量删除').isDisabled(), true)
+        await filters(page, '')
+        await button(editable(), '复制链接').waitFor()
+
+        const maintenance = async (title, confirm, result) => {
+          await button(root, title).click()
+          await button(page.getByRole('dialog', { name: title }), confirm).click()
+          const dialog = page.getByRole('dialog', { name: '处理结果' })
+          await dialog.getByText(result).waitFor()
+          return dialog
+        }
+        modal = await maintenance('同步磁盘', '开始同步', /同步 1 张.*还有下一批/)
+        await button(modal, '处理下一批').click()
+        await button(page.getByRole('dialog', { name: '同步磁盘' }), '开始同步').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText(/同步 0 张/).waitFor()
+        await button(modal, '关闭').click()
+        await button(await maintenance('压缩库存', '开始压缩', /压缩 1 张/), '关闭').click()
+        await button(await maintenance('清理无引用图片', '确认清理', /删除 1 张，跳过 2 张/), '关闭').click()
+        await tile(page, '磁盘同步图片').waitFor({ state: 'detached' })
 
         media.setFailRead(true)
         await filters(page, '')
@@ -298,7 +411,7 @@ try {
       await root.getByText('演示账号仅可查看').waitFor()
       await root.getByRole('button', { name: '预览 引用中的图片' }).click()
       await page.getByRole('dialog', { name: '图片预览' }).waitFor()
-      assert.equal(await root.getByRole('button', { name: /上传|替换|删除|保留|压缩|改名/ }).count(), 0)
+      assert.equal(await root.getByRole('button', { name: /^(上传图片|替换|删除|批量删除|保留|取消保留|压缩|批量压缩|压缩库存|改名|同步磁盘|清理无引用图片)$/ }).count(), 0)
       assert.equal(await root.getByRole('checkbox').count(), 0)
       assert.deepEqual(media.writes, [])
       assert.deepEqual([...issues], [])

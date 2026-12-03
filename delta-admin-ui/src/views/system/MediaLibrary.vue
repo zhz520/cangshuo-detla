@@ -5,6 +5,9 @@
       <el-tag v-if="readOnly" effect="plain" type="info">演示账号仅可查看</el-tag>
       <div v-if="canWrite" class="media-actions">
         <el-button type="primary" :disabled="busy" @click="start('upload')">上传图片</el-button>
+        <el-button :disabled="busy || loading" @click="start('inventory')">同步磁盘</el-button>
+        <el-button :disabled="busy || loading" @click="start('maintenanceCompress')">压缩库存</el-button>
+        <el-button v-if="canDelete" :disabled="busy || loading" @click="start('cleanup')">清理无引用图片</el-button>
       </div>
     </header>
 
@@ -43,15 +46,17 @@
     </form>
 
     <LoadFeedback :loading="loading" :error="readError" label="媒体库" @retry="load" />
-    <div v-if="canWrite && compressibleRows.length" class="media-selection">
+    <div v-if="canWrite && selectableRows.length" class="media-selection">
       <label class="media-check">
         <input type="checkbox" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected"
           :disabled="busy || loading" @change="selectPage($event.target.checked)" />
-        选择本页可压缩图片
+        选择本页图片
       </label>
-      <div v-if="selected.size" class="media-actions">
-        <span role="status">已选 {{ selected.size }} 张</span>
-        <el-button :disabled="busy || loading" @click="start('compress', selectedRows)">批量压缩</el-button>
+      <div v-if="selectedRows.length" class="media-actions">
+        <span role="status">已选 {{ selectedRows.length }} 张<span v-if="canDelete && selectedRows.length > deleteLimit">（每次最多删除 {{ deleteLimit }} 张）</span></span>
+        <el-button :disabled="busy || loading || !selectedCompressible.length" @click="start('compress', selectedCompressible)">批量压缩</el-button>
+        <el-button v-if="canDelete" type="danger" plain :disabled="busy || loading || selectedRows.length > deleteLimit"
+          @click="start('deleteBatch', selectedRows)">批量删除</el-button>
       </div>
     </div>
     <ul v-if="records.length" class="media-grid" aria-label="图片列表" :aria-busy="loading">
@@ -63,7 +68,7 @@
         </button>
         <div class="media-card-body">
           <div class="media-name">
-            <label v-if="canWrite && row.compressAllowed" class="media-check">
+            <label v-if="canWrite && (canDelete || row.compressAllowed)" class="media-check">
               <input type="checkbox" :aria-label="'选择 ' + row.name" :checked="selected.has(row.id)"
                 :disabled="busy || loading" @change="selectRow(row.id, $event.target.checked)" />
               <strong>{{ row.name }}</strong>
@@ -81,6 +86,7 @@
               <el-button v-if="row.source === 'MANAGED'" :disabled="busy || loading" @click="start('replace', [row])">替换</el-button>
               <el-button v-if="row.compressAllowed" :disabled="busy || loading" @click="start('compress', [row])">压缩</el-button>
               <el-button :disabled="busy || loading" @click="start('pin', [row])">{{ row.pinned ? '取消保留' : '保留' }}</el-button>
+              <el-button v-if="canDelete" type="danger" plain :disabled="busy || loading" @click="start('delete', [row])">删除</el-button>
             </template>
           </div>
         </div>
@@ -128,6 +134,29 @@
           {{ target?.pinned ? '取消保留后，此图片可再次成为清理候选。' : '保留此图片，使其不进入清理候选。' }}
         </p>
         <p v-if="action === 'compress'">压缩 {{ targets.length }} 张图片，保留原始链接。外部 CDN 和浏览器缓存不一定立即刷新。</p>
+        <template v-if="action === 'delete' || action === 'deleteBatch'">
+          <p v-if="action === 'delete'">删除「{{ target?.name }}」？系统将先检查引用。</p>
+          <p v-else>删除已选 {{ targets.length }} 张图片？系统将逐项检查引用。</p>
+          <p>删除后无法恢复。</p>
+        </template>
+        <template v-if="action === 'deleteResult' || action === 'forceDelete'">
+          <p v-if="action === 'deleteResult'" role="status">{{ resultSummary }}</p>
+          <p v-else class="media-warning">这些图片正在使用。删除后，原有引用可能无法显示，且无法恢复。</p>
+          <ul v-if="visibleBlocked.length" class="media-results" aria-label="删除受限图片">
+            <li v-for="item in visibleBlocked" :key="item.id">
+              <strong>{{ item.name }}</strong>
+              <p>{{ item.message }}<template v-if="item.referenceCount > 0">（{{ item.referenceCount }} 处）</template></p>
+              <ul v-if="item.references?.length" aria-label="引用位置">
+                <li v-for="ref in item.references" :key="ref.table + '.' + ref.column">{{ ref.table }}.{{ ref.column }}</li>
+              </ul>
+            </li>
+          </ul>
+          <label v-if="action === 'forceDelete'" class="media-field">
+            输入「强制删除」确认
+            <input ref="forceInput" v-model="forceText" type="text" autocomplete="off" :disabled="busy" />
+          </label>
+        </template>
+        <p v-if="maintenanceActions[action]">{{ maintenanceActions[action].description }}</p>
         <template v-if="action === 'references'">
           <p><strong>{{ target?.name }}</strong></p>
           <LoadFeedback :loading="referenceLoading" :error="referenceError" label="引用" @retry="loadReferences" />
@@ -152,7 +181,11 @@
       <template #footer>
         <div class="media-actions media-dialog-footer">
           <el-button :disabled="busy" @click="dialogOpen = false">{{ isMutation ? '取消' : '关闭' }}</el-button>
-          <el-button v-if="isMutation" type="primary" :loading="busy"
+          <el-button v-if="action === 'deleteResult' && canDelete && forceable.length" type="danger" plain :disabled="busy"
+            @click="prepareForce">继续强制删除</el-button>
+          <el-button v-if="action === 'result' && maintenanceMore && canWrite && (maintenanceMore !== 'cleanup' || canDelete)"
+            :disabled="busy" @click="action = maintenanceMore">处理下一批</el-button>
+          <el-button v-if="isMutation" :type="deleteActions.includes(action) || action === 'cleanup' ? 'danger' : 'primary'" :loading="busy"
             :disabled="!canSubmit" @click="submit">{{ submitLabel }}</el-button>
         </div>
       </template>
@@ -161,10 +194,10 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onScopeDispose, ref } from 'vue'
+import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { compressMedia, getMediaReferences, listMedia, pinMedia, renameMedia, replaceMedia, uploadMedia } from '@/api/media-library'
+import { compressMedia, deleteMedia, deleteMediaBatch, getMediaReferences, listMedia, maintainMedia, pinMedia, renameMedia, replaceMedia, uploadMedia } from '@/api/media-library'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useLoadTask } from '@/composables/useLoadTask'
 import { canonicalMediaPath, mediaPreviewUrl } from '@/utils/media-preview'
@@ -194,11 +227,14 @@ const records = computed(() => data.value?.records || [])
 const summary = computed(() => data.value?.summary)
 const readOnly = computed(() => props.readOnly || isDemoSession() || data.value?.readOnly === true)
 const canWrite = computed(() => data.value?.readOnly === false && !readOnly.value && !readError.value)
+const canDelete = computed(() => canWrite.value && data.value?.deletionEnabled === true)
+const deleteLimit = 20
 const pageCount = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize)))
 const selected = ref(new Set())
-const compressibleRows = computed(() => records.value.filter(row => row.compressAllowed === true))
-const selectedRows = computed(() => compressibleRows.value.filter(row => selected.value.has(row.id)))
-const allSelected = computed(() => compressibleRows.value.length > 0 && selectedRows.value.length === compressibleRows.value.length)
+const selectableRows = computed(() => records.value.filter(row => canDelete.value || row.compressAllowed === true))
+const selectedRows = computed(() => selectableRows.value.filter(row => selected.value.has(row.id)))
+const selectedCompressible = computed(() => selectedRows.value.filter(row => row.compressAllowed === true))
+const allSelected = computed(() => selectableRows.value.length > 0 && selectedRows.value.length === selectableRows.value.length)
 const failedPreviews = ref(new Set())
 // Also cover consecutive edits within one backend timestamp tick.
 const latestWrites = ref(new Map())
@@ -231,11 +267,11 @@ function selectRow(id, checked) {
   else selected.value.delete(id)
 }
 function selectPage(checked) {
-  selected.value = new Set(checked ? compressibleRows.value.map(row => row.id) : [])
+  selected.value = new Set(checked ? selectableRows.value.map(row => row.id) : [])
 }
 function preview(row, width) {
   const url = mediaPreviewUrl(row.path, row.previewUrl, width, row.updatedAt)
-  const latest = latestWrites.value.get(row.id)
+  const latest = Math.max(latestWrites.value.get(row.id) || 0, inventoryPreviewRevision.value)
   return url && latest ? url + (url.includes('?') ? '&' : '?') + 'r=' + latest : url
 }
 function tilePreview(row) {
@@ -256,13 +292,29 @@ const uploadPinned = ref(false)
 const displayName = ref('')
 const dialogError = ref(''), linkToCopy = ref(''), reports = ref([]), resultSummary = ref('')
 const references = ref(null), referenceError = ref(''), referenceLoading = ref(false)
+const blocked = ref([]), forceText = ref(''), deletionKind = ref(''), maintenanceMore = ref('')
+const forceInput = ref(null)
+const inventoryPreviewRevision = ref(0)
 const target = computed(() => targets.value[0])
+const deleteActions = ['delete', 'deleteBatch', 'forceDelete']
+const maintenanceActions = {
+  inventory: { key: 'inventory', title: '同步磁盘', description: '将磁盘上的图片同步到媒体库索引，不删除原图。' },
+  maintenanceCompress: { key: 'compress', title: '压缩库存', description: '压缩符合条件的库存图片，保留原始链接。外部缓存不一定立即刷新。' },
+  cleanup: { key: 'cleanup', title: '清理无引用图片', description: '仅清理可确认无引用、未保留且已过保护期的图片。删除后无法恢复。' }
+}
 const titles = { upload: '上传图片', rename: '修改显示名称', replace: '替换图片', pin: '设置保留', compress: '压缩图片', references: '图片引用',
+  delete: '删除图片', deleteBatch: '批量删除图片', deleteResult: '删除结果', forceDelete: '强制删除确认',
   result: '处理结果', preview: '图片预览', link: '复制原始链接' }
-const dialogTitle = computed(() => titles[action.value] || '')
+const dialogTitle = computed(() => titles[action.value] || maintenanceActions[action.value]?.title || '')
 const submitLabel = computed(() => ({ upload: '上传', rename: '保存', replace: '确认替换', compress: '确认压缩',
+  delete: '确认删除', deleteBatch: '确认删除', forceDelete: '确认强制删除',
+  inventory: '开始同步', maintenanceCompress: '开始压缩', cleanup: '确认清理',
   pin: target.value?.pinned ? '取消保留' : '确认保留' })[action.value])
-const isMutation = computed(() => canWrite.value && Boolean(submitLabel.value))
+const isMutation = computed(() => canWrite.value && Boolean(submitLabel.value) &&
+  (!(deleteActions.includes(action.value) || action.value === 'cleanup') || canDelete.value))
+const forceable = computed(() => blocked.value.filter(item => item.complete === true &&
+  item.referenceCount > 0 && isKnownReferenceReason(item.reason)))
+const visibleBlocked = computed(() => action.value === 'forceDelete' ? forceable.value : blocked.value)
 const trimmedName = computed(() => displayName.value.trim())
 const nameError = computed(() => {
   if ([...trimmedName.value].length > 200) return '显示名称最多 200 字'
@@ -282,23 +334,29 @@ const fileError = computed(() => {
 })
 const canSubmit = computed(() => isMutation.value && !busy.value &&
   (!['upload', 'replace'].includes(action.value) || (Boolean(file.value) && !fileError.value)) &&
+  (action.value !== 'forceDelete' || (forceable.value.length > 0 && forceText.value === '强制删除')) &&
+  (action.value !== 'deleteBatch' || (targets.value.length > 0 && targets.value.length <= deleteLimit)) &&
   (action.value !== 'rename' || (trimmedName.value && trimmedName.value !== target.value?.name && !nameError.value)))
 const referenceMessage = computed(() => {
   const result = references.value
   if (!result) return ''
-  if (result.reason === 'SCAN_INCOMPLETE') return '引用扫描未完成，已禁止删除'
-  if (result.reason === 'REFERENCES_FOUND' || result.status === 'REFERENCED') return '检测到引用，已禁止删除'
+  if (result.complete === false || result.reason === 'SCAN_INCOMPLETE') return '引用扫描未完成，已禁止删除'
+  if (isKnownReferenceReason(result.reason) || isKnownReferenceReason(result.status)) return '检测到引用，普通删除将被拒绝'
+  if (result.complete === true && result.deleteAllowed === true) return '未发现引用；删除时会重新检查'
   return '尚无法确认全部引用，已禁止删除'
 })
 function start(kind, rows = []) {
   if (busy.value || (!canWrite.value && !['preview', 'link', 'references'].includes(kind))) return
-  if (loading.value && ['rename', 'replace', 'pin', 'compress', 'references'].includes(kind)) return
+  if (loading.value && !['preview', 'link'].includes(kind)) return
+  if ((deleteActions.includes(kind) || kind === 'cleanup') && !canDelete.value) return
+  if (kind === 'deleteBatch' && (!rows.length || rows.length > deleteLimit)) return
   if (kind === 'replace' && rows[0]?.source !== 'MANAGED') return
   if (kind === 'compress' && (!rows.length || rows.some(row => row.compressAllowed !== true))) return
   resetDialog()
   action.value = kind
   targets.value = rows
   if (kind === 'rename') displayName.value = target.value.name
+  if (kind === 'delete' || kind === 'deleteBatch') deletionKind.value = kind
   dialogOpen.value = true
   if (kind === 'references') loadReferences()
 }
@@ -313,6 +371,10 @@ function resetDialog() {
   displayName.value = ''
   dialogError.value = ''
   reports.value = []
+  blocked.value = []
+  forceText.value = ''
+  deletionKind.value = ''
+  maintenanceMore.value = ''
   resultSummary.value = ''
 }
 async function loadReferences() {
@@ -389,6 +451,62 @@ async function compressSelection() {
     (remaining ? `，未处理 ${remaining} 张：${stopped}` : '')
   action.value = 'result'
 }
+function isKnownReferenceReason(reason) {
+  return reason === 'REFERENCED' || reason === 'REFERENCES_FOUND'
+}
+function prepareForce() {
+  if (!canDelete.value || !forceable.value.length || busy.value) return
+  forceText.value = ''
+  dialogError.value = ''
+  action.value = 'forceDelete'
+  nextTick(() => forceInput.value?.focus())
+}
+function blockedItem(item, row) {
+  const reason = item?.reason || item?.status
+  const label = ({ PINNED: '图片已保留', GRACE_PERIOD: '图片处于保护期', NOT_FOUND: '图片不存在',
+    FILE_CHANGED: '原图已变化，请刷新后核对' })[reason] || (item?.complete === false ? '引用扫描未完成，已禁止删除'
+    : isKnownReferenceReason(reason) ? '检测到引用，普通删除已被拒绝'
+      : reason === 'UNKNOWN' ? '尚无法确认全部引用' : '无法确认删除结果')
+  return { ...item, reason, id: row.id, name: row.name, message: label }
+}
+async function deleteSelection(kind) {
+  const forced = kind === 'forceDelete'
+  const rows = forced ? forceable.value : targets.value
+  let rejected = [], deletedCount = 0
+  if (deletionKind.value === 'delete') {
+    const [row] = rows
+    try {
+      const { data } = await deleteMedia(row.id, forced)
+      if (data?.status !== 'DELETED') throw new Error('无法确认删除结果，请刷新核对')
+      deletedCount = 1
+    } catch (error) {
+      if (error?.response?.status !== 409) throw error
+      rejected = [blockedItem(error.response.data?.data, row)]
+    }
+  } else {
+    const { data } = await deleteMediaBatch(rows.map(row => row.id), forced)
+    if (!Array.isArray(data?.deleted) || !Array.isArray(data?.blocked)) throw new Error('无法确认删除结果，请刷新核对')
+    const deleted = new Set(data.deleted)
+    const blockedById = new Map(data.blocked.map(item => [item.id, item]))
+    rejected = rows.filter(row => !deleted.has(row.id)).map(row => blockedItem(blockedById.get(row.id), row))
+    deletedCount = rows.length - rejected.length
+  }
+  if (disposed) return
+  // A failed forced request must not offer another bypass from stale evidence.
+  blocked.value = forced ? rejected.map(item => ({ ...item, complete: false })) : rejected
+  resultSummary.value = `已删除 ${deletedCount} 张，未删除 ${rejected.length} 张`
+  action.value = 'deleteResult'
+}
+async function runMaintenance(kind) {
+  const { data } = await maintainMedia(maintenanceActions[kind].key)
+  if (disposed) return
+  if (!data || typeof data.more !== 'boolean') throw new Error('无法确认维护结果，请刷新核对')
+  if (data.compressed > 0) inventoryPreviewRevision.value = Date.now()
+  maintenanceMore.value = data.more ? kind : ''
+  resultSummary.value = `同步 ${data.indexed} 张，压缩 ${data.compressed} 张，删除 ${data.deleted} 张，跳过 ${data.skipped} 张` +
+    (data.more ? '。还有下一批未处理。' : '')
+  action.value = 'result'
+}
 async function submit() {
   if (!canSubmit.value) return
   const kind = action.value, row = target.value
@@ -400,17 +518,28 @@ async function submit() {
     else if (kind === 'replace') await replaceMedia(row.id, file.value)
     else if (kind === 'pin') await pinMedia(row.id, !row.pinned)
     else if (kind === 'compress') await compressSelection()
+    else if (deleteActions.includes(kind)) await deleteSelection(kind)
+    else if (maintenanceActions[kind]) await runMaintenance(kind)
     if (disposed) return
     if (kind === 'upload') page.value = 1
     if (kind === 'replace') latestWrites.value.set(row.id, Date.now())
     selected.value.clear()
-    if (kind !== 'compress') {
+    if (['upload', 'rename', 'replace', 'pin'].includes(kind)) {
       dialogOpen.value = false
       ElMessage.success(({ upload: '图片已上传', rename: '显示名称已更新', replace: '图片已替换', pin: '保留状态已更新' })[kind])
     }
     await load()
   } catch (error) {
-    if (!disposed) dialogError.value = message(error)
+    if (disposed) return
+    dialogError.value = message(error)
+    if (deleteActions.includes(kind) || maintenanceActions[kind]) {
+      blocked.value = []
+      maintenanceMore.value = ''
+      resultSummary.value = '无法确认完整结果，已重新读取列表'
+      action.value = deleteActions.includes(kind) ? 'deleteResult' : 'result'
+      selected.value.clear()
+      await load()
+    }
   } finally {
     if (!disposed) busy.value = false
   }
