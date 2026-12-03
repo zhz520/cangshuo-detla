@@ -19,7 +19,8 @@ const paths = { 工作台: '/h5/dashboard', 订单: '/h5/order/list', 待办: '/
 const ordinary = Object.keys(paths).slice(0, 5)
 const nav = page => page.locator('.h5-bottom-nav')
 const tab = (page, label) => nav(page).getByRole('button', { name: new RegExp('^' + label) })
-const main = page => page.getByRole('main')
+// During SharedAxis the inert exit remains painted, but only the destination is actionable.
+const main = page => page.getByRole('main').locator('.h5-page-frame:not([inert])')
 async function openTab(page, label) {
   await tab(page, label).click()
   await page.waitForURL(origin + paths[label])

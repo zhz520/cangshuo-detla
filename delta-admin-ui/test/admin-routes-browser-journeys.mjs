@@ -32,6 +32,12 @@ export async function runJourneys(browser) {
   let passed = 0
   for (const h5 of [false, true]) {
     const prefix = h5 ? '/h5' : '', at = p => origin + prefix + p
+    // These timing assertions exercise an isolated navigation. Rapid interruptions
+    // intentionally settle without replay; the dedicated motion suite covers them.
+    const settled = page => h5 ? page.waitForFunction(() => {
+      const stack = document.querySelector('.h5-route-stack')
+      return stack && !stack.querySelector('[inert],.viewport-enter-active,.viewport-leave-active')
+    }) : Promise.resolve()
     async function visit(label, options, body) {
       if (process.env.ROUTE_JOURNEY && !label.includes(process.env.ROUTE_JOURNEY)) return
       const { ctx, page, issues } = await session(browser, { h5, ...options })
@@ -105,6 +111,7 @@ export async function runJourneys(browser) {
         })
         observer.observe(root,{subtree:true,attributes:true,childList:true,attributeFilter:['class']})
       })
+      await settled(page)
       await orders.click(); await page.waitForURL(at('/order/list'))
       await page.waitForFunction(()=>Boolean(window.__menuMotion))
       const menuMotion=await page.evaluate(()=>window.__menuMotion)
@@ -201,6 +208,7 @@ export async function runJourneys(browser) {
         await page.goBack(); await page.waitForURL(at('/product/create'))
         assert.equal(await draft.evaluate(el => el === window.__draftInput && document.activeElement === el && el.selectionStart === 1),true)
         assert.equal(await draft.inputValue(),'导航保留的草稿')
+        await settled(page)
         await page.goBack(); await page.getByRole('button', {name:'新增商品'}).waitFor()
         await page.waitForFunction(() => window.__routeMotionSamples.some(s => s.kind === 'back'))
         const back = await page.evaluate(() => window.__routeMotionSamples.filter(s => s.kind === 'back'))
