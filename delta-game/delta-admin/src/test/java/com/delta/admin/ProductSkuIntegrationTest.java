@@ -152,6 +152,8 @@ class ProductSkuIntegrationTest {
         assertThat(jdbc.queryForList("SELECT CONCAT(id,':',checksum) FROM schema_migrations WHERE source='CANONICAL'",String.class))
                 .containsExactlyInAnyOrderElementsOf(receipts);
         // All DML is confined to this run's isolated database and synthetic product IDs.
+        jdbc.update("DELETE FROM flash_sale_claim WHERE activity_id IN (SELECT id FROM flash_sale_activity WHERE product_id IN (11,12,13))");
+        jdbc.update("DELETE FROM flash_sale_activity WHERE product_id IN (11,12,13)");
         jdbc.update("DELETE FROM payment WHERE order_id IN (SELECT id FROM `order` WHERE product_id IN (11,12,13))");
         jdbc.update("DELETE FROM order_sku_hold");
         jdbc.update("DELETE FROM `order` WHERE product_id IN (11,12,13)");
