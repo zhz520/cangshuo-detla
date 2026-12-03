@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 @Slf4j
 class MediaLifecycleEvents {
     private static final Pattern PATH = Pattern.compile(
-            "(?:(?i:https?://)[^/\\s\"'<>]+)?/file/(?:thumbnail/[0-9]+/)?(?:[A-Za-z0-9_-]+/)?[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-fA-F0-9-]{32,36}\\.(?i:jpe?g|png|gif)(?![A-Za-z0-9_./-])");
+            "(?:(?i:https?:)?//[^/\\s\"'<>]+)?/file/(?:thumbnail/[0-9]+/)?(?:[A-Za-z0-9_-]+/)?[0-9]{4}/[0-9]{2}/[0-9]{2}/[a-fA-F0-9-]{32,36}\\.(?i:jpe?g|png|gif)(?![A-Za-z0-9_./-])");
     private final MediaPaths paths;
     private final com.delta.system.service.config.InstanceWebUrls.Source domains;
     private final MediaAssetRepository assets;
@@ -144,7 +144,7 @@ class MediaLifecycleEvents {
             while (matcher.find()) {
                 String raw = matcher.group();
                 if (!raw.startsWith("/file/")) {
-                    if (!scope.acceptsHost(raw)) continue;
+                    if (!scope.acceptsHost(raw.startsWith("//") ? "https:" + raw : raw)) continue;
                     raw = raw.substring(raw.indexOf("/file/"));
                 } else if (matcher.start() > 0 && "/:".indexOf(value.charAt(matcher.start() - 1)) >= 0) {
                     continue;
