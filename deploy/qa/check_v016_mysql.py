@@ -70,12 +70,17 @@ def verify(old, new, image):
         jar(old)
         jar(new, True)
         f.sql("INSERT INTO category(id,name) VALUES(901,'isolated-category'); INSERT INTO product(category_id,name,price) VALUES(901,'registration-fixture',20.00)", name)
+        f.sql("INSERT INTO order_sku_hold(order_id,sku_id) VALUES(901,901)", name)
         for n in (1,2):
             f.sql(upgrade, name, stage=f"execute V016 attempt {n}")
             compare_receipts(f,name,steps)
             assert f.sql("""SELECT pre_order_notice,min_order_quantity,max_order_quantity,virtual_sales,
                           CAST(show_sales AS UNSIGNED),CAST(price_hike_enabled AS UNSIGNED),CAST(lucky_wheel_enabled AS UNSIGNED)
                           FROM product WHERE name='registration-fixture'""",name) == "NULL\t1\t0\t0\t1\t0\t0"
+            assert f.sql("SELECT quantity FROM order_sku_hold WHERE order_id=901", name) == "1"
+        f.sql("UPDATE order_sku_hold SET quantity=3 WHERE order_id=901", name)
+        f.sql(upgrade, name, stage="V016 replay preserves multi-unit holds")
+        assert f.sql("SELECT quantity FROM order_sku_hold WHERE order_id=901", name) == "3"
         jar(old)
         jar(new)
         result = audit(f.cid, name, runner=lambda _, sql: f.sql(sql, name))

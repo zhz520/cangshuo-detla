@@ -426,6 +426,7 @@ C	order_settlement_refund	player_refund	decimal(16,2)|no|-	deploy/migration/mysq
 C	order_settlement_refund	refund_amount	decimal(16,2)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	order_settlement_refund	updated_at	timestamp|no|-	deploy/migration/mysql/V001__baseline.sql
 C	order_sku_hold	order_id	bigint|no|-	deploy/migration/mysql/V002__additions.sql
+C	order_sku_hold	quantity	int|no|-	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 C	order_sku_hold	released_at	datetime|yes|-	deploy/migration/mysql/V002__additions.sql
 C	order_sku_hold	sku_id	bigint|no|-	deploy/migration/mysql/V002__additions.sql
 C	payment	amount	decimal(10,2)|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1358,7 +1359,7 @@ R	schema_migrations	mysql/V012	eaeb5ca50c6519c66d788b0f4ebee796f6ed343e1b2d0fd2d
 R	schema_migrations	mysql/V013	9b2781a86184cff96ac7d9c4da18c59060f1ea12661ee94de8ca0fec347eba5f	deploy/migration/mysql/V013__public_user_home.sql
 R	schema_migrations	mysql/V014	d33a9673a81a0bc02ae4442fbc35f49c4e6f84be15a1a9253ffe62f800be3a56	deploy/migration/mysql/V014__category_radius_manual_membership.sql
 R	schema_migrations	mysql/V015	f7eb58294619d4c0665034266144b4d7e77e99dde0b136c30ba92dceed4095da	deploy/migration/mysql/V015__grab_risk.sql
-R	schema_migrations	mysql/V016	a652771bc288ce6ab5f585f3690eaecfce3f884b8788d90e47b83c8fa5c4fed6	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
+R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8cb14e445c26c334e	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

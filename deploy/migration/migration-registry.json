@@ -364,7 +364,7 @@
     {
       "id": "mysql/V016",
       "file": "deploy/migration/mysql/V016__product_rules_lucky_wheel.sql",
-      "sha256": "a652771bc288ce6ab5f585f3690eaecfce3f884b8788d90e47b83c8fa5c4fed6"
+      "sha256": "562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8cb14e445c26c334e"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

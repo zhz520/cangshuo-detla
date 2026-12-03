@@ -53,6 +53,10 @@ SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table
   'ALTER TABLE `order` ADD COLUMN `notice_revision` CHAR(64) DEFAULT NULL');
 PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
 
+SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='order_sku_hold' AND column_name='quantity'), 'DO 0',
+  'ALTER TABLE `order_sku_hold` ADD COLUMN `quantity` INT NOT NULL DEFAULT 1');
+PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
+
 -- V016 lucky wheel tables. Run once per tenant schema; safe to re-run.
 -- Product association columns are owned by the product/V016 integrator.
 CREATE TABLE IF NOT EXISTS `lucky_wheel_activity` (

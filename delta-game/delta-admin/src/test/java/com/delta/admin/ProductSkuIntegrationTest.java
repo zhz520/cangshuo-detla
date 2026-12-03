@@ -295,9 +295,10 @@ class ProductSkuIntegrationTest {
         assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("73.00");
         jdbc.update("UPDATE payment SET refund_amount=amount WHERE order_id=?",initial.getId());
         assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("72.00");
+        var saleClock = java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai")).withNano(0);
         flash.save(null,Map.of("productId",13,"name","活动","price",10,"stock",1,"enabled",true,
-                "startsAt",java.time.LocalDateTime.now().minusMinutes(1).withNano(0).toString(),
-                "endsAt",java.time.LocalDateTime.now().plusHours(1).withNano(0).toString()));
+                "startsAt",saleClock.minusMinutes(1).toString(),
+                "endsAt",saleClock.plusHours(1).toString()));
         assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("10.00");
         assertThatThrownBy(() -> pricing.quote(13L,null,null,7L,null,null,false,2)).hasMessageContaining("秒杀商品每单限购 1 件");
     }

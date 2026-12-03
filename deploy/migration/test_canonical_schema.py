@@ -156,6 +156,7 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertIn("'mysql/V015'))=15", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
         self.assertEqual(sql.count("ALTER TABLE `product` ADD COLUMN"), 11)
+        self.assertIn("ALTER TABLE `order_sku_hold` ADD COLUMN `quantity` INT NOT NULL DEFAULT 1", sql)
         self.assertEqual(sql.count("CREATE TABLE IF NOT EXISTS `lucky_wheel_"), 4)
         self.assertNotRegex(sql, r"(?im)^\s*(?:UPDATE|DELETE|DROP|TRUNCATE)\s")
 
