@@ -152,13 +152,48 @@ class CanonicalSchemaTest(unittest.TestCase):
 
     def test_v016_additive_and_replay_uses_only_approved_receipts(self):
         sql = schema.render(step_id="mysql/V016")
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V015'))=15", sql)
+        self.assertIn("delta_guard_no_successors", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
         self.assertEqual(sql.count("ALTER TABLE `product` ADD COLUMN"), 11)
         self.assertIn("ALTER TABLE `order_sku_hold` ADD COLUMN `quantity` INT NOT NULL DEFAULT 1", sql)
         self.assertEqual(sql.count("CREATE TABLE IF NOT EXISTS `lucky_wheel_"), 4)
         self.assertNotRegex(sql, r"(?im)^\s*(?:UPDATE|DELETE|DROP|TRUNCATE)\s")
+
+    def test_v017_adds_only_an_exact_path_media_asset_table_and_receipt(self):
+        step = schema.plan()[-1]
+        self.assertEqual(step["id"], "mysql/V017")
+        raw = (schema.ROOT / step["file"]).read_text("utf-8")
+        self.assertIn("`path` VARCHAR(512) COLLATE utf8mb4_0900_bin NOT NULL", raw)
+        self.assertEqual(raw.count(";"), 1)
+        self.assertNotRegex(raw, r"(?im)^\s*(?:ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\s")
+        sql = schema.render(step_id=step["id"])
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V016'))=16", sql)
+        self.assertLess(sql.index("delta_guard_complete_predecessors"), sql.index(raw))
+        self.assertLess(sql.index(raw), sql.index("delta_guard_media_asset_path_collation"))
+        self.assertLess(sql.index("delta_guard_media_asset_path_collation"), sql.index("INSERT INTO schema_migrations"))
+        self.assertEqual(sql.count("CREATE TABLE IF NOT EXISTS `"), 1)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertIn(f"SELECT 'mysql/V017','{step['sha256']}','CANONICAL'", sql)
+        rows = [tuple(line.split("\t")[:4]) for line in schema.contract().splitlines()
+                if line.endswith(step["file"])]
+        self.assertCountEqual(rows, [
+            ("T", "media_asset", "-", "innodb|utf8mb4_general_ci"),
+            ("I", "media_asset", "PRIMARY", "unique|id"),
+            ("I", "media_asset", "uk_media_asset_path", "unique|path"),
+            ("C", "media_asset", "id", "bigint|no|auto"),
+            ("C", "media_asset", "path", "varchar(512)|no|-"),
+            ("C", "media_asset", "name", "varchar(200)|no|-"),
+            ("C", "media_asset", "size_bytes", "bigint|no|-"),
+            ("C", "media_asset", "width", "int|no|-"),
+            ("C", "media_asset", "height", "int|no|-"),
+            ("C", "media_asset", "mime", "varchar(64)|no|-"),
+            ("C", "media_asset", "pinned", "tinyint|no|-"),
+            ("C", "media_asset", "created_at", "datetime|no|-"),
+            ("C", "media_asset", "updated_at", "datetime|no|-"),
+            ("R", "schema_migrations", step["id"], step["sha256"]),
+        ])
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

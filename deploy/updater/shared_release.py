@@ -121,7 +121,9 @@ def validate_config(raw):
     maximum = raw.get("maintenance_max_minutes", 240)
     if not isinstance(maximum, int) or not 1 <= maximum <= 1440:
         raise ValueError("maintenance_max_minutes must be 1..1440")
-    retention = raw.get("release_retention", 3)
+    # Legacy values remain readable during bootstrap; cleanup uses the fixed
+    # current + immediate-rollback policy, not these older advisory counts.
+    retention = raw.get("release_retention", 2)
     if not isinstance(retention, int) or retention < 2:
         raise ValueError("release_retention must be at least 2 for rollback")
     return raw
@@ -302,7 +304,7 @@ def dry_run(plan, config, tenants, current, now, require_window=False):
     steps = ["verify-signature", "verify-tenant-registry"]
     steps += ["acquire-lock", "backup-mysql", "backup-files", "download-and-verify-artifacts",
               "stage-release", "start-backend", "health-backend", "start-admin", "health-admin",
-              "start-h5", "health-h5", "write-current-release", "write-audit", "prune-history"]
+              "start-h5", "health-h5", "write-current-release", "write-audit"]
     blocking = []
     if not config.get("allow_execute", False):
         blocking.append("config allow_execute is false")

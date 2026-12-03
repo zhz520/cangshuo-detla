@@ -34,6 +34,10 @@ public final class ImageEncoding {
     }
 
     public static void write(BufferedImage image, Path target, boolean transparent) throws IOException {
+        write(image, target, transparent, 0.85f);
+    }
+
+    static void write(BufferedImage image, Path target, boolean transparent, float quality) throws IOException {
         if (transparent) {
             if (!ImageIO.write(image, "png", target.toFile())) throw new IOException("Image encoding failed");
             return;
@@ -46,7 +50,7 @@ public final class ImageEncoding {
             writer.setOutput(output);
             var params = writer.getDefaultWriteParam();
             params.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-            params.setCompressionQuality(0.85f);
+            params.setCompressionQuality(quality);
             writer.write(null, new IIOImage(rgb, null, null), params);
         } finally { writer.dispose(); }
     }

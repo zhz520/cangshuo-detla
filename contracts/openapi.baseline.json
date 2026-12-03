@@ -10171,6 +10171,119 @@
         }
       }
     },
+    "/admin/media/{id}/replace" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "replace",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMediaAsset"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/{id}/compress" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "compress",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RCompression"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/upload" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "upload_3",
+        "parameters" : [ {
+          "name" : "pinned",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMediaAsset"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/lucky-wheel/records/{id}/fulfill" : {
       "post" : {
         "tags" : [ "lucky-wheel-admin-controller" ],
@@ -10654,6 +10767,80 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/{id}/pin" : {
+      "patch" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "pin",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PinRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMediaAsset"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/{id}/name" : {
+      "patch" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "rename",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NameRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMediaAsset"
                 }
               }
             }
@@ -17127,6 +17314,185 @@
         }
       }
     },
+    "/admin/media/{id}/references" : {
+      "get" : {
+        "tags" : [ "media-library-controller" ],
+        "summary" : "查找已识别的媒体引用",
+        "description" : "仅列出当前租户中有正向证据的引用位置。UNKNOWN 或无匹配项并不表示无引用，deleteAllowed 始终为 false。扫描不返回业务字段原文。",
+        "operationId" : "references_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media" : {
+      "get" : {
+        "tags" : [ "media-library-controller" ],
+        "summary" : "列出租户已索引图片",
+        "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
+        "operationId" : "list_45",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pinned",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "created_desc"
+          }
+        }, {
+          "name" : "createdFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "createdTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/" : {
+      "get" : {
+        "tags" : [ "media-library-controller" ],
+        "summary" : "列出租户已索引图片",
+        "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
+        "operationId" : "list_46",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pinned",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "created_desc"
+          }
+        }, {
+          "name" : "createdFrom",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "createdTo",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/lucky-wheel/records" : {
       "get" : {
         "tags" : [ "lucky-wheel-admin-controller" ],
@@ -17174,7 +17540,7 @@
     "/admin/invites" : {
       "get" : {
         "tags" : [ "invite-admin-controller" ],
-        "operationId" : "list_45",
+        "operationId" : "list_47",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -17192,7 +17558,7 @@
     "/admin/identity/applications" : {
       "get" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "list_46",
+        "operationId" : "list_48",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -17527,7 +17893,7 @@
     "/admin/category-field/list" : {
       "get" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "list_47",
+        "operationId" : "list_49",
         "parameters" : [ {
           "name" : "categoryId",
           "in" : "query",
@@ -18106,6 +18472,35 @@
         }
       }
     },
+    "/admin/media/{id}" : {
+      "delete" : {
+        "tags" : [ "media-library-controller" ],
+        "summary" : "删除媒体（当前禁用）",
+        "description" : "没有覆盖全部业务引用写入的提交保护，始终拒绝删除原图。",
+        "operationId" : "delete_20",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/cs-routing/rules/{id}" : {
       "delete" : {
         "tags" : [ "cs-routing-controller" ],
@@ -18163,7 +18558,7 @@
     "/admin/category-field/{id}" : {
       "delete" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "delete_20",
+        "operationId" : "delete_21",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -28606,6 +29001,212 @@
             "items" : {
               "$ref" : "#/components/schemas/Activity"
             }
+          }
+        }
+      },
+      "MediaAsset" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "width" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "height" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mime" : {
+            "type" : "string"
+          },
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "previewUrl" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "compressAllowed" : {
+            "type" : "boolean"
+          },
+          "retention" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RMediaAsset" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/MediaAsset"
+          }
+        }
+      },
+      "Compression" : {
+        "type" : "object",
+        "properties" : {
+          "asset" : {
+            "$ref" : "#/components/schemas/MediaAsset"
+          },
+          "changed" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RCompression" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Compression"
+          }
+        }
+      },
+      "PinRequest" : {
+        "type" : "object",
+        "properties" : {
+          "pinned" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "NameRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Result"
+          }
+        }
+      },
+      "Reference" : {
+        "type" : "object",
+        "properties" : {
+          "table" : {
+            "type" : "string"
+          },
+          "column" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Result" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "references" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Reference"
+            }
+          },
+          "deleteAllowed" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Page" : {
+        "type" : "object",
+        "properties" : {
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MediaAsset"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readOnly" : {
+            "type" : "boolean"
+          },
+          "deletionEnabled" : {
+            "type" : "boolean"
+          },
+          "summary" : {
+            "$ref" : "#/components/schemas/Summary"
+          }
+        }
+      },
+      "RPage" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Page"
           }
         }
       }

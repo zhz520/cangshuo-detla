@@ -13,7 +13,7 @@
 ## 2. 开工顺序
 
 1. 确认工作目录、分支、HEAD、`git status` 和 `git worktree list`。
-2. 读 `docs/ai/CONTEXT.md` 和本文件；不要通读全部文档。
+2. 先读并遵守 `AGENTS.md` 顶部必读规则，再读 `docs/ai/CONTEXT.md` 和本文件；不要通读全部文档。
 3. 运行 `python scripts/ai_context.py brief --task "<任务>"`，根据命中的风险读对应模块、测试和文档。
 4. 如果路由没有命中，先补 `docs/ai/routing.json`，再改代码。
 5. 用户最新明确指令优先；规则冲突看本文件，事实冲突看当前代码、测试或生产证据。
@@ -50,6 +50,7 @@
 5. 共享组生成 `cangshuo-shared-release-v1` 计划，在维护窗口内交给 `cangshuo-shared-worker.service`。
 6. 执行器逐租户备份 MySQL、upload、platform 状态；验证签名、租户集合、schemaVersion、维护窗口和三个制品摘要。
 7. 健康检查通过后记录计划、发布目录、备份、审计和未验证项。
+8. 现场验收和回退证据通过才裁剪：各环境只留一套紧邻上一版的回退制品、快照和镜像。无 7 天期限，不清理凭据、审计、journal 或容器引用的对象；本机收尾及时清除本任务临时构建和缓存。
 
 禁止：
 

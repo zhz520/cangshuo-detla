@@ -21,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -30,8 +29,7 @@ import java.util.regex.Pattern;
 public class ImageThumbnailController {
     private static final Set<Integer> WIDTHS = Set.of(160, 320, 640, 1080);
     private static final Pattern PUBLIC_IMAGE = Pattern.compile("\\d{4}/\\d{2}/\\d{2}/[a-fA-F0-9-]{32,36}\\.(?i:png|jpg|jpeg|gif)");
-    private static final CacheControl PUBLIC_CACHE = CacheControl.maxAge(Duration.ofDays(365)).cachePublic()
-            .immutable().staleWhileRevalidate(Duration.ofDays(7));
+    private static final CacheControl PUBLIC_CACHE = CacheControl.noCache().cachePublic().mustRevalidate();
 
     @Value("${file.upload.path:/data/upload}")
     private String uploadPath;

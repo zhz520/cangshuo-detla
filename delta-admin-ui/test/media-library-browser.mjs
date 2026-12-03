@@ -1,0 +1,333 @@
+// Local built app only. Every API response is synthetic and off-origin requests are blocked.
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { chromium } from '../../delta-h5/node_modules/playwright/index.mjs'
+import { assertResolvedComponents, expectShellTheme, ok, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
+
+const [dist] = process.argv.slice(2)
+assert.ok(dist, 'usage: node test/media-library-browser.mjs <local-dist>')
+const stop = await serveDist(path.resolve(dist))
+let browser
+const pc = '/system/media'
+const mobile = '/h5/system/media'
+const api = '/admin/media'
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aVuUAAAAASUVORK5CYII=', 'base64')
+const seed = (id, name, pinned = false) => {
+  const path = '/file/alpha/2026/12/03/a39de17a-' + id.toString(16).padStart(24, '0') + '.png'
+  return { id, path, name, pinned, width: 1, height: 1, sizeBytes: png.length, mime: 'image/png',
+    createdAt: '2026-12-03T18:00:00', updatedAt: '2026-12-03T18:00:00', previewUrl: path + '?v=original',
+    compressAllowed: id !== 2, source: id === 2 ? 'HISTORICAL' : 'MANAGED', retention: 'GRACE_PERIOD' }
+}
+async function imageRoutes(ctx) {
+  await ctx.route(origin + '/file/**', async route => {
+    assert.equal(new URL(route.request().url()).origin, origin)
+    await route.fulfill({ status: 200, contentType: 'image/png', body: png })
+  })
+}
+function waitForList(page, filter = () => true) {
+  return page.waitForResponse(response => {
+    const url = new URL(response.url())
+    return url.pathname === '/api' + api && filter(url.searchParams)
+  })
+}
+function fixture(readOnly = false) {
+  const writes = []
+  let failRead = false
+  let failCompression = false
+  let rows = [seed(1, '引用中的图片'), seed(2, '扫描中的图片'), seed(3, '可处理的图片')]
+  return {
+    writes, setFailRead: value => { failRead = value }, setFailCompression: value => { failCompression = value },
+    override({ pathname, method, req }) {
+      if (!pathname.startsWith(api)) return
+      if (pathname === api && method === 'GET') {
+        if (failRead) return { status: 503, body: { code: 503, msg: '本地模拟读取失败' } }
+        const query = new URL(req.url()).searchParams
+        assert.equal(query.get('size'), '24')
+        const keyword = query.get('keyword') || ''
+        let visible = rows.filter(row => row.name.includes(keyword))
+        if (query.has('pinned')) visible = visible.filter(row => String(row.pinned) === query.get('pinned'))
+        if (keyword === '分页') visible = [seed(query.get('page') === '1' ? 17 : 18, '分页 ' + query.get('page'))]
+        return ok({ records: visible, total: keyword === '分页' ? 25 : visible.length,
+          page: Number(query.get('page')), size: Number(query.get('size')), readOnly, deletionEnabled: false,
+          summary: { totalCount: rows.length, totalBytes: rows.reduce((n, row) => n + row.sizeBytes, 0) } })
+      }
+      if (method === 'GET' && pathname === api + '/1/references') {
+        return ok({ status: 'REFERENCED', references: [{ table: 'sys_banner', column: 'image_url' }],
+          deleteAllowed: false, reason: 'REFERENCES_FOUND' })
+      }
+      if (method === 'GET' && pathname === api + '/2/references') {
+        return ok({ status: 'UNKNOWN', references: [], deleteAllowed: false, reason: 'SCAN_INCOMPLETE' })
+      }
+      if (method === 'GET' && pathname === api + '/3/references') {
+        return ok({ status: 'UNKNOWN', references: [], deleteAllowed: false, reason: 'COVERAGE_UNPROVEN' })
+      }
+      writes.push([method, pathname])
+      assert.equal(readOnly, false, 'no demo writes')
+      if (pathname === api + '/upload' && method === 'POST') {
+        assert.match(req.headers()['content-type'], /^multipart\/form-data;/)
+        assert.match(req.postDataBuffer().toString('latin1'), /name="file"; filename="local.png"/)
+        assert.match(req.postDataBuffer().toString('latin1'), /name="pinned"\r\n\r\ntrue/)
+        const row = seed(4, 'local.png', true)
+        rows = [row, ...rows]
+        return ok(row)
+      }
+      if (pathname === api + '/3/compress' && method === 'POST') {
+        const index = rows.findIndex(row => row.id === 3)
+        rows[index] = { ...rows[index], previewUrl: rows[index].path + '?v=compressed' }
+        return ok({ asset: rows[index], changed: true, reason: 'COMPRESSED' })
+      }
+      if (pathname === api + '/3/replace' && method === 'POST') {
+        assert.match(req.headers()['content-type'], /^multipart\/form-data;/)
+        assert.match(req.postDataBuffer().toString('latin1'), /name="file"; filename="local.png"/)
+        const index = rows.findIndex(row => row.id === 3)
+        rows[index] = { ...rows[index], previewUrl: rows[index].path + '?v=replaced' }
+        return ok(rows[index])
+      }
+      if (pathname === api + '/3/pin' && method === 'PATCH') {
+        const row = rows.find(row => row.id === 3)
+        row.pinned = req.postDataJSON().pinned
+        return ok(row)
+      }
+      if (pathname === api + '/4/name' && method === 'PATCH') {
+        const { name } = req.postDataJSON()
+        if (name === '无法保存') return { status: 409, body: { code: 409, msg: '无法保存显示名称' } }
+        assert.equal(name, '已编辑显示名')
+        const row = rows.find(item => item.id === 4)
+        row.name = name
+        return ok(row)
+      }
+      if (pathname === api + '/1/compress' && method === 'POST') return failCompression
+        ? { status: 503, body: { code: 503, msg: '无法核对压缩结果' } }
+        : ok({ asset: rows.find(row => row.id === 1), changed: false, reason: 'ANIMATED_OR_GIF' })
+      throw new Error('unexpected media request: ' + method + ' ' + pathname)
+    }
+  }
+}
+const tile = (page, name) => page.getByRole('list', { name: '图片列表' }).locator(':scope > li').filter({ hasText: name })
+const file = { name: 'local.png', mimeType: 'image/png', buffer: png }
+const button = (host, name) => host.getByRole('button', { name, exact: true })
+async function filters(page, keyword) {
+  const changed = waitForList(page, params => (params.get('keyword') || '') === keyword)
+  await page.getByRole('searchbox', { name: '搜索图片' }).fill(keyword)
+  await button(page, '搜索').click()
+  await changed
+}
+
+try {
+  const playwrightModule = process.env.QA_PLAYWRIGHT_MODULE
+  const browserType = playwrightModule
+    ? (await import(path.isAbsolute(playwrightModule) ? pathToFileURL(playwrightModule).href : playwrightModule)).chromium
+    : chromium
+  browser = await browserType.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
+  for (const h5 of [false, true]) for (const theme of ['default', 'dark', 'neumorphism']) {
+    const media = fixture()
+    const { page, ctx, issues } = await session(browser, { h5, theme, reduced: true, override: media.override })
+    const label = (h5 ? 'H5' : 'PC') + '/' + theme
+    try {
+      await imageRoutes(ctx)
+      if (h5 && theme === 'default') await page.setViewportSize({ width: 390, height: 844 })
+      if (h5 && theme === 'dark') await page.setViewportSize({ width: 812, height: 375 })
+      if (h5) {
+        await page.goto(origin + '/h5/modules')
+        await page.getByRole('link', { name: '媒体库', exact: true }).click()
+      } else {
+        await page.goto(origin + '/dashboard')
+        await page.getByText('内容与活动', { exact: true }).click()
+        await page.getByRole('menuitem', { name: '媒体库', exact: true }).click()
+      }
+      await page.waitForURL(origin + (h5 ? mobile : pc))
+      await expectShellTheme(page, h5, theme)
+      const root = page.getByRole('region', { name: '媒体库' })
+      await root.getByRole('button', { name: '预览 引用中的图片' }).waitFor()
+      await root.getByText('3 张', { exact: true }).waitFor()
+      await page.locator('.media-thumbnail img').first().evaluate(image => image.decode())
+      assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1), label)
+      if (h5) assert.ok((await button(root, '上传图片').boundingBox()).height >= 44, label)
+      await assertResolvedComponents(page)
+      if (theme === 'default') {
+        const sorted = waitForList(page, params => params.get('sort') === 'size_desc')
+        await root.getByLabel('排序').selectOption('size_desc')
+        await sorted
+        await root.getByText('上传日期', { exact: true }).click()
+        await root.getByLabel('开始日期').fill('2026-12-01')
+        await root.getByLabel('结束日期').fill('2026-12-03')
+        const dated = waitForList(page, params => params.get('createdFrom') === '2026-12-01' && params.get('createdTo') === '2026-12-03')
+        await button(root, '搜索').click()
+        await dated
+        await root.getByText('上传日期', { exact: true }).click()
+        await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin })
+        const editable = () => tile(page, '可处理的图片')
+        await button(editable(), '复制链接').click()
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + seed(3, '').path)
+        const original = await editable().locator('img').getAttribute('src')
+        await button(editable(), '压缩').click()
+        let modal = page.getByRole('dialog', { name: '压缩图片' })
+        await modal.getByText(/外部 CDN 和浏览器缓存不一定立即刷新/).waitFor()
+        await button(modal, '确认压缩').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText('已压缩 1 张，跳过 0 张，失败 0 张').waitFor()
+        await button(modal, '关闭').click()
+        await page.waitForFunction(previous => [...document.querySelectorAll('.media-thumbnail img')]
+          .some(img => img.getAttribute('src')?.includes('v=compressed') && img.getAttribute('src') !== previous), original)
+        await button(editable(), '替换').click()
+        modal = page.getByRole('dialog', { name: '替换图片' })
+        await modal.getByText(/外部 CDN 和浏览器缓存不一定立即刷新/).waitFor()
+        const replacement = modal.getByLabel('选择图片')
+        assert.equal(await replacement.getAttribute('accept'), '.png')
+        await replacement.setInputFiles({ ...file, name: 'wrong.jpg' })
+        assert.equal(await button(modal, '确认替换').isDisabled(), true)
+        await replacement.setInputFiles(file)
+        await button(modal, '确认替换').click()
+        await page.waitForFunction(() => [...document.querySelectorAll('.media-thumbnail img')]
+          .some(img => img.getAttribute('src')?.includes('v=replaced')))
+        await button(editable(), '复制链接').click()
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + seed(3, '').path)
+        await button(editable(), '预览 可处理的图片').click()
+        modal = page.getByRole('dialog', { name: '图片预览' })
+        assert.match(await modal.getByRole('img', { name: '可处理的图片' }).getAttribute('src'), /\?v=replaced/)
+        await button(modal, '关闭').click()
+
+        await button(editable(), '保留').click()
+        await button(page.getByRole('dialog', { name: '设置保留' }), '确认保留').click()
+        await editable().getByText('已保留', { exact: true }).waitFor()
+        const filtered = waitForList(page, params => params.get('pinned') === 'true')
+        await root.getByLabel('保留状态').selectOption('true')
+        await filtered
+        await tile(page, '引用中的图片').waitFor({ state: 'detached' })
+        await root.getByLabel('保留状态').selectOption('')
+        await button(tile(page, '引用中的图片'), '复制链接').waitFor()
+
+        await button(root, '上传图片').click()
+        modal = page.getByRole('dialog', { name: '上传图片' })
+        await modal.getByLabel('选择图片').setInputFiles(file)
+        await modal.getByLabel('锁定保留').check()
+        await button(modal, '上传').click()
+        await tile(page, 'local.png').getByText('已保留', { exact: true }).waitFor()
+        await button(tile(page, 'local.png'), '复制链接').waitFor()
+        await button(tile(page, 'local.png'), '改名').click()
+        modal = page.getByRole('dialog', { name: '修改显示名称' })
+        const nameInput = modal.getByRole('textbox', { name: '显示名称' })
+        assert.equal(await nameInput.inputValue(), 'local.png')
+        assert.equal(await button(modal, '保存').isDisabled(), true)
+        await nameInput.fill(' ')
+        assert.equal(await button(modal, '保存').isDisabled(), true)
+        await nameInput.fill('字'.repeat(201))
+        await modal.getByRole('alert').filter({ hasText: '最多 200 字' }).waitFor()
+        assert.equal(await button(modal, '保存').isDisabled(), true)
+        await nameInput.fill('folder/name.png')
+        assert.equal(await button(modal, '保存').isDisabled(), true)
+        await nameInput.fill('无法保存')
+        await button(modal, '保存').click()
+        await modal.getByRole('alert').filter({ hasText: '无法保存显示名称' }).waitFor()
+        await nameInput.fill('  已编辑显示名  ')
+        await button(modal, '保存').click()
+        await button(tile(page, '已编辑显示名'), '复制链接').click()
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), origin + seed(4, '').path)
+
+        await filters(page, '分页')
+        await button(tile(page, '分页 1'), '复制链接').waitFor()
+        let changed = waitForList(page, params => params.get('page') === '2')
+        await button(root, '下一页').click()
+        await changed
+        await button(tile(page, '分页 2'), '复制链接').waitFor()
+        await filters(page, '不存在的图')
+        await root.getByText('未找到图片').waitFor()
+        await filters(page, '')
+        await button(editable(), '复制链接').waitFor()
+
+        await root.getByRole('checkbox', { name: '选择 引用中的图片' }).check()
+        await root.getByRole('checkbox', { name: '选择 可处理的图片' }).check()
+        assert.equal(await root.getByRole('checkbox', { name: '选择 扫描中的图片' }).count(), 0)
+        assert.equal(await button(tile(page, '扫描中的图片'), '压缩').count(), 0)
+        await button(root, '批量压缩').click()
+        await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText('已压缩 1 张，跳过 1 张，失败 0 张').waitFor()
+        await modal.getByText('保留动图或 GIF，不压缩').waitFor()
+        await button(modal, '关闭').click()
+
+        media.setFailCompression(true)
+        const before = media.writes.length
+        for (const name of ['引用中的图片', '可处理的图片']) {
+          await root.getByRole('checkbox', { name: '选择 ' + name }).check()
+        }
+        await button(root, '批量压缩').click()
+        await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText('已压缩 0 张，跳过 0 张，失败 1 张，未处理 1 张：请刷新核对结果').waitFor()
+        assert.deepEqual(media.writes.slice(before), [['POST', api + '/1/compress']])
+        await modal.getByText('无法核对压缩结果').waitFor()
+        await button(modal, '关闭').click()
+
+        for (const [name, reason] of [['引用中的图片', '检测到引用，已禁止删除'],
+          ['扫描中的图片', '引用扫描未完成，已禁止删除'], ['可处理的图片', '尚无法确认全部引用，已禁止删除']]) {
+          await button(tile(page, name), '查引用').click()
+          modal = page.getByRole('dialog', { name: '图片引用' })
+          await modal.getByText(reason).waitFor()
+          if (name === '引用中的图片') await modal.getByText('sys_banner.image_url').waitFor()
+          assert.equal(await modal.getByRole('button', { name: /删除|强制/ }).count(), 0)
+          await button(modal, '关闭').click()
+        }
+        assert.equal(await root.getByRole('button', { name: /删除|强制/ }).count(), 0)
+        assert.equal(await button(tile(page, '扫描中的图片'), '替换').count(), 0)
+        assert.equal(media.writes.length, 9)
+
+        media.setFailRead(true)
+        await filters(page, '')
+        await root.getByRole('alert').filter({ hasText: '本地模拟读取失败' }).waitFor()
+        await button(editable(), '复制链接').waitFor()
+        media.setFailRead(false)
+        await button(root, '重试').click()
+        await root.getByRole('alert').waitFor({ state: 'detached' })
+      }
+      assert.deepEqual([...issues], [])
+      console.log('pass: ' + label + (theme === 'default' ? ' full admin workflow' : ' navigation, skin and layout'))
+    } finally { await ctx.close() }
+  }
+  for (const h5 of [false, true]) {
+    const media = fixture(true)
+    const { page, ctx, issues } = await session(browser, {
+      h5,
+      override: args => args.pathname === '/cs/permissions' && h5 ? ok(['*', 'demo.read']) : media.override(args)
+    })
+    try {
+      await imageRoutes(ctx)
+      await page.goto(origin + (h5 ? mobile : pc))
+      const root = page.getByRole('region', { name: '媒体库' })
+      await root.getByText('演示账号仅可查看').waitFor()
+      await root.getByRole('button', { name: '预览 引用中的图片' }).click()
+      await page.getByRole('dialog', { name: '图片预览' }).waitFor()
+      assert.equal(await root.getByRole('button', { name: /上传|替换|删除|保留|压缩|改名/ }).count(), 0)
+      assert.equal(await root.getByRole('checkbox').count(), 0)
+      assert.deepEqual(media.writes, [])
+      assert.deepEqual([...issues], [])
+      console.log(`pass: ${h5 ? 'H5' : 'PC'} demo is read-only`)
+    } finally { await ctx.close() }
+  }
+  for (const [auth, grants] of [['cs', ['*']], ['admin', ['order.read']]]) {
+    for (const h5 of [false, true]) {
+      let mediaRequests = 0
+      const { page, ctx, issues } = await session(browser, {
+        h5, auth,
+        override({ pathname }) {
+          if (pathname === '/cs/permissions') return ok(grants)
+          if (pathname.startsWith('/admin/media')) mediaRequests++
+        }
+      })
+      try {
+        await page.goto(origin + (h5 ? '/h5/modules' : '/dashboard'))
+        await page.getByRole('heading', { name: h5 ? '全部功能' : auth === 'cs' ? '客服工作台' : '管理员仪表盘', exact: true }).waitFor()
+        assert.equal(await page.getByText('媒体库', { exact: true }).count(), 0)
+        await page.goto(origin + (h5 ? mobile : pc))
+        await page.waitForURL(origin + (h5 ? '/h5/403' : '/403'))
+        assert.equal(mediaRequests, 0)
+        assert.deepEqual([...issues], [])
+        console.log(`pass: ${h5 ? 'H5' : 'PC'} rejects ${auth} (${grants.join(',')})`)
+      } finally { await ctx.close() }
+    }
+  }
+} finally {
+  await browser?.close()
+  await stop()
+}

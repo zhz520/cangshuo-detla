@@ -12,6 +12,7 @@
         <router-view v-slot="{ Component, route: pageRoute }">
           <PageViewport v-if="Component" :page="pageRoute" class="h5-page-frame" :tab-paths="tabPaths">
             <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="pageVersion" :is="Component" read-only />
+            <component v-else-if="demoMode && pageRoute.meta.demoReadOnly" :key="pageVersion" :is="Component" read-only />
             <DemoReadOnlyPage v-else-if="demoMode && !pageRoute.meta.h5LocalPreferences" :key="pageVersion" />
             <component v-else :key="pageVersion" :is="Component" />
           </PageViewport>

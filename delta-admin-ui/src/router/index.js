@@ -396,6 +396,12 @@ const desktopRoutes = [
         component: () => import('@/views/system/BannerList.vue'),
         meta: { title: '轮播图管理', roles: ['admin'] }
       },
+      {
+        path: 'media',
+        name: 'MediaLibrary',
+        component: () => import('@/views/system/MediaLibrary.vue'),
+        meta: { title: '媒体库', icon: 'Picture', roles: ['admin'], permission: 'system.manage', demoReadOnly: true }
+      },
       {path:'reward-grab',name:'RewardGrabSettings',component:()=>import('@/views/system/RewardGrabSettings.vue'),meta:{title:'打赏与抢单设置',roles:['admin']}},
       {path:'content',name:'ContentSettings',component:()=>import('@/views/system/ContentSettings.vue'),meta:{title:'内容页面',roles:['admin'],permission:'system.manage'}},
       {path:'player-layout',name:'PlayerLayoutSettings',component:()=>import('@/views/system/PlayerLayoutSettings.vue'),meta:{title:'打手列表布局',roles:['admin'],permission:'system.manage',feature:'player_directory_layouts'}},

@@ -355,6 +355,12 @@ export interface Completion {
   confirmationTicket?: string
 }
 
+export interface Compression {
+  asset?: MediaAsset
+  changed?: boolean
+  reason?: string
+}
+
 export interface ContentConfig {
   createdAt?: string
   updatedAt?: string
@@ -735,6 +741,27 @@ export interface MarketView {
   lastSync?: string
 }
 
+export interface MediaAsset {
+  id?: number
+  path?: string
+  name?: string
+  sizeBytes?: number
+  width?: number
+  height?: number
+  mime?: string
+  pinned?: boolean
+  createdAt?: string
+  updatedAt?: string
+  previewUrl?: string
+  source?: string
+  compressAllowed?: boolean
+  retention?: string
+}
+
+export interface NameRequest {
+  name?: string
+}
+
 export interface Note {
   previousRemark: string
   remark: string
@@ -960,6 +987,16 @@ export interface Overview {
   updateMode?: string
   allowedDomains?: string[]
   managedByAuthority?: boolean
+}
+
+export interface Page {
+  records?: MediaAsset[]
+  total?: number
+  page?: number
+  size?: number
+  readOnly?: boolean
+  deletionEnabled?: boolean
+  summary?: Summary
 }
 
 export interface PageAdmin {
@@ -1425,6 +1462,10 @@ export interface Period {
   endDate?: string
   summary?: Totals
   days?: Daily[]
+}
+
+export interface PinRequest {
+  pinned?: boolean
 }
 
 export interface Player {
@@ -1934,6 +1975,12 @@ export interface RCompletion {
   data?: Completion
 }
 
+export interface RCompression {
+  code?: number
+  msg?: string
+  data?: Compression
+}
+
 export interface RContentConfig {
   code?: number
   msg?: string
@@ -2258,6 +2305,12 @@ export interface RMarketView {
   data?: MarketView
 }
 
+export interface RMediaAsset {
+  code?: number
+  msg?: string
+  data?: MediaAsset
+}
+
 export interface RObject {
   code?: number
   msg?: string
@@ -2298,6 +2351,12 @@ export interface ROverview {
   code?: number
   msg?: string
   data?: Overview
+}
+
+export interface RPage {
+  code?: number
+  msg?: string
+  data?: Page
 }
 
 export interface RPageAdmin {
@@ -2546,6 +2605,12 @@ export interface RRefundView {
   data?: RefundView
 }
 
+export interface RResult {
+  code?: number
+  msg?: string
+  data?: Result
+}
+
 export interface RReward {
   code?: number
   msg?: string
@@ -2710,6 +2775,11 @@ export interface RecommendCategory {
   sortOrder?: number
 }
 
+export interface Reference {
+  table?: string
+  column?: string
+}
+
 export interface RefundCreateRequest {
   amount?: number
   reason?: string
@@ -2801,6 +2871,13 @@ export interface RequestView {
   review_note?: string
   created_at?: string
   reviewed_at?: string
+}
+
+export interface Result {
+  status?: string
+  references?: Reference[]
+  deleteAllowed?: boolean
+  reason?: string
 }
 
 export interface ReversalRequest {

@@ -326,10 +326,9 @@ class PresentationIntegrationTest {
         String url="/file/thumbnail/320/"+imagePath;
         var response=mvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"))
                 .andExpect(header().string("Cache-Control",org.hamcrest.Matchers.allOf(
-                        org.hamcrest.Matchers.containsString("max-age="),
+                        org.hamcrest.Matchers.containsString("no-cache"),
                         org.hamcrest.Matchers.containsString("public"),
-                        org.hamcrest.Matchers.containsString("immutable"),
-                        org.hamcrest.Matchers.containsString("stale-while-revalidate="))))
+                        org.hamcrest.Matchers.containsString("must-revalidate"))))
                 .andReturn().getResponse();
         var decoded=ImageIO.read(new ByteArrayInputStream(response.getContentAsByteArray()));
         assertThat(decoded.getWidth()).isEqualTo(320); assertThat(decoded.getHeight()).isEqualTo(206);

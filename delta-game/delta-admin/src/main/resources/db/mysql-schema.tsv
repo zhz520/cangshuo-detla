@@ -301,6 +301,16 @@ C	lucky_wheel_record	status	varchar(16)|no|-	deploy/migration/mysql/V016__produc
 C	lucky_wheel_record	type	varchar(16)|no|-	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 C	lucky_wheel_record	user_coupon_id	bigint|yes|-	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 C	lucky_wheel_record	user_id	bigint|no|-	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
+C	media_asset	created_at	datetime|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	height	int|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	id	bigint|no|auto	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	mime	varchar(64)|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	name	varchar(200)|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	path	varchar(512)|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	pinned	tinyint|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	size_bytes	bigint|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	updated_at	datetime|no|-	deploy/migration/mysql/V017__media_asset.sql
+C	media_asset	width	int|no|-	deploy/migration/mysql/V017__media_asset.sql
 C	notice	content	text|no|-	deploy/migration/mysql/V001__baseline.sql
 C	notice	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	notice	deleted	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1155,6 +1165,8 @@ I	lucky_wheel_record	PRIMARY	unique|id	deploy/migration/mysql/V016__product_rule
 I	lucky_wheel_record	idx_lwr_activity	key|activity_id,id	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 I	lucky_wheel_record	idx_lwr_user_activity	key|user_id,activity_id,id	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 I	lucky_wheel_record	uk_lwr_chance	unique|chance_id	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
+I	media_asset	PRIMARY	unique|id	deploy/migration/mysql/V017__media_asset.sql
+I	media_asset	uk_media_asset_path	unique|path	deploy/migration/mysql/V017__media_asset.sql
 I	notice	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	notice	idx_status	key|status	deploy/migration/mysql/V001__baseline.sql
 I	operation_log	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
@@ -1360,6 +1372,7 @@ R	schema_migrations	mysql/V013	9b2781a86184cff96ac7d9c4da18c59060f1ea12661ee94de
 R	schema_migrations	mysql/V014	d33a9673a81a0bc02ae4442fbc35f49c4e6f84be15a1a9253ffe62f800be3a56	deploy/migration/mysql/V014__category_radius_manual_membership.sql
 R	schema_migrations	mysql/V015	f7eb58294619d4c0665034266144b4d7e77e99dde0b136c30ba92dceed4095da	deploy/migration/mysql/V015__grab_risk.sql
 R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8cb14e445c26c334e	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
+R	schema_migrations	mysql/V017	6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691	deploy/migration/mysql/V017__media_asset.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
@@ -1392,6 +1405,7 @@ T	lucky_wheel_activity	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V016__
 T	lucky_wheel_chance	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 T	lucky_wheel_prize	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 T	lucky_wheel_record	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
+T	media_asset	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V017__media_asset.sql
 T	notice	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	operation_log	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	order	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

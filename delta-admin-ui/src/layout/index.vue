@@ -65,6 +65,7 @@
         <router-view v-slot="{ Component, route: pageRoute }">
           <PageViewport v-if="Component" :page="pageRoute">
             <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="`config:${pageVersion}`" :is="Component" read-only />
+            <component v-else-if="demoMode && pageRoute.meta.demoReadOnly" :key="`readonly:${pageVersion}`" :is="Component" read-only />
             <DemoReadOnlyPage :key="`demo:${pageVersion}`" v-else-if="demoMode && !pageRoute.meta.errorPage" />
             <component v-else :key="pageVersion" :is="Component" />
           </PageViewport>

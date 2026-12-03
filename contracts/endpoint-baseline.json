@@ -342,6 +342,54 @@
     "path": "/admin/lucky-wheel/records/{id}/fulfill"
   },
   {
+    "controller": "MediaLibraryController",
+    "handler": "list",
+    "method": "GET",
+    "path": "/admin/media/"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "upload",
+    "method": "POST",
+    "path": "/admin/media/upload"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "delete",
+    "method": "DELETE",
+    "path": "/admin/media/{id}"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "compress",
+    "method": "POST",
+    "path": "/admin/media/{id}/compress"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "rename",
+    "method": "PATCH",
+    "path": "/admin/media/{id}/name"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "pin",
+    "method": "PATCH",
+    "path": "/admin/media/{id}/pin"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "references",
+    "method": "GET",
+    "path": "/admin/media/{id}/references"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "replace",
+    "method": "POST",
+    "path": "/admin/media/{id}/replace"
+  },
+  {
     "controller": "MembershipAdminController",
     "handler": "current",
     "method": "GET",

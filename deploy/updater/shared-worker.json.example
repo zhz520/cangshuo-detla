@@ -25,6 +25,6 @@
   "inbox_dir": "/var/lib/delta-shared/updater/inbox",
   "allow_execute": false,
   "maintenance_max_minutes": 240,
-  "backup_retention": 3,
-  "release_retention": 3
+  "backup_retention": 1,
+  "release_retention": 2
 }

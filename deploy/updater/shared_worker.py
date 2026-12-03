@@ -29,6 +29,7 @@ import stat
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import shared_release
 import shared_registry
+from shared_retention import backup_fingerprints
 
 MAX_ARTIFACT = shared_release.MAX_ARTIFACT
 
@@ -141,22 +142,6 @@ def github_asset_api_url(package, repository, token):
     if not asset or not isinstance(asset.get("id"), int):
         raise ValueError("GitHub release asset does not match the signed plan")
     return "https://api.github.com/repos/" + repository + "/releases/assets/" + str(asset["id"])
-
-
-def prune_directories(parent, keep, preserve=()):
-    parent = Path(parent)
-    if not parent.is_dir():
-        return
-    preserved = {Path(path).resolve() for path in preserve if path}
-    entries = []
-    for path in parent.iterdir():
-        if path.is_dir() and not path.is_symlink() and inside(path, parent):
-            entries.append((path.stat().st_mtime, path))
-    entries.sort(key=lambda item: (item[0], item[1].name), reverse=True)
-    retained = {path.resolve() for _, path in entries[:max(0, int(keep))]} | preserved
-    for _, path in entries:
-        if path.resolve() not in retained:
-            shutil.rmtree(path, ignore_errors=True)
 
 
 def release_health_hosts(rows, tenants, preferred=None):
@@ -505,6 +490,7 @@ class SharedExecutor:
         previous_current = None
         previous_link = None
         previous_versions = {}
+        retained_backup = None
         previous_component_versions = {}
         staging = self.state / "releases-staging" / self.plan["id"]
         backup_dir = self.state / "backups" / self.plan["id"]
@@ -541,6 +527,10 @@ class SharedExecutor:
             self.require_execution_deadlines()
             with measure(timings, "backup"):
                 self.ops.backup(backup_dir, self.plan, self.databases)
+                # A retention receipt is useful only if the surviving backup is
+                # the exact one made before switching. Don't seal after rollout.
+                if previous_link and previous_current:
+                    retained_backup = backup_fingerprints(backup_dir, self.databases)
             with measure(timings, "stageRelease"):
                 release_dir.parent.mkdir(parents=True, exist_ok=True)
                 release_move_started = True
@@ -585,15 +575,18 @@ class SharedExecutor:
                     "components": {package["component"]: package["version"] for package in self.plan["packages"]},
                     "updatedAt": self.now.astimezone(timezone.utc).isoformat(),
                 })
+                if previous_link and previous_current:
+                    write_json(self.state / "retention" / (self.plan["id"] + ".json"), {
+                        "current": self.plan["id"],
+                        "previousRelease": json.loads(previous_current).get("releaseId"),
+                        "previousPath": previous_link,
+                        "backup": retained_backup,
+                    })
                 marker = self.state / "installed-plans" / self.plan["id"]
                 write_json(marker, self.plan)
             self.audit_execution("SUCCEEDED", timings, started)
             remove(self.journal)
             remove(self.maintenance)
-            try:
-                self.prune()
-            except Exception:
-                pass
         except Exception as error:
             if changed:
                 rollback_started = time.monotonic()
@@ -642,12 +635,6 @@ class SharedExecutor:
             if staging_created:
                 shutil.rmtree(staging, ignore_errors=True)
             self.release_lock()
-
-    def prune(self):
-        preserve = {self.root / "releases" / self.plan["id"]}
-        prune_directories(self.state / "backups", self.config.get("backup_retention", 3))
-        prune_directories(self.root / "releases", self.config.get("release_retention", 3), preserve)
-
 
 def recover(config, operations=None, now=None):
     now = now or datetime.now(timezone.utc)
@@ -780,9 +767,15 @@ def run_daemon(config, operations=None, inbox=None, interval=5):
         time.sleep(max(1.0, float(interval)))
 
 
+def cleanup_after_acceptance(config, release_id, group):
+    """An operator signs off the public checks before removing the older rollback sets."""
+    from shared_retention import cleanup
+    return cleanup(config, release_id, group)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices=("validate", "execute", "recover", "daemon"))
+    parser.add_argument("command", choices=("validate", "execute", "recover", "daemon", "cleanup"))
     parser.add_argument("envelope", nargs="?")
     parser.add_argument("--config", required=True)
     parser.add_argument("--confirm", help="service group id required for execute")
@@ -790,6 +783,7 @@ def main():
     parser.add_argument("--audit", help="append a redacted validation audit record")
     parser.add_argument("--inbox", help="private JSON release-plan inbox for daemon mode")
     parser.add_argument("--interval", type=float, default=5, help="daemon polling interval in seconds")
+    parser.add_argument("--accept-release", help="current release ID whose on-site checks have passed")
     args = parser.parse_args()
     config = shared_release.load_config(args.config)
     now = shared_release.instant(args.now, "--now") if args.now else None
@@ -798,6 +792,11 @@ def main():
         return 0
     if args.command == "recover":
         print(json.dumps(recover(config, now=now), ensure_ascii=False, sort_keys=True))
+        return 0
+    if args.command == "cleanup":
+        if args.envelope or not args.accept_release or args.now:
+            parser.error("cleanup requires --accept-release and does not accept an envelope or --now")
+        print(json.dumps(cleanup_after_acceptance(config, args.accept_release, args.confirm), sort_keys=True))
         return 0
     if not args.envelope:
         raise ValueError("envelope is required")

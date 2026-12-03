@@ -1,17 +1,17 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.38.0",
-  "inputDigest": "sha256:2060231cd12612eefb13941a523ebc10f9e209c295cea663e428d052f6b8b2be",
+  "catalogVersion": "1.39.0",
+  "inputDigest": "sha256:760562578307e4743caccd360bbe130acce55175313ac73a5885a732325be034",
   "counts": {
     "modules": 19,
-    "controllers": 128,
-    "adminViews": 104,
-    "adminRoutes": 82,
+    "controllers": 129,
+    "adminViews": 105,
+    "adminRoutes": 83,
     "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 189,
-    "adminTests": 99,
+    "backendTests": 192,
+    "adminTests": 101,
     "h5Tests": 85
   },
   "modules": [
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 38,
+      "mainJavaCount": 45,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -96,6 +96,11 @@
           "name": "AdminUserMembershipController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminUserMembershipController.java",
           "endpoints": 2
+        },
+        {
+          "name": "MediaLibraryController",
+          "file": "delta-game/delta-admin/src/main/java/com/delta/admin/media/MediaLibraryController.java",
+          "endpoints": 8
         },
         {
           "name": "PlayerRemindController",
@@ -192,6 +197,8 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigControllerRepairTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigPublicSiteTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/controller/SysConfigWriteContractTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaLibraryListingTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaLibrarySafetyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/AccountAuditPrivacyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/RequestLogContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/ScheduledLogContextTest.java",
@@ -231,6 +238,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/TenantWxMaServiceProviderTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/WebSocketHandshakeIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/tenant/WebSocketTenantIsolationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/common/file/service/BoundedImageEncodingTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailCacheCleanerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/file/service/ThumbnailRepresentationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/common/job/task/AutoConfirmIsolationTest.java",
@@ -262,7 +270,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 137,
+      "mainJavaCount": 139,
       "controllers": [
         {
           "name": "ChatController",
@@ -1245,6 +1253,7 @@
       "delta-admin-ui/src/views/system/BannerList.vue",
       "delta-admin-ui/src/views/system/ContentSettings.vue",
       "delta-admin-ui/src/views/system/EmailNotifications.vue",
+      "delta-admin-ui/src/views/system/MediaLibrary.vue",
       "delta-admin-ui/src/views/system/NoticeList.vue",
       "delta-admin-ui/src/views/system/OperationLog.vue",
       "delta-admin-ui/src/views/system/PlayerLayoutSettings.vue",
@@ -1329,6 +1338,7 @@
       "invites",
       "list",
       "lucky-wheel",
+      "media",
       "membership",
       "messages",
       "modules",
@@ -1602,6 +1612,19 @@
           "/admin/membership",
           "/admin/membership/icon"
         ]
+      },
+      {
+        "module": "media-library.js",
+        "exports": [
+          "compressMedia",
+          "getMediaReferences",
+          "listMedia",
+          "pinMedia",
+          "renameMedia",
+          "replaceMedia",
+          "uploadMedia"
+        ],
+        "urls": []
       },
       {
         "module": "official-wechat.js",
@@ -2079,6 +2102,8 @@
       "delta-admin-ui/test/latest-task.test.mjs",
       "delta-admin-ui/test/login-security.test.mjs",
       "delta-admin-ui/test/marketing-admin.test.mjs",
+      "delta-admin-ui/test/media-library-browser.mjs",
+      "delta-admin-ui/test/media-library.test.mjs",
       "delta-admin-ui/test/membership-browser.mjs",
       "delta-admin-ui/test/mobile-dashboard.test.mjs",
       "delta-admin-ui/test/mobile-layout-normalization.test.mjs",
@@ -2543,8 +2568,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 607,
-    "operations": 607,
-    "schemas": 385
+    "endpoints": 615,
+    "operations": 616,
+    "schemas": 396
   }
 }

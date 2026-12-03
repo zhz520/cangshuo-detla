@@ -56,7 +56,7 @@ public final class ThumbnailRenderer {
         var preferences = ThumbnailAccept.inPreferenceOrder(accept);
         if (preferences.isEmpty()) return null;
         var attrs = Files.readAttributes(source, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
-        String key = "thumbnail-v2:" + identity + ":" + width + ":" + attrs.size() + ":" + attrs.lastModifiedTime();
+        String key = cacheKey(identity, width, attrs);
         Traits known = traits.getIfPresent(key);
         if (known != null) {
             var preferred = variants(preferences, known, key, source, cache).findFirst();
@@ -105,6 +105,24 @@ public final class ThumbnailRenderer {
         boolean original = traits.originalOnly != null;
         return preferences.stream().filter(traits::allows)
                 .map(format -> variant(format, key, source, cache, original)).filter(Variant::available);
+    }
+
+    /** Invalidate only derivatives of the old inode/version in this tenant cache. */
+    public static void invalidate(Path cache, String identity, BasicFileAttributes old) throws IOException {
+        if (!Files.exists(cache, LinkOption.NOFOLLOW_LINKS)) return;
+        if (!Files.isDirectory(cache, LinkOption.NOFOLLOW_LINKS) || !cache.toRealPath().equals(cache))
+            throw new IOException("unsafe thumbnail cache directory");
+        for (int width : new int[]{160, 320, 640, 1080}) {
+            String key = cacheKey(identity, width, old);
+            for (Format format : Format.values()) {
+                if (format != Format.GIF)
+                    Files.deleteIfExists(cache.resolve(hash(key + ":scaled:" + format.extension) + "." + format.extension));
+            }
+        }
+    }
+
+    private static String cacheKey(String identity, int width, BasicFileAttributes attrs) {
+        return "thumbnail-v2:" + identity + ":" + width + ":" + attrs.size() + ":" + attrs.lastModifiedTime();
     }
 
     private static Variant variant(Format format, String key, Path source, Path cache, boolean original) {

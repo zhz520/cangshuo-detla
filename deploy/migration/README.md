@@ -62,3 +62,17 @@ python deploy/migration/cutover_readiness.py audit \
 ```
 
 该工具不会修改状态、DNS、数据库或容器；它只是把切换前证据汇总为可复核的门禁。
+
+## V017 媒体库迁移
+
+V017 仅新增当前租户库的 `media_asset` 和规范迁移回执，不扫描文件、不补写历史图片记录，也不修改既有业务表。`id` 是自增主键；唯一键 `path` 使用 `utf8mb4_0900_bin`，区分大小写、重音和尾随空格，`ORDER BY path` 与该唯一键使用相同排序规则。迁移重放不重置已保存的名称、置顶标记或时间戳。
+
+维护窗口内逐租户先备份并核验，然后用 `python deploy/migration/canonical_schema.py render --step mysql/V017` 生成独立批处理。批处理要求 V001–V016 的规范回执齐全且摘要匹配；不得用 `mysql --force`，也不能交给更新执行器执行。应用回退时保留 V017 表和回执，不执行逆向 DDL；如需恢复数据库，使用该租户已核验的备份。
+
+本地双版本验证仅创建临时容器，依赖已缓存的 `mysql:8.4.11` 和 `mysql:8.0.46`。用 `--sql-only` 验证迁移，或用 `--old-only` 配合旧包、旧包摘要和 Java 镜像单独验证回退包。发布门禁必须传入实际的 1.38.0 回退包和 1.39.0 候选包，摘要来自已核验的制品记录：
+
+```text
+python -B deploy/qa/check_v017_mysql.py --old-jar <1.38.0.jar> --old-sha256 <已核验的摘要> --new-jar <1.39.0.jar> --new-sha256 <候选摘要> --java-image <本地Java镜像>
+```
+
+两个 MySQL 版本均须满足：迁移前旧包通过、新包明确拒绝缺失的 V017；迁移及重放后两包的只读预检均零差异，路径唯一性、排序、已有记录保留及 12 项财务检查全部通过。SQL-only 结果不替代双 JAR 结果。

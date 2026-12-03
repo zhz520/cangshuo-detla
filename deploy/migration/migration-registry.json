@@ -365,6 +365,11 @@
       "id": "mysql/V016",
       "file": "deploy/migration/mysql/V016__product_rules_lucky_wheel.sql",
       "sha256": "562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8cb14e445c26c334e"
+    },
+    {
+      "id": "mysql/V017",
+      "file": "deploy/migration/mysql/V017__media_asset.sql",
+      "sha256": "6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

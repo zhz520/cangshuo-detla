@@ -1,13 +1,14 @@
 package com.delta.common.file.service.impl;
 
 import com.delta.common.file.service.FileService;
+import com.delta.common.file.service.BoundedImageEncoding;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantProperties;
 import org.springframework.web.multipart.MultipartFile;
-import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -17,12 +18,12 @@ import java.util.UUID;
 
 @Service
 public class LocalFileServiceImpl implements FileService {
-    private static final java.util.concurrent.Semaphore IMAGE_DECODE_SLOTS =
-            new java.util.concurrent.Semaphore(2, true);
     @Value("${file.upload.path:/data/upload}")
     private String uploadPath;
     @Value("${file.upload.url-prefix:/upload/}")
     private String urlPrefix;
+    @Value("${file.upload.image-max-kib:500}")
+    private int imageMaxKib = 500;
     @Autowired(required = false)
     private TenantProperties tenantProperties;
 
@@ -37,35 +38,31 @@ public class LocalFileServiceImpl implements FileService {
         if(!image && !audio) throw new com.delta.common.exception.BusinessException(400,"仅支持JPG、PNG、GIF图片或受支持的语音文件");
         String datePath = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
         String tenantId=tenantProperties!=null&&tenantProperties.isEnabled()?TenantContext.requireId():null;
-        Path dir = tenantId==null?Paths.get(uploadPath, datePath):Paths.get(uploadPath, tenantId, datePath);
+        Path dir = (tenantId==null?Paths.get(uploadPath, datePath):Paths.get(uploadPath, tenantId, datePath))
+                .toAbsolutePath().normalize();
         Files.createDirectories(dir);
+        if (!dir.equals(dir.toRealPath())) throw new IOException("redirected upload directory");
 
-        String originalName = file.getOriginalFilename();
-        String ext = image?".png":"."+extension;
-        String fileName = UUID.randomUUID().toString().replace("-", "") + ext;
+        String fileName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
 
         Path target = dir.resolve(fileName);
         if(image) {
-            if(!IMAGE_DECODE_SLOTS.tryAcquire()) throw new com.delta.common.exception.BusinessException(429,"图片处理繁忙，请稍后重试");
+            Path temp = Files.createTempFile(dir, ".upload-", ".tmp");
             try {
-                try(var input=javax.imageio.ImageIO.createImageInputStream(file.getInputStream())) {
-                    var readers=javax.imageio.ImageIO.getImageReaders(input);
-                    if(!readers.hasNext()) throw new com.delta.common.exception.BusinessException(400,"图片内容无效");
-                    var reader=readers.next();
-                    try {
-                        reader.setInput(input,true,true);
-                        int width=reader.getWidth(0),height=reader.getHeight(0);
-                        if(width<1 || height<1 || (long)width*height>16_000_000L) throw new com.delta.common.exception.BusinessException(400,"图片分辨率过大");
-                        java.awt.image.BufferedImage decoded=reader.read(0);
-                        decoded = com.delta.common.file.service.ImageEncoding.resize(decoded, 1920, 1920);
-                        boolean transparent = com.delta.common.file.service.ImageEncoding.hasTransparency(decoded);
-                        fileName = UUID.randomUUID().toString().replace("-", "") + (transparent ? ".png" : ".jpg");
-                        target = dir.resolve(fileName);
-                        com.delta.common.file.service.ImageEncoding.write(decoded, target, transparent);
-                    } finally {reader.dispose();}
+                String encoded;
+                long limit = Math.max(200, Math.min(1024, imageMaxKib)) * 1024L;
+                try(var input=file.getInputStream()) {
+                    encoded = BoundedImageEncoding.encodeUpload(input, extension, temp, limit);
+                } catch (IOException invalid) {
+                    throw new com.delta.common.exception.BusinessException(400, "图片内容无效或分辨率超限");
                 }
+                if (encoded == null) throw new com.delta.common.exception.BusinessException(400, "图片超过 "
+                        + limit / 1024 + " KB，请缩小图片或减少动图帧数后重试");
+                fileName = UUID.randomUUID().toString().replace("-", "") + "." + encoded;
+                target = dir.resolve(fileName);
+                Files.move(temp, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             } finally {
-                IMAGE_DECODE_SLOTS.release();
+                Files.deleteIfExists(temp);
             }
         } else {
             byte[] bytes;

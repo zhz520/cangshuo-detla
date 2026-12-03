@@ -309,7 +309,6 @@ def process(job):
         versions['release']=min(installed_components,key=lambda version:tuple(int(number) for number in version.split('.')))
         write_json(versions_file,versions)
         status('SUCCEEDED',targetVersion=plan['targetVersion'],items=[item['key'] for item in plan['items']],backup=str(backup_dir))
-        prune_history(override)
     except Exception as error:
         rolled_back=False
         if changed:
@@ -327,7 +326,6 @@ def process(job):
             remove(ROOT/'update-journal.json')
             remove(STATE/'updating')
         remove(job)
-        prune_history(override)
 
 def recover_interrupted():
     journal=ROOT/'update-journal.json'
@@ -351,7 +349,6 @@ def main():
     STATE.mkdir(parents=True,exist_ok=True)
     shutil.rmtree(ROOT/'update-staging',ignore_errors=True)
     (ROOT/'update-staging').mkdir(exist_ok=True)
-    prune_history(ROOT/'compose.self-update.json')
     recover_interrupted()
     threading.Thread(target=heartbeat,daemon=True).start()
     (STATE/'installer-ready').touch()

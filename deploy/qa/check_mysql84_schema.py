@@ -210,7 +210,8 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017'); "
+                  "DROP TABLE media_asset; "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
                   "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
                   "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
@@ -333,6 +334,14 @@ def verify(connector, image=IMAGE):
             f.sql(v016, db, stage="V016 replay preserves explicit rule settings")
             assert_equal(f.sql(defaults, db), "2\t4\t11\t1\t0\t0")
             print("PASS: V016 defaults and replay preserve customer-configured product rules", flush=True)
+            validate(db, "R:schema_migrations.mysql/V017", exact=False)
+            v017 = schema.render(step_id="mysql/V017")
+            f.sql(v017, db, stage="V017 tenant media metadata")
+            f.sql("INSERT INTO media_asset(path,name,size_bytes,width,height,mime,pinned) VALUES "
+                  "('/file/a.png','fixture pinned',1024,10,10,'image/png',TRUE)", db)
+            f.sql(v017, db, stage="V017 replay preserves edited media metadata")
+            assert_equal(f.sql("SELECT COUNT(*) FROM media_asset WHERE path='/file/a.png' AND pinned=1", db), "1")
+            print("PASS: V017 media table additive and replay preserves rows", flush=True)
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)

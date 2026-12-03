@@ -11,7 +11,7 @@ COPY --from=dockercli /usr/local/libexec/docker/cli-plugins /usr/local/libexec/d
 RUN pip install --no-cache-dir cryptography==46.0.5
 
 WORKDIR /opt/shared-worker
-COPY shared_registry.py shared_release.py shared_worker.py ./
+COPY shared_registry.py shared_release.py shared_worker.py shared_retention.py ./
 
 ENTRYPOINT ["python", "shared_worker.py"]
 CMD ["daemon", "--config", "/www/delta/shared/shared-worker.json"]

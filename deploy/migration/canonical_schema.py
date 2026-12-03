@@ -22,7 +22,8 @@ STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V00
          "V008__legacy_119_alignment.sql", "V009__order_operations.sql",
          "V010__vip_home_seckill.sql", "V011__review_public_anonymous.sql", "V012__product_card_media.sql",
          "V013__public_user_home.sql", "V014__category_radius_manual_membership.sql",
-         "V015__grab_risk.sql", "V016__product_rules_lucky_wheel.sql")
+         "V015__grab_risk.sql", "V016__product_rules_lucky_wheel.sql",
+         "V017__media_asset.sql")
 REVIEW_FLAG_MARKER = "-- V011: normalize an existing review flag, preserving established 0 and 1"
 REVIEW_FLAG_SHA256 = "5f5c1c45c0436dc3eaa4bbb8f7502c98c9ca4c17d2a62213a964426a71017df1"
 LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
@@ -295,6 +296,13 @@ def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False, step_
                        "UNION ALL SELECT 2,'金牌打手',10 UNION ALL SELECT 3,'魔王护',20) s "
                        "WHERE @delta_empty_on_entry=1;")
         sql.append((root / step["file"]).read_text("utf-8"))
+        if step["id"] == "mysql/V017":
+            # CREATE IF NOT EXISTS must not receipt a pre-existing case-insensitive table.
+            # The shipped TSV covers types and indexes, but not per-column collations.
+            sql.append(guard("media_asset_path_collation",
+                             "EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() "
+                             "AND table_name='media_asset' AND column_name='path' "
+                             "AND collation_name='utf8mb4_0900_bin')"))
         sql.append("INSERT INTO schema_migrations(id,checksum,source) "
                    f"SELECT '{step['id']}','{step['sha256']}','CANONICAL' "
                    f"WHERE NOT EXISTS(SELECT 1 FROM schema_migrations WHERE id='{step['id']}');")

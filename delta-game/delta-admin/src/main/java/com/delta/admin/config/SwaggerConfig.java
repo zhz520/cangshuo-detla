@@ -46,8 +46,8 @@ public class SwaggerConfig implements WebMvcConfigurer {
         if (!location.endsWith("/")) location += "/";
         registry.addResourceHandler("/file/**")
                 .addResourceLocations(location)
-                .setCacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(365))
-                        .cachePublic().immutable().staleWhileRevalidate(java.time.Duration.ofDays(7)))
+                // Public originals may be replaced in place by an administrator.
+                .setCacheControl(org.springframework.http.CacheControl.noCache().cachePublic().mustRevalidate())
                 // Resource paths are resolved against the request tenant. Do not
                 // enable Spring's path-only resource cache: the same historical
                 // URL exists under several tenants and must never cross hosts.
