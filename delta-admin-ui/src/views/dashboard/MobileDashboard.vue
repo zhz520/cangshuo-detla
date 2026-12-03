@@ -312,6 +312,7 @@ onMounted(() => { loadAnalytics(); loadShift() })
 .dash-heading { min-height:32px; margin-bottom:8px; }
 .dash-heading h2 { font-size:17px; line-height:1.4; }
 .dash-heading small,.dash-heading .text-link { margin-left:auto; }
+.dash-heading .text-link { min-width:var(--h5-target,44px); }
 .urgent-count { color:var(--h5-danger); font-size:12px; }
 .mobile-dashboard .text-link,.dash-foot a { display:inline-flex; align-items:center; justify-content:center; min-height:44px; color:var(--h5-accent); font-size:13px; }
 .text-link :deep(svg),.dash-foot :deep(svg) { width:16px; height:16px; }
@@ -330,9 +331,10 @@ onMounted(() => { loadAnalytics(); loadShift() })
 .daily-revenue { display:grid; gap:5px; padding:4px 0 14px; }
 .daily-revenue span { font-size:13px; color:var(--h5-muted); }.daily-revenue strong { font-size:clamp(27px,7vw,36px); letter-spacing:-.04em; }
 .today-grid { border-top:1px solid var(--h5-border); padding-top:8px; }
-.icon-grid { row-gap:12px; }
+.icon-grid { row-gap:8px; }
+.icon-grid a > span:last-child { text-wrap:balance; line-height:1.45; }
 .icon-grid a { display:grid; justify-items:center; align-content:start; min-width:0; min-height:54px; gap:7px; padding:5px 0; font-size:13px; text-align:center; overflow-wrap:anywhere; }
-.tool-icon { position:relative; display:grid; place-items:center; width:32px; height:26px; }
+.tool-icon { position:relative; display:grid; place-items:center; width:36px; height:36px; background:transparent; }
 .tool-badge { position:absolute; left:65%; top:-4px; padding:0 4px; border-radius:99px; color:var(--h5-on-badge); background:var(--h5-badge); font:600 11px/16px sans-serif; }
 .player-search,.player-pager,.player-list article { display:flex; align-items:center; gap:10px; }
 .player-search { margin-bottom:12px; }

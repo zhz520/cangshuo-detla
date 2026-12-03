@@ -23,7 +23,7 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
-          <button v-if="!demoMode" class="chat-notify" type="button" title="待办中心" :aria-label="`待办中心，${workbench.badges.top}项提醒`" @click="openCenter('tasks')">
+          <button v-if="!demoMode" class="chat-notify" type="button" title="待办中心" :aria-busy="workbench.badgeState === 'loading' || undefined" :aria-label="taskLabel" @click="openCenter('tasks')">
             <el-icon :size="20"><List /></el-icon>
             <span v-if="workbench.badges.top" class="notify-badge task-badge">{{ badge(workbench.badges.top) }}</span>
           </button>
@@ -122,6 +122,8 @@ const centerMode = ref('tasks')
 const compactMenuOpen = ref(false)
 function openCenter(mode) { centerMode.value = mode; centerOpen.value = true }
 function badge(count) { return count > 99 ? '99+' : count }
+const taskLabel = computed(() => workbench.badgeState === 'ready' ? `待办中心，${workbench.badges.top}项提醒`
+  : workbench.badgeState === 'error' ? '待办中心，计数暂不可用' : '待办中心，计数同步中')
 const menuBadges = computed(() => workbench.badges.menu)
 watch(() => route.fullPath, () => { if (!demoMode.value) workbench.changed() })
 watch(() => [chatStore.newMessage, chatStore.connected, chatStore.badgeSignal], () => { if (!demoMode.value) workbench.changed() })

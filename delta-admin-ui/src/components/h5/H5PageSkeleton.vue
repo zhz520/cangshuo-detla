@@ -3,7 +3,8 @@ defineProps({ type: { type: String, default: 'list' } })
 </script>
 
 <template>
-  <section class="h5-page-skeleton" :data-type="type" role="status" aria-label="正在加载">
+  <section class="h5-page-skeleton" :data-type="type" role="status" aria-live="polite" aria-atomic="true">
+    <span class="sk-announcement">正在加载</span>
     <template v-if="type === 'dashboard'">
       <div v-for="(cols, index) in [3, 4, 4]" :key="index" class="h5-sk-card" aria-hidden="true">
         <i class="sk-title" /><i v-if="index === 1" class="sk-amount" />
@@ -34,6 +35,7 @@ defineProps({ type: { type: String, default: 'list' } })
 </template>
 
 <style scoped>
+.sk-announcement { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .h5-page-skeleton, .h5-sk-card, .sk-lines { display: grid; gap: 12px; min-width: 0; }
 .h5-sk-card { padding: 16px; border-radius: var(--h5-radius); background: var(--h5-surface); }
 i { display: block; height: 12px; border-radius: 5px; background: var(--h5-skeleton); }
@@ -58,7 +60,7 @@ i { display: block; height: 12px; border-radius: 5px; background: var(--h5-skele
   .h5-sk-card::after, .sk-search::after {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: linear-gradient(100deg, transparent 30%, var(--h5-highlight) 50%, transparent 70%);
-    opacity: .52; animation: h5-shimmer 1600ms ease-in-out infinite;
+    opacity: .52; animation: h5-shimmer 1600ms ease-in-out 3;
   }
 }
 @keyframes h5-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }

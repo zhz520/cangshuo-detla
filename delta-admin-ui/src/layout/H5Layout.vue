@@ -8,13 +8,15 @@
     <main ref="main" class="layout-main h5-main" tabindex="-1" :aria-busy="Boolean(loadingFeedback.destination) || loadingFeedback.requests > 0" aria-label="页面内容">
       <LoadFeedback :error="platformFeatureError" label="功能菜单" @retry="loadPlatformFeatureVisibility(true)" />
       <LoadFeedback v-if="loadingFeedback.readError?.path === route.fullPath" :error="loadingFeedback.readError.message" label="页面数据" retry-label="重新加载页面" @retry="reloadPage" />
-      <router-view v-slot="{ Component, route: pageRoute }">
-        <PageViewport v-if="Component" :page="pageRoute" class="h5-page-frame">
-          <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="pageVersion" :is="Component" read-only />
-          <DemoReadOnlyPage v-else-if="demoMode && !pageRoute.meta.h5LocalPreferences" :key="pageVersion" />
-          <component v-else :key="pageVersion" :is="Component" />
-        </PageViewport>
-      </router-view>
+      <div class="h5-route-stack">
+        <router-view v-slot="{ Component, route: pageRoute }">
+          <PageViewport v-if="Component" :page="pageRoute" class="h5-page-frame" :tab-paths="tabPaths">
+            <component v-if="demoMode && canonicalAdminPath(pageRoute.path) === '/system/config'" :key="pageVersion" :is="Component" read-only />
+            <DemoReadOnlyPage v-else-if="demoMode && !pageRoute.meta.h5LocalPreferences" :key="pageVersion" />
+            <component v-else :key="pageVersion" :is="Component" />
+          </PageViewport>
+        </router-view>
+      </div>
     </main>
     <H5TabBar :items="tabs" :active="active" @select="selectTab" />
   </div>
@@ -23,6 +25,7 @@
 <script setup>
 import { computed, provide, defineAsyncComponent, ref, watch, onMounted, onUnmounted, onErrorCaptured, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { navigationMotion } from '@/utils/navigation-motion'
 import { useRouteSurface } from '@/composables/useRouteSurface'
 import { can, isDemoSession } from '@/utils/staff-permissions'
 import { loadPlatformFeatureVisibility, platformFeatureError } from '@/utils/platform-feature-visibility'
@@ -40,6 +43,7 @@ import H5PageSkeleton from '@/components/h5/H5PageSkeleton.vue'
 import H5TabBar from '@/components/h5/H5TabBar.vue'
 import '@/styles/h5-v4-tokens.css'
 import '@/styles/h5-business.css'
+import '@/styles/h5-local-motion.css'
 const DemoReadOnlyPage = defineAsyncComponent(() => import('@/components/DemoReadOnlyPage.vue'))
 
 // Only mobile descendants inherit these presenters; PC loads no H5 component for shared pages.
@@ -53,10 +57,11 @@ const tabs = computed(() => {
   const profile = { key:'profile', label:'我的', icon:'user', path:'/h5/profile' }
   if (demoMode.value) return [dashboard, { key:'modules', label:'全部功能', icon:'grid', path:'/h5/modules' }, profile]
   return [dashboard, ...(can('order.read') ? [{ key:'orders', label:'订单', icon:'orders', path:'/h5/order/list' }] : []),
-    { key:'tasks', label:'待办', icon:'tasks', path:'/h5/tasks', badge:workbench.badges.top },
+    { key:'tasks', label:'待办', icon:'tasks', path:'/h5/tasks', badgeState:workbench.badgeState, badge:workbench.badges.top },
     { key:'messages', label:'消息', icon:'messages', path:'/h5/messages',
       badge:can('chat.manage') ? workbench.badges.menu['/chat/service'] : workbench.summary?.systemUnread }, profile]
 })
+const tabPaths = computed(() => tabs.value.map(tab => tab.path))
 const active = computed(() => {
   const p = currentPath.value
   if (p.startsWith('/order/')) return 'orders'
@@ -66,7 +71,12 @@ const active = computed(() => {
 const isRootPage = computed(() => tabs.value.some(t => t.path === route.path))
 const showHeader = computed(() => demoMode.value || currentPath.value !== '/dashboard')
 const pageTitle = computed(() => tabs.value.find(t => t.path === route.path)?.label || route.meta.title || '工作台')
-function selectTab(key) { const path = tabs.value.find(t => t.key === key)?.path; if (path && path !== route.path) router.push(path) }
+function selectTab(key) {
+  const path = tabs.value.find(tab => tab.key === key)?.path
+  if (!path) return
+  if (path !== route.path) router.push(path)
+  else if (navigationMotion.state.pending) router.push(route.fullPath)
+}
 function goBack() {
   if (window.history.state?.back?.startsWith('/h5/')) router.back()
   else router.replace('/h5/dashboard')
@@ -95,6 +105,7 @@ onUnmounted(() => { stopMobileTables(); workbench.stop(); chatStore.stop() })
 .h5-back,.h5-directory { width:44px; height:44px; display:grid; place-items:center; border:0; color:inherit; background:transparent; cursor:pointer; }
 .h5-main { flex:1; min-height:0; overflow:auto; overscroll-behavior-y:contain; padding:12px max(clamp(14px,4.5vw,20px),var(--app-safe-right)) calc(84px + var(--app-safe-bottom)) max(clamp(14px,4.5vw,20px),var(--app-safe-left)); background:transparent; }
 .h5-main:first-child { padding-top:calc(10px + var(--app-safe-top)); }
+.h5-route-stack { position:relative; overflow:clip; }
 .h5-page-frame { min-width:0; width:100%; }
 :global(html[data-admin-shell="h5"] .el-overlay) { z-index:2200; }
 :global(html[data-admin-shell="h5"][data-keyboard-open] .h5-bottom-nav) { display:none; }

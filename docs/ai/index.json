@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.37.0",
-  "inputDigest": "sha256:b342ea47ec8e74736a86928f689aefcbb651e092e4565f9b329350f826bff37c",
+  "catalogVersion": "1.37.1",
+  "inputDigest": "sha256:10b701dc94d77dca96477e0d8671dbe82664948cf1bcc73b67a051297b062300",
   "counts": {
     "modules": 19,
     "controllers": 125,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 184,
-    "adminTests": 91,
+    "adminTests": 96,
     "h5Tests": 83
   },
   "modules": [
@@ -2034,6 +2034,7 @@
       "delta-admin-ui/test/feedback.test.mjs",
       "delta-admin-ui/test/file-upload-api.test.mjs",
       "delta-admin-ui/test/grab-risk-browser.mjs",
+      "delta-admin-ui/test/h5-local-motion-browser.mjs",
       "delta-admin-ui/test/h5-route.test.mjs",
       "delta-admin-ui/test/h5-shell.test.mjs",
       "delta-admin-ui/test/h5-v4-browser.mjs",
@@ -2046,6 +2047,8 @@
       "delta-admin-ui/test/mobile-layout-normalization.test.mjs",
       "delta-admin-ui/test/mobile-navigation.test.mjs",
       "delta-admin-ui/test/mobile-redirect.test.mjs",
+      "delta-admin-ui/test/motion-polish-browser.mjs",
+      "delta-admin-ui/test/motion-polish-states.mjs",
       "delta-admin-ui/test/navigation.test.mjs",
       "delta-admin-ui/test/nginx-static.test.mjs",
       "delta-admin-ui/test/notice-editor-fixture.mjs",
@@ -2076,6 +2079,8 @@
       "delta-admin-ui/test/site-title.test.mjs",
       "delta-admin-ui/test/sms-account.test.mjs",
       "delta-admin-ui/test/soft-theme.test.mjs",
+      "delta-admin-ui/test/staff-first-badge-browser.mjs",
+      "delta-admin-ui/test/staff-h5-motion-browser.mjs",
       "delta-admin-ui/test/staff-local-reads.test.mjs",
       "delta-admin-ui/test/staff-queue-badges-browser.mjs",
       "delta-admin-ui/test/staff-queue-badges.test.mjs",

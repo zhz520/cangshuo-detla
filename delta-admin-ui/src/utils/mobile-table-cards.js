@@ -50,12 +50,34 @@ function decorateBusinessTable(table) {
   }
 }
 
+// Shared desktop views keep their own headings. On staff H5, the shell already
+// names the route. Hide only a matching, non-interactive lead heading (never
+// section headings, dialog titles, actions or a header containing instructions).
+function reconcileRouteTitle(root, shell) {
+  const page = root.querySelector('.h5-page-frame:not([inert])')
+  if (!page) return
+  const title = shell.querySelector('.h5-header h1')?.textContent?.trim()
+  const header = page.querySelector('.el-card__header, .page-header, .report-heading')
+  const label = header?.querySelector('.page-header-title, h1, h2, h3, strong, span')
+  const first = page.querySelector('h1,h2')
+  const candidate = [label, first].find(el => title && el?.textContent.trim() === title &&
+    !el.children.length && !el.closest('[role="dialog"],button,a,label,summary,.el-tabs__content,.el-table'))
+  const target = candidate && header?.contains(candidate) && header.textContent.trim() === title &&
+    !header.querySelector('button,a,input,select,textarea,[tabindex],[role="button"],img,svg') ? header : candidate
+  for (const previous of page.querySelectorAll('[data-staff-repeat-title]')) {
+    if (previous !== target) previous.removeAttribute('data-staff-repeat-title')
+  }
+  if (target && !target.hasAttribute('data-staff-repeat-title')) target.setAttribute('data-staff-repeat-title', '')
+}
+
 export function installMobileTableCards(root, compactQuery = window.matchMedia('(max-width: 768px)')) {
   if (!root) return () => {}
   let frame = 0
   const apply = () => {
     frame = 0
-    if (root.closest('.h5-shell') && document.documentElement.dataset.adminShell === 'h5' && businessPath.test(location.pathname)) {
+    const shell = root.closest('.h5-shell')
+    if (shell && document.documentElement.dataset.adminShell === 'h5') reconcileRouteTitle(root, shell)
+    if (shell && document.documentElement.dataset.adminShell === 'h5' && businessPath.test(location.pathname)) {
       for (const table of root.querySelectorAll('.el-table')) decorateBusinessTable(table)
       for (const table of document.body.querySelectorAll('.el-overlay .el-table')) {
         if (!root.contains(table)) decorateBusinessTable(table)

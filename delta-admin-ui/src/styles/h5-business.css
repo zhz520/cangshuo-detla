@@ -17,7 +17,7 @@ html[data-admin-shell="h5"] .biz-tool, html[data-admin-shell="h5"] .biz-category
 html[data-admin-shell="h5"] .biz-dot { width: 6px; height: 6px; background: var(--h5-blue); border-radius: 50%; }
 html[data-admin-shell="h5"] .biz-chips { display: flex; overflow-x: auto; padding: 6px 0; scrollbar-width: thin; }
 html[data-admin-shell="h5"] .biz-chips button { flex: 1 0 auto; min-width: 44px; padding-inline: 8px; border: 0; border-radius: 99px; background: transparent; color: var(--h5-muted); font-size: 13px; }
-html[data-admin-shell="h5"] .biz-chips button[aria-pressed=true] { background: var(--h5-text); color: var(--h5-bg); font-weight: 700; }
+html[data-admin-shell="h5"] .biz-chips button[aria-pressed=true] { background: var(--h5-action-fill); color: var(--h5-action-ink); font-weight: 700; }
 html[data-admin-shell="h5"] .biz-list-tools { display: flex; align-items: center; justify-content: space-between; min-height: 36px; color: var(--h5-muted); font-size: 13px; }
 html[data-admin-shell="h5"] .biz-list-tools button { background: transparent; color: var(--h5-blue); border: 0; padding: 0 4px; }
 html[data-admin-shell="h5"] .biz-sheet-fields { display: grid; gap: 16px; }
@@ -74,10 +74,10 @@ html[data-admin-shell="h5"] .biz-line { display: flex; flex-wrap: wrap; align-it
 html[data-admin-shell="h5"] .biz-money { font-size: 18px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 html[data-admin-shell="h5"] .biz-status { display: inline-flex; align-items: baseline; gap: 5px; font-size: 12px; font-weight: 650; color: var(--h5-blue); }
 html[data-admin-shell="h5"] .biz-status::before { content: ''; flex: none; width: 6px; height: 6px; align-self: center; border-radius: 50%; background: currentColor; }
-html[data-admin-shell="h5"] .biz-status[data-tone=success] { color: var(--h5-green); }
+html[data-admin-shell="h5"] .biz-status[data-tone=success] { color: var(--h5-green-small-ink); }
 html[data-admin-shell="h5"] .biz-status[data-tone=warning] { color: var(--h5-warning); }
 html[data-admin-shell="h5"] .biz-status[data-tone=info] { color: var(--h5-muted); }
-html[data-admin-shell="h5"] .biz-status[data-tone=danger], html[data-admin-shell="h5"] .biz-alert { color: var(--h5-red); }
+html[data-admin-shell="h5"] .biz-status[data-tone=danger], html[data-admin-shell="h5"] .biz-alert { color: var(--h5-red-small-ink); }
 html[data-admin-shell="h5"] .biz-object, html[data-admin-shell="h5"] .biz-person { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; align-items: start; }
 html[data-admin-shell="h5"] .biz-cover { width: clamp(62px,18vw,86px); aspect-ratio: 1; border-radius: var(--h5-control-radius); background: var(--h5-soft); }
 html[data-admin-shell="h5"] .biz-placeholder { display: grid; place-items: center; color: var(--h5-muted); }
@@ -170,3 +170,135 @@ html[data-admin-shell="h5"] .biz-route-links { display: flex; flex-wrap: wrap; g
 html[data-admin-shell="h5"] .biz-route-links a { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 0 5px; border-radius: var(--h5-control-radius); color: var(--h5-muted); text-decoration: none; font-size: 13px; }
 html[data-admin-shell="h5"] .biz-route-links a[aria-current=page] { color: var(--h5-blue); background: var(--h5-blue-soft); font-weight: 650; }
 html[data-admin-shell="h5"] .biz-detail-label { margin: 12px 0 8px; color: var(--h5-text); font-size: 16px; }
+
+/* Shared staff controls, including teleports. Size the hit area, not the
+   glyph. These rules intentionally don't depend on a coarse-pointer query:
+   /h5 is also used in desktop browsers and mobile WebViews with a mouse. */
+html:root[data-admin-shell="h5"] :is(.el-button, .el-select__wrapper, .el-input__wrapper,
+  .el-checkbox, .el-radio, .el-radio-button__inner, .el-switch, .el-tabs__item,
+  .el-pagination button, .el-pager li, .el-dropdown-menu__item, .el-select-dropdown__item,
+  .el-dialog__headerbtn, .el-drawer__close-btn, .el-message-box__headerbtn,
+  .el-picker-panel__icon-btn, .el-picker-panel__shortcut, .el-date-picker__header-label,
+  .el-table__expand-icon, .el-table__column-filter-trigger) {
+  min-width: var(--h5-target); min-height: var(--h5-target); box-sizing: border-box;
+}
+html[data-admin-shell="h5"] :is(.el-radio-button__inner, .el-date-picker__header-label) { display: inline-grid; align-items: center; }
+html[data-admin-shell="h5"] :is(.el-dropdown-menu__item, .el-select-dropdown__item) { display: flex; align-items: center; }
+html[data-admin-shell="h5"] .el-switch { justify-content: center; }
+html[data-admin-shell="h5"] :is(.el-input-number, .el-input-number .el-input__wrapper) { min-height: calc(var(--h5-target) + 2px); }
+html:root[data-admin-shell="h5"] .el-input-number:not(.is-without-controls) .el-input__wrapper { padding-inline: calc(var(--h5-target) + 2px); }
+html:root[data-admin-shell="h5"] .el-input-number :is(.el-input-number__increase,.el-input-number__decrease) {
+  width: var(--h5-target); top: 1px; bottom: 1px; height: auto; border-block: 0;
+}
+html:root[data-admin-shell="h5"] .el-input-number .el-input-number__decrease {
+  left: 1px; right: auto; border-left: 0; border-right: var(--el-border);
+  border-radius: var(--h5-control-radius) 0 0 var(--h5-control-radius);
+}
+html:root[data-admin-shell="h5"] .el-input-number .el-input-number__increase { border-radius: 0 var(--h5-control-radius) var(--h5-control-radius) 0; }
+html[data-admin-shell="h5"] .el-pagination {
+  --el-pagination-button-bg-color: var(--h5-soft);
+  --el-pagination-button-disabled-bg-color: var(--h5-soft);
+  --el-pagination-hover-color: var(--h5-blue);
+  justify-content: center; flex-wrap: wrap; gap: 4px; max-width: 100%;
+}
+html[data-admin-shell="h5"] .el-pagination .el-pager {
+  flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%;
+}
+html[data-admin-shell="h5"] .el-pagination :is(.btn-prev, .btn-next, .el-pager li) {
+  margin: 0; border-radius: var(--h5-control-radius);
+}
+html:root[data-admin-shell="h5"] .el-pagination .el-pager li.is-active {
+  background: var(--h5-action-fill); color: var(--h5-action-ink);
+}
+html[data-admin-shell="h5"] .el-select-dropdown__item { line-height: 1.4; padding-block: 8px; }
+html[data-admin-shell="h5"] .el-picker-panel { overscroll-behavior: contain; }
+html[data-admin-shell="h5"] .el-date-table td { min-width: var(--h5-target); height: var(--h5-target); padding: 0; }
+html[data-admin-shell="h5"] .el-date-range-picker .el-picker-panel__body { min-width: 0; }
+html[data-admin-shell="h5"] .el-date-table td .el-date-table-cell .el-date-table-cell__text { top: 50%; transform: translate(-50%, -50%); }
+html[data-admin-shell="h5"] .el-date-range-picker__header { min-height: var(--h5-target); display: flex; align-items: center; }
+html[data-admin-shell="h5"] .el-date-range-picker__header div { flex: 1; margin: 0; white-space: nowrap; }
+html[data-admin-shell="h5"] .el-date-range-picker__header-label { display: inline-grid; align-items: center; min-width: var(--h5-target); min-height: var(--h5-target); }
+html[data-admin-shell="h5"] .el-date-range-picker__content.is-right .el-date-range-picker__header div { order: -1; }
+html[data-admin-shell="h5"] .el-date-editor.el-range-editor .el-range-separator { flex: none; width: auto; }
+html[data-admin-shell="h5"] .el-range-editor .el-range-input { flex: 1 1 0; min-width: 0; padding: 0; width: 0; }
+/* Element renders months as table-cells. Width:100% alone still shares one
+   row. Stack them on phones; scroll the panel, not the route underneath. */
+@media (max-width: 720px), (max-height: 500px) {
+  html[data-admin-shell="h5"] .el-picker__popper:has(.el-date-range-picker, .el-date-picker) {
+    position: fixed !important; inset: 50% auto auto 50% !important;
+    transform: translate(-50%, -50%) !important; max-width: calc(100vw - 4px);
+  }
+  html[data-admin-shell="h5"] .el-picker__popper:has(.el-date-range-picker, .el-date-picker) > .el-popper__arrow { display: none; }
+  html[data-admin-shell="h5"] :is(.el-date-range-picker,.el-date-picker) {
+    max-width: calc(100vw - 6px); max-height: calc(var(--app-viewport-height) - var(--app-safe-top) - var(--app-safe-bottom) - 24px);
+    overflow: auto; scrollbar-width: thin;
+  }
+}
+@media (max-width: 720px) {
+  html[data-admin-shell="h5"] .el-date-range-picker__content { display: block; width: 100%; padding: 4px 0; }
+  html[data-admin-shell="h5"] .el-date-range-picker__content.is-left { border-right: 0; border-bottom: 1px solid var(--h5-line); }
+  html[data-admin-shell="h5"] .el-date-picker .el-picker-panel__content { margin-inline: 0; }
+}
+@media (min-width: 721px) {
+  html[data-admin-shell="h5"] .el-date-range-picker { width: min(720px, 92vw); }
+}
+
+/* PC's unscoped base styles paint gradients, striped rows and description
+   labels explicitly. Override the painted surfaces, not just :root aliases. */
+html:root[data-admin-shell="h5"] .el-card {
+  --el-card-border-radius: var(--h5-radius); --el-card-bg-color: var(--h5-surface);
+  border-radius: var(--h5-radius); box-shadow: none;
+}
+html[data-admin-shell="h5"] .el-card__header { background: transparent; color: var(--h5-text); }
+html[data-admin-shell="h5"] .el-card__header :is(h2,h3), html[data-admin-shell="h5"] .page-head h2 { color: var(--h5-text); }
+html[data-admin-shell="h5"] .el-table {
+  --el-table-header-bg-color: var(--h5-soft); --el-table-header-text-color: var(--h5-text);
+  --el-table-row-hover-bg-color: var(--h5-soft); --el-table-border-color: var(--h5-line);
+}
+html[data-admin-shell="h5"] .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell,
+html[data-admin-shell="h5"] .el-descriptions__label.el-descriptions__cell.is-bordered-label { background: var(--h5-soft); }
+html[data-admin-shell="h5"] .mobile-card-table:not(.biz-fallback-table,.biz-core-table) .el-table__body tbody tr {
+  background: var(--h5-surface) !important; color: var(--h5-text);
+}
+html[data-admin-shell="h5"] .mobile-card-table .el-table__body td .cell { color: var(--h5-text); }
+html[data-admin-shell="h5"] .mobile-card-table .el-table__body td::before { color: var(--h5-muted-small-ink); }
+
+/* Shared, authored surfaces that don't consume Element tokens. Preserve
+   content previews, media and explicit rich-text formatting. */
+html:root[data-admin-shell="h5"] :is(.binding-header,.binding-page .status-card,.binding-guide,.binding-actions,
+  .rich-text-editor .editor-content,.template-editor,.event-item,.recipient-editor) {
+  color: var(--h5-text); background: var(--h5-surface); border-color: var(--h5-line); box-shadow: none;
+}
+html:root[data-admin-shell="h5"] :is(.rich-text-editor .toolbar, .toolbar-field select, .toolbar-field input[type=color],
+  .guide-mark, .summary-grid > div, .amount-panel, .event-editor, .final-example, .recipient-chip, .recipient-empty, .status-strip) {
+  background: var(--h5-soft); color: var(--h5-text); border-color: var(--h5-line);
+}
+html[data-admin-shell="h5"] :is(.rich-text-editor,.binding-state) { border-color: var(--h5-line); }
+html[data-admin-shell="h5"] .rich-text-editor :is(select,input[type=color],.toolbar button) { min-height: var(--h5-target); min-width: var(--h5-target); }
+html:root[data-admin-shell="h5"] .refund-page { background: transparent; }
+html:root[data-admin-shell="h5"] :is(.binding-header h2,.binding-guide strong,.binding-state strong,.binding-page .identity strong,
+  .amount-panel strong,.audit-title,.editor-heading strong,.event-heading strong,.event-name,.recipient-summary,.product-title) { color: var(--h5-text); }
+html:root[data-admin-shell="h5"] :is(.binding-header p,.binding-guide p,.binding-page .eyebrow,.binding-page .identity span:not(.staff-avatar),
+  .binding-state span,.amount-panel span,.audit-note,.audit-operator,.field-hint,.summary-head p,.summary-grid span,
+  .toolbar-field,.recipient-editor p,.recipient-summary small,.event-item small,.event-heading p,.status-strip span,
+  .card-header p,.page-container .tip,.session-title,.product-description,.qr-empty) { color: var(--h5-muted-small-ink); }
+html[data-admin-shell="h5"] .danger-text { color: var(--h5-red-small-ink); }
+html[data-admin-shell="h5"] :is(.qr-item,.quick-reply-panel,.msg-bubble,.product-gallery) {
+  color: var(--h5-text); background: var(--h5-soft); border-color: var(--h5-line);
+}
+html[data-admin-shell="h5"] .qr-item { min-width: var(--h5-target); min-height: var(--h5-target); }
+html[data-admin-shell="h5"] .msg-row.self .msg-bubble { background: var(--h5-blue-soft); }
+
+/* Editors and their disclosure rows can also be opened inside a dialog. */
+html[data-admin-shell="h5"] .template-editor :is(select, summary, .copy-link) {
+  min-width: var(--h5-target); min-height: var(--h5-target); align-content: center;
+}
+html:root[data-admin-shell="h5"] .template-editor :is(pre,.event-heading code) {
+  background: var(--h5-soft); color: var(--h5-text); border-color: var(--h5-line);
+}
+html:root[data-admin-shell="h5"] .template-editor :is(.editor-heading p,.event-trigger,label,small,summary,.field-heading,.final-example span) {
+  color: var(--h5-muted-small-ink); font-size: max(12px, .85em);
+}
+html:root[data-admin-shell="h5"] .template-editor .final-example p { color: var(--h5-text); }
+html[data-admin-shell="h5"] .template-editor .copy-link { color: var(--h5-blue); }
+html[data-admin-shell="h5"] .upload-icon:hover { color: var(--h5-blue); border-color: var(--h5-blue); }

@@ -14,7 +14,7 @@
         </el-form-item>
         <el-form-item prop="captchaCode">
           <div class="captcha-row">
-            <el-input v-model="form.captchaCode" maxlength="6" placeholder="图形验证码" aria-label="图形验证码" autocomplete="one-time-code" :prefix-icon="Key" />
+            <el-input v-model="form.captchaCode" :inputmode="isH5 ? 'numeric' : undefined" maxlength="6" placeholder="图形验证码" aria-label="图形验证码" autocomplete="one-time-code" :prefix-icon="Key" />
             <button type="button" class="captcha-image" :disabled="captchaLoading" aria-label="刷新图形验证码" title="点击刷新验证码" @click="refreshCaptcha">
               <img v-if="captchaImage" :src="captchaImage" alt="图形验证码" />
               <span v-else>{{ captchaLoading ? '加载中' : '点击刷新' }}</span>
@@ -22,7 +22,7 @@
           </div>
         </el-form-item>
         <el-form-item>
-          <el-button class="login-btn" native-type="submit" :loading="loading">登 录</el-button>
+          <el-button class="login-btn" native-type="submit" :loading="loading">{{ isH5 ? '登录' : '登 录' }}</el-button>
         </el-form-item>
       </el-form>
       <p class="login-switch">
@@ -292,7 +292,7 @@ onUnmounted(() => stopParticles())
   .login-subtitle { margin-bottom: 16px; }
 }
 
-.staff-h5-login { align-items:center; background:var(--h5-bg); color:var(--h5-text); }
+.staff-h5-login { align-items:center; background:var(--h5-frost-field, none) var(--h5-bg); color:var(--h5-text); }
 .staff-h5-login .login-box { padding:clamp(20px,5vw,32px); background:var(--h5-surface); border:1px solid var(--h5-line); border-radius:18px; box-shadow:none; }
 .staff-login-brand { color:var(--h5-muted); font-size:14px; overflow-wrap:anywhere; }
 .staff-h5-login .login-title { margin:6px 0 28px; text-align:left; color:var(--h5-text); letter-spacing:0; }
@@ -300,5 +300,18 @@ onUnmounted(() => stopParticles())
 .staff-h5-login :deep(.el-input__wrapper),.staff-h5-login .captcha-image { min-height:44px; background:var(--h5-bg); border:1px solid var(--h5-line); border-radius:10px; color:var(--h5-muted); }
 .staff-h5-login :deep(.el-input__inner) { color:var(--h5-text); }
 .staff-h5-login :deep(.el-input__wrapper.is-focus) { border-color:var(--h5-blue); }
-.staff-h5-login .login-switch a { display:inline-flex; align-items:center; min-height:44px; color:var(--h5-blue); }
+.staff-h5-login .login-switch a { display:inline-flex; align-items:center; justify-content:center; min-width:68px; min-height:44px; color:var(--h5-blue); }
+
+.staff-h5-login .captcha-row { grid-template-columns:minmax(0,1fr) clamp(90px,26vw,126px); align-items:stretch; gap:8px; }
+.staff-h5-login .captcha-image { width:100%; height:100%; }
+.staff-h5-login .captcha-image img { object-fit:contain; }
+.staff-h5-login :deep(.el-input__inner) { font-size:16px; }
+.staff-h5-login :deep(.el-input__inner::placeholder),.staff-h5-login :deep(.el-input__prefix .el-icon) { color:var(--h5-muted-small-ink); }
+.staff-h5-login :deep(.el-input__password) { width:44px; height:44px; margin:0 -10px 0 0; color:var(--h5-muted-small-ink); }
+.staff-h5-login :deep(.el-form-item__error) { color:var(--h5-red-small-ink); }
+.staff-h5-login :is(button,a):focus-visible { outline:2px solid var(--h5-blue); outline-offset:2px; }
+@media(max-width:340px) {
+  .staff-h5-login .captcha-row { grid-template-columns:minmax(0,1fr); }
+  .staff-h5-login .captcha-image { height:44px; }
+}
 </style>

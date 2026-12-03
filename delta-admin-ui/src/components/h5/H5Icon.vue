@@ -1,73 +1,98 @@
-<script setup>
-import { computed } from 'vue'
-import sprite from '../../assets/h5-v4/icons.svg?no-inline'
+<script>
+// This trusted local sprite is the single artwork source. Inline its geometry:
+// CSS cannot address individual paths inside an external <use> shadow tree.
+import artwork from '../../assets/h5-v4/icons.svg?raw'
+let glyphs
+function drawing(name) {
+  if (!glyphs) {
+    const xml = new DOMParser().parseFromString(artwork, 'image/svg+xml')
+    glyphs = new Map([...xml.querySelectorAll('symbol')].map(symbol => [symbol.id,
+      [...symbol.children].map(shape => ({ tag: shape.localName,
+        attrs: Object.fromEntries([...shape.attributes].map(attr => [attr.name, attr.value])) }))]))
+  }
+  return glyphs.get(name)
+}
+</script>
 
+<script setup>
+import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 const props = defineProps({
   name: { type: String, required: true },
-  active: Boolean,
-  animated: Boolean,
+  active: { type: Boolean, default: undefined }, animated: Boolean,
   size: { type: [Number, String], default: 24 }
 })
-const tabGlyph = computed(() => ['home', 'orders', 'tasks', 'messages', 'user'].includes(props.name))
-const partCounts = new Map([['grid', 4], ['messages', 4], ['orders', 2], ['tasks', 3]])
-const parts = computed(() => props.animated ? partCounts.get(props.name) || 0 : 0)
-const href = id => sprite + '#' + id
+const outline = computed(() => drawing(props.name))
+const solid = computed(() => props.active && drawing(props.name + '-active'))
+const icon = ref(null), run = ref(0), playing = ref(false)
+let control
+async function play() {
+  if (!control || control.closest(':disabled,[aria-disabled="true"],[inert]') ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const ticket = ++run.value
+  playing.value = true
+  await nextTick()
+  const animations = icon.value?.getAnimations({ subtree: true }) || []
+  await Promise.allSettled(animations.map(animation => animation.finished))
+  if (run.value === ticket) playing.value = false
+}
+function clicked(event) {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || props.active === false) return
+  play()
+}
+watch(() => [props.active, props.name], () => {
+  ++run.value
+  playing.value = false
+  if (props.active) play()
+})
+onMounted(() => {
+  const owner = icon.value.closest('button,a[href],summary,[role="button"],[role="tab"],[role="menuitem"],[role="switch"]')
+  // The representative glyph draws once per activation. Trailing chevrons,
+  // duplicate glyphs and illustrations with no owning action stay static.
+  if (owner && owner.querySelector('.h5-icon') === icon.value) {
+    control = owner
+    control.addEventListener('click', clicked)
+  }
+})
+onBeforeUnmount(() => { ++run.value; control?.removeEventListener('click', clicked) })
 </script>
 
 <template>
-  <svg class="h5-icon" :class="{ 'is-animated': animated, 'is-solid': active && tabGlyph }" :data-icon="name"
+  <svg ref="icon" class="h5-icon" :class="{ 'is-playing': playing, 'is-solid': solid }" :data-icon="name"
     aria-hidden="true" focusable="false" :width="size" :height="size" viewBox="0 0 24 24" fill="none"
     stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-    <g :key="name" class="h5-icon-outline">
-      <g v-if="animated && name === 'box'">
-        <path d="M3 7v10l9 4 9-4V7M12 11v10" />
-        <path class="box-lid" d="m3 7 9-4 9 4-9 4-9-4Z M7.5 5.2l9 4" />
-      </g>
-      <g v-else-if="animated && name === 'wallet'">
-        <rect x="3" y="5" width="18" height="15" rx="2" />
-        <path class="wallet-card" d="M3 8 16 3" />
-        <path class="wallet-clasp" d="M21 12h-5a2 2 0 0 0 0 4h5M17 14h.1" />
-      </g>
-      <g v-else-if="animated && name === 'analytics'">
-        <path d="M3 21h18" />
-        <path v-for="(bar, i) in ['M6 17v-6', 'M12 17V4', 'M18 17v-9']" :key="bar"
-          class="chart-bar" :style="{ '--step': i }" :d="bar" />
-      </g>
-      <template v-else-if="parts">
-        <use v-for="i in parts" :key="i" class="h5-icon-part" :style="{ '--step': i - 1 }" :href="href(name + '-' + (i - 1))" />
-      </template>
-      <use v-else class="h5-icon-line" :href="href(name)" />
+    <g :key="run" class="h5-icon-outline">
+      <component v-for="(shape, i) in outline" :key="i" :is="shape.tag" v-bind="shape.attrs"
+        pathLength="1" :style="{ '--part': i }" />
     </g>
-    <!-- Keep both layers mounted: selection changes can reverse mid-transition. -->
-    <use v-if="tabGlyph" class="h5-icon-solid" :href="href(name + '-active')" />
+    <g v-if="solid" :key="'solid-' + run" class="h5-icon-solid">
+      <component v-for="(shape, i) in solid" :is="shape.tag" :key="i" v-bind="shape.attrs" />
+    </g>
   </svg>
 </template>
 
 <style scoped>
 .h5-icon { display: inline-block; flex: none; vertical-align: middle; overflow: visible; pointer-events: none; }
-.h5-icon-solid { opacity: 0; transform: scale(.9); transform-origin: 12px 12px; }
 .is-solid .h5-icon-outline { opacity: 0; }
-.is-solid .h5-icon-solid { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: no-preference) {
-  .is-animated .h5-icon-outline { transition: opacity 150ms ease-out; }
-  .is-animated .h5-icon-solid { transition: opacity 180ms ease-out, transform 320ms cubic-bezier(.2,1.55,.4,1); }
-  @starting-style { .is-animated.is-solid .h5-icon-solid { opacity: 0; transform: scale(.9); } }
-  .h5-icon-part { transform-box: fill-box; transform-origin: center; }
-  [data-icon="grid"] .h5-icon-part { animation: h5-grid-in 300ms ease-out both; animation-delay: calc(var(--step) * 52ms); }
-  [data-icon="messages"] .h5-icon-part:not(:first-child) { animation: h5-dot 360ms ease-in-out; animation-delay: calc(var(--step) * 50ms); }
-  [data-icon="orders"] .h5-icon-part:last-child, [data-icon="tasks"] .h5-icon-part:last-child { stroke-dasharray: 32; animation: h5-draw 420ms ease-out; }
-  [data-icon="settings"].is-animated .h5-icon-line, [data-icon="bell"].is-animated .h5-icon-line {
-    transform-origin: 12px 10px; animation: h5-tilt 460ms ease-out;
+  .is-playing .h5-icon-outline > * {
+    --delay: calc(var(--part) * 70ms);
+    animation: h5-trace calc(640ms - var(--delay)) cubic-bezier(.38,.05,.24,1) var(--delay) backwards;
   }
-  .box-lid, .wallet-card { animation: h5-lift 460ms ease-out; }
-  .wallet-clasp { animation: h5-slide 480ms ease-out; }
-  .chart-bar { transform-origin: 12px 17px; animation: h5-grow 500ms ease-in-out; animation-delay: calc(var(--step) * 75ms); }
+  .is-playing .h5-icon-outline > :first-child { animation-duration: 540ms; }
+  [data-icon="user"].is-playing .h5-icon-outline > :nth-child(2),
+  [data-icon="home"].is-playing .h5-icon-outline > :nth-child(2) { --delay: 130ms; }
+  .is-playing .h5-icon-outline > [fill="currentColor"] { animation-name: h5-light; }
+  .is-playing.is-solid .h5-icon-outline { animation: h5-ink-out 640ms cubic-bezier(.38,.05,.24,1); }
+  .is-playing .h5-icon-solid { transform-origin: center; animation: h5-ink-in 640ms cubic-bezier(.38,.05,.24,1); }
+  [data-icon="box"].is-playing .h5-icon-outline > :last-child,
+  [data-icon="wallet"].is-playing .h5-icon-outline > :nth-child(2) { animation-name: h5-lift; }
+  [data-icon="settings"].is-playing .h5-icon-outline > path,
+  [data-icon="bell"].is-playing .h5-icon-outline > path { transform-origin: 12px 8px; animation-name: h5-tilt; }
 }
-@keyframes h5-grid-in { from { opacity: .25; transform: scale(.82); } 65% { transform: scale(1.05); } }
-@keyframes h5-dot { 45% { transform: translateY(-2px); } }
-@keyframes h5-draw { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
-@keyframes h5-tilt { 30% { transform: rotate(-14deg); } 65% { transform: rotate(6deg); } }
-@keyframes h5-lift { 32% { transform: translateY(-1.3px); } 65% { transform: translateY(.5px); } }
-@keyframes h5-slide { 14% { transform: none; } 52% { transform: translateX(-1.5px); } }
-@keyframes h5-grow { 22% { transform: scaleY(.22); } 64% { transform: scaleY(1.08); } }
+@keyframes h5-trace { from { stroke-dasharray: 1 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1 1; stroke-dashoffset: 0; } }
+@keyframes h5-light { from { opacity: .2; } }
+@keyframes h5-ink-out { 0%, 78% { opacity: 1; } to { opacity: 0; } }
+@keyframes h5-ink-in { 0%, 66% { opacity: 0; transform: scale(.94); } 92% { opacity: 1; transform: scale(1.04); } to { transform: none; } }
+@keyframes h5-lift { 45% { transform: translateY(-1.5px); } }
+@keyframes h5-tilt { 32% { transform: rotate(-12deg); } 70% { transform: rotate(5deg); } }
 </style>

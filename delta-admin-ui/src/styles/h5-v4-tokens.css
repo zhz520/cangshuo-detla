@@ -4,11 +4,15 @@ html[data-admin-shell="h5"] {
   --h5-bg: #f4f5f6;
   --h5-surface: #fff;
   --h5-text: #17191c;
-  --h5-muted: #71757D;
+  --h5-muted: #656b74;
   --h5-muted-small-ink: #656b74;
   --h5-line: #e4e7eb;
   --h5-blue: #2465e5;
   --h5-on-blue: #fff;
+  --h5-action-fill: var(--h5-text);
+  --h5-action-ink: var(--h5-bg);
+  --h5-action-edge: var(--h5-action-fill);
+  --h5-action-hover: var(--h5-action-fill);
   --h5-red: #D9444D;
   --h5-red-small-ink: #bc3542;
   --h5-green: #18825A;
@@ -32,10 +36,10 @@ html[data-admin-shell="h5"] {
   --h5-gutter: clamp(14px, 4.5vw, 20px);
   --h5-gap: 12px;
   --h5-bottom-height: 62px;
-  --h5-ease: cubic-bezier(.2,.78,.22,1);
-  --h5-motion-tab: 170ms;
-  --h5-motion-push: 280ms;
-  --h5-motion-pop: 240ms;
+  --h5-ease: var(--delta-motion-ease);
+  --h5-motion-tab: var(--delta-motion-tab);
+  --h5-motion-push: var(--delta-motion-enter);
+  --h5-motion-pop: var(--delta-motion-back);
   /* Names used by the design-pack business views resolve to the same semantic tokens. */
   --h5-border: var(--h5-line);
   --h5-accent: var(--h5-blue);
@@ -56,6 +60,11 @@ html[data-admin-shell="h5"][data-h5-theme="dark"] {
   --h5-line: #343b45;
   --h5-blue: #89acff;
   --h5-on-blue: #111317;
+  /* Link blue is deliberately lighter; a solid CTA needs a separate fill. */
+  --h5-action-fill: #304d79;
+  --h5-action-edge: #617fae;
+  --h5-action-hover: #3c5c89;
+  --h5-action-ink: #f3f6fc;
   --h5-red: #ff9198;
   --h5-green: #70d7a7;
   --h5-hero: #283143;
@@ -169,12 +178,14 @@ html:root[data-admin-shell="h5"][data-h5-theme] .el-button--default {
   --el-button-hover-bg-color: var(--h5-soft); --el-button-hover-text-color: var(--h5-text);
 }
 html:root[data-admin-shell="h5"][data-h5-theme] .el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled) {
-  --el-button-bg-color: var(--h5-text); --el-button-text-color: var(--h5-bg);
-  --el-button-border-color: var(--h5-text); --el-button-hover-bg-color: var(--h5-text);
-  --el-button-hover-text-color: var(--h5-bg); --el-button-hover-border-color: var(--h5-text);
+  --el-button-bg-color: var(--h5-action-fill); --el-button-text-color: var(--h5-action-ink);
+  --el-button-border-color: var(--h5-action-edge); --el-button-hover-bg-color: var(--h5-action-hover);
+  --el-button-hover-text-color: var(--h5-action-ink); --el-button-hover-border-color: var(--h5-action-edge);
+  --el-button-active-bg-color: var(--h5-action-fill); --el-button-active-text-color: var(--h5-action-ink);
+  --el-button-active-border-color: var(--h5-action-edge);
 }
 html:root[data-admin-shell="h5"][data-h5-theme] .el-message-box__btns .el-button--primary:not(.is-disabled) {
-  background: var(--h5-text); border-color: var(--h5-text); color: var(--h5-bg);
+  background: var(--h5-action-fill); border-color: var(--h5-action-edge); color: var(--h5-action-ink);
 }
 
 html[data-admin-shell="h5"] .h5-sheet-overlay {
@@ -201,17 +212,21 @@ html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__body { flex: auto; min-
 html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer { flex: none; display: flex; gap: 12px; padding-block: 8px 12px; }
 html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer button { min-height: 44px; }
 
-/* Existing PageViewport owns the route key and discards the outgoing interactive page.
-   Only animate the incoming content; never remount the shell or its fixed navigation. */
+/* Both pages share one horizontal track and one non-overshooting curve.
+   The departing DOM is inert and out of flow; the destination owns layout. */
+.h5-route-stack > [inert] { position: absolute; inset: 0 0 auto; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-admin-shell="h5"] .h5-page-frame.viewport-enter-active {
-    transition: opacity var(--h5-motion-tab) ease-out, transform var(--view-time) var(--h5-ease);
+  .h5-route-stack > .h5-page-frame { --view-time: var(--h5-motion-tab); --slide-distance: 6px; --slide-x: var(--slide-distance); }
+  .h5-route-stack > [data-nav-kind="forward"] { --view-time: var(--h5-motion-push); }
+  .h5-route-stack > [data-nav-kind="back"] { --view-time: var(--h5-motion-pop); }
+  .h5-route-stack > [data-depth="detail"] { --slide-distance: 20px; }
+  .h5-route-stack > [data-slide="previous"] { --slide-x: calc(-1 * var(--slide-distance)); }
+  .h5-route-stack > :is(.viewport-enter-active, .viewport-leave-active) {
+    transition: opacity var(--view-time) ease-out, transform var(--view-time) var(--h5-ease);
   }
-  html[data-admin-shell="h5"] .h5-page-frame.viewport-enter-from { opacity: 0; transform: none; }
-  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="forward"] { --view-time: var(--h5-motion-push); }
-  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="back"] { --view-time: var(--h5-motion-pop); }
-  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="forward"].viewport-enter-from { opacity: .72; transform: translateX(100%); }
-  html[data-admin-shell="h5"] .h5-page-frame[data-nav-kind="back"].viewport-enter-from { opacity: .72; transform: translateX(-14%); }
+  .h5-route-stack > .viewport-enter-from { opacity: 0; transform: translateX(var(--slide-x)); }
+  .h5-route-stack > .viewport-leave-to { opacity: 0; transform: translateX(calc(-1 * var(--slide-x))); }
+  .h5-route-stack > [data-slide="none"] { transition: none; transform: none; opacity: 1; }
   html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-enter-active { transition: background-color 280ms ease-out; }
   html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-leave-active { transition: background-color 220ms ease-in; }
   html[data-admin-shell="h5"] .h5-sheet-overlay.el-drawer-fade-enter-active .h5-bottom-sheet { transition: transform 280ms var(--h5-ease); }
@@ -256,4 +271,69 @@ html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer button { min-hei
       --h5-frost-field: none;
     }
   }
+}
+
+/* Component aliases belong on the document: Element appends menus, alerts and
+   pickers to body, outside both the route and its scrolling main. */
+html:root[data-admin-shell="h5"][data-h5-theme] {
+  --h5-target: 44px;
+  --el-border-radius-base: var(--h5-control-radius);
+  --el-border-color-extra-light: var(--h5-line);
+  --el-border-color-hover: var(--h5-muted);
+  --el-disabled-border-color: var(--h5-line);
+  --el-mask-color: var(--h5-surface);
+  --el-color-info: var(--h5-muted-small-ink);
+  --el-color-primary-light-8: var(--h5-blue-soft);
+  --el-color-success-light-8: var(--h5-green-soft);
+  --el-color-warning-light-8: var(--h5-warning-soft);
+  --el-color-danger-light-8: var(--h5-red-soft);
+  --el-color-info-light-8: var(--h5-line);
+}
+
+/* Neutral controls use ink on canvas; a selected/filled control needs the
+   inverse ink. Do not recolor semantic text/link buttons indiscriminately. */
+html[data-admin-shell="h5"] .el-switch {
+  --el-switch-on-color: var(--h5-blue);
+  --el-switch-off-color: var(--h5-muted-small-ink);
+}
+html[data-admin-shell="h5"] .el-switch.is-checked .el-switch__core {
+  background: var(--el-switch-on-color); border-color: var(--el-switch-on-color);
+}
+html[data-admin-shell="h5"] .el-switch.is-checked .el-switch__action { background: var(--h5-on-blue); }
+html[data-admin-shell="h5"] .el-switch.is-checked .el-switch__inner-wrapper { color: var(--h5-on-blue); }
+html[data-admin-shell="h5"][data-h5-theme="dark"] .el-switch:not(.is-checked) .el-switch__inner-wrapper { color: var(--h5-bg); }
+html:root[data-admin-shell="h5"] :is(.el-checkbox, .el-radio-button) {
+  --el-checkbox-checked-icon-color: var(--h5-on-blue);
+  --el-radio-button-checked-text-color: var(--h5-on-blue);
+}
+html:root[data-admin-shell="h5"] .el-button--danger:not(.is-plain,.is-link,.is-text,.is-disabled) {
+  --el-button-bg-color: var(--h5-red-small-ink);
+  --el-button-border-color: var(--h5-red-small-ink);
+  --el-button-text-color: var(--h5-on-badge);
+}
+html:root[data-admin-shell="h5"] .el-select-dropdown__item.is-selected,
+html:root[data-admin-shell="h5"] .el-dropdown-menu__item:focus {
+  color: var(--h5-blue); background: var(--h5-blue-soft);
+}
+html:root[data-admin-shell="h5"] .el-picker-panel {
+  --el-datepicker-inrange-bg-color: var(--h5-blue-soft);
+  --el-datepicker-inrange-hover-bg-color: var(--h5-soft);
+  --el-datepicker-off-text-color: var(--h5-muted-small-ink);
+}
+html:root[data-admin-shell="h5"] .el-picker-panel :is(.current:not(.disabled), .start-date, .end-date, .selected) .el-date-table-cell__text {
+  color: var(--h5-on-blue);
+}
+html:root[data-admin-shell="h5"] .el-popper.is-dark,
+html:root[data-admin-shell="h5"] .el-popper.is-dark .el-popper__arrow::before {
+  color: var(--h5-bg); background: var(--h5-text); border-color: var(--h5-text);
+}
+html:root[data-admin-shell="h5"][data-h5-theme="frost"] :is(.el-popper, .el-overlay, .el-notification, .el-message) {
+  --el-fill-color-blank: #f8fafd;
+  --el-bg-color: #f8fafd;
+}
+
+html:root[data-admin-shell="h5"][data-h5-theme="dark"] .el-button:disabled:not(.is-link,.is-text) {
+  --el-button-disabled-bg-color: var(--h5-soft);
+  --el-button-disabled-border-color: var(--h5-line);
+  --el-button-disabled-text-color: var(--h5-muted);
 }

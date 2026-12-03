@@ -4,7 +4,7 @@ import { workbenchBadges } from '@/utils/workbench-links'
 import { getWorkbenchSummary } from '@/api/workbench'
 import { getToken, getUserInfo } from '@/utils/auth'
 import { can, isDemoSession, permissionFor, staffGrants } from '@/utils/staff-permissions'
-import { platformFeatureAllowed } from '@/utils/platform-feature-visibility'
+import { enabledPlatformFeatures, platformFeatureAllowed, platformFeatureError } from '@/utils/platform-feature-visibility'
 import { sameStaffSession } from '@/utils/staff-session'
 
 export const useWorkbenchStore = defineStore('workbench', () => {
@@ -118,11 +118,23 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     if (timer) changed()
   }, { flush: 'sync' })
 
-  const badges = computed(() => workbenchBadges(isDemoSession() ? null : summary.value, path => {
+  // Publish the first total and its leaf badges together. A null entitlement set
+  // means "not read" (not "disabled"); racing it with the summary drops IDENTITY.
+  const badgeState = computed(() => {
+    if (!summary.value) return error.value ? 'error' : 'loading'
+    if (getUserInfo()?.role === 'admin' && can('user.manage') &&
+        summary.value.categories?.some(item => item.kind === 'IDENTITY')) {
+      if (platformFeatureError.value) return 'error'
+      if (!enabledPlatformFeatures.value) return 'loading'
+    }
+    return 'ready'
+  })
+  const badges = computed(() => badgeState.value !== 'ready' || isDemoSession()
+    ? { top: null, menu: {} } : workbenchBadges(summary.value, path => {
     if (path === '/user/identity-review') return getUserInfo()?.role === 'admin' && can('user.manage') && platformFeatureAllowed('identity_verification')
     if (['/withdraw', '/grab-risk', '/privacy-requests', '/platform/updates'].includes(path) && getUserInfo()?.role !== 'admin') return false
     const grant = { '/grab-risk': 'system.manage', '/privacy-requests': 'user.manage', '/material-review': 'media.review' }[path] || permissionFor(path)
     return !grant || can(grant)
   }))
-  return { summary, badges, error, loading, refresh, changed, start, stop }
+  return { summary, badges, badgeState, error, loading, refresh, changed, start, stop }
 })

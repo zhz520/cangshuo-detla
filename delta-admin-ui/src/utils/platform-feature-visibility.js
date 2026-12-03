@@ -44,7 +44,8 @@ export async function loadPlatformFeatureVisibility(force = false) {
     .catch(() => {
       if (pending !== task || getToken() !== token) return enabledPlatformFeatures.value
       platformFeatureError.value = '暂时无法读取已启用的功能'
-      enabledPlatformFeatures.value = new Set()
+      // Unknown after failure: fail closed, including during a retry.
+      enabledPlatformFeatures.value = null
       loadedAt = 0
       return enabledPlatformFeatures.value
     })

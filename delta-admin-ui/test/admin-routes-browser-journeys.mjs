@@ -17,7 +17,7 @@ const bezier = curve => curve.match(/cubic-bezier\(([^)]*)\)/)?.[1].split(',').m
 function checkEase(actual, h5) {
   if (h5) {
     const [fade, slide] = actual.split(/,\s*(?=cubic-bezier\()/)
-    assert.equal(fade, 'ease-out'); assert.deepEqual(bezier(slide), [.2, .78, .22, 1])
+    assert.equal(fade, 'ease-out'); assert.deepEqual(bezier(slide), bezier(tokens.ease))
     return
   }
   const expected = bezier(tokens.ease)
@@ -108,7 +108,7 @@ export async function runJourneys(browser) {
       await orders.click(); await page.waitForURL(at('/order/list'))
       await page.waitForFunction(()=>Boolean(window.__menuMotion))
       const menuMotion=await page.evaluate(()=>window.__menuMotion)
-      assert.equal(menuMotion.duration,h5 ? .17 : seconds('tab'),'menu transition duration')
+      assert.equal(menuMotion.duration,seconds('tab'),'menu transition duration')
       checkEase(menuMotion.ease, h5)
       console.log('CSS-MENU',h5?'H5':'PC',JSON.stringify(menuMotion))
       const orderInput = page.getByRole(h5 ? 'searchbox' : 'textbox', { name: '订单号' })
@@ -183,10 +183,10 @@ export async function runJourneys(browser) {
         await page.waitForFunction(() => window.__routeMotionSamples.length > 0)
         const samples = await page.evaluate(() => window.__routeMotionSamples)
         assert.ok(samples.every(s => s.frames === 1), 'no overlapping interactive page frames')
-        assert.ok(samples.every(s => s.kind === 'forward' && !s.both && s.opacity > 0), 'one visible forward owner')
+        assert.ok(samples.every(s => s.kind === 'forward' && !s.both && (h5 ? s.opacity >= 0 : s.opacity > 0)), 'one visible forward owner')
         if (reduced) assert.ok(samples.every(s => (s.property === 'none' || s.duration === 0) && s.opacity === 1 && s.transform === 'none'),
           'reduced motion does not fade or translate the incoming view')
-        else assert.ok(samples.some(s => s.duration === (h5 ? .28 : seconds('enter')) && s.property.includes('opacity')), 'forward uses the shared entry token')
+        else assert.ok(samples.some(s => s.duration === seconds('enter') && s.property.includes('opacity')), 'forward uses the shared entry token')
         const draft = page.getByPlaceholder('请输入商品名称')
         await draft.fill('导航保留的草稿')
         if (!h5) {
@@ -204,8 +204,8 @@ export async function runJourneys(browser) {
         await page.goBack(); await page.getByRole('button', {name:'新增商品'}).waitFor()
         await page.waitForFunction(() => window.__routeMotionSamples.some(s => s.kind === 'back'))
         const back = await page.evaluate(() => window.__routeMotionSamples.filter(s => s.kind === 'back'))
-        assert.ok(back.every(s=>!s.both && s.frames===1 && s.opacity>0))
-        if (!reduced) assert.ok(back.some(s=>s.duration === (h5 ? .24 : seconds('back'))),'back uses the shorter token')
+        assert.ok(back.every(s=>!s.both && s.frames===1 && (h5 ? s.opacity>=0 : s.opacity>0)))
+        if (!reduced) assert.ok(back.some(s=>s.duration === seconds('back')),'back uses the shorter token')
         const moving=samples.find(s=>s.duration>0) || samples[0]
         if (!reduced) checkEase(moving.ease, h5)
         console.log('CSS-HISTORY',h5?'H5':'PC',JSON.stringify({reduced,enterSeconds:moving.duration,

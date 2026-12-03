@@ -1,6 +1,7 @@
 <template>
-  <div class="error-page">
-    <h1>404</h1>
+  <div class="error-page" :class="{ 'staff-route-status': h5 }">
+    <h2 v-if="h5">404</h2>
+    <h1 v-else>404</h1>
     <p>抱歉，您访问的页面不存在</p>
     <el-button type="primary" @click="goHome">{{ h5 ? '返回工作台' : '返回首页' }}</el-button>
   </div>
@@ -20,3 +21,4 @@ function goHome() { router.push(h5.value ? '/h5/dashboard' : '/dashboard') }
 .error-page h1 { font-size: 120px; color: #e1e3e6; margin: 0; }
 .error-page p { font-size: 18px; color: #555b63; margin: 20px 0; }
 </style>
+<style src="./staff-route-status.css"></style>

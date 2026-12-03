@@ -1,0 +1,20 @@
+[data-admin-shell="h5"] .h5-main [data-staff-repeat-title] { display: none !important; }
+
+/* No layout wrappers or timers: reading, focusing and scrolling never wait for motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-admin-shell="h5"] :is(.biz-chips, .inbox-segments) button {
+    transition: color 160ms ease-out, background-color 160ms ease-out, border-color 160ms ease-out;
+  }
+  html[data-admin-shell="h5"] .h5-main :is(.async-state:not([aria-busy="true"]) > *, .inbox-list, .h5-empty-state, .biz-core-table, .status-grid, .daily-revenue, .today-grid) {
+    transition: opacity 180ms ease-out;
+    @starting-style { opacity: .25; }
+  }
+  @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
+    html[data-admin-shell="h5"] .h5-main details::details-content {
+      interpolate-size: allow-keywords;
+      block-size: 0; opacity: 0; overflow: clip;
+      transition: block-size 240ms var(--h5-ease), opacity 180ms ease-out, content-visibility 240ms allow-discrete;
+    }
+    html[data-admin-shell="h5"] .h5-main details[open]::details-content { block-size: auto; opacity: 1; }
+  }
+}

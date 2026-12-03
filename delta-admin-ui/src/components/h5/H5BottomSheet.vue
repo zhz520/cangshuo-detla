@@ -23,7 +23,7 @@ function keepTabInside(event) {
 <template>
   <!-- Reuse the app's overlay stack, Escape, focus restoration and scroll lock. -->
   <el-drawer v-model="open" class="h5-bottom-sheet" modal-class="h5-sheet-overlay" :title="title"
-    direction="btt" size="auto" append-to-body @keydown.tab.capture="keepTabInside">
+    destroy-on-close direction="btt" size="auto" append-to-body @keydown.tab.capture="keepTabInside">
     <slot />
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>
   </el-drawer>

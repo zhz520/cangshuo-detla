@@ -38,7 +38,8 @@ test('route history changes exactly one outlet and query/hash changes neither', 
 test('only the shell appears on mount; demo content is selected before the business page mounts', () => {
   const viewport = read('components/PageViewport.vue')
   assert.match(viewport, /:appear="shell"/)
-  assert.match(viewport, /@leave="removeImmediately"/)
+  assert.match(viewport, /:onLeave="tabPaths \? undefined : removeImmediately"/)
+  assert.match(viewport, /el\.inert = true/)
   assert.doesNotMatch(viewport, /mode="out-in"|:key="page.fullPath" class="page-viewport"|KeepAlive/)
   for (const p of ['layout/index.vue', 'layout/H5Layout.vue']) {
     const shell = read(p)
