@@ -49,6 +49,7 @@ CREATE TABLE guest_user_link (
 );
 
 CREATE TABLE `order` (
+    quantity INT NOT NULL DEFAULT 1, notice_revision CHAR(64),
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   user_id BIGINT NOT NULL,
   status VARCHAR(32) NOT NULL

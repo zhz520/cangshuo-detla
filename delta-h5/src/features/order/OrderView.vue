@@ -7,6 +7,8 @@ import PriceBreakdown from './PriceBreakdown.vue'
 import PlayerPicker from './PlayerPicker.vue'
 import {takeReviewNotice} from './reviewNotice'
 import RewardForm from './RewardForm.vue'
+import LuckyWheelEntry from './LuckyWheelEntry.vue'
+import { canShowWheel } from './luckyWheel'
 import type { SelectablePlayer } from './checkout'
 import { useOrderActor,useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
@@ -25,6 +27,7 @@ watch(()=>[route.name,route.params.id,token.value],()=>{
 },{immediate:true,flush:'sync'})
 const {data:order,pending,error,reload}=useScopedResource(()=>route.name==='order'&&String(route.params.id)===id&&token.value?JSON.stringify([role.value,token.value]):'',
   signal=>getOrder(id,token.value,signal,role.value))
+const orderQuantity=computed(()=>Number((order.value as {quantity?:unknown}|undefined)?.quantity)||1)
 const details=computed(()=>{
   try {
     const fields=JSON.parse(order.value?.extraFields || '{}')
@@ -69,12 +72,14 @@ async function designate(){
       <RouterLink v-if="order.playerId && role==='user'" class="button" :to="{name:'conversation-by-order',params:{id}}">联系打手</RouterLink>
       <RouterLink v-if="order.status==='CONFIRMED' && role==='user'" class="button" :to="{name:'review-create',query:{orderId:id}}">评价服务</RouterLink>
     </section>
+    <LuckyWheelEntry v-if="role==='user' && canShowWheel(order.status)" :id="id" :token="token" />
     <RewardForm v-if="role==='user' && ['CONFIRMED','REVIEWED','COMPLETED','REFUNDED','ARBITRATED'].includes(order.status??'')" :id="id" :token="token"/>
     <details open class="card ord-sheet order-receipt">
       <summary>订单资料</summary>
       <div class="stack ord-section">
       <p class="muted">订单号：{{ order.orderNo }}</p>
       <p v-if="order.specInfo">规格：{{ order.specInfo }}</p>
+      <p v-if="orderQuantity > 1">购买数量：{{ orderQuantity }} 件</p>
       <PriceBreakdown :price="order"/>
       <p v-if="order.playerName"><PublicUserLink class="order-player" :identity="role==='user' ? {userId:order.playerUserId} : undefined">
         <AvatarImage :src="order.playerAvatar" class="player-avatar" />接单员：{{ order.playerName }}

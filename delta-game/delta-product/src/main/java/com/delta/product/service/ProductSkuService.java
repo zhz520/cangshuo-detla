@@ -1,6 +1,7 @@
 package com.delta.product.service;
 
 import com.delta.common.exception.BusinessException;
+import com.delta.product.entity.Product;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
@@ -19,24 +20,54 @@ public class ProductSkuService {
     private final JdbcTemplate jdbc;
 
     public record Sku(long id,String name,BigDecimal price,long stock,boolean enabled,long revision) {}
-    public record PublishedSku(long id,String name,BigDecimal price,long stock) {}
+    public record PublishedSku(long id,String name,BigDecimal price,long stock,BigDecimal currentPrice) {}
     public record Catalog(boolean required,List<PublishedSku> items) {}
     public record SaveSku(@Positive Long id,@Positive Long revision,@NotBlank @Size(max=80) String name,
                           @NotNull @DecimalMin("0.01") @DecimalMax("1000000.00") @Digits(integer=7,fraction=2) BigDecimal price,
                           @NotNull @Min(0) @Max(100000000) Long stock,@NotNull Boolean enabled) {}
 
-    public void applyPublishedPrices(List<com.delta.product.entity.Product> products){
+    public void applyPublishedPrices(List<Product> products){
         if(products.isEmpty())return;
-        var byId=new java.util.HashMap<Long,com.delta.product.entity.Product>();
+        var byId=new java.util.HashMap<Long,Product>();
         products.forEach(product->byId.put(product.getId(),product));
+        var effectiveSales = ProductEffectiveSales.forProducts(jdbc, products.stream()
+                .filter(p -> Boolean.TRUE.equals(p.getPriceHikeEnabled())).map(Product::getId).toList());
+        for (Product product : products) {
+            long sales = effectiveSales.getOrDefault(product.getId(), 0L);
+            if (Boolean.TRUE.equals(product.getPriceHikeEnabled())) product.setEffectiveSales(sales);
+            product.setDisplaySales(ProductRules.displaySales(product));
+            product.setShowSales(!Boolean.FALSE.equals(product.getShowSales()));
+            product.setCurrentPrice(ProductRules.currentUnitPrice(product, product.getPrice(), sales));
+        }
         new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query("""
-                SELECT product_id,MIN(CASE WHEN enabled=TRUE AND available_stock>0 THEN price END) AS starting_price
-                FROM product_sku WHERE product_id IN (:ids) GROUP BY product_id
+                SELECT s.product_id,MIN(CASE WHEN s.enabled=TRUE AND s.available_stock>=COALESCE(p.min_order_quantity,1) THEN s.price END) AS starting_price
+                FROM product_sku s JOIN product p ON p.id=s.product_id WHERE s.product_id IN (:ids) GROUP BY s.product_id
                 """,java.util.Map.of("ids",byId.keySet()),(org.springframework.jdbc.core.RowCallbackHandler) row->{
             var product=byId.get(row.getLong("product_id"));
             product.setSkuRequired(true);
-            product.setSkuStartingPrice(row.getBigDecimal("starting_price"));
+            BigDecimal starting = ProductRules.currentUnitPrice(product, row.getBigDecimal("starting_price"),
+                    effectiveSales.getOrDefault(product.getId(), 0L));
+            product.setSkuStartingPrice(starting);
+            product.setCurrentPrice(starting);
         });
+    }
+
+    public void applyAdminEffectiveSales(Product product) {
+        if (product.getEffectiveSales() == null)
+            product.setEffectiveSales(ProductEffectiveSales.forProduct(jdbc, product.getId()));
+    }
+
+    public static void prepareResponse(Product product, boolean detail, boolean staff) {
+        String notice = detail ? ProductNotice.sanitize(product.getPreOrderNotice()) : null;
+        product.setPreOrderNotice(notice);
+        product.setNoticeRevision(ProductNotice.revision(product.getId(), notice));
+        if (!staff) {
+            product.setVirtualSales(null);
+            product.setEffectiveSales(null);
+            product.setPriceHikeStepSales(null);
+            product.setPriceHikeAmount(null);
+            product.setPriceHikeCap(null);
+        }
     }
 
     public List<Sku> manage(long productId) {
@@ -45,10 +76,12 @@ public class ProductSkuService {
     }
 
     public Catalog catalog(long productId) {
-        if (requireProduct(productId,false)!=1) throw new BusinessException(404,"商品不存在或已下架");
+        Product product = priceRules(productId);
+        if (product.getStatus()!=1) throw new BusinessException(404,"商品不存在或已下架");
         var all=rows(productId,false);
+        long sales = Boolean.TRUE.equals(product.getPriceHikeEnabled()) ? ProductEffectiveSales.forProduct(jdbc, productId) : 0L;
         return new Catalog(!all.isEmpty(),all.stream().filter(Sku::enabled)
-                .map(s->new PublishedSku(s.id,s.name,s.price,s.stock)).toList());
+                .map(s -> new PublishedSku(s.id,s.name,s.price,s.stock,ProductRules.currentUnitPrice(product,s.price,sales))).toList());
     }
 
     @Transactional(propagation=Propagation.MANDATORY)
@@ -67,6 +100,9 @@ public class ProductSkuService {
     @Transactional(rollbackFor=Exception.class)
     public void save(long productId,SaveSku input) {
         requireProduct(productId,true);
+        Product product = priceRules(productId);
+        if (Boolean.TRUE.equals(product.getPriceHikeEnabled()))
+            ProductRules.requireCap(input.price, product.getPriceHikeCap());
         String name=input.name.strip();
         try {
             if(input.id==null) {
@@ -88,6 +124,21 @@ public class ProductSkuService {
         } catch (DuplicateKeyException ignored) {
             throw new BusinessException(409,"同一商品下规格名称不能重复");
         }
+    }
+
+    private Product priceRules(long productId) {
+        return jdbc.query("""
+        SELECT status,price_hike_enabled,price_hike_step_sales,price_hike_amount,price_hike_cap
+        FROM product WHERE id=? AND deleted=0
+        """, (r,n) -> {
+            Product p = new Product();
+            p.setStatus(r.getInt("status"));
+            p.setPriceHikeEnabled(r.getBoolean("price_hike_enabled"));
+            p.setPriceHikeStepSales(r.getObject("price_hike_step_sales", Integer.class));
+            p.setPriceHikeAmount(r.getBigDecimal("price_hike_amount"));
+            p.setPriceHikeCap(r.getBigDecimal("price_hike_cap"));
+            return p;
+        }, productId).stream().findFirst().orElseThrow(() -> new BusinessException(404, "商品不存在"));
     }
 
     private int requireProduct(long productId,boolean lock) {

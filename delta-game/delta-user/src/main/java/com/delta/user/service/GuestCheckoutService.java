@@ -43,7 +43,7 @@ public class GuestCheckoutService {
 
     private record GuestProfile(long userId, String nickname, int status, int deleted, String maskedPhone, String lookupHash) {}
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public GuestOrderSession create(GuestOrderCreateRequest request, String clientIp) {
         requireGuestCheckoutEnabled();
         if (!Boolean.TRUE.equals(request.privacyAccepted())) {

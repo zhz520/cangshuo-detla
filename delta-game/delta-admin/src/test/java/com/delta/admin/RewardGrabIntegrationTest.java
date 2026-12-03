@@ -140,7 +140,7 @@ class RewardGrabIntegrationTest {
                 "('membership.enabled','会员开关','true','bool','membership')");
         jdbc.update("UPDATE `user` SET manual_membership_level_id=? WHERE id=7",
                 com.delta.common.membership.MembershipTierRules.levelId("GOLD"));
-        jdbc.update("INSERT INTO payment VALUES(100,700,50,'REFUNDED')");
+        jdbc.update("INSERT INTO payment(order_id,amount,refund_amount,status) VALUES(100,700,50,'REFUNDED')");
         jdbc.update("""
                 UPDATE `order` SET game_account='PLAYABLE_ACCOUNT',contact='EXTERNAL_CONTACT',
                     remark='call +86 139-0000-0007',extra_fields='{"game":"EU","contact":"13900000007"}',

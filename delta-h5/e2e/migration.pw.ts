@@ -191,7 +191,7 @@ test('checkout prefills no URL price, requires configured fields, and confirms a
   expect(writes).toEqual([])
   await page.getByRole('button', { name:'提交订单' }).click()
   await expect(page).toHaveURL(/\/orders\/54\/pay$/)
-  expect(writes).toEqual([{ productId:'12', amount:'55.00', extraFields:{ 游戏账号:'test-account' } }])
+  expect(writes).toEqual([{ productId:'12', amount:'55.00', quantity:1, extraFields:{ 游戏账号:'test-account' } }])
 })
 
 test('a checkout POST with an unknown outcome is never retried; contact-only settings prevent any quote or write', async ({ page }) => {

@@ -2,6 +2,10 @@ package com.delta.product.entity;
 
 import com.baomidou.mybatisplus.annotation.*;
 import com.delta.common.domain.BaseEntity;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import java.math.BigDecimal;
@@ -31,12 +35,50 @@ public class Product extends BaseEntity {
     /** Preview card configuration; null inherits the site. */
     private String cardMedia;
     private BigDecimal price;
+    private String preOrderNotice;
+    @JsonIgnore
+    @TableField(exist = false)
+    private boolean preOrderNoticeSpecified;
+
+    @JsonSetter("preOrderNotice")
+    public void setPreOrderNotice(String html) {
+        this.preOrderNotice = html;
+        this.preOrderNoticeSpecified = true;
+    }
+
+    private Integer minOrderQuantity;
+    private Integer maxOrderQuantity;
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private Integer virtualSales;
+    private Boolean showSales;
+    private Boolean priceHikeEnabled;
+    private Integer priceHikeStepSales;
+    private BigDecimal priceHikeAmount;
+    private BigDecimal priceHikeCap;
+    private Boolean luckyWheelEnabled;
+    private Long luckyWheelId;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(exist = false)
+    private String noticeRevision;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(exist = false)
+    private Long displaySales;
+    /** Current unit price before player, membership and coupon adjustments; null if no SKU is saleable. */
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(exist = false)
+    private BigDecimal currentPrice;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(exist = false)
+    private Long effectiveSales;
     @TableField(exist=false)
     private Boolean skuRequired;
     @TableField(exist=false)
     private BigDecimal skuStartingPrice;
     private Integer status;
     private Integer sortOrder;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private Integer salesCount;
     private Integer isRecommend;
     /** 所属热门推荐分类（isRecommend=1 时可选），为空则仅按 isRecommend 展示在「全部」 */

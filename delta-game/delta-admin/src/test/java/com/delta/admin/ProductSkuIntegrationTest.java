@@ -152,6 +152,7 @@ class ProductSkuIntegrationTest {
         assertThat(jdbc.queryForList("SELECT CONCAT(id,':',checksum) FROM schema_migrations WHERE source='CANONICAL'",String.class))
                 .containsExactlyInAnyOrderElementsOf(receipts);
         // All DML is confined to this run's isolated database and synthetic product IDs.
+        jdbc.update("DELETE FROM payment WHERE order_id IN (SELECT id FROM `order` WHERE product_id IN (11,12,13))");
         jdbc.update("DELETE FROM order_sku_hold");
         jdbc.update("DELETE FROM `order` WHERE product_id IN (11,12,13)");
         jdbc.update("DELETE FROM product_sku WHERE product_id IN (11,12,13)");
@@ -169,7 +170,11 @@ class ProductSkuIntegrationTest {
         assertThat(stockTables).hasSize(2);
         String stockSql=String.join("\n",stockTables);
         String extra="""
-                CREATE TABLE product(id BIGINT PRIMARY KEY,status INT NOT NULL,deleted INT NOT NULL DEFAULT 0,name VARCHAR(128),flash_sale_auto_status INT);
+                CREATE TABLE product(id BIGINT PRIMARY KEY,status INT NOT NULL,deleted INT NOT NULL DEFAULT 0,name VARCHAR(128),flash_sale_auto_status INT,pre_order_notice CLOB, min_order_quantity INT NOT NULL DEFAULT 1, max_order_quantity INT NOT NULL DEFAULT 0,
+    virtual_sales INT NOT NULL DEFAULT 0, show_sales BOOLEAN NOT NULL DEFAULT TRUE,
+    price_hike_enabled BOOLEAN NOT NULL DEFAULT FALSE, price_hike_step_sales INT,
+    price_hike_amount DECIMAL(10,2), price_hike_cap DECIMAL(10,2),
+    lucky_wheel_enabled BOOLEAN NOT NULL DEFAULT FALSE, lucky_wheel_id BIGINT);
                 INSERT INTO product(id,status,deleted,name) VALUES(11,1,0,'SKU demo'),(12,1,0,'Other demo'),(13,1,0,'A standard product');
                 CREATE TABLE user_coupon(id BIGINT AUTO_INCREMENT PRIMARY KEY,template_id BIGINT,user_id BIGINT,status VARCHAR(16),
                   used_order_id BIGINT,claimed_at DATETIME,expires_at DATETIME);
@@ -180,7 +185,7 @@ class ProductSkuIntegrationTest {
                   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,activity_id BIGINT,user_id BIGINT,order_id BIGINT,
                   price DECIMAL(12,2),status VARCHAR(20),UNIQUE(activity_id,user_id));
                 """;
-        String sql=foundation+extra+stockSql;
+        String sql=foundation+extra+stockSql+"\nALTER TABLE order_sku_hold ADD COLUMN quantity INT NOT NULL DEFAULT 1;";
         try(var connection=jdbc.getDataSource().getConnection()){
             var resource=new ByteArrayResource(sql.getBytes(StandardCharsets.UTF_8));
             ScriptUtils.executeSqlScript(connection,new EncodedResource(resource,StandardCharsets.UTF_8));
@@ -232,6 +237,76 @@ class ProductSkuIntegrationTest {
         skus.applyPublishedPrices(List.of(product));
         assertThat(product.getSkuRequired()).isTrue();
         assertThat(product.getSkuStartingPrice()).isEqualByComparingTo("48.25");
+    }
+
+
+    @Test void quantityAndNoticeAreRequiredAndCancelRestoresTheExactSkuHold() {
+        Product p = products.getById(11L);
+        p.setMinOrderQuantity(2);
+        p.setMaxOrderQuantity(3);
+        p.setPreOrderNotice("<p>下单须知</p>");
+        String revision = com.delta.product.service.ProductNotice.revision(11L, p.getPreOrderNotice());
+        var row = skus.manage(11).get(0);
+        skus.save(11,input(sku,row.revision(),row.name(),"35.60",3,true));
+        var req = request(11,sku,"71.20");
+        req.setQuantity(2);
+        assertThatThrownBy(() -> orders.createOrder(7L,req)).hasMessageContaining("最新的下单前提示");
+        req.setNoticeRevision(revision);
+        req.setQuantity(1);
+        assertThatThrownBy(() -> orders.createOrder(7L,req)).hasMessageContaining("至少");
+        req.setQuantity(4);
+        assertThatThrownBy(() -> orders.createOrder(7L,req)).hasMessageContaining("最多");
+        req.setQuantity(2);
+        req.setAmount(new BigDecimal("35.60"));
+        assertThatThrownBy(() -> orders.createOrder(7L,req)).hasMessageContaining("价格已变化");
+        assertThat(stock()).isEqualTo(3);
+        assertThat(holds()).isZero();
+        req.setAmount(new BigDecimal("71.20"));
+        var order = orders.createOrder(7L,req);
+        assertThat(order.getQuantity()).isEqualTo(2);
+        assertThat(order.getNoticeRevision()).isEqualTo(revision);
+        assertThat(order.getAmount()).isEqualByComparingTo("71.20");
+        assertThat(stock()).isOne();
+        assertThat(jdbc.queryForObject("SELECT quantity FROM order_sku_hold WHERE order_id=?", Integer.class, order.getId())).isEqualTo(2);
+        assertThatThrownBy(() -> orders.createOrder(8L,req)).hasMessageContaining("库存不足");
+        orders.cancelOrder(order.getId(), 7L);
+        assertThat(stock()).isEqualTo(3);
+    }
+
+    @Test void dynamicBasePriceChangesOnlyForEffectiveOrdersAndLeavesFlashPriceFixed() {
+        Product p = products.getById(13L);
+        p.setPriceHikeEnabled(true);
+        p.setPriceHikeStepSales(1);
+        p.setPriceHikeAmount(new BigDecimal("2.00"));
+        p.setPriceHikeCap(new BigDecimal("73.00"));
+        p.setVirtualSales(980);
+        var initial = orders.createOrder(7L,request(13,null,"70.00"));
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("70.00");
+        jdbc.update("UPDATE `order` SET status='PAID' WHERE id=?",initial.getId());
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("70.00");
+        payFixture(initial);
+        assertThat(pricing.quote(13L,null,null,8L,null,null,false,2).getAmount()).isEqualByComparingTo("144.00");
+        assertThatThrownBy(() -> orders.createOrder(8L,request(13,null,"70.00"))).hasMessageContaining("价格已变化");
+        var second = orders.createOrder(8L,request(13,null,"72.00"));
+        payFixture(second);
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("73.00");
+        jdbc.update("UPDATE `order` SET status='REFUNDED' WHERE id=?",initial.getId());
+        jdbc.update("UPDATE payment SET status='REFUNDED',refund_amount=10 WHERE order_id=?",initial.getId());
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("73.00");
+        jdbc.update("UPDATE payment SET refund_amount=amount WHERE order_id=?",initial.getId());
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("72.00");
+        flash.save(null,Map.of("productId",13,"name","活动","price",10,"stock",1,"enabled",true,
+                "startsAt",java.time.LocalDateTime.now().minusMinutes(1).withNano(0).toString(),
+                "endsAt",java.time.LocalDateTime.now().plusHours(1).withNano(0).toString()));
+        assertThat(pricing.quote(13L,null,null,7L).getUnitPrice()).isEqualByComparingTo("10.00");
+        assertThatThrownBy(() -> pricing.quote(13L,null,null,7L,null,null,false,2)).hasMessageContaining("秒杀商品每单限购 1 件");
+    }
+
+    private void payFixture(Order order) {
+        jdbc.update("UPDATE `order` SET status='PAID' WHERE id=?", order.getId());
+        jdbc.update("INSERT INTO payment (payment_no,order_id,user_id,biz_type,amount,pay_method,status,paid_at)"
+                + "VALUES (?,?,?,'ORDER',?,'BALANCE','PAID',CURRENT_TIMESTAMP)",
+                "sku-" + order.getId(), order.getId(), order.getUserId(), order.getAmount());
     }
 
     @Test void invalidSelectionsAndFlashConflictDoNotConsumeInventory() {

@@ -16,6 +16,7 @@ SUITE = "com.delta.admin.ProductSkuMySqlIT"
 CASES = {
     "canonicalStockAndOrderUseInnoDb", "adminCanSaveAndReadIndependentPriceAndStockButCustomerCannotWrite",
     "invalidSelectionsAndFlashConflictDoNotConsumeInventory", "lateFailureRollsBackOrderAndStock",
+    "quantityAndNoticeAreRequiredAndCancelRestoresTheExactSkuHold", "dynamicBasePriceChangesOnlyForEffectiveOrdersAndLeavesFlashPriceFixed",
     "oneOfTwoIndependentBuyersGetsTheLastUnitAndCancelReleasesExactlyOnce",
     "deadlineRestoresOnlyUnpaidOrdersEvenWhenSkuIsNoLongerPublished", "timeoutAndUserCancelShareOneSkuAndCouponRelease",
     "adminCancellingAPlainOrderDoesNotReleaseAnotherHoldOrReassignedCoupon",

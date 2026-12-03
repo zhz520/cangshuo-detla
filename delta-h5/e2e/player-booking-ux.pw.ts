@@ -18,7 +18,7 @@ async function fixture(page:Page,options:Options={}){
     if(p==='/system/config/site' && u.searchParams.get('view')==='age-confirmation')return r.fallback()
     calls.push({p,method});const send=(data:unknown)=>r.fulfill({json:{code:200,data}})
     const reject=(msg:string)=>r.fulfill({json:{code:400,msg,data:null}})
-    const privatePath=/^\/(order(?:\/|$)|common\/chat\/|message\/|user\/(?!auth\/)|app\/players\/37\/chat)/.test(p)
+    const privatePath=p==='/workbench/summary'||/^\/(order(?:\/|$)|common\/chat\/|message\/|user\/(?!auth\/)|app\/players\/37\/chat)/.test(p)
     expect(req.headers().authorization,p).toBe(privatePath?'Bearer synthetic-player-booking':undefined)
     const must=(m:string)=>expect(method,p).toBe(m)
     if(p==='/user/auth/password-login'){must('POST');return send({token:'synthetic-player-booking'})}
@@ -85,7 +85,7 @@ test('目录预约 → 选择服务 → 按原打手登录恢复 → 指定 SKU 
   await expect(page).toHaveURL(/\/orders\/541\/pay$/)
   expect(quotes).toHaveLength(2)
   for(const q of quotes)expect([q.get('productId'),q.get('skuId'),q.get('designatedPlayerId'),q.get('playerLevelId')]).toEqual(['91','61','37',null])
-  expect(orders).toEqual([{productId:'91',skuId:'61',designatedPlayerId:'37',amount:'55.00',extraFields:{}}])
+  expect(orders).toEqual([{productId:'91',skuId:'61',designatedPlayerId:'37',amount:'55.00',quantity:1,extraFields:{}}])
   expect(calls.some(c=>c.p.includes('/guest')||c.p.includes('/pay/'))).toBe(false)
 })
 for(const [mode,text] of [['mismatch','未取得匹配当前选择的有效报价'],['flash','秒杀商品不支持指定打手'],['fullOnSubmit','指定打手当前订单已满']] as const){

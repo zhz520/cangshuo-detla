@@ -1,6 +1,7 @@
 package com.delta.product.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.common.utils.ImageListUtils;
 import com.delta.common.utils.ProductDetailMedia;
@@ -9,6 +10,9 @@ import com.delta.product.entity.Product;
 import com.delta.product.enums.ProductLimitTypeEnum;
 import com.delta.product.mapper.ProductMapper;
 import com.delta.product.service.ProductService;
+import com.delta.product.service.ProductNotice;
+import com.delta.product.service.ProductRules;
+import org.springframework.jdbc.core.JdbcTemplate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,34 +25,57 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> implements ProductService {
+    private final JdbcTemplate jdbc;
 
     @Override
     public boolean save(Product product) {
+        validateRules(product, null);
         normalizeProduct(product);
+        normalizePerUserLimit(product);
         if ("".equals(product.getDetailMedia())) product.setDetailMedia(null);
         if ("".equals(product.getCardMedia())) product.setCardMedia(null);
         return super.save(product);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateById(Product product) {
+        if (hasRuleChanges(product)) {
+            Product existing = getOne(new LambdaQueryWrapper<Product>()
+                    .eq(Product::getId, product.getId()).last("FOR UPDATE"));
+            if (existing == null) return false;
+            validateRules(product, existing);
+        }
+        boolean resetNotice = product.isPreOrderNoticeSpecified();
         normalizeProduct(product);
+        if (product.getPerUserLimitType() != null || product.getPerUserLimitEnabled() != null
+                || product.getPerUserLimitCount() != null) normalizePerUserLimit(product);
+        resetNotice &= product.getPreOrderNotice() == null;
         // Omission leaves the current override intact; an explicit empty string restores inheritance.
         boolean resetDetail = "".equals(product.getDetailMedia());
         boolean resetCard = "".equals(product.getCardMedia());
-        if (resetDetail || resetCard) {
+        boolean resetWheel = Boolean.FALSE.equals(product.getLuckyWheelEnabled()) && product.getLuckyWheelId() == null;
+        if (resetDetail || resetCard || resetNotice || resetWheel) {
             if (resetDetail) product.setDetailMedia(null);
             if (resetCard) product.setCardMedia(null);
             return update(product, new LambdaUpdateWrapper<Product>().eq(Product::getId, product.getId())
                     .set(resetDetail, Product::getDetailMedia, null)
-                    .set(resetCard, Product::getCardMedia, null));
+                    .set(resetCard, Product::getCardMedia, null)
+                    .set(resetNotice, Product::getPreOrderNotice, null)
+                    .set(resetWheel, Product::getLuckyWheelId, null));
         }
         return super.updateById(product);
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean saveOrUpdate(Product product) {
         return product.getId() != null && getById(product.getId()) != null ? updateById(product) : save(product);
+    }
+
+    @Override
+    public void incrementSalesCount(Long id) {
+        if (id != null) jdbc.update("UPDATE product SET sales_count=COALESCE(sales_count,0)+1 WHERE id=? AND deleted=0", id);
     }
 
     @Override
@@ -65,8 +92,7 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         if (status == null || (status != 0 && status != 1)) throw new BusinessException(400, "商品状态无效");
         List<Product> products = requireProducts(ids);
         for (Product product : products) {
-            product.setStatus(status);
-            updateById(product);
+            updateStatus(product.getId(), status);
         }
         return products.size();
     }
@@ -77,8 +103,10 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         if (categoryId == null) throw new BusinessException(400, "请选择商品分类");
         List<Product> products = requireProducts(ids);
         for (Product product : products) {
-            product.setCategoryId(categoryId);
-            updateById(product);
+            Product patch = new Product();
+            patch.setId(product.getId());
+            patch.setCategoryId(categoryId);
+            super.updateById(patch);
         }
         return products.size();
     }
@@ -95,15 +123,20 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         }
         List<Product> products = requireProducts(ids);
         for (Product product : products) {
-            BigDecimal current = product.getPrice() == null ? BigDecimal.ZERO : product.getPrice();
+            Product locked = getOne(new LambdaQueryWrapper<Product>()
+                    .eq(Product::getId, product.getId()).last("FOR UPDATE"));
+            if (locked == null) throw new BusinessException(409, "部分商品不存在或已删除，请刷新列表后重试");
+            BigDecimal current = locked.getPrice() == null ? BigDecimal.ZERO : locked.getPrice();
             BigDecimal next = "SET".equals(normalized)
                     ? value
                     : current.multiply(BigDecimal.ONE.add(value.movePointLeft(2)));
             if (next.signum() < 0 || next.compareTo(BigDecimal.valueOf(100_000_000L)) > 0) {
                 throw new BusinessException(400, "商品价格超出允许范围");
             }
-            product.setPrice(next.setScale(2, RoundingMode.HALF_UP));
-            updateById(product);
+            Product patch = new Product();
+            patch.setId(product.getId());
+            patch.setPrice(next.setScale(2, RoundingMode.HALF_UP));
+            updateById(patch);
         }
         return products.size();
     }
@@ -131,9 +164,17 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
             copy.setDetailMedia(source.getDetailMedia());
             copy.setCardMedia(source.getCardMedia());
             copy.setPrice(source.getPrice());
+            copy.setPreOrderNotice(source.getPreOrderNotice());
+            copy.setMinOrderQuantity(source.getMinOrderQuantity());
+            copy.setMaxOrderQuantity(source.getMaxOrderQuantity());
+            copy.setShowSales(source.getShowSales());
+            copy.setPriceHikeEnabled(source.getPriceHikeEnabled());
+            copy.setPriceHikeStepSales(source.getPriceHikeStepSales());
+            copy.setPriceHikeAmount(source.getPriceHikeAmount());
+            copy.setPriceHikeCap(source.getPriceHikeCap());
+            // A new draft does not inherit display boosts, sales or a live prize-pool association.
             copy.setStatus(0);
             copy.setSortOrder(source.getSortOrder());
-            copy.setSalesCount(0);
             copy.setIsRecommend(0);
             copy.setRecommendCategoryId(null);
             copy.setAvgRating(BigDecimal.ZERO);
@@ -178,14 +219,54 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
         product.setServiceMethod(shortText(product.getServiceMethod(), 160, "服务方式"));
         product.setServiceNotice(shortText(product.getServiceNotice(), 300, "注意事项"));
         product.setImages(ImageListUtils.normalizeSafe(product.getImages(), 12));
+        if (product.isPreOrderNoticeSpecified()) {
+            product.setPreOrderNotice(ProductNotice.sanitize(product.getPreOrderNotice()));
+        }
         if (product.getDetailMedia() != null && !product.getDetailMedia().isEmpty()) {
             product.setDetailMedia(ProductDetailMedia.validate(product.getDetailMedia()));
         }
         if (product.getCardMedia() != null && !product.getCardMedia().isEmpty()) {
             product.setCardMedia(ProductDetailMedia.validate(product.getCardMedia()));
         }
-        normalizePerUserLimit(product);
     }
+
+    private boolean hasRuleChanges(Product product) {
+        return product.getPrice() != null || product.getMinOrderQuantity() != null || product.getMaxOrderQuantity() != null
+                || product.getVirtualSales() != null || product.getPriceHikeEnabled() != null
+                || product.getPriceHikeStepSales() != null || product.getPriceHikeAmount() != null
+                || product.getPriceHikeCap() != null || product.getLuckyWheelId() != null || product.getLuckyWheelEnabled() != null;
+    }
+
+    private void validateRules(Product patch, Product existing) {
+        Product merged = new Product();
+        if (existing == null) existing = new Product();
+        merged.setPrice(or(patch.getPrice(), existing.getPrice()));
+        merged.setMinOrderQuantity(or(patch.getMinOrderQuantity(), existing.getMinOrderQuantity()));
+        merged.setMaxOrderQuantity(or(patch.getMaxOrderQuantity(), existing.getMaxOrderQuantity()));
+        merged.setVirtualSales(or(patch.getVirtualSales(), existing.getVirtualSales()));
+        merged.setPriceHikeEnabled(or(patch.getPriceHikeEnabled(), existing.getPriceHikeEnabled()));
+        merged.setPriceHikeStepSales(or(patch.getPriceHikeStepSales(), existing.getPriceHikeStepSales()));
+        merged.setPriceHikeAmount(or(patch.getPriceHikeAmount(), existing.getPriceHikeAmount()));
+        merged.setPriceHikeCap(or(patch.getPriceHikeCap(), existing.getPriceHikeCap()));
+        ProductRules.validate(merged);
+        if (Boolean.TRUE.equals(merged.getPriceHikeEnabled()) && patch.getId() != null) {
+            BigDecimal maxSkuPrice = jdbc.queryForObject("SELECT MAX(price) FROM product_sku WHERE product_id=?",
+                    BigDecimal.class, patch.getId());
+            if (maxSkuPrice != null) ProductRules.requireCap(maxSkuPrice, merged.getPriceHikeCap());
+        }
+        boolean enabled = Boolean.TRUE.equals(or(patch.getLuckyWheelEnabled(), existing.getLuckyWheelEnabled()));
+        Long wheelId = Boolean.FALSE.equals(patch.getLuckyWheelEnabled()) ? patch.getLuckyWheelId()
+                : or(patch.getLuckyWheelId(), existing.getLuckyWheelId());
+        if (patch.getLuckyWheelId() != null || Boolean.TRUE.equals(patch.getLuckyWheelEnabled())) {
+            if (enabled && wheelId == null) throw new BusinessException(400, "请选择有效的幸运转盘活动");
+            if (wheelId != null && (wheelId <= 0 || jdbc.queryForList(
+                    "SELECT id FROM lucky_wheel_activity WHERE id=?" + (enabled ? " AND enabled=TRUE" : ""),
+                    Long.class, wheelId).isEmpty()))
+                throw new BusinessException(400, "幸运转盘活动不存在或未启用");
+        }
+    }
+
+    private static <T> T or(T patch, T existing) { return patch == null ? existing : patch; }
 
     private void normalizePerUserLimit(Product product) {
         ProductLimitTypeEnum limitType = ProductLimitTypeEnum.resolve(

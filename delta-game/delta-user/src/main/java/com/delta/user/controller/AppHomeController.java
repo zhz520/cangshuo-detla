@@ -31,6 +31,7 @@ public class AppHomeController {
     private final CategoryService categoryService;
     private final ProductService productService;
     private final NoticeService noticeService;
+    private final com.delta.product.service.ProductSkuService skus;
 
     @GetMapping
     public R<Map<String, Object>> home() {
@@ -56,6 +57,8 @@ public class AppHomeController {
                 .eq(Product::getIsRecommend, 1)
                 .orderByDesc(Product::getSalesCount)
                 .last("LIMIT 10"));
+        skus.applyPublishedPrices(hotProducts);
+        hotProducts.forEach(p -> com.delta.product.service.ProductSkuService.prepareResponse(p, false, false));
         result.put("hotProducts", hotProducts);
 
         // 4. 最新公告（状态启用，取前5）

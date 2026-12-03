@@ -17,6 +17,23 @@ export interface ActivateRequest {
   themeId: string
 }
 
+export interface Activity {
+  id?: number
+  name?: string
+  enabled?: boolean
+  maxChancesPerUser?: number
+  rules?: string
+  prizes?: Prize[]
+}
+
+export interface ActivityInput {
+  name?: string
+  enabled?: boolean
+  maxChancesPerUser?: number
+  rules?: string
+  prizes?: PrizeInput[]
+}
+
 export interface Admin {
   createdAt?: string
   updatedAt?: string
@@ -366,6 +383,8 @@ export interface Counts {
 export interface CreateOrderRequest {
   productId: number
   skuId?: number
+  quantity?: number
+  noticeRevision?: string
   flashActivityId?: number
   specInfo?: string
   amount: number
@@ -396,6 +415,18 @@ export interface CustomerMembership {
 
 export interface CustomerMembershipBadge {
   [key: string]: unknown
+}
+
+export interface CustomerRecord {
+  recordId?: number
+  orderId?: number
+  activityId?: number
+  prizeId?: number
+  prizeName?: string
+  prizeIcon?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+  status?: ("PENDING" | "FULFILLED")
+  createdAt?: string
 }
 
 export interface CustomerRefundView {
@@ -433,6 +464,14 @@ export interface DepositAmountRequest {
 
 export interface DisplayFieldChoice {
   fieldKey?: string
+}
+
+export interface DrawResult {
+  prizeId?: number
+  prizeName?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+  status?: ("PENDING" | "FULFILLED")
+  recordId?: number
 }
 
 export interface EnableRequest {
@@ -684,6 +723,9 @@ export interface Manual {
   gameAccount?: string
   contact?: string
   remark?: string
+  quantity?: number
+  noticeRevision?: string
+  amount?: number
 }
 
 export interface MarketView {
@@ -753,6 +795,8 @@ export interface Order {
   playerUserId?: string
   customerMembership?: CustomerMembership | PlayerBadge
   productId?: number
+  quantity?: number
+  noticeRevision?: string
   productName?: string
   specInfo?: string
   amount?: number
@@ -852,6 +896,8 @@ export interface OrderQuote {
   productName?: string
   skuId?: number
   skuName?: string
+  quantity?: number
+  unitPrice?: number
   flashSale?: boolean
   flashActivityId?: number
   flashEndsAtMs?: number
@@ -890,6 +936,15 @@ export interface OrderRelayRequest {
   orderAmount?: number
   originalPlayerName?: string
   newPlayerName?: string
+}
+
+export interface OrderWheel {
+  activityId?: number
+  activityName?: string
+  rules?: string
+  availableChances?: number
+  prizes?: PublicPrize[]
+  result?: DrawResult
 }
 
 export interface Overview {
@@ -1551,6 +1606,29 @@ export interface Primary {
   reason?: string
 }
 
+export interface Prize {
+  id?: number
+  name?: string
+  icon?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+  couponId?: number
+  weight?: number
+  totalStock?: number
+  remainingStock?: number
+  sortOrder?: number
+}
+
+export interface PrizeInput {
+  id?: number
+  name?: string
+  icon?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+  couponId?: number
+  weight?: number
+  totalStock?: number
+  sortOrder?: number
+}
+
 export interface Product {
   createdAt?: string
   updatedAt?: string
@@ -1569,6 +1647,20 @@ export interface Product {
   detailMedia?: string
   cardMedia?: string
   price?: number
+  minOrderQuantity?: number
+  maxOrderQuantity?: number
+  virtualSales?: number
+  showSales?: boolean
+  priceHikeEnabled?: boolean
+  priceHikeStepSales?: number
+  priceHikeAmount?: number
+  priceHikeCap?: number
+  luckyWheelEnabled?: boolean
+  luckyWheelId?: number
+  noticeRevision?: string
+  displaySales?: number
+  currentPrice?: number
+  effectiveSales?: number
   skuRequired?: boolean
   skuStartingPrice?: number
   status?: number
@@ -1583,6 +1675,7 @@ export interface Product {
   perUserLimitEnabled?: number
   perUserLimitCount?: number
   deleted?: number
+  preOrderNotice?: string
 }
 
 export interface ProductCard {
@@ -1594,6 +1687,9 @@ export interface ProductCard {
   skuRequired?: boolean
   skuStartingPrice?: number
   cardMedia?: string
+  showSales?: boolean
+  displaySales?: number
+  currentPrice?: number
 }
 
 export interface Progress {
@@ -1668,6 +1764,13 @@ export interface PublicPlayerVO {
   following?: boolean
 }
 
+export interface PublicPrize {
+  id?: number
+  name?: string
+  icon?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+}
+
 export interface PublicReview {
   id?: string
   rating?: number
@@ -1716,6 +1819,7 @@ export interface PublishedSku {
   name?: string
   price?: number
   stock?: number
+  currentPrice?: number
 }
 
 export interface PurchaseFeedItem {
@@ -1744,6 +1848,12 @@ export interface QuickReply {
   sortOrder?: number
   status?: number
   deleted?: number
+}
+
+export interface RActivity {
+  code?: number
+  msg?: string
+  data?: Activity
 }
 
 export interface RAdmin {
@@ -1842,6 +1952,12 @@ export interface RCustomerRefundView {
   data?: CustomerRefundView
 }
 
+export interface RDrawResult {
+  code?: number
+  msg?: string
+  data?: DrawResult
+}
+
 export interface RFlashSaleHomeResponse {
   code?: number
   msg?: string
@@ -1914,6 +2030,12 @@ export interface RJsonNode {
   data?: JsonNode
 }
 
+export interface RListActivity {
+  code?: number
+  msg?: string
+  data?: Activity[]
+}
+
 export interface RListAdminReviewReference {
   code?: number
   msg?: string
@@ -1942,6 +2064,12 @@ export interface RListContentConfig {
   code?: number
   msg?: string
   data?: ContentConfig[]
+}
+
+export interface RListCustomerRecord {
+  code?: number
+  msg?: string
+  data?: CustomerRecord[]
 }
 
 export interface RListCustomerRefundView {
@@ -2082,6 +2210,12 @@ export interface RListUserGameInfo {
   data?: UserGameInfo[]
 }
 
+export interface RListWinningRecord {
+  code?: number
+  msg?: string
+  data?: WinningRecord[]
+}
+
 export interface RLoginResponse {
   code?: number
   msg?: string
@@ -2152,6 +2286,12 @@ export interface ROrderQuote {
   code?: number
   msg?: string
   data?: OrderQuote
+}
+
+export interface ROrderWheel {
+  code?: number
+  msg?: string
+  data?: OrderWheel
 }
 
 export interface ROverview {
@@ -2530,6 +2670,12 @@ export interface RWallet {
   code?: number
   msg?: string
   data?: Wallet
+}
+
+export interface RWinningRecord {
+  code?: number
+  msg?: string
+  data?: WinningRecord
 }
 
 export interface RWithdraw {
@@ -3171,6 +3317,22 @@ export interface Wallet {
   userId?: number
   balance?: number
   frozenAmount?: number
+}
+
+export interface WinningRecord {
+  id?: number
+  orderId?: number
+  userId?: number
+  activityId?: number
+  prizeId?: number
+  prizeName?: string
+  prizeIcon?: string
+  type?: ("COUPON" | "PHYSICAL" | "NONE")
+  status?: ("PENDING" | "FULFILLED")
+  userCouponId?: number
+  fulfilledBy?: number
+  fulfilledAt?: string
+  createdAt?: string
 }
 
 export interface Withdraw {

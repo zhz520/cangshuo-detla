@@ -22,7 +22,7 @@ STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V00
          "V008__legacy_119_alignment.sql", "V009__order_operations.sql",
          "V010__vip_home_seckill.sql", "V011__review_public_anonymous.sql", "V012__product_card_media.sql",
          "V013__public_user_home.sql", "V014__category_radius_manual_membership.sql",
-         "V015__grab_risk.sql")
+         "V015__grab_risk.sql", "V016__product_rules_lucky_wheel.sql")
 REVIEW_FLAG_MARKER = "-- V011: normalize an existing review flag, preserving established 0 and 1"
 REVIEW_FLAG_SHA256 = "5f5c1c45c0436dc3eaa4bbb8f7502c98c9ca4c17d2a62213a964426a71017df1"
 LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"

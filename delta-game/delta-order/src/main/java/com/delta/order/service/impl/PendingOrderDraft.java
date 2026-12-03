@@ -14,12 +14,14 @@ import java.time.LocalDateTime;
 /** Captures the accepted server quote and deadline before the order row is inserted. */
 record PendingOrderDraft(Order order, int payDeadlineMinutes) {
     static PendingOrderDraft from(Long userId, CreateOrderRequest req, Product product, OrderQuote quote,
-                                  BigDecimal serverPrice, Long assignedCsId, LocalDateTime now,
+                                  BigDecimal serverPrice, String noticeRevision, Long assignedCsId, LocalDateTime now,
                                   SysConfigService sysConfigService) {
         Order order = new Order();
         order.setOrderNo(IdGenerator.nextOrderNo());
         order.setUserId(userId);
         order.setProductId(req.getProductId());
+        order.setQuantity(quote.getQuantity());
+        order.setNoticeRevision(noticeRevision);
         // 商品快照
         order.setProductName(product.getName());
         String specInfo = req.getSpecInfo();

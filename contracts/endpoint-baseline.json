@@ -312,6 +312,36 @@
     "path": "/admin/invites/debts/{id}/recovered"
   },
   {
+    "controller": "LuckyWheelAdminController",
+    "handler": "activities",
+    "method": "GET",
+    "path": "/admin/lucky-wheel/activities"
+  },
+  {
+    "controller": "LuckyWheelAdminController",
+    "handler": "create",
+    "method": "POST",
+    "path": "/admin/lucky-wheel/activities"
+  },
+  {
+    "controller": "LuckyWheelAdminController",
+    "handler": "update",
+    "method": "PUT",
+    "path": "/admin/lucky-wheel/activities/{id}"
+  },
+  {
+    "controller": "LuckyWheelAdminController",
+    "handler": "records",
+    "method": "GET",
+    "path": "/admin/lucky-wheel/records"
+  },
+  {
+    "controller": "LuckyWheelAdminController",
+    "handler": "fulfill",
+    "method": "POST",
+    "path": "/admin/lucky-wheel/records/{id}/fulfill"
+  },
+  {
     "controller": "MembershipAdminController",
     "handler": "current",
     "method": "GET",
@@ -922,6 +952,12 @@
     "handler": "userSpendingRank",
     "method": "GET",
     "path": "/admin/statistics/user-spending-rank"
+  },
+  {
+    "controller": "AdminResourceStatsController",
+    "handler": "current",
+    "method": "GET",
+    "path": "/admin/system/resource-stats"
   },
   {
     "controller": "AdminUserController",
@@ -3490,6 +3526,24 @@
     "handler": "bind",
     "method": "POST",
     "path": "/user/invites/bind"
+  },
+  {
+    "controller": "LuckyWheelController",
+    "handler": "order",
+    "method": "GET",
+    "path": "/user/lucky-wheel/orders/{orderId}"
+  },
+  {
+    "controller": "LuckyWheelController",
+    "handler": "draw",
+    "method": "POST",
+    "path": "/user/lucky-wheel/orders/{orderId}/draw"
+  },
+  {
+    "controller": "LuckyWheelController",
+    "handler": "records",
+    "method": "GET",
+    "path": "/user/lucky-wheel/records"
   },
   {
     "controller": "MembershipController",

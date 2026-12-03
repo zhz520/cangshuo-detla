@@ -13,7 +13,6 @@ import com.delta.order.service.OrderService;
 import com.delta.pay.entity.Payment;
 import com.delta.pay.service.TransactionService;
 import com.delta.pay.service.WechatPayScene;
-import com.delta.product.entity.Product;
 import com.delta.product.service.ProductService;
 import com.delta.user.entity.Wallet;
 import com.delta.user.service.WalletService;
@@ -112,12 +111,7 @@ class OrderPaymentPosting {
     }
 
     void incrementSalesCount(Long productId) {
-        if (productId == null) return;
-        Product product = productService.getById(productId);
-        if (product != null) {
-            product.setSalesCount((product.getSalesCount() == null ? 0 : product.getSalesCount()) + 1);
-            productService.updateById(product);
-        }
+        productService.incrementSalesCount(productId);
     }
 
     void recordProgress(Long orderId, String from, String to, String operatorType, Long operatorId, String content) {

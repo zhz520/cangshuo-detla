@@ -75,7 +75,11 @@ public class ProductController {
         ProductSort.apply(wrapper, orderBy, orderDir);
         var result=productService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
         skus.applyPublishedPrices(result.getRecords());
-        result.getRecords().forEach(ProductController::sanitizeCardMedia);
+        boolean staff = isPrivilegedRequest();
+        result.getRecords().forEach(p -> {
+            sanitizeCardMedia(p);
+            com.delta.product.service.ProductSkuService.prepareResponse(p, false, staff);
+        });
         return R.ok(result);
     }
 
@@ -94,7 +98,10 @@ public class ProductController {
         var result = productService.list(RecommendationQuery.published(categoryId, orderBy, orderDir,
                 RecommendationQuery.MAX_RESULTS));
         skus.applyPublishedPrices(result);
-        result.forEach(ProductController::sanitizeCardMedia);
+        result.forEach(p -> {
+            sanitizeCardMedia(p);
+            com.delta.product.service.ProductSkuService.prepareResponse(p, false, false);
+        });
         return R.ok(result);
     }
 
@@ -103,7 +110,8 @@ public class ProductController {
     }
 
     @GetMapping("/{id}")
-    public R<Product> detail(@PathVariable Long id) {
+    public R<Product> detail(@PathVariable Long id, jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store, private");
         Product product = productService.getById(id);
         if (product == null) {
             return R.fail("商品不存在");
@@ -112,6 +120,10 @@ public class ProductController {
             return R.fail("商品已下架");
         }
         sanitizeCardMedia(product);
+        skus.applyPublishedPrices(List.of(product));
+        boolean staff = isPrivilegedRequest();
+        if (staff) skus.applyAdminEffectiveSales(product);
+        com.delta.product.service.ProductSkuService.prepareResponse(product, true, staff);
         return R.ok(product);
     }
 

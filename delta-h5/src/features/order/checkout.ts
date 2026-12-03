@@ -1,5 +1,6 @@
 import type { Order } from '../../../../contracts/api-types'
 import { positiveId, request } from '../../integrations/http'
+import type { PurchaseRules } from '../catalog/purchaseRules'
 
 export interface FormField {
   id: number | string
@@ -14,6 +15,8 @@ export interface Quote {
   productName: string
   skuId?: number | string
   skuName?: string
+  quantity?: number
+  unitPrice?: number | string
   flashSale?: boolean
   flashActivityId?: number | string
   flashEndsAtMs?: number
@@ -48,7 +51,7 @@ export interface PurchasePolicy {
 }
 export const getPurchasePolicy = (signal?: AbortSignal) => request<PurchasePolicy>('/system/config/site', { signal })
 export const getCheckoutProduct = (id: string, signal: AbortSignal) =>
-  request<{ categoryId?: string | number }>('/product/' + positiveId(id), { signal })
+  request<PurchaseRules & { categoryId?: string | number }>('/product/' + positiveId(id), { signal })
 export const getFormFields = (categoryId: string | number, signal: AbortSignal) =>
   request<FormField[]>('/product/category/' + positiveId(categoryId) + '/form-fields', { signal })
 export const getCheckoutCoupons = (token: string, signal: AbortSignal) =>
@@ -65,9 +68,9 @@ export const getSavedForms = (categoryId:string|number,token:string,signal:Abort
   request<SavedForm[]>('/user/game-info/list/'+positiveId(categoryId),{role:'user',token,signal})
 export const saveForm = (categoryId:string, label:string, savedFields:Record<string,string>,token:string,signal:AbortSignal) =>
   request('/user/game-info/dynamic',{role:'user',token,method:'POST',signal,body:{categoryId:positiveId(categoryId),label,savedFields}})
-export const getQuote = (productId: string, couponId: string, token: string, signal: AbortSignal, selection:PlayerSelection={},skuId='') =>
-  request<Quote>('/order/quote', { query: { productId: positiveId(productId), couponId: couponId ? positiveId(couponId) : undefined, ...selection,skuId:skuId?positiveId(skuId):undefined }, role: 'user', token, signal })
-export const createOrder = (token: string, body: PlayerSelection & { productId: string; amount: string; extraFields: Record<string, string>; couponId?: string; specInfo?: string; skuId?:string; flashActivityId?:string }) =>
+export const getQuote = (productId: string, couponId: string, token: string, signal: AbortSignal, selection:PlayerSelection={},skuId='',quantity=1) =>
+  request<Quote>('/order/quote', { query: { productId: positiveId(productId), couponId: couponId ? positiveId(couponId) : undefined, ...selection,quantity,skuId:skuId?positiveId(skuId):undefined }, role: 'user', token, signal })
+export const createOrder = (token: string, body: PlayerSelection & { productId: string; amount: string; extraFields: Record<string, string>; couponId?: string; specInfo?: string; skuId?:string; flashActivityId?:string; quantity:number; noticeRevision?:string }) =>
   request<Order>('/order', { method: 'POST', role: 'user', token, body })
 
 export function money(value: number | string) {

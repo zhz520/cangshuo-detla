@@ -85,13 +85,19 @@
                 <span class="form-tip">支持字号、颜色、对齐、列表、图片和链接；详情页「详情与须知」按此展示。</span>
               </div>
             </el-form-item>
+            <el-form-item label="下单前弹窗提示" prop="preOrderNotice" class="notice-field">
+              <div class="description-editor">
+                <RichTextEditor v-model="form.preOrderNotice" product-notice :show-source="false" label="下单前弹窗提示" />
+                <span class="form-tip">留空不弹窗；使用自定义颜色时，请检查浅色与暗色主题下的可读性。</span>
+              </div>
+            </el-form-item>
           </div>
         </section>
 
         <section class="form-section">
           <div class="section-title">
-            <strong>价格与规则</strong>
-            <span>设置售价、平台抽成、限购和排序</span>
+            <strong>价格与库存</strong>
+            <span>设置售价、下单数量和展示销量；规格库存见下方规格设置</span>
           </div>
           <div class="section-body">
             <el-row :gutter="18">
@@ -123,6 +129,59 @@
                 <div class="inline-tip">抽成比例填 0.2 表示 20%，留空则使用系统默认比例。</div>
               </el-col>
             </el-row>
+            <div class="rule-grid">
+              <el-form-item label="最小下单数量" prop="minOrderQuantity">
+                <el-input-number v-model="form.minOrderQuantity" :min="1" :max="MAX_RULE_INT" :precision="0" :controls="false" class="full-control" />
+              </el-form-item>
+              <el-form-item label="最大下单数量" prop="maxOrderQuantity">
+                <el-input-number v-model="form.maxOrderQuantity" :min="0" :max="MAX_RULE_INT" :precision="0" :controls="false" class="full-control" />
+                <span class="form-tip">0 为不限</span>
+              </el-form-item>
+              <el-form-item label="基础展示销量" prop="virtualSales">
+                <el-input-number v-model="form.virtualSales" :min="0" :max="MAX_RULE_INT" :precision="0" :controls="false" class="full-control" />
+                <span class="form-tip">只影响买家看到的销量，不计入经营报表。</span>
+              </el-form-item>
+              <el-form-item label="显示商品销量">
+                <el-switch v-model="form.showSales" aria-label="显示商品销量" />
+              </el-form-item>
+            </div>
+          </div>
+        </section>
+
+        <section class="form-section">
+          <div class="section-title"><strong>营销玩法</strong></div>
+          <div class="section-body">
+            <el-form-item label="是否开启涨价">
+              <el-switch v-model="form.priceHikeEnabled" active-text="是" inactive-text="否" aria-label="是否开启涨价" />
+            </el-form-item>
+            <template v-if="form.priceHikeEnabled">
+              <div class="rule-grid">
+                <el-form-item label="每阶触发销量" prop="priceHikeStepSales">
+                  <el-input-number v-model="form.priceHikeStepSales" :min="1" :max="MAX_RULE_INT" :precision="0" :controls="false" class="full-control" />
+                </el-form-item>
+                <el-form-item label="每次涨价金额" prop="priceHikeAmount">
+                  <el-input-number v-model="form.priceHikeAmount" :min="0.01" :max="MAX_RULE_PRICE" :precision="2" :controls="false" class="full-control" />
+                </el-form-item>
+                <el-form-item label="最高封顶价" prop="priceHikeCap">
+                  <el-input-number v-model="form.priceHikeCap" :min="0.01" :max="MAX_RULE_PRICE" :precision="2" :controls="false" class="full-control" />
+                </el-form-item>
+              </div>
+              <p v-if="pricePreview !== null" class="inline-tip" aria-live="polite">基础价预览：¥{{ pricePreview }}（按当前真实销量，不含规格和优惠，仅供参考）</p>
+              <p v-else class="form-tip">填写完整参数后可预览。实际价格以服务端报价为准。</p>
+            </template>
+            <el-form-item label="开启转盘抽奖">
+              <el-switch v-model="form.luckyWheelEnabled" aria-label="开启转盘抽奖" />
+            </el-form-item>
+            <el-form-item v-if="form.luckyWheelEnabled" label="转盘活动" prop="luckyWheelId">
+              <el-select v-model="form.luckyWheelId" :loading="activitiesLoading" class="full-control" placeholder="选择转盘活动" @visible-change="loadActivities">
+                <el-option v-for="activity in activityOptions" :key="activity.id" :label="activity.name + (activity.enabled ? '' : '（停用或不可用）')" :value="activity.id" :disabled="!activity.enabled" />
+                <template v-if="moreActivities" #footer>
+                  <el-button size="small" :loading="activitiesLoading" @click="loadActivities(true, true)">加载更多活动</el-button>
+                </template>
+              </el-select>
+              <span v-if="activitiesError" class="form-tip">{{ activitiesError }}</span>
+              <router-link v-else-if="!activitiesLoading && !activities.length" :to="isH5 ? h5Path('/marketing/lucky-wheel') : '/marketing/lucky-wheel'" class="form-tip">暂无活动，前往配置</router-link>
+            </el-form-item>
           </div>
         </section>
 
@@ -167,8 +226,8 @@
 </template>
 <script setup>
 import LoadFeedback from '@/components/LoadFeedback.vue'
-import { ref, reactive, onMounted, computed } from 'vue'
-import { isH5Path } from '@/utils/h5-route'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { h5Path, isH5Path } from '@/utils/h5-route'
 import { useRoute, useRouter } from 'vue-router'
 import { getProductDetail, addProduct, updateProduct, getCategoryTree, getRecommendCategories } from '@/api/product'
 import { ElMessage } from 'element-plus'
@@ -178,6 +237,9 @@ import ProductSkuEditor from './ProductSkuEditor.vue'
 import ProductDetailMediaEditor from '@/components/ProductDetailMediaEditor.vue'
 import { useSiteStore } from '@/stores/site'
 import { thumbnailUrl } from '@/utils/image'
+import { sanitizeProductNotice } from '@/utils/rich-text'
+import { getWheelActivities } from '@/api/lucky-wheel'
+import { MAX_RULE_INT, MAX_RULE_PRICE, productRuleFields, productRuleErrors, previewHike } from './product-rules.mjs'
 const route = useRoute(), router = useRouter()
 const isH5 = computed(() => isH5Path(route.path))
 const site = useSiteStore()
@@ -194,14 +256,46 @@ const limitTypeOptions = [
 const form = reactive({
   name: '', subtitle: '', categoryId: null, coverImage: '', serviceContent: '', serviceDuration: '', serviceMethod: '', serviceNotice: '', detail: '',
   price: null, status: 1, sortOrder: 0, isRecommend: 0, recommendCategoryId: null, commissionRate: null,
-  perUserLimitType: 0, detailMedia: '', cardMedia: ''
+  perUserLimitType: 0, detailMedia: '', cardMedia: '', ...productRuleFields()
 })
+const realSales = ref(isEdit.value ? null : 0)
+const pricePreview = computed(() => previewHike(form, realSales.value))
+const activities = ref([]), activitiesLoading = ref(false), activitiesError = ref(''), moreActivities = ref(false)
+const activityPageSize = 100
+let activitiesReady = false
+const activityOptions = computed(() => {
+  const saved = form.luckyWheelId
+  if (saved == null || activities.value.some(activity => activity.id === saved)) return activities.value
+  return [...activities.value, { id: saved, name: '当前关联活动', enabled: false }]
+})
+async function loadActivities(active, append = false) {
+  if (!active || activitiesLoading.value || (!append && activitiesReady && !activitiesError.value)) return
+  activitiesLoading.value = true
+  activitiesError.value = ''
+  try {
+    const { data } = await getWheelActivities({ size: activityPageSize, ...(append ? { beforeId: activities.value.at(-1)?.id } : {}) })
+    if (!Array.isArray(data)) throw new Error('无法读取转盘活动')
+    const rows = data.map(row => ({ ...row, id: String(row.id) }))
+    activities.value = append ? [...activities.value, ...rows] : rows
+    moreActivities.value = rows.length >= activityPageSize
+    activitiesReady = true
+  } catch (error) { activitiesError.value = error.message || '读取活动失败，重新打开列表可重试' }
+  finally { activitiesLoading.value = false }
+}
+watch(() => form.luckyWheelEnabled, loadActivities)
 const imageList = ref([])
 const newImage = ref('')
 const rules = {
   name: [{ required: true, message: '请输入商品名称', trigger: 'blur' }],
   categoryId: [{ required: true, message: '请选择分类', trigger: 'change' }],
-  price: [{ required: true, message: '请输入商品价格', trigger: 'change' }]
+  price: [{ required: true, message: '请输入商品价格', trigger: 'change' }],
+  preOrderNotice: [{ max: 32000, message: '下单前弹窗提示内容过长', trigger: 'blur' }]
+}
+for (const field of ['minOrderQuantity', 'maxOrderQuantity', 'virtualSales', 'priceHikeStepSales', 'priceHikeAmount', 'priceHikeCap', 'luckyWheelId']) {
+  rules[field] = [{ trigger: 'change', validator() {
+    const message = productRuleErrors(form)[field]
+    return message ? Promise.reject(new Error(message)) : Promise.resolve()
+  } }]
 }
 function onImageAdd(url) {
   if (url) { imageList.value.push(url); newImage.value = '' }
@@ -219,12 +313,15 @@ async function loadDetail() {
     const res = await getProductDetail(route.params.id)
     const data = res.data
     const p = data.product || data
+    realSales.value = p.effectiveSales ?? p.realSales ?? null
+    const productRules = productRuleFields(p)
     Object.assign(form, {
       name: p.name, subtitle: p.subtitle || '', categoryId: p.categoryId, coverImage: p.coverImage || '',
       serviceContent: p.serviceContent || '', serviceDuration: p.serviceDuration || '', serviceMethod: p.serviceMethod || '', serviceNotice: p.serviceNotice || '', detail: p.detail || p.description || '', price: p.price ?? null,
       status: p.status ?? 1, sortOrder: p.sortOrder || 0, isRecommend: p.isRecommend || 0,
       recommendCategoryId: p.recommendCategoryId ?? null, commissionRate: p.commissionRate ?? null,
-      perUserLimitType: normalizePerUserLimitType(p), detailMedia: p.detailMedia ?? '', cardMedia: p.cardMedia ?? ''
+      perUserLimitType: normalizePerUserLimitType(p), detailMedia: p.detailMedia ?? '', cardMedia: p.cardMedia ?? '',
+      ...productRules, luckyWheelId: productRules.luckyWheelId == null ? null : String(productRules.luckyWheelId)
     })
     // 兼容旧数据里的 JSON 数组字符串，提交时统一改为逗号分隔字符串
     if (p.images) {
@@ -243,16 +340,21 @@ async function loadDetail() {
 }
 async function handleSubmit() {
   if (!detailReady.value || pageLoading.value || submitting.value) return
-  const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
   submitting.value = true
   try {
-    const product = { ...form, description: form.detail, perUserLimitType: Number(form.perUserLimitType ?? 0), images: imageList.value.join(',') }
+    const valid = await formRef.value.validate().catch(() => false)
+    if (!valid) {
+      formRef.value.$el.querySelector('.el-form-item.is-error :is(input, select, [contenteditable="true"])')?.focus()
+      return
+    }
+    const product = { ...form, preOrderNotice: sanitizeProductNotice(form.preOrderNotice) || null, description: form.detail, perUserLimitType: Number(form.perUserLimitType ?? 0), images: imageList.value.join(',') }
+    if (!product.luckyWheelEnabled) product.luckyWheelId = null
     if (isEdit.value) product.id = Number(route.params.id)
     isEdit.value ? await updateProduct(product) : await addProduct(product)
     ElMessage.success('操作成功')
-    router.push('/product/list')
-  } finally { submitting.value = false }
+    router.push(isH5.value ? h5Path('/product/list') : '/product/list')
+  } catch { /* Request feedback keeps the draft intact. */ }
+  finally { submitting.value = false }
 }
 function markParentsDisabled(nodes) {
   return nodes.map(n => ({
@@ -350,6 +452,13 @@ onMounted(async () => {
   gap: 6px;
   width: 100%;
   min-width: 0;
+}
+.rule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; }
+.rule-grid > * { min-width: 0; }
+:deep(.notice-field .el-form-item__content) { min-width: 0; }
+@media (max-width: 768px) {
+  .rule-grid { grid-template-columns: minmax(0, 1fr); }
+  :deep(.rule-grid .el-input__wrapper), :deep(.rule-grid .el-switch) { min-height: 44px; }
 }
 
 .multi-images {

@@ -16,6 +16,10 @@ export function getDashboardPlayers(params, config = {}) {
   return request({ ...config, url: '/cs/analytics/players', method: 'get', params })
 }
 
+export function getSystemResourceStats() {
+  return request({ url: '/admin/system/resource-stats', method: 'get', silent: true, loading: false })
+}
+
 // ==================== 数据统计 ====================
 export function getStatisticsOverview() {
   return request({ url: '/admin/statistics/overview', method: 'get' })

@@ -43,7 +43,8 @@ function back() {
   const previous=router.options.history.state.back
   if(typeof previous==='string'&&previous.startsWith('/')&&!previous.startsWith('//')&&!/[\\\x00-\x1f]/.test(previous)){
     const target=router.resolve(previous)
-    if(target.name!=='unavailable'&&target.matched.length&&!['ticket','wechat_ticket','state','code','token'].some(k=>k in target.query)){
+    const closedDirectory=directoryDisabled.value && (target.name==='players'||target.name==='player')
+    if(!closedDirectory&&target.name!=='unavailable'&&target.matched.length&&!['ticket','wechat_ticket','state','code','token'].some(k=>k in target.query)){
       router.back()
       return
     }
@@ -55,7 +56,7 @@ function back() {
   const fallback=parent??(path==='/work/player'?'/account':path.startsWith('/work/player/')?
     (session.tokens.player?'/work/player':'/account'):
     path.startsWith('/products/')?'/catalog':path.startsWith('/orders/')?'/orders':
-    path.startsWith('/players/')?'/players':path.startsWith('/account/')?'/account':'/')
+    path.startsWith('/players/')&&!directoryDisabled.value?'/players':path.startsWith('/account/')?'/account':'/')
   void returnTo(fallback)
 }
 const tab=computed(()=>{

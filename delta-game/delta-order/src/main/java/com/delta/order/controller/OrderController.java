@@ -35,11 +35,11 @@ public class OrderController {
     public R<com.delta.order.dto.OrderQuote> quote(@RequestParam Long productId,
             @RequestParam(required=false) Long designatedPlayerId,@RequestParam(required=false) Integer playerLevelId,
             @RequestParam(required=false) Long couponId,@RequestParam(required=false) Long skuId,
-            jakarta.servlet.http.HttpServletResponse response) {
+            @RequestParam(required=false) Integer quantity, jakarta.servlet.http.HttpServletResponse response) {
         response.setHeader("Cache-Control","no-store, private");
         Long userId=null;
         try{userId=SecurityUtils.getUserId();}catch(Exception ignored){}
-        return R.ok(orderPricing.quote(productId,designatedPlayerId,playerLevelId,userId,couponId,skuId,false));
+        return R.ok(orderPricing.quote(productId,designatedPlayerId,playerLevelId,userId,couponId,skuId,false,quantity));
     }
 
     @PostMapping

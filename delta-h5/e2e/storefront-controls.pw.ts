@@ -51,7 +51,7 @@ test('购物车只保存购买意向：当前账号与规格隔离，重新报�
   await expect(page.getByRole('alert')).toContainText('价格已变化');expect(state.ordered).toHaveLength(0)
   await page.getByRole('button',{name:'提交订单'}).click()
   await expect(page).toHaveURL(/\/orders\/18\/pay$/)
-  expect(state.ordered).toEqual([{productId:'11',skuId:'3',amount:'32.00',extraFields:{}}])
+  expect(state.ordered).toEqual([{productId:'11',skuId:'3',amount:'32.00',quantity:1,extraFields:{}}])
   await page.goto('/products/11');await page.getByRole('button',{name:'购物车',exact:true}).click()
   await expect(drawer.getByText('购物车还是空的')).toBeVisible()
 })

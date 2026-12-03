@@ -55,6 +55,7 @@ CREATE TABLE `user` (`id` bigint NOT NULL AUTO_INCREMENT,
   CONSTRAINT user_uk_phone_unique UNIQUE (`phone`) ,password VARCHAR(100), auth_version BIGINT DEFAULT 0);
 CREATE TABLE guest_user_link (guest_user_id BIGINT PRIMARY KEY, registered_user_id BIGINT NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE `order` (`id` bigint NOT NULL AUTO_INCREMENT,
+  quantity INT NOT NULL DEFAULT 1, notice_revision CHAR(64),
   `order_no` varchar(32) NOT NULL,
   order_source VARCHAR(24) NOT NULL DEFAULT 'ONLINE',
   deleted TINYINT NOT NULL DEFAULT 0,
@@ -232,6 +233,7 @@ CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_shar
 DROP TABLE IF EXISTS order_settlement_ledger;
 CREATE TABLE order_settlement_ledger(order_id BIGINT PRIMARY KEY);
 
-CREATE TABLE payment(order_id BIGINT NOT NULL, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16));
+CREATE TABLE payment(order_id BIGINT NOT NULL, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16),
+ payment_no VARCHAR(32), user_id BIGINT, biz_type VARCHAR(20), pay_method VARCHAR(20), paid_at TIMESTAMP, refund_reason VARCHAR(255));
 CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, status VARCHAR(32) NOT NULL);
 CREATE TABLE complaint(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT, player_id BIGINT, status VARCHAR(20));

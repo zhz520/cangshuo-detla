@@ -42,7 +42,7 @@ export const ok = data => ({ status: 200, body: { code: 200, data } })
 const arrays = new Set([
   '/admin/wechat/accounts', '/system/config/list', '/admin/recommend-category/list',
   '/admin/identity/applications', '/admin/coupons', '/admin/coupons/records', '/admin/cs-routing/groups', '/admin/cs-routing/rules',
-  '/admin/cs-routing/staff', '/admin/flash-sales', '/admin/privacy/requests', '/admin/settlements',
+  '/admin/cs-routing/staff', '/admin/flash-sales', '/admin/lucky-wheel/activities', '/admin/lucky-wheel/records', '/admin/privacy/requests', '/admin/settlements',
   '/admin/wechat/notifications', '/cs/chat/sessions', '/cs/governance/invitations',
   '/cs/governance/revisions', '/cs/governance/shifts', '/system/config/recharge-packages', '/admin/email-notifications/records'
 ])
@@ -57,6 +57,10 @@ const pages = new Set(['/admin/chat/message/list', '/admin/chat/session/list', '
 // Admin management GET returns a row array (not the published catalog envelope).
 export const seededSku = Object.freeze({ id: 910001, name: '合成基础规格', price: 48, stock: 9, enabled: true, revision: 1 })
 function read(pathname) {
+  if (pathname === '/admin/system/resource-stats') return ok({
+    enabledModuleCount: 1, databaseTableCount: 10, databaseBytes: 1048576,
+    attachmentCount: 2, attachmentBytes: 20000, imageCount: 1, imageBytes: 10000
+  })
   if (['/admin/ops-analytics/customers', '/admin/ops-analytics/coupons', '/admin/ops-analytics/refunds'].includes(pathname)) {
     return ok({ summary: {}, records: [], total: 0, trend: [], ranking: [], distribution: [], page: 1, pageSize: 20 })
   }

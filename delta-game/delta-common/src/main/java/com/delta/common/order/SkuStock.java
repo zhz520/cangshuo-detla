@@ -17,24 +17,33 @@ public class SkuStock {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void hold(long orderId, long skuId, long productId) {
-        int changed = jdbc.update("""
-                UPDATE product_sku SET available_stock=available_stock-1, revision=revision+1
-                WHERE id=? AND product_id=? AND enabled=TRUE AND available_stock>0
-                """, skuId, productId);
-        if (changed != 1) throw new BusinessException(409, "规格已售罄或停售，请重新选择");
-        jdbc.update("INSERT INTO order_sku_hold(order_id,sku_id) VALUES(?,?)", orderId, skuId);
+        hold(orderId, skuId, productId, 1);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
+    public void hold(long orderId, long skuId, long productId, int quantity) {
+        if (quantity < 1) throw new BusinessException(400, "购买数量必须大于 0");
+        int changed = jdbc.update("""
+                UPDATE product_sku SET available_stock=available_stock-?, revision=revision+1
+                WHERE id=? AND product_id=? AND enabled=TRUE AND available_stock>=?
+                """, quantity, skuId, productId, quantity);
+        if (changed != 1) throw new BusinessException(409, "规格已售罄或停售，请重新选择");
+        jdbc.update("INSERT INTO order_sku_hold(order_id,sku_id,quantity) VALUES(?,?,?)", orderId, skuId, quantity);
+    }
+
+    private record Hold(long skuId, int quantity) {}
+
+    @Transactional(propagation = Propagation.MANDATORY)
     public void releaseCancelled(long orderId) {
-        List<Long> ids = jdbc.queryForList("""
-                SELECT h.sku_id FROM order_sku_hold h JOIN `order` o ON o.id=h.order_id
+        List<Hold> holds = jdbc.query("""
+                SELECT h.sku_id,h.quantity FROM order_sku_hold h JOIN `order` o ON o.id=h.order_id
                 WHERE h.order_id=? AND h.released_at IS NULL AND o.status='CANCELLED' FOR UPDATE
-                """, Long.class, orderId);
-        if (ids.isEmpty()) return;
+                """, (r,n) -> new Hold(r.getLong(1),r.getInt(2)), orderId);
+        if (holds.isEmpty()) return;
+        Hold hold = holds.get(0);
         if (jdbc.update("UPDATE order_sku_hold SET released_at=CURRENT_TIMESTAMP WHERE order_id=? AND released_at IS NULL",orderId) != 1)
             return;
-        if (jdbc.update("UPDATE product_sku SET available_stock=available_stock+1,revision=revision+1 WHERE id=?",ids.get(0)) != 1)
+        if (jdbc.update("UPDATE product_sku SET available_stock=available_stock+?,revision=revision+1 WHERE id=?",hold.quantity(),hold.skuId()) != 1)
             throw new IllegalStateException("SKU reservation has no inventory row");
     }
 }

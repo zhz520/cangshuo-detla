@@ -30,7 +30,10 @@ public class PublicBootstrapService {
         var slides = banners.listActive().stream().map(PublicBootstrap.BannerCard::from).toList();
         var roots = categories.listPublicRoots();
         var window = products.list(RecommendationQuery.published(null, "sort", "asc", RecommendationQuery.MAX_RESULTS)
-                .select(Product::getId, Product::getName, Product::getSubtitle, Product::getCoverImage, Product::getPrice, Product::getCardMedia));
+                .select(Product::getId, Product::getName, Product::getSubtitle, Product::getCoverImage, Product::getPrice, Product::getCardMedia,
+                        Product::getSalesCount, Product::getVirtualSales, Product::getShowSales,
+                        Product::getPriceHikeEnabled, Product::getPriceHikeStepSales, Product::getPriceHikeAmount,
+                        Product::getPriceHikeCap));
         skus.applyPublishedPrices(window);
         return new PublicBootstrap(site, slides, roots, window.stream().map(PublicBootstrap.ProductCard::from).toList());
     }

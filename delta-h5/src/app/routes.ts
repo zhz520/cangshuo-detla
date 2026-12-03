@@ -51,6 +51,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/legal/about', name: 'about', component: () => import('../features/account/LegalView.vue'), meta: { title: '关于我们' } },
   { path: '/maintenance', name: 'maintenance', component: () => import('../shared/MaintenanceView.vue'), meta:{title:'服务维护'} },
   { path: '/orders', name: 'orders', component: () => import('../features/order/OrderListView.vue'), meta: { title: '我的订单' } },
+  { path: '/account/lucky-wheel-records', name: 'lucky-wheel-records', component: () => import('../features/order/LuckyWheelRecordsView.vue'), meta: { title: '我的中奖记录' } },
   { path: '/orders/lookup', name: 'guest-lookup', component: () => import('../features/order/GuestLookupView.vue'), meta:{title:'游客订单查询'} },
   { path: '/checkout/repeat/:id(\\d+)', name: 'checkout-repeat', component: () => import('../features/order/CheckoutView.vue'), meta:{title:'再次下单'} },
   { path: '/checkout/:id(\\d+)', name: 'checkout', component: () => import('../features/order/CheckoutView.vue'), meta: { title: '确认下单' } },

@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.37.1",
-  "inputDigest": "sha256:e2b45c7a7d3e58c2fa99bcb7fd8d8502406353a5b57ba16d4ac1ca2fb17e62e5",
+  "catalogVersion": "1.38.0",
+  "inputDigest": "sha256:2060231cd12612eefb13941a523ebc10f9e209c295cea663e428d052f6b8b2be",
   "counts": {
     "modules": 19,
-    "controllers": 125,
-    "adminViews": 102,
-    "adminRoutes": 81,
-    "h5Pages": 66,
+    "controllers": 128,
+    "adminViews": 104,
+    "adminRoutes": 82,
+    "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 184,
-    "adminTests": 97,
-    "h5Tests": 83
+    "backendTests": 189,
+    "adminTests": 99,
+    "h5Tests": 85
   },
   "modules": [
     {
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 36,
+      "mainJavaCount": 38,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -71,6 +71,11 @@
           "name": "AdminRecommendCategoryController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminRecommendCategoryController.java",
           "endpoints": 4
+        },
+        {
+          "name": "AdminResourceStatsController",
+          "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/AdminResourceStatsController.java",
+          "endpoints": 1
         },
         {
           "name": "AdminReviewController",
@@ -131,6 +136,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/GuestCheckoutIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/IdentityVerificationIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/InviteServiceTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/LuckyWheelMySqlTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/MembershipPricingTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/MembershipTierRulesTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/OfficialWechatAuthorizationTest.java",
@@ -144,6 +150,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerDirectoryIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerIdentityNameServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PresentationIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/ProductNoticeTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ProductSkuIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapSnapshotTest.java",
@@ -198,6 +205,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeMetricsAccessTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeOperatorMetricsTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeOperatorWatchTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/TenantResourceStatsTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/service/EmailNotificationServiceContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/sms/SmsGatewayClientTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/system/MojibakeTextRepairTest.java",
@@ -514,7 +522,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 28,
+      "mainJavaCount": 34,
       "controllers": [
         {
           "name": "CouponAdminController",
@@ -542,6 +550,16 @@
           "endpoints": 2
         },
         {
+          "name": "LuckyWheelAdminController",
+          "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/LuckyWheelAdminController.java",
+          "endpoints": 5
+        },
+        {
+          "name": "LuckyWheelController",
+          "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/LuckyWheelController.java",
+          "endpoints": 3
+        },
+        {
           "name": "MembershipAdminController",
           "file": "delta-game/delta-marketing/src/main/java/com/delta/marketing/controller/MembershipAdminController.java",
           "endpoints": 3
@@ -566,12 +584,14 @@
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/CouponAdminControllerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/CouponControllerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/InviteAdminControllerTest.java",
+        "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/LuckyWheelPermissionsTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/controller/MembershipControllerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/listener/CouponRefundListenerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/listener/InviteRewardListenerTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/GrabRiskAccessTest.java",
         "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/GrabRiskSidecarTest.java",
-        "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/MembershipAdminServiceTest.java"
+        "delta-game/delta-marketing/src/test/java/com/delta/marketing/service/MembershipAdminServiceTest.java",
+        "delta-game/delta-marketing/src/test/java/com/delta/marketing/wheel/LuckyWheelServiceTest.java"
       ]
     },
     {
@@ -871,7 +891,7 @@
         "delta-common",
         "delta-product"
       ],
-      "mainJavaCount": 34,
+      "mainJavaCount": 37,
       "controllers": [
         {
           "name": "CategoryController",
@@ -1165,6 +1185,7 @@
       "delta-admin-ui/src/views/dashboard/DashboardPlayersDrawer.vue",
       "delta-admin-ui/src/views/dashboard/DesktopDashboard.vue",
       "delta-admin-ui/src/views/dashboard/MobileDashboard.vue",
+      "delta-admin-ui/src/views/dashboard/SystemResourceStats.vue",
       "delta-admin-ui/src/views/dashboard/index.vue",
       "delta-admin-ui/src/views/error/403.vue",
       "delta-admin-ui/src/views/error/404.vue",
@@ -1172,6 +1193,7 @@
       "delta-admin-ui/src/views/marketing/Coupons.vue",
       "delta-admin-ui/src/views/marketing/FlashSales.vue",
       "delta-admin-ui/src/views/marketing/Invites.vue",
+      "delta-admin-ui/src/views/marketing/LuckyWheel.vue",
       "delta-admin-ui/src/views/marketing/MembershipLevels.vue",
       "delta-admin-ui/src/views/ops/AnalyticsTopic.vue",
       "delta-admin-ui/src/views/ops/GrabRisk.vue",
@@ -1306,6 +1328,7 @@
       "income-daily",
       "invites",
       "list",
+      "lucky-wheel",
       "membership",
       "messages",
       "modules",
@@ -1440,7 +1463,8 @@
           "getStatisticsOrder",
           "getStatisticsOverview",
           "getStatisticsPlayer",
-          "getStatisticsUser"
+          "getStatisticsUser",
+          "getSystemResourceStats"
         ],
         "urls": [
           "/admin/home/dashboard",
@@ -1449,6 +1473,7 @@
           "/admin/statistics/overview",
           "/admin/statistics/player",
           "/admin/statistics/user",
+          "/admin/system/resource-stats",
           "/cs/analytics",
           "/cs/analytics/players",
           "/cs/dashboard"
@@ -1544,6 +1569,16 @@
           "getIdentityApplication",
           "getIdentityApplications",
           "reviewIdentityApplication"
+        ],
+        "urls": []
+      },
+      {
+        "module": "lucky-wheel.js",
+        "exports": [
+          "fulfillWheelPrize",
+          "getWheelActivities",
+          "getWheelRecords",
+          "saveWheelActivity"
         ],
         "urls": []
       },
@@ -2006,6 +2041,8 @@
       "delta-admin-ui/test/admin-dashboard-browser.mjs",
       "delta-admin-ui/test/admin-entry-budget-browser.mjs",
       "delta-admin-ui/test/admin-motion-browser.mjs",
+      "delta-admin-ui/test/admin-product-rules-wheel-browser.mjs",
+      "delta-admin-ui/test/admin-product-rules-wheel.test.mjs",
       "delta-admin-ui/test/admin-routes-browser-chat.mjs",
       "delta-admin-ui/test/admin-routes-browser-fixture.mjs",
       "delta-admin-ui/test/admin-routes-browser-identity.mjs",
@@ -2112,6 +2149,7 @@
       "/account/identity",
       "/account/invites",
       "/account/library",
+      "/account/lucky-wheel-records",
       "/account/membership",
       "/account/privacy",
       "/account/profile",
@@ -2184,6 +2222,7 @@
       "delta-h5/e2e/badge-sync.pw.ts",
       "delta-h5/e2e/category-icon-size.pw.ts",
       "delta-h5/e2e/choice-sheet-viewport.pw.ts",
+      "delta-h5/e2e/commerce-rules-1380.pw.ts",
       "delta-h5/e2e/deep-account-chat.pw.ts",
       "delta-h5/e2e/deep-catalog.pw.ts",
       "delta-h5/e2e/deep-documents.pw.ts",
@@ -2200,6 +2239,7 @@
       "delta-h5/e2e/independent-mobile.pw.ts",
       "delta-h5/e2e/legacy-layout.pw.ts",
       "delta-h5/e2e/legacy-routes.pw.ts",
+      "delta-h5/e2e/lucky-wheel-1380.pw.ts",
       "delta-h5/e2e/media-overlay-interactions.pw.ts",
       "delta-h5/e2e/migration.pw.ts",
       "delta-h5/e2e/navigation-state.pw.ts",
@@ -2503,8 +2543,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 598,
-    "operations": 598,
-    "schemas": 369
+    "endpoints": 607,
+    "operations": 607,
+    "schemas": 385
   }
 }

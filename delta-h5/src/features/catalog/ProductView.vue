@@ -2,7 +2,7 @@
 import { choice as vChoice } from "../../shared/choice"
 import { displayPrice } from '../../shared/displayPrice'
 import UiIcon from "../../shared/UiIcon.vue"
-import { computed,onScopeDispose,ref,shallowRef,watch } from 'vue'
+import { computed,defineAsyncComponent,onScopeDispose,ref,shallowRef,watch } from 'vue'
 import {readEntryProduct,readEntrySkus} from '../../app/detailEntry'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
@@ -13,7 +13,7 @@ import ProductCart from './ProductCart.vue'
 import GalleryPreview from '../../shared/GalleryPreview.vue'
 import PublicReviews from './PublicReviews.vue'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
-import { useRoute } from 'vue-router'
+import { useRoute,useRouter } from 'vue-router'
 import { useProductFlashSale } from './useFlashSale'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
@@ -22,7 +22,10 @@ import { detailMediaPresentation } from './detailMedia'
 import CollectionButton from './CollectionButton.vue'
 import { localTables as vLocalTables } from '../../shared/localTables'
 import { contactURL, getPurchasePolicy } from '../order/checkout'
-const route=useRoute(),session=useSession()
+import OrderQuantity from './OrderQuantity.vue'
+import { inQuantityRange,purchaseNotice,quantityBounds,salesToShow,stageNotice } from './purchaseRules'
+const OrderNotice=defineAsyncComponent(()=>import('./OrderNotice.vue'))
+const route=useRoute(),router=useRouter(),session=useSession()
 const id=computed(()=>route.name==='product'?String(route.params.id):'')
 const player=computed(()=>typeof route.query.player==='string' && /^[1-9]\d{0,18}$/.test(route.query.player)?route.query.player:'')
 // Price is scoped to this visit; never put a complete product in the public 45 s cache.
@@ -31,15 +34,25 @@ const item = computed(() => data.value?.product ?? data.value)
 const sku=useScopedResource(()=>id.value,s=>readEntrySkus(id.value,s))
 const chosenSku=ref('')
 watch(id,()=>{chosenSku.value=''})
-const availableSkus=computed(()=>sku.data.value?.items.filter(s=>Number(s.stock)>0)??[])
+const availableSkus=computed(()=>sku.data.value?.items.filter(s=>Number(s.stock)>=quantityBounds(item.value).min)??[])
 // Only list/recommend responses contain skuStartingPrice. On detail use the published catalog,
 // not the product's base price; checkout still requests its own authoritative quote.
 const startingPrice=computed(()=>{
-  const prices=availableSkus.value.map(s=>Number(s.price)).filter(price=>Number.isFinite(price)&&price>0)
+  const prices=availableSkus.value.map(s=>Number(unitSkuPrice(s))).filter(price=>Number.isFinite(price)&&price>0)
   return prices.length?Math.min(...prices):undefined
 })
 const skuReady=computed(()=>!!sku.data.value && (!sku.data.value.required || availableSkus.value.some(s=>String(s.id)===chosenSku.value)))
 const selectedSku=computed(()=>sku.data.value?.items.find(s=>String(s.id)===chosenSku.value))
+function unitSkuPrice(row:{currentPrice?:number|string|null;price:number|string}) {
+  return row.currentPrice ?? (Number(item.value?.priceHikeEnabled)===1 ? undefined : row.price)
+}
+const sold=computed(()=>salesToShow(item.value))
+const bounds=computed(()=>quantityBounds(item.value,selectedSku.value?.stock))
+const quantity=ref(1)
+watch([id,bounds],([next,limits],previous)=>{
+  const current=next===previous?.[0]?quantity.value:limits.min
+  quantity.value=limits.max<limits.min?limits.min:Math.max(limits.min,Math.min(limits.max,current))
+},{immediate:true,flush:'sync'})
 // Load the same allow-list sanitizer only when this detail actually contains markup.
 const source = computed(() => item.value?.detail ?? item.value?.description)
 const sanitize = shallowRef<typeof import('../../shared/richText').richText>()
@@ -70,9 +83,24 @@ const flash=useProductFlashSale(()=>id.value,()=>session.tokens.user,()=>route.q
 const checkoutQuery=computed(()=>{
   const activityId=flash.active.value ? flash.data.value?.id : undefined
   return activityId != null ? {flash:String(activityId)} : {
-    ...(player.value?{player:player.value}:{}),...(chosenSku.value?{sku:chosenSku.value}:{})
+    ...(player.value?{player:player.value}:{}),...(chosenSku.value?{sku:chosenSku.value}:{}),...(quantity.value!==1?{qty:String(quantity.value)}:{})
   }
 })
+const checkoutTarget=computed(()=>({name:'checkout',params:{id:id.value},query:checkoutQuery.value}))
+const notice=computed(()=>purchaseNotice(item.value))
+const noticeOpen=ref(false), noticeRequested=ref(false)
+const noticeScope=computed(()=>item.value?router.resolve(checkoutTarget.value).fullPath:'')
+watch([noticeScope,()=>session.tokens.user,notice],()=>{noticeOpen.value=false},{flush:'sync'})
+function askNotice(event:MouseEvent) {
+  if (event.button!==0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  event.preventDefault(); noticeRequested.value=true;noticeOpen.value=true
+}
+async function continuePurchase() {
+  if (!noticeOpen.value || !notice.value?.revision) return
+  const destination=checkoutTarget.value, clear=stageNotice(noticeScope.value,session.tokens.user,notice.value)
+  noticeOpen.value=false
+  try { if (await router.push(destination)) clear() } catch (error) { clear(); throw error }
+}
 const galleryItems=computed(()=>productGallery(item.value?.images))
 // Detail fields always win. A clicked card may only fill the editorial shell while the real GET is pending.
 const teaser=computed(()=>!item.value && pending.value ? productTeaser(id.value) : undefined)
@@ -126,9 +154,9 @@ async function share(){
         </div>
         <div v-if="item" class="product-metrics">
           <p v-if="flash.active.value" class="price">秒杀 ¥{{displayPrice(flash.data.value?.price)||'—'}}<small> · 剩余 {{remaining??'—'}} 份</small></p>
-          <p v-else-if="sku.data.value?.required && selectedSku" class="price">¥{{displayPrice(selectedSku.price)||'—'}}</p>
+          <p v-else-if="sku.data.value?.required && selectedSku" class="price">¥{{displayPrice(unitSkuPrice(selectedSku))||'结算时获取报价'}}</p>
           <p v-else-if="sku.data.value?.required && startingPrice!=null" class="price">¥{{displayPrice(startingPrice)}} 起</p>
-          <p v-else-if="sku.data.value && !sku.data.value.required && item.price != null" class="price">¥{{displayPrice(item.price)||'—'}}</p>
+          <p v-else-if="sku.data.value && !sku.data.value.required && (item.currentPrice ?? item.price) != null" class="price">¥{{displayPrice(item.currentPrice ?? item.price)||'—'}}</p>
           <button class="review-jump" @click="reviewSection?.scrollIntoView({block:'start'})">
             <span v-if="item.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{item.avgRating}}</span><span>{{ item.reviewCount==null ? '查看评价' : item.reviewCount ? item.reviewCount+' 条评价' : '暂无评价' }} <UiIcon name="ui-next" :size="16"/></span>
           </button>
@@ -150,13 +178,16 @@ async function share(){
         <p v-if="!availableSkus.length" class="muted">当前没有可售规格</p>
         <label v-if="sku.data.value.items.length" class="control">选择规格
           <select v-choice v-model="chosenSku"><option value="">请选择</option>
-            <option v-for="row in sku.data.value.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<=0">
-              {{ row.name }} · ¥{{displayPrice(row.price)||'—'}} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}
+            <option v-for="row in sku.data.value.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<bounds.min">
+              {{ row.name }} · ¥{{displayPrice(unitSkuPrice(row))||'以报价为准'}} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}
             </option>
           </select>
         </label>
       </section>
-      <section v-if="item.serviceContent || item.serviceDuration || item.serviceMethod || item.serviceNotice || categoryName || item.salesCount!=null || limitLabel" class="card stack" aria-label="服务信息">
+      <section v-if="!flash.active.value && skuReady && policy.data.value?.order_purchase_enabled==='true'" class="card">
+        <OrderQuantity v-model="quantity" :bounds="bounds" />
+      </section>
+      <section v-if="item.serviceContent || item.serviceDuration || item.serviceMethod || item.serviceNotice || categoryName || sold!==undefined || limitLabel" class="card stack" aria-label="服务信息">
         <h2>服务信息</h2>
         <dl v-if="item.serviceContent || item.serviceDuration || item.serviceMethod || item.serviceNotice">
           <div v-if="item.serviceContent"><dt><UiIcon name="svc-gamepad" :size="17"/><h3>服务内容</h3></dt><dd>{{ item.serviceContent }}</dd></div>
@@ -165,7 +196,7 @@ async function share(){
           <div v-if="item.serviceNotice"><dt><UiIcon name="svc-info" :size="17"/>注意事项</dt><dd>{{item.serviceNotice}}</dd></div>
 
         </dl>
-        <div v-if="categoryName || item.salesCount!=null || limitLabel" class="product-facts"><span v-if="categoryName">服务分类 · <b>{{categoryName}}</b></span><span v-if="item.salesCount!=null">已售 <b>{{item.salesCount}} 单</b></span><span v-if="limitLabel">限购规则 · <b>{{limitLabel}}</b></span></div>
+        <div v-if="categoryName || sold!==undefined || limitLabel" class="product-facts"><span v-if="categoryName">服务分类 · <b>{{categoryName}}</b></span><span v-if="sold!==undefined">已售 <b>{{sold}} 单</b></span><span v-if="limitLabel">限购规则 · <b>{{limitLabel}}</b></span></div>
       </section>
       <section v-if="details || (source && !sanitize)" class="card stack"><h2>详情与须知</h2>
         <div v-if="details" class="rich-text" v-local-tables v-html="details"></div>
@@ -188,9 +219,10 @@ async function share(){
       <p v-else-if="policy.data.value?.order_purchase_enabled==='true' && flash.blocked.value" class="muted">
         {{ !flash.data.value?'正在确认购买状态':flash.data.value.state==='UPCOMING'?'秒杀尚未开始':'当前不是该秒杀活动的购买时段' }}
       </p>
-      <RouterLink v-else-if="policy.data.value?.order_purchase_enabled==='true' && skuReady" class="button primary"
-        :to="{name:'checkout',params:{id},query:checkoutQuery}">{{ flash.active.value?'立即抢购':'立即购买' }}</RouterLink>
-      <button v-else-if="policy.data.value?.order_purchase_enabled==='true'" disabled class="button">{{ sku.data.value?.required?(availableSkus.length?'请选择可售规格':'暂无可售规格'):'正在确认规格' }}</button>
+      <button v-else-if="policy.data.value?.order_purchase_enabled==='true' && flash.active.value && bounds.min>1" type="button" disabled class="button">当前购买数量规则不支持秒杀</button>
+      <RouterLink v-else-if="policy.data.value?.order_purchase_enabled==='true' && skuReady && (flash.active.value || inQuantityRange(quantity,bounds))" class="button primary"
+        :to="checkoutTarget" :aria-haspopup="notice?'dialog':undefined" @click.capture="notice && askNotice($event)">{{ flash.active.value?'立即抢购':player?'指定打手购买':'立即购买' }}</RouterLink>
+      <button v-else-if="policy.data.value?.order_purchase_enabled==='true'" disabled class="button">{{ skuReady?'暂不可购买':sku.data.value?.required?(availableSkus.length?'请选择可售规格':'暂无可售规格'):'正在确认规格' }}</button>
       <template v-else-if="policy.data.value?.order_contact_purchase_enabled === 'true'">
         <a v-if="external" class="button primary" :href="external" rel="noreferrer">联系客服购买</a>
         <CustomerServiceButton v-else :product-id="id" label="联系客服购买" />
@@ -199,6 +231,7 @@ async function share(){
       <button v-else-if="policy.error.value" type="button" class="button" @click="policy.refresh">重试购买配置</button>
         </div>
       </footer>
+      <OrderNotice v-if="noticeRequested && notice" :open="noticeOpen" :html="notice.html" :blocked="!notice.revision" @confirm="continuePurchase" @dismiss="noticeOpen=false" />
     </template>
   </article>
 </template>

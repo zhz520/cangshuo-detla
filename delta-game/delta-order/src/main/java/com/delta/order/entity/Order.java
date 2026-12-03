@@ -35,6 +35,8 @@ public class Order {
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
     private com.delta.common.membership.CustomerMembershipBadge customerMembership;
     private Long productId;
+    private Integer quantity;
+    private String noticeRevision;
     private String productName;
     private String specInfo;
 

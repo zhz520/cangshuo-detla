@@ -113,6 +113,7 @@ function accountAmount() {
   <SettingsGroup title="我的服务" quiet class="account-services">
     <SettingsRow v-if="session.tokens.user" icon="order-pending" label="待办事项" to="/work/tasks" :badge="badges.total"/>
     <SettingsRow v-for="item in accountLinks" :key="item.to" :icon="item.icon" :label="item.label" :to="gated(item.to)"/>
+    <SettingsRow v-if="session.tokens.user" icon="menu-coupon" label="我的中奖记录" to="/account/lucky-wheel-records"/>
     <SettingsRow v-if="!session.tokens.user" icon="svc-guest" label="游客查单" to="/orders/lookup"/>
     <CustomerServiceButton label="客服中心" with-icon site-routing chevron />
     <SettingsRow icon="menu-help" label="帮助与反馈" :to="gated('/complaints')"/>

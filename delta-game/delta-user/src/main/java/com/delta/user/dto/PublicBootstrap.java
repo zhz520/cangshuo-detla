@@ -29,11 +29,13 @@ public record PublicBootstrap(Map<String, String> site, List<BannerCard> banners
     }
 
     public record ProductCard(Long id, String name, String subtitle, String coverImage, BigDecimal price,
-                              boolean skuRequired, BigDecimal skuStartingPrice, String cardMedia) {
+                              boolean skuRequired, BigDecimal skuStartingPrice, String cardMedia,
+                              boolean showSales, long displaySales, BigDecimal currentPrice) {
         public static ProductCard from(Product product) {
             return new ProductCard(product.getId(), product.getName(), product.getSubtitle(), product.getCoverImage(),
                     product.getPrice(), Boolean.TRUE.equals(product.getSkuRequired()), product.getSkuStartingPrice(),
-                    ProductDetailMedia.readOverride(product.getCardMedia()));
+                    ProductDetailMedia.readOverride(product.getCardMedia()), !Boolean.FALSE.equals(product.getShowSales()),
+                    product.getDisplaySales() == null ? 0L : product.getDisplaySales(), product.getCurrentPrice());
         }
     }
 }

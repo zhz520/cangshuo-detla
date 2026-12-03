@@ -56,7 +56,7 @@ class OrderCreationSnapshotTest {
         quote.setBaseAmount(new BigDecimal("15.00"));
         quote.setCouponName("fixture coupon");
         quote.setCouponDiscountAmount(new BigDecimal("2.70"));
-        when(pricing.quote(eq(7L),isNull(),isNull(),eq(1L),isNull(),any(),eq(true))).thenReturn(quote);
+        when(pricing.quote(eq(7L),isNull(),isNull(),eq(1L),isNull(),any(),eq(true),isNull())).thenReturn(quote);
         when(config.getConfigValue("order.pay_deadline_minutes","30")).thenReturn("19");
         doReturn(false).when(service).save(any(Order.class));
     }

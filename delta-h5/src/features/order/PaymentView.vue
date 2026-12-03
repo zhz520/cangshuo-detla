@@ -10,6 +10,7 @@ import { isPaidOrder, mobileH5Url, paymentChannel } from './payment'
 import { displayPrice } from '../../shared/displayPrice'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
+import LuckyWheelEntry from './LuckyWheelEntry.vue'
 
 const route = useRoute(), router = useRouter(), {role,token:actorToken}=useOrderActor()
 const order = shallowRef<Order>(), config = shallowRef<SitePayment>()
@@ -143,7 +144,9 @@ onUnmounted(close)
         <p v-if="seconds===0 && !confirmBalance">{{ deviceExpiry }}</p>
         <p v-else-if="seconds!=null && seconds>0">剩余 {{ Math.floor(seconds/60) }} 分 {{ seconds%60 }} 秒</p>
       </header>
-      <div class="card stack payment-methods" role="group" aria-label="支付方式">
+      <p v-if="isPaidOrder(order.status)" class="card" role="status">支付成功</p>
+      <LuckyWheelEntry v-if="role==='user' && isPaidOrder(order.status)" :id="orderId" :token="actorToken" />
+      <div v-if="!isPaidOrder(order.status)" class="card stack payment-methods" role="group" aria-label="支付方式">
       <button v-if="canStart && !qr" class="button primary" :disabled="busy" @click="start">微信支付</button>
       <button v-if="order.status==='PENDING_PAYMENT' && balance != null && !qr" ref="balanceTrigger"
         class="button" aria-haspopup="dialog" :disabled="busy" @click="confirmBalance=true">余额支付 · 余额 ¥{{ displayPrice(balance) || balance }}</button>

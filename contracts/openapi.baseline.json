@@ -3390,6 +3390,43 @@
         }
       }
     },
+    "/admin/lucky-wheel/activities/{id}" : {
+      "put" : {
+        "tags" : [ "lucky-wheel-admin-controller" ],
+        "operationId" : "update_15",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivityInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RActivity"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/invites/debts/{id}/recovered" : {
       "put" : {
         "tags" : [ "invite-admin-controller" ],
@@ -3498,7 +3535,7 @@
       },
       "put" : {
         "tags" : [ "identity-gateway-admin-controller" ],
-        "operationId" : "update_15",
+        "operationId" : "update_16",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3632,7 +3669,7 @@
     "/admin/flash-sales/{id}" : {
       "put" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "update_16",
+        "operationId" : "update_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3776,7 +3813,7 @@
     "/admin/coupons/{id}" : {
       "put" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "update_17",
+        "operationId" : "update_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3814,7 +3851,7 @@
     "/admin/category-field" : {
       "put" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "update_18",
+        "operationId" : "update_19",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4010,6 +4047,33 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/lucky-wheel/orders/{orderId}/draw" : {
+      "post" : {
+        "tags" : [ "lucky-wheel-controller" ],
+        "operationId" : "draw",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RDrawResult"
                 }
               }
             }
@@ -10107,6 +10171,95 @@
         }
       }
     },
+    "/admin/lucky-wheel/records/{id}/fulfill" : {
+      "post" : {
+        "tags" : [ "lucky-wheel-admin-controller" ],
+        "operationId" : "fulfill",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RWinningRecord"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/lucky-wheel/activities" : {
+      "get" : {
+        "tags" : [ "lucky-wheel-admin-controller" ],
+        "operationId" : "activities",
+        "parameters" : [ {
+          "name" : "beforeId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListActivity"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "lucky-wheel-admin-controller" ],
+        "operationId" : "create_7",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ActivityInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RActivity"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/identity-service/packages/{id}/checkout" : {
       "post" : {
         "tags" : [ "identity-gateway-admin-controller" ],
@@ -10268,7 +10421,7 @@
       },
       "post" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10482,7 +10635,7 @@
       },
       "post" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10680,6 +10833,69 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/lucky-wheel/records" : {
+      "get" : {
+        "tags" : [ "lucky-wheel-controller" ],
+        "operationId" : "records",
+        "parameters" : [ {
+          "name" : "beforeId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListCustomerRecord"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/lucky-wheel/orders/{orderId}" : {
+      "get" : {
+        "tags" : [ "lucky-wheel-controller" ],
+        "operationId" : "order",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ROrderWheel"
                 }
               }
             }
@@ -12747,6 +12963,14 @@
           "schema" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }, {
+          "name" : "quantity",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -15328,6 +15552,24 @@
         }
       }
     },
+    "/admin/system/resource-stats" : {
+      "get" : {
+        "tags" : [ "admin-resource-stats-controller" ],
+        "operationId" : "current_3",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/statistics/user" : {
       "get" : {
         "tags" : [ "admin-statistics-controller" ],
@@ -16885,6 +17127,50 @@
         }
       }
     },
+    "/admin/lucky-wheel/records" : {
+      "get" : {
+        "tags" : [ "lucky-wheel-admin-controller" ],
+        "operationId" : "records_1",
+        "parameters" : [ {
+          "name" : "activityId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "beforeId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListWinningRecord"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/invites" : {
       "get" : {
         "tags" : [ "invite-admin-controller" ],
@@ -17073,7 +17359,7 @@
     "/admin/email-notifications/records" : {
       "get" : {
         "tags" : [ "email-notification-controller" ],
-        "operationId" : "records",
+        "operationId" : "records_2",
         "parameters" : [ {
           "name" : "limit",
           "in" : "query",
@@ -17155,7 +17441,7 @@
     "/admin/coupons/records" : {
       "get" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "records_1",
+        "operationId" : "records_3",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -18401,6 +18687,59 @@
           "price" : {
             "type" : "number"
           },
+          "minOrderQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxOrderQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "virtualSales" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "showSales" : {
+            "type" : "boolean"
+          },
+          "priceHikeEnabled" : {
+            "type" : "boolean"
+          },
+          "priceHikeStepSales" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "priceHikeAmount" : {
+            "type" : "number"
+          },
+          "priceHikeCap" : {
+            "type" : "number"
+          },
+          "luckyWheelEnabled" : {
+            "type" : "boolean"
+          },
+          "luckyWheelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "noticeRevision" : {
+            "type" : "string",
+            "readOnly" : true
+          },
+          "displaySales" : {
+            "type" : "integer",
+            "format" : "int64",
+            "readOnly" : true
+          },
+          "currentPrice" : {
+            "type" : "number",
+            "readOnly" : true
+          },
+          "effectiveSales" : {
+            "type" : "integer",
+            "format" : "int64",
+            "readOnly" : true
+          },
           "skuRequired" : {
             "type" : "boolean"
           },
@@ -18417,7 +18756,8 @@
           },
           "salesCount" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "readOnly" : true
           },
           "isRecommend" : {
             "type" : "integer",
@@ -18452,6 +18792,9 @@
           "deleted" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "preOrderNotice" : {
+            "type" : "string"
           }
         }
       },
@@ -20906,6 +21249,14 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noticeRevision" : {
+            "type" : "string",
+            "pattern" : "^[a-f0-9]{64}$"
+          },
           "flashActivityId" : {
             "type" : "integer",
             "format" : "int64"
@@ -20986,6 +21337,13 @@
           "productId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noticeRevision" : {
+            "type" : "string"
           },
           "productName" : {
             "type" : "string"
@@ -22524,6 +22882,19 @@
             "type" : "string",
             "maxLength" : 500,
             "minLength" : 0
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "noticeRevision" : {
+            "type" : "string",
+            "pattern" : "^[a-f0-9]{64}$"
+          },
+          "amount" : {
+            "type" : "number",
+            "maximum" : 1000000,
+            "minimum" : 0.01
           }
         },
         "required" : [ "productId", "userId" ]
@@ -23970,6 +24341,16 @@
           },
           "cardMedia" : {
             "type" : "string"
+          },
+          "showSales" : {
+            "type" : "boolean"
+          },
+          "displaySales" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "currentPrice" : {
+            "type" : "number"
           }
         }
       },
@@ -25267,6 +25648,13 @@
           "skuName" : {
             "type" : "string"
           },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unitPrice" : {
+            "type" : "number"
+          },
           "flashSale" : {
             "type" : "boolean"
           },
@@ -26554,6 +26942,9 @@
           "stock" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "currentPrice" : {
+            "type" : "number"
           }
         }
       },
@@ -27810,6 +28201,411 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/IPageRewardReceipt"
+          }
+        }
+      },
+      "ActivityInput" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "maxChancesPerUser" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rules" : {
+            "type" : "string"
+          },
+          "prizes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PrizeInput"
+            }
+          }
+        }
+      },
+      "PrizeInput" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          },
+          "couponId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "weight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalStock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "Activity" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "maxChancesPerUser" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rules" : {
+            "type" : "string"
+          },
+          "prizes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Prize"
+            }
+          }
+        }
+      },
+      "Prize" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          },
+          "couponId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "weight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalStock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remainingStock" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RActivity" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Activity"
+          }
+        }
+      },
+      "DrawResult" : {
+        "type" : "object",
+        "properties" : {
+          "prizeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prizeName" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "FULFILLED" ]
+          },
+          "recordId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RDrawResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/DrawResult"
+          }
+        }
+      },
+      "RWinningRecord" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WinningRecord"
+          }
+        }
+      },
+      "WinningRecord" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prizeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prizeName" : {
+            "type" : "string"
+          },
+          "prizeIcon" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "FULFILLED" ]
+          },
+          "userCouponId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fulfilledBy" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fulfilledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "CustomerRecord" : {
+        "type" : "object",
+        "properties" : {
+          "recordId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "orderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prizeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "prizeName" : {
+            "type" : "string"
+          },
+          "prizeIcon" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "FULFILLED" ]
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "RListCustomerRecord" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerRecord"
+            }
+          }
+        }
+      },
+      "OrderWheel" : {
+        "type" : "object",
+        "properties" : {
+          "activityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "activityName" : {
+            "type" : "string"
+          },
+          "rules" : {
+            "type" : "string"
+          },
+          "availableChances" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "prizes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublicPrize"
+            }
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/DrawResult"
+          }
+        }
+      },
+      "PublicPrize" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "icon" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "COUPON", "PHYSICAL", "NONE" ]
+          }
+        }
+      },
+      "ROrderWheel" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/OrderWheel"
+          }
+        }
+      },
+      "RListWinningRecord" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WinningRecord"
+            }
+          }
+        }
+      },
+      "RListActivity" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Activity"
+            }
           }
         }
       }

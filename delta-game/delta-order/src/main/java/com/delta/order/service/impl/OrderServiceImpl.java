@@ -87,8 +87,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Product product = productService.getById(req.getProductId());
         if (product == null) throw new BusinessException("商品不存在");
         if (product.getStatus() != 1) throw new BusinessException("商品已下架");
+        String noticeRevision = com.delta.product.service.ProductNotice.requireAcknowledged(product.getId(),
+                product.getPreOrderNotice(), req.getNoticeRevision());
         Long assignedCsId = csRouting == null ? null : csRouting.resolveForProduct(product.getId());
-        com.delta.order.dto.OrderQuote quote=orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true);
+        com.delta.order.dto.OrderQuote quote=orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true,req.getQuantity());
         if (req.getFlashActivityId() != null && !req.getFlashActivityId().equals(quote.getFlashActivityId()))
             throw new BusinessException(409, "秒杀活动已变化或结束，请返回商品页");
         if (quote.isFlashSale() && !jdbc.queryForList(
@@ -108,12 +110,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             throw new BusinessException(409,"秒杀状态已变化，请重新核对报价");
 
         // 3. 构建订单
-        var draft = PendingOrderDraft.from(userId, req, product, quote, serverPrice, assignedCsId, now, sysConfigService);
+        var draft = PendingOrderDraft.from(userId, req, product, quote, serverPrice, noticeRevision, assignedCsId, now, sysConfigService);
         Order order = draft.order();
         order.setOrderSource(checkout.source());
         int payDeadlineMinutes = draft.payDeadlineMinutes();
         if(!save(order)) throw new IllegalStateException("订单保存失败");
-        if(quote.getSkuId()!=null) skuStock.hold(order.getId(),quote.getSkuId(),product.getId());
+        if(quote.getSkuId()!=null) skuStock.hold(order.getId(),quote.getSkuId(),product.getId(),quote.getQuantity());
         if (flashSale != null) flashSale.attachOrder(flashReservation, order.getId());
         if (assignedCsId != null) {
             try {

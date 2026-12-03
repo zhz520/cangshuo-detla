@@ -9,6 +9,9 @@ public class OrderQuote {
     private String productName;
     private Long skuId;
     private String skuName;
+    private int quantity = 1;
+    /** Current unit price before applying player, membership and coupon adjustments. */
+    private BigDecimal unitPrice;
     private boolean flashSale;
     private Long flashActivityId;
     private Long flashEndsAtMs;

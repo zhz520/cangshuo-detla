@@ -2,6 +2,7 @@
   <div class="dashboard" :aria-busy="loading">
     <MobileDashboard v-if="h5Shell" :stats="stats" :is-admin="isAdmin" :loading="loading" :error="dashboardError" @refresh="refreshOverview" />
     <DesktopDashboard v-else :stats="stats" :is-admin="isAdmin" :loading="loading" :dashboard-error="dashboardError" @refresh="refreshOverview" @retry="fetchDashboard" />
+    <SystemResourceStats v-if="isAdmin" />
   </div>
 </template>
 
@@ -13,6 +14,7 @@ import { useUserStore } from '@/stores/user'
 import { useLoadTask } from '@/composables/useLoadTask'
 import { isH5Path } from '@/utils/h5-route'
 import { getAdminDashboard, getCsDashboard } from '@/api/dashboard'
+import SystemResourceStats from './SystemResourceStats.vue'
 
 const MobileDashboard = defineAsyncComponent(() => import('./MobileDashboard.vue'))
 const DesktopDashboard = defineAsyncComponent(() => import('./DesktopDashboard.vue'))

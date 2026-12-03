@@ -360,6 +360,11 @@
       "id": "mysql/V015",
       "file": "deploy/migration/mysql/V015__grab_risk.sql",
       "sha256": "f7eb58294619d4c0665034266144b4d7e77e99dde0b136c30ba92dceed4095da"
+    },
+    {
+      "id": "mysql/V016",
+      "file": "deploy/migration/mysql/V016__product_rules_lucky_wheel.sql",
+      "sha256": "a652771bc288ce6ab5f585f3690eaecfce3f884b8788d90e47b83c8fa5c4fed6"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

@@ -11,6 +11,10 @@ public class CreateOrderRequest {
     @Positive
     private Long skuId;
     @Positive
+    private Integer quantity;
+    @Pattern(regexp = "^[a-f0-9]{64}$")
+    private String noticeRevision;
+    @Positive
     private Long flashActivityId;
     @Size(max=2000)
     private String specInfo;

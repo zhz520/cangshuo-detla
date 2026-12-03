@@ -32,7 +32,7 @@ test('only an available SKU reaches checkout, which reconciles the server amount
   expect(posts).toHaveLength(0)
   await page.getByRole('button',{name:'提交订单'}).click()
   await expect(page).toHaveURL(/\/orders\/64\/pay$/)
-  expect(posts).toEqual([{productId:'11',skuId:'31',amount:'35.00',extraFields:{}}])
+  expect(posts).toEqual([{productId:'11',skuId:'31',amount:'35.00',quantity:1,extraFields:{}}])
 })
 
 test('a sold-out SKU cannot be quoted or ordered by a legacy or forged checkout link',async({page})=>{

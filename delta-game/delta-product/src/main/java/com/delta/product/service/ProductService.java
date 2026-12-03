@@ -10,6 +10,8 @@ public interface ProductService extends IService<Product> {
     /** 上下架 */
     void updateStatus(Long id, Integer status);
 
+    void incrementSalesCount(Long id);
+
     int updateStatusBatch(List<Long> ids, Integer status);
 
     int updateCategoryBatch(List<Long> ids, Long categoryId);

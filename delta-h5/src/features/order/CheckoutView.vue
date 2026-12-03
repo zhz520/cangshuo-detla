@@ -3,10 +3,14 @@ import { choice as vChoice } from "../../shared/choice"
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError, positiveId } from '../../integrations/http'
+import { displayPrice } from '../../shared/displayPrice'
 import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { getPlayer } from '../catalog/api'
 import { getSkus,type SkuCatalog } from '../catalog/sku'
+import OrderNotice from '../catalog/OrderNotice.vue'
+import OrderQuantity from '../catalog/OrderQuantity.vue'
+import { inQuantityRange,purchaseNotice,quantityBounds,sameNotice,useStagedNotice,type PurchaseRules } from '../catalog/purchaseRules'
 import { getOrder } from './api'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { getProfile } from '../account/api'
@@ -52,13 +56,27 @@ const cartOwner=useScopedResource(()=>route.name===entryName&&route.query.cart==
 const entryId=computed(()=>route.name===entryName?String(route.params.id):'')
 const id=ref(''), spec=ref(''), category=ref('')
 const skuCatalog=shallowRef<SkuCatalog>(),skuId=ref('')
-const validSku=computed(()=>!!skuCatalog.value&&(!skuCatalog.value.required||skuCatalog.value.items.some(row=>String(row.id)===skuId.value&&Number(row.stock)>0)))
+const productRules=shallowRef<PurchaseRules>()
+const quantity=ref(1)
+const selectedSku=computed(()=>skuCatalog.value?.items.find(row=>String(row.id)===skuId.value))
+const validSku=computed(()=>!!skuCatalog.value&&(!skuCatalog.value.required||Number(selectedSku.value?.stock)>0))
+const bounds=computed(()=>quantityBounds(productRules.value,selectedSku.value?.stock))
+const validQuantity=computed(()=>inQuantityRange(quantity.value,bounds.value))
+const notice=computed(()=>purchaseNotice(productRules.value))
+const acceptedNotice=shallowRef<ReturnType<typeof purchaseNotice>>()
+const noticeOpen=ref(false)
+const needsNotice=computed(()=>!!notice.value&&!sameNotice(acceptedNotice.value,notice.value))
+function acceptNotice() {
+  if (!noticeOpen.value || !notice.value?.revision) return
+  acceptedNotice.value=notice.value;noticeOpen.value=false
+  void refreshQuote()
+}
 const levels=shallowRef<PlayerLevel[]>([]), choice=ref(''), picked=shallowRef<SelectablePlayer>()
 const picker=ref(false), selectionHint=ref('')
 const saved=shallowRef<SavedForm[]>([]), savedId=ref(''), saveName=ref(''), saveBusy=ref(false), saveFeedback=ref('')
 const selection=computed<PlayerSelection>(()=>choice.value.startsWith('level:')?{playerLevelId:choice.value.slice(6)}
   :choice.value==='player' && picked.value?{designatedPlayerId:positiveId(picked.value.id)}:{})
-const quoteKey=computed(()=>JSON.stringify([id.value,couponId.value,selection.value,skuId.value]))
+const quoteKey=computed(()=>JSON.stringify([id.value,couponId.value,selection.value,skuId.value,quantity.value]))
 const formValues=()=>Object.fromEntries(fields.value.map(field=>[field.fieldLabel,(values.value[String(field.id)]??'').trim()]))
 const config = shallowRef<PurchasePolicy>(), fields = shallowRef<FormField[]>([])
 const values = ref<Record<string, string>>(Object.create(null))
@@ -89,6 +107,7 @@ async function load() {
   boot?.abort(); quotingJob?.abort()
   const token = session.tokens.user, entry=entryId.value
   id.value='';spec.value='';category.value='';skuId.value='';skuCatalog.value=undefined;selectedReset()
+  productRules.value=undefined;acceptedNotice.value=undefined;noticeOpen.value=false;quantity.value=1
   config.value = undefined; identityState.value = undefined; fields.value = []; values.value = Object.create(null)
   couponOptions.value = []; couponId.value = ''; setQuote(); quoteError.value = ''; flashIntent.value=''
   pending.value = false; quoting.value = false; error.value = ''
@@ -125,9 +144,12 @@ async function load() {
       token?getSavedForms(product.categoryId,token,signal).catch(()=>[]):Promise.resolve([])]):[[],[]]
     if(signal.aborted)return
     id.value=productId;category.value=product.categoryId?positiveId(product.categoryId):''
-    skuCatalog.value=catalog
+    productRules.value=product;skuCatalog.value=catalog
     if(!repeat && catalog.required && typeof route.query.sku==='string'
       && catalog.items.some(row=>String(row.id)===route.query.sku&&Number(row.stock)>0))skuId.value=route.query.sku
+    const initialQty=typeof route.query.qty==='string' && /^[1-9]\d{0,9}$/.test(route.query.qty) ? Number(route.query.qty) : bounds.value.min
+    quantity.value=!repeat && !flashIntent.value && inQuantityRange(initialQty,bounds.value)?initialQty:bounds.value.min
+    if(useStagedNotice(route.fullPath,token,notice.value))acceptedNotice.value=notice.value
     levels.value=Array.isArray(options)?options.filter(row=>row.name&&/^[1-9]\d{0,9}$/.test(String(row.id))):[]; saved.value=Array.isArray(forms)?forms:[]
     spec.value=repeat?(original?.specInfo??'').slice(0,2000):typeof route.query.spec==='string'?route.query.spec.slice(0,2000):''
     const candidate=repeat?original?.designatedPlayerId:route.query.player
@@ -150,7 +172,8 @@ async function load() {
     fields.value = form; values.value=hydrateForm(form,original?.extraFields)
     couponOptions.value = coupons.filter(c => c.status === 'AVAILABLE' &&
       (!c.expires_at || Date.parse(c.expires_at.replace(' ', 'T')) > Date.now()))
-    await refreshQuote()
+    if(needsNotice.value)noticeOpen.value=true
+    else await refreshQuote()
   } catch (err) {
     if (!signal.aborted) error.value = err instanceof Error ? err.message : '下单资料加载失败'
   } finally {
@@ -183,14 +206,14 @@ async function saveCurrent(){
   }catch(err){if(!signal.aborted)saveFeedback.value=err instanceof Error?err.message:'保存结果未确认'}
   finally{if(!signal.aborted)saveBusy.value=false}
 }
-function verifyQuote(result:Quote,productId:string,selected:PlayerSelection,chosenSku:string){
+function verifyQuote(result:Quote,productId:string,selected:PlayerSelection,chosenSku:string,requestedQty:number){
   const activity=result.flashSale ? positiveId(result.flashActivityId ?? '') : ''
   if ((flashIntent.value && activity!==flashIntent.value) ||
       (activity && (!Number.isFinite(result.flashEndsAtMs) || !Number.isFinite(result.serverNow) ||
         result.flashEndsAtMs!<=result.serverNow!)))
     throw new Error('秒杀活动已变化或结束，请返回商品页')
   if(String(result.productId)!==productId || money(result.amount)==='0.00' ||
-     String(result.skuId??'')!==chosenSku ||
+     (result.quantity??1)!==requestedQty || String(result.skuId??'')!==chosenSku ||
      String(result.designatedPlayerId??'')!==(selected.designatedPlayerId??'') ||
      String(result.playerLevelId??'')!==(selected.playerLevelId??'')) throw new Error('未取得匹配当前选择的有效报价')
   if (activity) flashIntent.value=activity
@@ -198,14 +221,14 @@ function verifyQuote(result:Quote,productId:string,selected:PlayerSelection,chos
 async function refreshQuote() {
   quotingJob?.abort()
   const signal = (quotingJob = new AbortController()).signal
-  const token = session.tokens.user, productId = id.value, selected=selection.value,key=quoteKey.value,chosenSku=skuId.value
+  const token = session.tokens.user, productId = id.value, selected=selection.value,key=quoteKey.value,chosenSku=skuId.value,requestedQty=quantity.value
   quoteError.value='';setQuote();quoting.value=false
-  if(!productId||!validSku.value||(booking.value && selected.designatedPlayerId!==route.query.player))return
+  if(!productId||!validSku.value||!validQuantity.value||needsNotice.value||(booking.value && selected.designatedPlayerId!==route.query.player))return
   quoting.value=true
   try {
-    const result=await getQuote(productId,couponId.value,token,signal,selected,chosenSku)
+    const result=await getQuote(productId,couponId.value,token,signal,selected,chosenSku,requestedQty)
     if(signal.aborted || key!==quoteKey.value)return
-    verifyQuote(result,productId,selected,chosenSku)
+    verifyQuote(result,productId,selected,chosenSku,requestedQty)
     setQuote(result)
   } catch (err) {
     if (!signal.aborted) quoteError.value = err instanceof Error ? err.message : '价格暂不可用'
@@ -215,7 +238,7 @@ async function refreshQuote() {
 }
 async function submit() {
   const token = session.tokens.user, productId = id.value, amount = quotedAmount.value, acceptedFlash=flashIntent.value
-  if (flashExpired.value || (flashDeadline && performance.now()>=flashDeadline) || (!token&&(booking.value||flashIntent.value||!guestAllowed.value)) || !productId || !allowed.value || !amount || !validSku.value || pending.value || quoting.value || submitting.value || uncertain.value || error.value) return
+  if (flashExpired.value || (flashDeadline && performance.now()>=flashDeadline) || (!token&&(booking.value||flashIntent.value||!guestAllowed.value)) || !productId || !allowed.value || !amount || !validSku.value || !validQuantity.value || needsNotice.value || pending.value || quoting.value || submitting.value || uncertain.value || error.value) return
   const proof={phone:guest.value.phone.trim(),lookupCode:guest.value.lookupCode.trim()}
   if(!token&&(!validGuest(proof)||!consent.value)){submitFeedback.value='请填写手机号和查单码，并同意用户协议及隐私政策';return}
   const extraFields=formValues()
@@ -224,20 +247,28 @@ async function submit() {
   }
   submitting.value = true; submitFeedback.value = ''
   let sent = false
+  const run=boot,requestRevision=acceptedNotice.value?.revision
   try {
-    const chosenCoupon=couponId.value, selected=selection.value, key=quoteKey.value, signal=boot!.signal,chosenSku=skuId.value
+    const chosenCoupon=couponId.value, selected=selection.value, key=quoteKey.value, signal=boot!.signal,chosenSku=skuId.value,requestedQty=quantity.value
     if(booking.value && (!selected.designatedPlayerId||selected.designatedPlayerId!==route.query.player))return
-    const current=await getQuote(productId,chosenCoupon,token,signal,selected,chosenSku)
+    const freshRules=await getCheckoutProduct(productId,signal)
     if(signal.aborted || token!==session.tokens.user || key!==quoteKey.value)return
-    try{verifyQuote(current,productId,selected,chosenSku)}
+    productRules.value=freshRules
+    if(needsNotice.value){acceptedNotice.value=undefined;setQuote();noticeOpen.value=true;return}
+    if(!validQuantity.value || quantity.value!==requestedQty){
+      setQuote();submitFeedback.value='购买数量规则已变化，请核对后重试。';await refreshQuote();return
+    }
+    const current=await getQuote(productId,chosenCoupon,token,signal,selected,chosenSku,requestedQty)
+    if(signal.aborted || token!==session.tokens.user || key!==quoteKey.value)return
+    try{verifyQuote(current,productId,selected,chosenSku,requestedQty)}
     catch(err){setQuote();throw err}
     const freshAmount=money(current.amount)
     setQuote(current)
     if (freshAmount !== amount || flashIntent.value !== acceptedFlash) {
-      submitFeedback.value = '报价已变化，请核对后重新提交'; return
+      submitFeedback.value = '价格已变化，请核对新金额后重新提交'; return
     }
     sent = true
-    const body = { productId, amount, extraFields, ...selected, flashActivityId:flashIntent.value||undefined, couponId: chosenCoupon || undefined, skuId:chosenSku||undefined,specInfo:chosenSku?undefined:spec.value||undefined }
+    const body = { productId, amount, extraFields, quantity:requestedQty, noticeRevision:notice.value?requestRevision:undefined, ...selected, flashActivityId:flashIntent.value||undefined, couponId: chosenCoupon || undefined, skuId:chosenSku||undefined,specInfo:chosenSku?undefined:spec.value||undefined }
     let createdId:string
     if(token)createdId=positiveId((await createOrder(token,body)).id!)
     else{
@@ -256,15 +287,26 @@ async function submit() {
     }
     await router.replace({ name: 'order-payment', params: { id: createdId } })
   } catch (err) {
-    // No server idempotency key: do not retry a POST whose outcome is unknown.
-    uncertain.value = sent && (!(err instanceof ApiError) || err.code === 0 || err.code >= 500)
+    if(run!==boot || run?.signal.aborted)return
+    // Legacy amount rejection is a definite business failure even when the envelope says 500.
+    const priceRejected=err instanceof ApiError && err.message==='价格已变化，请核对最新金额后重新提交'
+    uncertain.value = sent && !priceRejected && (!(err instanceof ApiError) || err.code === 0 || err.code >= 500)
     submitFeedback.value = uncertain.value ? '未能确认是否下单成功，请先到我的订单核对，不要重复提交。' :
       err instanceof Error ? err.message : '下单失败'
-    if (sent && !uncertain.value) await refreshQuote()
+    if (sent && !uncertain.value) {
+      try {
+        const fresh=await getCheckoutProduct(productId,run!.signal)
+        if(run!==boot || run?.signal.aborted)return
+        productRules.value=fresh
+        if(needsNotice.value){acceptedNotice.value=undefined;setQuote();noticeOpen.value=true;return}
+        await refreshQuote()
+      } catch { setQuote();quoteError.value='请重新读取价格与下单规则' }
+    }
   } finally { submitting.value = false }
 }
 
-watch([entryId,()=>route.query.player,()=>route.query.spec,()=>route.query.sku,()=>route.query.flash,()=>session.tokens.user],load,{immediate:true,flush:'sync'})
+watch([entryId,()=>route.query.player,()=>route.query.spec,()=>route.query.sku,()=>route.query.flash,()=>route.query.qty,()=>session.tokens.user],load,{immediate:true,flush:'sync'})
+watch(bounds,({min,max})=>{quantity.value=max<min?min:Math.max(min,Math.min(max,quantity.value))},{flush:'sync'})
 watch(quoteKey,()=>{if(id.value && allowed.value && !pending.value)void refreshQuote()},{flush:'post'})
 onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abort();guest.value={phone:'',lookupCode:''};consent.value=false })
 </script>
@@ -285,6 +327,12 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
       <RouterLink class="button primary" :to="{ name: 'identity' }">前往实名认证</RouterLink>
     </section>
     <form v-else class="stack ord-fields" @submit.prevent="submit">
+      <section v-if="needsNotice" class="card stack" aria-label="待确认下单提示">
+        <p>请先阅读并确认下单提示。</p>
+        <button type="button" class="button" aria-haspopup="dialog" @click="noticeOpen=true">阅读下单提示</button>
+        <RouterLink class="button" :to="{name:'product',params:{id},query:booking?{player:route.query.player}:{}}">返回服务详情</RouterLink>
+      </section>
+      <OrderNotice v-if="notice" :open="noticeOpen && needsNotice" :html="notice.html" :blocked="!notice.revision" @confirm="acceptNotice" @dismiss="noticeOpen=false" />
       <section v-if="identityReminder" class="card stack" aria-label="实名认证提醒">
         <p>建议完成实名认证，保障账号与交易安全。</p>
         <RouterLink class="button" :to="{ name: 'identity' }">去实名认证</RouterLink>
@@ -293,11 +341,12 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
         <legend>商品规格</legend>
         <label v-if="skuCatalog.items.length" class="control">选择规格<select v-choice v-model="skuId" required>
           <option value="">请选择可售规格</option>
-          <option v-for="row in skuCatalog.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<=0">{{ row.name }} · ¥{{ row.price }} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}</option>
+          <option v-for="row in skuCatalog.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<bounds.min">{{ row.name }} · {{ row.currentPrice != null ? '¥'+row.currentPrice : Number(productRules?.priceHikeEnabled)===1 ? '以报价为准' : '¥'+row.price }} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}</option>
         </select></label>
-        <p v-if="!skuCatalog.items.some(row=>Number(row.stock)>0)">当前没有可售规格</p>
+        <p v-if="!skuCatalog.items.some(row=>Number(row.stock)>=bounds.min)">当前没有可售规格</p>
         <button v-if="quoteError" type="button" class="button" @click="load">重新读取规格和库存</button>
       </fieldset>
+      <section v-if="!flashIntent && validSku" class="card"><OrderQuantity v-model="quantity" :bounds="bounds" :disabled="submitting || uncertain" /></section>
       <LoadFeedback :pending="quoting" :error="quoteError" @retry="refreshQuote" />
       <section v-if="quote && !flashExpired" class="stack quote-summary" aria-label="订单报价">
         <header class="ord-hero"><h2>{{ quote.productName }}</h2>
@@ -305,6 +354,7 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
         </header>
         <p v-if="quote.skuName">规格：{{ quote.skuName }}</p>
         <p v-else-if="spec">{{ spec }}</p>
+        <p v-if="quote.unitPrice!=null">当前单价：¥{{ displayPrice(quote.unitPrice) }} · {{ quantity }} 件</p>
         <PriceBreakdown :price="quote"/>
 
       </section>
@@ -366,7 +416,7 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
       <RouterLink v-if="uncertain" class="button" :to="{ name: session.tokens.user?'orders':'guest-lookup' }">查我的订单</RouterLink>
       <footer v-else class="card ord-actions checkout-submit">
         <span v-if="quote && !flashExpired">本次应付 <strong class="price">¥{{ quotedAmount }}</strong></span>
-        <button type="submit" class="button primary" :disabled="!quote || flashExpired || !validSku || submitting || quoting">{{ submitting ? '提交中…' : '提交订单' }}</button>
+        <button type="submit" class="button primary" :disabled="!quote || flashExpired || !validSku || !validQuantity || needsNotice || submitting || quoting">{{ submitting ? '提交中…' : '提交订单' }}</button>
       </footer>
     </form>
   </template>

@@ -1,6 +1,6 @@
 import { positiveId,request } from '../../integrations/http'
 
-export type Sku={id:number|string;name:string;price:number|string;stock:number}
+export type Sku={id:number|string;name:string;price:number|string;currentPrice?:number|string|null;stock:number}
 export type SkuCatalog={required:boolean;items:Sku[]}
 export async function getSkus(productId:string,signal:AbortSignal) {
   const data=await request<SkuCatalog>('/app/product/'+positiveId(productId)+'/skus',{signal})

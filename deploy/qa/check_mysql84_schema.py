@@ -210,7 +210,7 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016'); "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
                   "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
                   "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
@@ -323,6 +323,16 @@ def verify(connector, image=IMAGE):
                   "VALUES(13504001,13504002,'CAPTCHA_REJECTED',NOW(),'OPEN')", db)
             f.sql(v015, db, stage="V015 replay")
             assert_equal(f.sql("SELECT COUNT(*) FROM grab_risk_event WHERE player_id=13504001", db), "1")
+            validate(db, "R:schema_migrations.mysql/V016", exact=False)
+            v016 = schema.render(step_id="mysql/V016")
+            f.sql(v016, db, stage="V016 product rules and wheel tables")
+            f.sql("INSERT INTO product(category_id,name,price) SELECT id,'fixture-v016',20.00 FROM category WHERE name='fixture-v014'",db)
+            defaults = "SELECT min_order_quantity,max_order_quantity,virtual_sales,show_sales,price_hike_enabled,lucky_wheel_enabled FROM product WHERE name='fixture-v016'"
+            assert_equal(f.sql(defaults, db), "1\t0\t0\t1\t0\t0")
+            f.sql("UPDATE product SET min_order_quantity=2,max_order_quantity=4,virtual_sales=11 WHERE name='fixture-v016'",db)
+            f.sql(v016, db, stage="V016 replay preserves explicit rule settings")
+            assert_equal(f.sql(defaults, db), "2\t4\t11\t1\t0\t0")
+            print("PASS: V016 defaults and replay preserve customer-configured product rules", flush=True)
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)

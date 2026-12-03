@@ -12,7 +12,7 @@ const fields={
   site:['site_name','site_font_family','age_confirmation_enabled','player_directory_enabled','customer_service_home_icon_visible','customer_service_mode','customer_service_external_url','notice_popup_every_visit','product_card_media'],
   banners:['id','imageUrl','title','subtitle','buttonText','linkType','linkValue'],
   categories:['id','name','icon','iconSize','iconRadiusEnabled','iconRadius','hasChildren'],
-  products:['id','name','subtitle','coverImage','skuRequired','skuStartingPrice','minPrice','price','cardMedia'],
+  products:['id','name','subtitle','coverImage','skuRequired','skuStartingPrice','minPrice','price','currentPrice','showSales','displaySales','salesCount','cardMedia'],
 } as const
 // Public browser origin supplied out-of-band by the caller, never a bootstrap field,
 // request Host/Forwarded header, API upstream or process-wide mutable tenant setting.
@@ -36,7 +36,9 @@ function pick(v:unknown,kind:keyof typeof fields,origin?:string){
     const text=typeof x==='string'&&x.length<=8192
     if(kind==='site'?!text:k==='id'?!(typeof x==='number'?Number.isSafeInteger(x)&&x>0:text&&/^[1-9]\d{0,18}$/.test(x as string)):
        ['hasChildren','skuRequired'].includes(k)?typeof x!=='boolean':
-       ['price','minPrice','skuStartingPrice'].includes(k)?!(Number.isFinite(x)||text&&/^\d+(?:\.\d+)?$/.test(x as string)):!text)
+       k==='showSales'?!(typeof x==='boolean'||x===0||x===1):
+       ['displaySales','salesCount'].includes(k)?!(typeof x==='number'?Number.isSafeInteger(x)&&x>=0:text&&/^\d{1,16}$/.test(x as string)):
+       ['price','minPrice','skuStartingPrice','currentPrice'].includes(k)?!(Number.isFinite(x)||text&&/^\d+(?:\.\d+)?$/.test(x as string)):!text)
       throw Error('Invalid public home field: '+k)
     // Only public link fields. Do not smuggle credentials/signed queries into the document.
     if(typeof x==='string' && x && ['imageUrl','icon','coverImage','customer_service_external_url','linkValue'].includes(k)){

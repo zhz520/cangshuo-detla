@@ -37,7 +37,14 @@ public class AdminOrderManagement {
     }
     public record Manual(@NotNull @Positive Long userId, @NotNull @Positive Long productId, @Positive Long skuId,
                          @Size(max=128) String gameAccount, @Size(max=64) String contact,
-                         @Size(max=500) String remark) implements StrictInput {}
+                         @Size(max=500) String remark, @Positive Integer quantity,
+                         @jakarta.validation.constraints.Pattern(regexp = "^[a-f0-9]{64}$") String noticeRevision,
+                         @jakarta.validation.constraints.DecimalMin("0.01") @jakarta.validation.constraints.DecimalMax("1000000")
+                         @jakarta.validation.constraints.Digits(integer=7,fraction=2) java.math.BigDecimal amount) implements StrictInput {
+        public Manual(Long userId, Long productId, Long skuId, String gameAccount, String contact, String remark) {
+            this(userId, productId, skuId, gameAccount, contact, remark, null, null, null);
+        }
+    }
     public record Note(@NotNull @Size(max=500) String previousRemark,
                        @NotNull @Size(max=500) String remark) implements StrictInput {}
     public record Batch(@NotNull Action action, @NotEmpty @Size(max=50) List<@Positive @NotNull Long> ids,
@@ -86,12 +93,15 @@ public class AdminOrderManagement {
         return actor;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Order create(Manual input) {
         long actor = admin();
         CreateOrderRequest request = new CreateOrderRequest();
         request.setProductId(input.productId());
         request.setSkuId(input.skuId());
+        request.setQuantity(input.quantity());
+        request.setNoticeRevision(input.noticeRevision());
+        request.setAmount(input.amount());
         request.setGameAccount(input.gameAccount());
         request.setContact(input.contact());
         request.setRemark(input.remark());

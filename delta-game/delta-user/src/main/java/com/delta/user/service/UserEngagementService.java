@@ -3,6 +3,8 @@ package com.delta.user.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.domain.PageQuery;
 import com.delta.common.exception.BusinessException;
+import com.delta.product.entity.Product;
+import com.delta.product.service.ProductSkuService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -16,18 +18,49 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class UserEngagementService {
     private final JdbcTemplate jdbc;
+    private final ProductSkuService skus;
 
     public Page<Map<String, Object>> favorites(Long userId, PageQuery query) {
         int pageNum = Math.max(1, query.getPageNum());
         int pageSize = Math.min(50, Math.max(1, query.getPageSize()));
         Long total = jdbc.queryForObject("SELECT COUNT(*) FROM user_favorite f JOIN product p ON p.id=f.product_id WHERE f.user_id=? AND p.deleted=0", Long.class, userId);
         List<Map<String, Object>> rows = jdbc.queryForList(
-                "SELECT p.id,p.name,p.subtitle,p.cover_image AS coverImage,p.price,p.status,p.sales_count AS salesCount,f.created_at AS favoriteAt " +
+                """
+                SELECT p.id,p.name,p.subtitle,p.cover_image AS coverImage,p.price,p.status,p.sales_count AS salesCount,f.created_at AS favoriteAt,
+                       p.show_sales,p.virtual_sales,p.price_hike_enabled,p.price_hike_step_sales,p.price_hike_amount,p.price_hike_cap
+                """ +
                         "FROM user_favorite f JOIN product p ON p.id=f.product_id WHERE f.user_id=? AND p.deleted=0 " +
                         "ORDER BY f.created_at DESC LIMIT ? OFFSET ?", userId, pageSize, (pageNum - 1) * pageSize);
         Page<Map<String, Object>> page = new Page<>(pageNum, pageSize, total == null ? 0 : total);
+        var cardById = new java.util.LinkedHashMap<Long, Product>();
+        for (var row : rows) {
+            Product card = new Product();
+            card.setId(((Number) row.get("id")).longValue());
+            card.setPrice((java.math.BigDecimal) row.get("price"));
+            card.setSalesCount(row.get("salesCount") instanceof Number n ? n.intValue() : 0);
+            card.setShowSales(favoriteFlag(row.remove("show_sales")));
+            card.setVirtualSales(((Number) row.remove("virtual_sales")).intValue());
+            card.setPriceHikeEnabled(favoriteFlag(row.remove("price_hike_enabled")));
+            card.setPriceHikeStepSales(row.remove("price_hike_step_sales") instanceof Number n ? n.intValue() : null);
+            card.setPriceHikeAmount((java.math.BigDecimal) row.remove("price_hike_amount"));
+            card.setPriceHikeCap((java.math.BigDecimal) row.remove("price_hike_cap"));
+            cardById.put(card.getId(), card);
+        }
+        skus.applyPublishedPrices(List.copyOf(cardById.values()));
+        rows.forEach(row -> {
+            Product card = cardById.get(((Number) row.get("id")).longValue());
+            row.put("currentPrice", card.getCurrentPrice());
+            row.put("showSales", card.getShowSales());
+            row.put("displaySales", card.getDisplaySales());
+            row.put("skuRequired", Boolean.TRUE.equals(card.getSkuRequired()));
+            row.put("skuStartingPrice", card.getSkuStartingPrice());
+        });
         page.setRecords(rows);
         return page;
+    }
+
+    private static boolean favoriteFlag(Object value) {
+        return value instanceof Boolean b ? b : value instanceof Number n && n.intValue() != 0;
     }
 
     public Map<String, Object> favoriteStatus(Long userId, Long productId) {

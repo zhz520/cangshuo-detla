@@ -144,12 +144,20 @@ class CanonicalSchemaTest(unittest.TestCase):
 
     def test_v015_observability_only(self):
         sql = schema.render(step_id="mysql/V015")
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V014'))=14", sql)
         self.assertNotIn("ALTER TABLE", sql)
         self.assertIn("CREATE TABLE IF NOT EXISTS `grab_risk_event`", sql)
         self.assertIn("UNIQUE KEY `uk_grab_risk_open_player` (`open_player_id`)", sql)
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+
+    def test_v016_additive_and_replay_uses_only_approved_receipts(self):
+        sql = schema.render(step_id="mysql/V016")
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V015'))=15", sql)
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertEqual(sql.count("ALTER TABLE `product` ADD COLUMN"), 11)
+        self.assertEqual(sql.count("CREATE TABLE IF NOT EXISTS `lucky_wheel_"), 4)
+        self.assertNotRegex(sql, r"(?im)^\s*(?:UPDATE|DELETE|DROP|TRUNCATE)\s")
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

@@ -3,7 +3,8 @@ import { positiveId, request } from '../../integrations/http'
 import type { FlashState, SaleWindow } from './flashWindow'
 
 // Public rich-detail adds presentation keys to the existing Product shape.
-export type CatalogItem = Product & { cardMedia?: string | null; serviceContent?: string; detail?: string; minPrice?: number; purchaseMode?: string;skuRequired?:boolean;skuStartingPrice?:number|string }
+import type { PurchaseRules } from './purchaseRules'
+export type CatalogItem = Product & PurchaseRules & { cardMedia?: string | null; serviceContent?: string; detail?: string; minPrice?: number; purchaseMode?: string;skuRequired?:boolean;skuStartingPrice?:number|string }
 export const getFeatured = (categoryId?:string,orderBy?:string,signal?:AbortSignal) => request<CatalogItem[] | PageProduct>('/product/recommend',{query:{categoryId,orderBy},signal})
 export const getCategories = () => request<Category[]>('/product/category/tree')
 export const getProducts = (filter:{ categoryId?:string;parentCategoryId?:string;keyword?:string;orderBy?:string;orderDir?:string },pageNum:number,signal:AbortSignal) =>

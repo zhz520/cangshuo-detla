@@ -11,7 +11,7 @@ const sections = [
     { id: 'analytics', title: '经营分析与风控', icon: 'DataAnalysis', paths: ['/ops-analytics/customers', '/ops-analytics/coupons', '/ops-analytics/refunds', '/grab-risk'] },
     { id: 'orders', title: '订单与售后', icon: 'List', paths: ['/order/list', '/refund', '/complaint', '/fulfillment-review', '/order/reviews'] },
     { id: 'products', title: '商品管理', icon: 'Goods', paths: ['/product/list', '/product/category', '/product/recommend-category', '/product/form-fields'] },
-    { id: 'marketing', title: '营销活动', icon: 'Present', paths: ['/marketing/coupons', '/marketing/invites', '/marketing/membership', '/marketing/flash-sales'] }
+    { id: 'marketing', title: '营销活动', icon: 'Present', paths: ['/marketing/coupons', '/marketing/invites', '/marketing/membership', '/marketing/flash-sales', '/marketing/lucky-wheel'] }
   ] },
   { id: 'people', title: '人员管理', items: [
     { id: 'users', title: '用户与隐私', icon: 'User', paths: ['/user/list', '/user/identity-review', '/user/spending-rank', '/privacy-requests'] },

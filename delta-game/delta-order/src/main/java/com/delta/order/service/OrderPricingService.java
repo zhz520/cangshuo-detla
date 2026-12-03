@@ -9,6 +9,8 @@ import com.delta.common.utils.Money;
 import com.delta.order.dto.OrderQuote;
 import com.delta.product.entity.Product;
 import com.delta.product.service.ProductService;
+import com.delta.product.service.ProductRules;
+import com.delta.product.service.ProductEffectiveSales;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -42,12 +44,18 @@ public class OrderPricingService {
     }
 
     public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId,Long skuId,boolean lockSku) {
+        return quote(productId,playerId,levelId,userId,couponId,skuId,lockSku,null);
+    }
+
+    public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId,Long skuId,
+                           boolean lockSku,Integer requestedQuantity) {
         if(productId==null || productId<=0 || playerId!=null&&playerId<=0 || levelId!=null&&levelId<=0)
             throw new BusinessException(400,"请选择有效的商品和打手");
         if(playerId!=null && levelId!=null) throw new BusinessException(400,"指定打手和指定等级不能同时选择");
         Product product=products.getById(productId);
         if(product==null) throw new BusinessException(404,"商品不存在");
         var offer = flashSale == null ? null : flashSale.offer(productId, userId);
+        int quantity = ProductRules.requireQuantity(product, requestedQuantity, offer != null);
         if (offer != null) {
             if (playerId != null || levelId != null || couponId != null || skuId != null)
                 throw new BusinessException(400, "秒杀商品不支持指定打手、等级、规格或优惠券叠加");
@@ -55,6 +63,8 @@ public class OrderPricingService {
             OrderQuote quote = new OrderQuote();
             quote.setProductId(productId);
             quote.setProductName(product.getName());
+            quote.setQuantity(quantity);
+            quote.setUnitPrice(flashPrice);
             quote.setBaseAmount(flashPrice);
             quote.setFlashSale(true);
             quote.setFlashActivityId(offer.activityId());
@@ -72,7 +82,12 @@ public class OrderPricingService {
         if(!Integer.valueOf(1).equals(product.getStatus())) throw new BusinessException(400,"商品已下架");
         if(skuId!=null && skuId<=0) throw new BusinessException(400,"请选择有效的商品规格");
         var sku=skus.purchasable(productId,skuId,lockSku);
-        BigDecimal base=Money.positive(sku==null?product.getPrice():sku.price()).setScale(2,RoundingMode.UNNECESSARY);
+        if (sku != null && sku.stock() < quantity)
+            throw new BusinessException(409, "当前规格库存不足，请减少购买数量");
+        long effectiveSales = Boolean.TRUE.equals(product.getPriceHikeEnabled()) ? ProductEffectiveSales.forProduct(jdbc, productId) : 0;
+        BigDecimal currentUnitPrice = Money.positive(ProductRules.currentUnitPrice(product,
+                sku == null ? product.getPrice() : sku.price(), effectiveSales));
+        BigDecimal base=Money.positive(currentUnitPrice.multiply(BigDecimal.valueOf(quantity))).setScale(2,RoundingMode.UNNECESSARY);
         PlayerPriceConfig config=null;
         if(playerId!=null) {
             config=availablePlayer(playerId);
@@ -108,6 +123,8 @@ public class OrderPricingService {
         }
         OrderQuote quote=new OrderQuote();
         quote.setProductId(productId);quote.setProductName(product.getName());
+        quote.setQuantity(quantity);
+        quote.setUnitPrice(currentUnitPrice);
         if(sku!=null){ quote.setSkuId(sku.id()); quote.setSkuName(sku.name()); }
         quote.setDesignatedPlayerId(playerId);quote.setPlayerLevelId(levelId);
         quote.setPlayerLevelName(config==null?null:config.getLevelName());

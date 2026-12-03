@@ -38,7 +38,7 @@ async function runLiveSearch(q:string){
   }
 }
 function priceText(item:CatalogItem){
-  const v=item.minPrice??item.skuStartingPrice??item.price
+  const v=(item.skuRequired ? item.skuStartingPrice : item.currentPrice)??item.minPrice??item.price
   return v!=null&&Number.isFinite(Number(v))?'¥'+Number(v).toFixed(2):''
 }
 </script>

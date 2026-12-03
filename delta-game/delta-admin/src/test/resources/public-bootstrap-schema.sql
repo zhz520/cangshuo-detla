@@ -1,5 +1,5 @@
 -- Only loaded by PublicBootstrapIntegrationTest into its two private H2 databases.
-DROP TABLE IF EXISTS sys_config, banner, category, product_sku, product;
+DROP TABLE IF EXISTS sys_config, banner, category, product_sku, product, `order`, payment;
 CREATE TABLE sys_config (
     id BIGINT AUTO_INCREMENT PRIMARY KEY, config_key VARCHAR(100) UNIQUE, config_value VARCHAR(512)
 );
@@ -18,6 +18,14 @@ CREATE TABLE product (
     description CLOB, service_content VARCHAR(100), service_duration VARCHAR(80), service_method VARCHAR(80),
     service_notice VARCHAR(100), detail CLOB, images CLOB, detail_media VARCHAR(256), card_media VARCHAR(256), avg_rating DECIMAL(3,2), review_count INT,
     commission_rate DECIMAL(4,2), per_user_limit_type INT, per_user_limit_enabled INT, per_user_limit_count INT,
+    pre_order_notice CLOB, min_order_quantity INT NOT NULL DEFAULT 1, max_order_quantity INT NOT NULL DEFAULT 0,
+    virtual_sales INT NOT NULL DEFAULT 0, show_sales BOOLEAN NOT NULL DEFAULT TRUE,
+    price_hike_enabled BOOLEAN NOT NULL DEFAULT FALSE, price_hike_step_sales INT,
+    price_hike_amount DECIMAL(10,2), price_hike_cap DECIMAL(10,2),
+    lucky_wheel_enabled BOOLEAN NOT NULL DEFAULT FALSE, lucky_wheel_id BIGINT,
     deleted INT DEFAULT 0, created_at TIMESTAMP, updated_at TIMESTAMP
 );
 CREATE TABLE product_sku (product_id BIGINT, price DECIMAL(10,2), enabled BOOLEAN, available_stock INT);
+CREATE TABLE `order` (id BIGINT PRIMARY KEY, product_id BIGINT, user_id BIGINT, amount DECIMAL(10,2), status VARCHAR(20));
+CREATE TABLE payment (order_id BIGINT, user_id BIGINT, amount DECIMAL(10,2), biz_type VARCHAR(20),
+  paid_at TIMESTAMP, status VARCHAR(20), refund_amount DECIMAL(10,2), refund_reason VARCHAR(255));

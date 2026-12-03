@@ -216,7 +216,7 @@ test('repeat order reloads owned source and whitelists current fields; designate
   await page.getByRole('button',{name:'提交订单'}).click()
   await expect(page).toHaveURL(/\/orders\/99\/pay$/)
   expect(quoteCalls).toBeGreaterThanOrEqual(5)
-  expect(posted).toEqual([{productId:'12',amount:'64.00',extraFields:{服务器:'一区'},designatedPlayerId:'18',specInfo:'旧订单的规格备注'}])
+  expect(posted).toEqual([{productId:'12',amount:'64.00',quantity:1,extraFields:{服务器:'一区'},designatedPlayerId:'18',specInfo:'旧订单的规格备注'}])
 })
 test('catalog applies legacy filters, paginates and carries designated player to the next page',async({page})=>{
   const calls:{query:string|null;category:string|null;sort:string|null;page:string|null}[]=[]
@@ -386,7 +386,8 @@ test('active flash price uses the authorized storefront response and remembered 
     if(p.endsWith('/system/config/site'))return ok(r,{order_purchase_enabled:'true'})
     if(p.endsWith('/product/flash-sale/active')){
       expect(r.request().headers().authorization).toBe('Bearer user-e2e')
-      return ok(r,{active:true,price:'9.90',remainingStock:3,claimed})
+      const serverNow=Date.now()
+      return ok(r,{id:8,active:true,state:'LIVE',serverNow,startsAtMs:serverNow-1000,endsAtMs:serverNow+60_000,price:'9.90',remainingStock:3,claimed})
     }
     if(p.endsWith('/review/product/41'))return ok(r,{records:[{id:7,rating:5,content:'服务评价样例'}],pages:1})
     return ok(r,[])
@@ -394,10 +395,13 @@ test('active flash price uses the authorized storefront response and remembered 
   await page.goto('/products/41?player=50')
   await expect(page.getByText('秒杀 ¥9.90 · 剩余 3 份')).toBeVisible()
   await expect(page.getByText('服务评价样例')).toBeVisible()
-  await expect(page.getByRole('link',{name:'立即购买'})).toHaveAttribute('href','/checkout/41')
+  const buy=page.getByRole('link',{name:'立即抢购'})
+  await expect(buy).toHaveAttribute('href','/checkout/41?flash=8')
+  await expect(page.getByRole('link',{name:'指定打手购买'})).toHaveCount(0)
   claimed=true;await page.reload()
   await expect(page.getByText('本账号已参加本场秒杀')).toBeVisible()
-  await expect(page.getByRole('link',{name:'立即购买'})).toHaveCount(0)
+  await expect(buy).toHaveCount(0)
+  await expect(page.getByRole('link',{name:'指定打手购买'})).toHaveCount(0)
 })
 test('balance reward waits for a server receipt and prevents repeats after an uncertain response',async({page})=>{
   await login(page)
@@ -527,6 +531,7 @@ test('a disabled tenant directory removes its tab and prevents fetching player d
   const nav=page.getByRole('navigation',{name:'主导航'})
   await expect(nav.getByRole('link',{name:'打手',exact:true})).toHaveCount(0)
   await expect(nav.getByRole('link',{name:'分类',exact:true})).toBeVisible()
+  expect(privateDirectoryReads).toBe(0)
 })
 test('workbench restores online status from the server and displays role-specific unread counts',async({page})=>{
   await login(page,'player');await login(page)

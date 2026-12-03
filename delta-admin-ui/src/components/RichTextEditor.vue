@@ -1,8 +1,8 @@
 <template>
-  <div class="rich-text-editor">
+  <div class="rich-text-editor" :class="{ 'product-notice-editor': productNotice }">
     <div class="toolbar" @mousedown="saveSelection">
       <template v-if="mode === 'visual'">
-        <label class="toolbar-field">字号
+        <label v-if="!productNotice" class="toolbar-field">字号
           <select aria-label="字号" :value="fontSize" @change="setFontSize($event.target.value)">
             <option v-for="size in fontSizes" :key="size" :value="size">{{ size }}px</option>
           </select>
@@ -14,6 +14,11 @@
           <el-button size="small" title="斜体" aria-label="斜体" @mousedown.prevent @click="exec('italic')"><em>I</em></el-button>
           <el-button size="small" title="下划线" aria-label="下划线" @mousedown.prevent @click="exec('underline')"><u>U</u></el-button>
           <el-button size="small" title="删除线" aria-label="删除线" @mousedown.prevent @click="exec('strikeThrough')"><s>S</s></el-button>
+        </el-button-group>
+        <el-button-group v-if="productNotice">
+          <el-button size="small" @mousedown.prevent @click="exec('undo')">撤销</el-button>
+          <el-button size="small" @mousedown.prevent @click="exec('redo')">重做</el-button>
+          <el-button size="small" @mousedown.prevent @click="exec('formatBlock', 'blockquote')">引用</el-button>
         </el-button-group>
         <el-button-group>
           <el-button size="small" @mousedown.prevent @click="exec('formatBlock', 'h2')">标题</el-button>
@@ -30,36 +35,45 @@
           <el-button size="small" @mousedown.prevent @click="exec('removeFormat')">清除格式</el-button>
         </el-button-group>
       </template>
+      <el-button v-if="productNotice" size="small" :aria-pressed="mode === 'preview'" @click="mode = mode === 'preview' ? 'visual' : 'preview'">
+        {{ mode === 'preview' ? '返回编辑' : '预览' }}
+      </el-button>
       <el-button-group v-if="showSource">
         <el-button size="small" :type="mode === 'visual' ? 'primary' : ''" @click="setMode('visual')">可视化</el-button>
         <el-button size="small" :type="mode === 'source' ? 'primary' : ''" @click="setMode('source')">源代码</el-button>
       </el-button-group>
     </div>
     <div v-show="mode === 'visual'" ref="editorRef" class="editor-content" contenteditable="true" role="textbox" :aria-label="label" aria-multiline="true"
-      @input="onInput" @blur="onInput" @keyup="saveSelection" @mouseup="saveSelection" @touchend="saveSelection" @paste="paste" />
-    <el-input v-show="mode === 'source'" v-model="source" type="textarea" :rows="rows" @input="publishSource" />
+      @input="onInput" @blur="onInput" @keyup="saveSelection" @mouseup="saveSelection" @touchend="saveSelection" @paste="paste" @drop.prevent />
+    <el-input v-if="showSource" v-show="mode === 'source'" v-model="source" type="textarea" :rows="rows" @input="publishSource" />
+    <div v-if="productNotice && mode === 'preview'" class="editor-content" aria-label="下单前弹窗提示预览">
+      <div v-if="safePreview" v-html="safePreview" @click.prevent />
+      <p v-else class="notice-empty">尚未填写提示内容</p>
+    </div>
   </div>
 </template>
 <script setup>
-import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { uploadFile } from '@/api/business'
-import { sanitizeRichText } from '@/utils/rich-text'
+import { sanitizeProductNotice, sanitizeRichText } from '@/utils/rich-text'
 const props = defineProps({
   modelValue: { type: String, default: '' }, rows: { type: Number, default: 10 },
   showSource: { type: Boolean, default: true }, showImage: { type: Boolean, default: true },
-  label: { type: String, default: '公告内容' }
+  label: { type: String, default: '公告内容' }, productNotice: Boolean
 })
 const emit = defineEmits(['update:modelValue'])
 const editorRef = ref(null), mode = ref('visual'), source = ref(props.modelValue), uploading = ref(false)
 const fontSizes = [12, 14, 16, 18, 20, 24, 28, 32, 36, 48]
 const fontSize = ref(16), textColor = ref('#17191c'), backgroundColor = ref('#ffffff')
 let savedRange, lastEmitted
-function publish(html) { lastEmitted = sanitizeRichText(html); emit('update:modelValue', lastEmitted) }
+const safePreview = computed(() => props.productNotice ? sanitizeProductNotice(props.modelValue) : '')
+const sanitize = html => props.productNotice ? sanitizeProductNotice(html) : sanitizeRichText(html)
+function publish(html) { lastEmitted = sanitize(html); emit('update:modelValue', lastEmitted) }
 watch(() => props.modelValue, value => {
   if (value === lastEmitted) return
   source.value = value
-  if (editorRef.value) editorRef.value.innerHTML = sanitizeRichText(value)
+  if (editorRef.value) editorRef.value.innerHTML = sanitize(value)
 })
 function saveSelection() {
   const selection = window.getSelection()
@@ -71,7 +85,14 @@ function restoreSelection() {
   if (savedRange && editorRef.value?.contains(savedRange.commonAncestorContainer)) { selection.removeAllRanges(); selection.addRange(savedRange) }
 }
 function onInput() { if (editorRef.value) { saveSelection(); publish(editorRef.value.innerHTML) } }
-function exec(command, value) { restoreSelection(); document.execCommand(command, false, value ?? null); onInput() }
+function exec(command, value) {
+  restoreSelection()
+  if (props.productNotice && /^(bold|italic|underline|strikeThrough|justify(?:Left|Center|Right))$/.test(command)) {
+    document.execCommand('styleWithCSS', false, command.startsWith('justify'))
+  }
+  document.execCommand(command, false, value ?? null)
+  onInput()
+}
 function setFontSize(value) {
   fontSize.value = Number(value)
   restoreSelection()
@@ -98,13 +119,13 @@ async function setMode(value) {
 function paste(event) {
   event.preventDefault()
   const clipboard = event.clipboardData, html = clipboard?.getData('text/html')
-  if (html) exec('insertHTML', sanitizeRichText(html))
+  if (html) exec('insertHTML', sanitize(html))
   else exec('insertText', clipboard?.getData('text/plain') || '')
 }
 function insertLink() {
-  const value = prompt('请输入链接地址', 'https://')
+  const value = prompt(props.productNotice ? '请输入 HTTPS 链接' : '请输入链接地址', 'https://')
   if (!value) return
-  if (!/^https?:\/\/[^\s"'<>]+$/i.test(value.trim())) { ElMessage.warning('请填写安全的 http 或 https 链接'); return }
+  if (!(props.productNotice ? /^https:\/\/[^\s"'<>]+$/i : /^https?:\/\/[^\s"'<>]+$/i).test(value.trim())) { ElMessage.warning('请填写有效的链接'); return }
   exec('createLink', value.trim())
 }
 async function insertImage() {
@@ -125,7 +146,7 @@ async function insertImage() {
   }
   input.click()
 }
-onMounted(() => { editorRef.value.innerHTML = sanitizeRichText(props.modelValue); document.addEventListener('selectionchange', saveSelection) })
+onMounted(() => { editorRef.value.innerHTML = sanitize(props.modelValue); document.addEventListener('selectionchange', saveSelection) })
 onBeforeUnmount(() => document.removeEventListener('selectionchange', saveSelection))
 </script>
 <style scoped>
@@ -140,4 +161,17 @@ onBeforeUnmount(() => document.removeEventListener('selectionchange', saveSelect
 .editor-content :deep(ul), .editor-content :deep(ol) { padding-left: 24px; }
 .editor-content :deep(table) { display: block; max-width: 100%; overflow-x: auto; }
 @media (max-width: 768px) { .toolbar { gap: 6px; padding: 6px; } .toolbar .el-button { min-height: 32px; padding: 5px 9px; } .editor-content { padding: 10px; } }
+.product-notice-editor { border-color: var(--h5-line, var(--el-border-color)); }
+.product-notice-editor .toolbar { background: var(--h5-soft, var(--el-fill-color-light)); border-color: var(--h5-line, var(--el-border-color)); }
+.product-notice-editor .toolbar-field, .notice-empty { color: var(--h5-muted, var(--el-text-color-secondary)); }
+.product-notice-editor .toolbar-field input { border-color: var(--h5-line, var(--el-border-color)); background: var(--h5-surface, var(--el-bg-color)); }
+.product-notice-editor .editor-content { min-height: 150px; color: var(--h5-text, var(--el-text-color-primary)); background: var(--h5-surface, var(--el-bg-color)); }
+.product-notice-editor .editor-content :deep(a[href]) { color: var(--h5-accent, var(--el-color-primary)); }
+.product-notice-editor .editor-content :deep(a:not([href])) { color: inherit; text-decoration: none; }
+.product-notice-editor .editor-content:focus-visible { outline: 2px solid var(--h5-accent, var(--el-color-primary)); outline-offset: -2px; }
+@media (max-width: 768px) {
+  .product-notice-editor .toolbar .el-button, .product-notice-editor .toolbar-field input { min-height: 44px; min-width: 44px; }
+  .product-notice-editor .toolbar .el-button-group { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; }
+  .product-notice-editor .toolbar .el-button { margin: 0; border-radius: 6px; }
+}
 </style>

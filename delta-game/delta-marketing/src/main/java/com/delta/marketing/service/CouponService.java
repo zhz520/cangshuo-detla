@@ -4,9 +4,12 @@ import com.delta.common.exception.BusinessException;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -32,22 +35,48 @@ public class CouponService {
 
     @Transactional(rollbackFor = Exception.class)
     public void claim(Long templateId, Long userId) {
-        if (!enabled()) throw new BusinessException(403, "优惠券发放已关闭");
-        var rows = jdbc.queryForList("SELECT * FROM coupon_template WHERE id=? AND status=1 FOR UPDATE", templateId);
-        if (rows.isEmpty()) throw new BusinessException(404, "优惠券不存在或已下架");
+        issue(templateId, userId, false);
+    }
+
+    /** Join the draw transaction. A normal unavailable coupon yields NONE; unexpected errors roll back. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Long tryIssueWheelPrize(long templateId, long userId) {
+        return issue(templateId, userId, true);
+    }
+
+    private Long issue(Long templateId, Long userId, boolean optional) {
+        if (!enabled()) return unavailable(optional, 403, "优惠券发放已关闭");
+        var rows = jdbc.queryForList("SELECT total,claimed,per_user_limit,valid_days FROM coupon_template WHERE id=? AND status=1 FOR UPDATE", templateId);
+        if (rows.isEmpty()) return unavailable(optional, 404, "优惠券不存在或已下架");
         var template = rows.get(0);
         int total = ((Number) template.get("total")).intValue();
         int claimed = ((Number) template.get("claimed")).intValue();
-        if (total > 0 && claimed >= total) throw new BusinessException(409, "优惠券已领完");
+        if (total > 0 && claimed >= total) return unavailable(optional, 409, "优惠券已领完");
         int limit = ((Number) template.get("per_user_limit")).intValue();
-        Integer mine = jdbc.queryForObject("SELECT COUNT(*) FROM user_coupon WHERE template_id=? AND user_id=?", Integer.class, templateId, userId);
-        if (mine != null && mine >= limit) throw new BusinessException(409, "您已领取过该优惠券");
+        // A locking read avoids a stale repeatable-read snapshot acquired before the template lock.
+        var mine = jdbc.queryForList("SELECT id FROM user_coupon WHERE user_id=? AND template_id=? LIMIT ? FOR UPDATE",
+                Long.class, userId, templateId, limit);
+        if (mine.size() >= limit) return unavailable(optional, 409, "您已领取过该优惠券");
         LocalDateTime now = LocalDateTime.now();
         LocalDateTime expires = now.plusDays(((Number) template.get("valid_days")).longValue());
         int updated = jdbc.update("UPDATE coupon_template SET claimed=claimed+1 WHERE id=? AND (total=0 OR claimed<total)", templateId);
-        if (updated != 1) throw new BusinessException(409, "优惠券已领完");
-        jdbc.update("INSERT INTO user_coupon(template_id,user_id,status,claimed_at,expires_at) VALUES(?,?,'AVAILABLE',?,?)",
-                templateId, userId, now, expires);
+        if (updated != 1) return unavailable(optional, 409, "优惠券已领完");
+        var holder = new GeneratedKeyHolder();
+        jdbc.update(connection -> {
+            var stmt = connection.prepareStatement("INSERT INTO user_coupon(template_id,user_id,status,claimed_at,expires_at) "
+                    + "VALUES(?,?,'AVAILABLE',?,?)", Statement.RETURN_GENERATED_KEYS);
+            stmt.setLong(1, templateId);
+            stmt.setLong(2, userId);
+            stmt.setObject(3, now);
+            stmt.setObject(4, expires);
+            return stmt;
+        }, holder);
+        return holder.getKey().longValue();
+    }
+
+    private static Long unavailable(boolean optional, int code, String message) {
+        if (optional) return null;
+        throw new BusinessException(code, message);
     }
 
     private boolean enabled() {

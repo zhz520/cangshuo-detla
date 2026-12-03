@@ -71,8 +71,9 @@ record PendingOrderCheckout(Long userId, Long adminId) {
 
     BigDecimal acceptedPrice(CreateOrderRequest req, OrderQuote quote) {
         BigDecimal serverPrice = quote.getAmount();
-        if (adminId == null && (req.getAmount()==null || serverPrice.compareTo(req.getAmount()) != 0)) {
-            throw new BusinessException("价格已变化，请核对最新金额后重新提交");
+        // Existing authorized manual orders may omit an amount; never accept a mismatched amount when provided.
+        if (req.getAmount() == null ? adminId == null : serverPrice.compareTo(req.getAmount()) != 0) {
+            throw new BusinessException(409, "价格已变化，请核对最新金额后重新提交");
         }
         return serverPrice;
     }

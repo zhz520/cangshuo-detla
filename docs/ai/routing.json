@@ -179,6 +179,16 @@
       "commands": ["cd delta-h5 && npm test"]
     },
     {
+      "id": "product-rules-wheel",
+      "risk": "P0",
+      "terms": ["转盘", "阶梯涨价", "下单前提示", "基础展示销量", "资源统计"],
+      "paths": ["deploy/migration/mysql/V016*", "deploy/qa/check_v016_mysql.py", "delta-game/delta-marketing/*lucky*", "delta-game/delta-admin/*TenantResourceStats*", "delta-game/delta-admin/*AdminResourceStats*", "delta-h5/*lucky-wheel*", "delta-admin-ui/*LuckyWheel*"],
+      "docs": ["BUSINESS_RULES.md", "OPERATIONS.md"],
+      "tests": ["deploy/migration/test_canonical_schema.py", "deploy/qa/check_v016_mysql.py", "delta-game/delta-admin/src/test/java/com/delta/admin/runtime/RuntimeMetricsAccessTest.java"],
+      "checks": ["资源只读取当前租户", "富文本白名单", "服务端报价与数量校验", "抽奖扣库存和发券事务", "退款作废未使用资格", "V016 备份及新旧 JAR 兼容"],
+      "commands": ["python -m unittest discover -s deploy/migration -p test_*.py", "cd delta-game && mvn -pl delta-admin -am test"]
+    },
+    {
       "id": "flash-sale",
       "risk": "P0",
       "terms": ["秒杀", "flash sale", "flash-sale", "独立库存", "限时价"],

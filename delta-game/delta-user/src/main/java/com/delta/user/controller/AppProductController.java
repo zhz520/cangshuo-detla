@@ -30,6 +30,7 @@ public class AppProductController {
     private final ProductService productService;
     private final CategoryService categoryService;
     private final SysConfigService sysConfigService;
+    private final com.delta.product.service.ProductSkuService skus;
 
     /**
      * 商品列表（支持分类筛选、排序、分页）
@@ -43,11 +44,18 @@ public class AppProductController {
                 .eq(Product::getStatus, 1)
                 .eq(categoryId != null, Product::getCategoryId, categoryId);
         ProductSort.apply(w, sort, orderDir);
-        return R.ok(productService.page(new Page<>(query.getPageNum(), query.getPageSize()), w));
+        var page = productService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
+        skus.applyPublishedPrices(page.getRecords());
+        page.getRecords().forEach(p -> {
+            p.setCardMedia(ProductDetailMedia.readOverride(p.getCardMedia()));
+            com.delta.product.service.ProductSkuService.prepareResponse(p, false, false);
+        });
+        return R.ok(page);
     }
 
     @GetMapping("/{id}")
-    public R<AppProductDetailVO> detail(@PathVariable Long id) {
+    public R<AppProductDetailVO> detail(@PathVariable Long id, jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store, private");
         AppProductDetailVO vo = new AppProductDetailVO();
         Product product = productService.getById(id);
         if (product == null || !Integer.valueOf(1).equals(product.getStatus())) {
@@ -55,6 +63,8 @@ public class AppProductController {
         }
         product.setDetailMedia(ProductDetailMedia.readOverride(product.getDetailMedia()));
         product.setCardMedia(ProductDetailMedia.readOverride(product.getCardMedia()));
+        skus.applyPublishedPrices(java.util.List.of(product));
+        com.delta.product.service.ProductSkuService.prepareResponse(product, true, false);
         vo.setProduct(product);
         vo.setDetailMediaDefault(PublicSiteSettings.readProductDetailMedia(sysConfigService));
 

@@ -327,7 +327,7 @@ class PublicBootstrapIntegrationTest {
                 .isEqualTo(ids(legacy));
         for (int i = 0; i < cards.size(); i++) {
             var card = cards.get(i);
-            assertThat(fields(card)).containsExactlyInAnyOrder("id", "name", "subtitle", "coverImage", "price", "skuRequired", "skuStartingPrice", "cardMedia");
+            assertThat(fields(card)).containsExactlyInAnyOrder("id", "name", "subtitle", "coverImage", "price", "skuRequired", "skuStartingPrice", "cardMedia", "currentPrice", "showSales", "displaySales");
             for (String field : List.of("id", "name", "subtitle", "coverImage", "price", "skuStartingPrice", "cardMedia")) {
                 assertThat(card.path(field)).isEqualTo(legacy.get(i).path(field));
             }

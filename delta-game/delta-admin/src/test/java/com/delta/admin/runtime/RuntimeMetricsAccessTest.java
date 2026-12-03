@@ -2,6 +2,7 @@ package com.delta.admin.runtime;
 
 import com.alibaba.druid.pool.DruidDataSource;
 import com.delta.admin.controller.AdminRuntimeMetricsController;
+import com.delta.admin.controller.AdminResourceStatsController;
 import com.delta.common.config.SecurityConfig;
 import com.delta.common.exception.GlobalExceptionHandler;
 import com.delta.common.redis.service.RedisService;
@@ -44,7 +45,7 @@ class RuntimeMetricsAccessTest {
     @Import({SecurityConfig.class, JwtAuthenticationFilter.class, TenantRequestFilter.class, TokenService.class,
             TenantRegistry.class, AuthenticationEntryPointImpl.class, AccessDeniedHandlerImpl.class,
             GlobalExceptionHandler.class, StaffPermissions.class, AdminRuntimeMetricsController.class,
-            RuntimeOperatorMetrics.class})
+            RuntimeOperatorMetrics.class, AdminResourceStatsController.class})
     static class Config {
         @Bean ObjectMapper json() { return new ObjectMapper().findAndRegisterModules(); }
         @Bean TenantProperties tenantProperties() {
@@ -94,7 +95,33 @@ class RuntimeMetricsAccessTest {
     @Autowired TenantRequestFilter tenantFilter;
     @MockitoBean RedisService redis;
     @MockitoBean NotificationDeliveryJobs jobs;
+    @MockitoBean TenantResourceStats resources;
     MockMvc mvc;
+
+    @Test void resourceStatisticsRequiresAdminAndTheAuthenticatedTenantScope() throws Exception {
+        when(resources.current()).thenAnswer(invocation -> new TenantResourceStats.Summary(
+                TenantContext.requireId().equals("alpha") ? 2 : 7, 1, 100, 0, 0, 0, 0));
+        mvc.perform(resourceRequest("alpha")).andExpect(status().isUnauthorized());
+        mvc.perform(resourceRequest("alpha").header("Authorization", bearer("alpha", 2, "CS")))
+                .andExpect(status().isForbidden());
+        mvc.perform(resourceRequest("bravo").header("Authorization", bearer("alpha", 1, "ADMIN")))
+                .andExpect(status().isUnauthorized());
+        verify(resources, never()).current();
+        mvc.perform(resourceRequest("alpha").param("tenantId", "bravo").header("X-Tenant-Id", "bravo")
+                        .header("Authorization", bearer("alpha", 1, "ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.data.enabledModuleCount").value(2));
+        mvc.perform(resourceRequest("bravo").header("Authorization", bearer("bravo", 1, "ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.enabledModuleCount").value(7));
+    }
+
+    private MockHttpServletRequestBuilder resourceRequest(String tenant) {
+        return get("/admin/system/resource-stats").with(request -> {
+            request.setServerName(tenant + ".invalid");
+            return request;
+        });
+    }
 
     @BeforeEach void setUp() {
         mvc = MockMvcBuilders.webAppContextSetup(app).addFilters(tenantFilter).apply(springSecurity()).build();
