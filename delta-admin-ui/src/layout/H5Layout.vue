@@ -105,7 +105,10 @@ onUnmounted(() => { stopMobileTables(); workbench.stop(); chatStore.stop() })
 .h5-back,.h5-directory { width:44px; height:44px; display:grid; place-items:center; border:0; color:inherit; background:transparent; cursor:pointer; }
 .h5-main { flex:1; min-height:0; overflow:auto; overscroll-behavior-y:contain; padding:12px max(clamp(14px,4.5vw,20px),var(--app-safe-right)) calc(84px + var(--app-safe-bottom)) max(clamp(14px,4.5vw,20px),var(--app-safe-left)); background:transparent; }
 .h5-main:first-child { padding-top:calc(10px + var(--app-safe-top)); }
-.h5-route-stack { position:relative; overflow:clip; }
+/* Clip the two animated surfaces only while they overlap; stable pages keep
+   their real scrollports, including third-party controls and long tables. */
+.h5-route-stack { position:relative; min-inline-size:0; }
+.h5-route-stack:has(> .viewport-enter-active, > .viewport-leave-active) { overflow:clip; }
 .h5-page-frame { min-width:0; width:100%; }
 :global(html[data-admin-shell="h5"] .el-overlay) { z-index:2200; }
 :global(html[data-admin-shell="h5"][data-keyboard-open] .h5-bottom-nav) { display:none; }

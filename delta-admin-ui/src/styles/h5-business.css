@@ -302,3 +302,17 @@ html:root[data-admin-shell="h5"] .template-editor :is(.editor-heading p,.event-t
 html:root[data-admin-shell="h5"] .template-editor .final-example p { color: var(--h5-text); }
 html[data-admin-shell="h5"] .template-editor .copy-link { color: var(--h5-blue); }
 html[data-admin-shell="h5"] .upload-icon:hover { color: var(--h5-blue); border-color: var(--h5-blue); }
+
+/* A bound account reveals additional tables and sender controls. Intrinsic
+   table widths must not size the grid track (or push unrelated actions away). */
+html[data-admin-shell="h5"] .wechat-accounts { grid-template-columns: minmax(0, 1fr); }
+html[data-admin-shell="h5"] .wechat-accounts :is(.page-header, .page-header-main, .page-header-actions, .el-card, .el-card__body, .account-toolbar, .sender-controls) {
+  min-inline-size: 0; max-inline-size: 100%; box-sizing: border-box;
+}
+html[data-admin-shell="h5"] .wechat-accounts .page-header-actions { flex-wrap: wrap; gap: 8px; }
+html[data-admin-shell="h5"] .wechat-accounts .page-header-actions .el-button { margin-inline-start: 0; }
+html[data-admin-shell="h5"] .wechat-accounts :is(.account-toolbar, .sender-controls, .account-summary, .callback-hint) {
+  flex-wrap: wrap; overflow-wrap: anywhere;
+}
+html[data-admin-shell="h5"] .wechat-accounts .sender-controls > * { max-inline-size: 100%; }
+html[data-admin-shell="h5"] .wechat-accounts .form-grid { grid-template-columns: minmax(0, 1fr); }

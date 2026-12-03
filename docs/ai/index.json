@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.37.1",
-  "inputDigest": "sha256:10b701dc94d77dca96477e0d8671dbe82664948cf1bcc73b67a051297b062300",
+  "inputDigest": "sha256:e2b45c7a7d3e58c2fa99bcb7fd8d8502406353a5b57ba16d4ac1ca2fb17e62e5",
   "counts": {
     "modules": 19,
     "controllers": 125,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 184,
-    "adminTests": 96,
+    "adminTests": 97,
     "h5Tests": 83
   },
   "modules": [
@@ -2082,6 +2082,7 @@
       "delta-admin-ui/test/staff-first-badge-browser.mjs",
       "delta-admin-ui/test/staff-h5-motion-browser.mjs",
       "delta-admin-ui/test/staff-local-reads.test.mjs",
+      "delta-admin-ui/test/staff-populated-controls-browser.mjs",
       "delta-admin-ui/test/staff-queue-badges-browser.mjs",
       "delta-admin-ui/test/staff-queue-badges.test.mjs",
       "delta-admin-ui/test/staff-session-browser.mjs",
