@@ -135,12 +135,29 @@ public class MediaLibraryController {
         return R.ok(maintenance.deleteBatch(request.ids(), request.force()));
     }
 
+    public record MaintenanceRequest(List<Long> ids) {}
+
     @PostMapping("/maintenance/{action}")
     @PreAuthorize(ADMIN)
     @OpLog(module = "media", operation = "维护媒体")
-    public R<MediaMaintenance.Report> maintain(@PathVariable String action) {
+    public R<MediaMaintenance.JobStatus> maintain(@PathVariable String action, @RequestBody(required = false) MaintenanceRequest request) {
         requireWritable();
-        return R.ok(maintenance.run(action));
+        return R.ok(maintenance.start(action, request == null ? null : request.ids()));
+    }
+
+    @GetMapping("/maintenance/status")
+    @PreAuthorize(ADMIN)
+    public R<MediaMaintenance.JobStatus> maintenanceStatus() {
+        requireWritable();
+        return R.ok(maintenance.status(null, false));
+    }
+
+    @PostMapping("/maintenance/{id}/stop")
+    @PreAuthorize(ADMIN)
+    @OpLog(module = "media", operation = "停止媒体维护")
+    public R<MediaMaintenance.JobStatus> stopMaintenance(@PathVariable String id) {
+        requireWritable();
+        return R.ok(maintenance.status(id, true));
     }
 
     @ExceptionHandler(BusinessException.class)

@@ -1,5 +1,6 @@
 package com.delta.system.controller;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.annotation.OpLog;
@@ -15,6 +16,9 @@ import java.util.List;
 @RequestMapping("/system/banner")
 @RequiredArgsConstructor
 public class BannerController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final BannerService bannerService;
 
     @GetMapping("/list")
@@ -33,10 +37,26 @@ public class BannerController {
     public R<Void> add(@RequestBody Banner banner) { bannerService.save(banner); return R.ok(); }
 
     @OpLog(module = "system", operation = "编辑轮播图")
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping
-    public R<Void> update(@RequestBody Banner banner) { bannerService.updateById(banner); return R.ok(); }
+    public R<Void> update(@RequestBody Banner banner) {
+        var before = image(bannerService.getById(banner.getId()));
+        if (bannerService.updateById(banner) && !before.isEmpty())
+            PublicImageEvents.detached(mediaEvents, before, image(bannerService.getById(banner.getId())));
+        return R.ok();
+    }
 
     @OpLog(module = "system", operation = "删除轮播图")
+    @org.springframework.transaction.annotation.Transactional
     @DeleteMapping("/{id}")
-    public R<Void> delete(@PathVariable Long id) { bannerService.removeById(id); return R.ok(); }
+    public R<Void> delete(@PathVariable Long id) {
+        var before = image(bannerService.getById(id));
+        if (bannerService.removeById(id)) PublicImageEvents.detached(mediaEvents, before, java.util.List.of());
+        return R.ok();
+    }
+
+    private static java.util.List<String> image(Banner row) {
+        return row == null ? java.util.List.of() : PublicImageEvents.fields(row.getImageUrl());
+    }
+
 }

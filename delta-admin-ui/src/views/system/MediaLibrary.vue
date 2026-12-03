@@ -5,12 +5,26 @@
       <el-tag v-if="readOnly" effect="plain" type="info">演示账号仅可查看</el-tag>
       <div v-if="canWrite" class="media-actions">
         <el-button type="primary" :disabled="busy" @click="start('upload')">上传图片</el-button>
-        <el-button :disabled="busy || loading" @click="start('inventory')">同步磁盘</el-button>
-        <el-button :disabled="busy || loading" @click="start('maintenanceCompress')">压缩库存</el-button>
-        <el-button v-if="canDelete" :disabled="busy || loading" @click="start('cleanup')">清理无引用图片</el-button>
+        <el-button :disabled="busy || loading || maintenanceActive" @click="start('inventory')">同步磁盘</el-button>
+        <el-button :disabled="busy || loading || maintenanceActive" @click="start('maintenanceCompress')">一键全量压缩</el-button>
+        <el-button v-if="canDelete" :disabled="busy || loading || maintenanceActive" @click="start('cleanup')">清理无引用图片</el-button>
       </div>
     </header>
 
+    <section v-if="canWrite && (maintenanceJob || maintenanceError)" class="media-maintenance" aria-label="媒体维护进度">
+      <template v-if="maintenanceJob">
+        <strong>{{ maintenanceName }} · {{ maintenanceLabel }}</strong>
+        <progress :value="maintenanceJob.total > 0 || !maintenanceActive ? maintenanceJob.percent : undefined" max="100"
+          :aria-label="maintenanceName + '进度'" />
+        <span>已扫描 {{ maintenanceJob.scanned }} / {{ maintenanceJob.total }} 张 · {{ maintenanceJob.percent }}%</span>
+        <span>同步 {{ maintenanceJob.indexed }} · 压缩 {{ maintenanceJob.compressed }} · 删除 {{ maintenanceJob.deleted }} ·
+          跳过 {{ maintenanceJob.skipped }} · 释放 {{ formatSize(maintenanceJob.freedBytes) }}</span>
+        <el-button v-if="maintenanceActive" plain :disabled="stopPending" @click="stopTask">
+          {{ stopPending ? '正在停止' : '停止任务' }}
+        </el-button>
+      </template>
+      <span v-if="maintenanceError || maintenanceJob?.error" role="alert">{{ maintenanceError || maintenanceJob.error }}</span>
+    </section>
     <dl v-if="summary" class="media-summary" aria-label="媒体概览">
       <div><dt>已索引图片</dt><dd>{{ summary.totalCount.toLocaleString('zh-CN') }} 张</dd></div>
       <div><dt>已索引占用</dt><dd>{{ formatSize(summary.totalBytes) }}</dd></div>
@@ -48,14 +62,14 @@
     <LoadFeedback :loading="loading" :error="readError" label="媒体库" @retry="load" />
     <div v-if="canWrite && selectableRows.length" class="media-selection">
       <label class="media-check">
-        <input type="checkbox" :checked="allSelected" :indeterminate="selected.size > 0 && !allSelected"
+        <input type="checkbox" :checked="allSelected" :indeterminate="selectedOnPage > 0 && !allSelected"
           :disabled="busy || loading" @change="selectPage($event.target.checked)" />
         选择本页图片
       </label>
       <div v-if="selectedRows.length" class="media-actions">
-        <span role="status">已选 {{ selectedRows.length }} 张<span v-if="canDelete && selectedRows.length > deleteLimit">（每次最多删除 {{ deleteLimit }} 张）</span></span>
-        <el-button :disabled="busy || loading || !selectedCompressible.length" @click="start('compress', selectedCompressible)">批量压缩</el-button>
-        <el-button v-if="canDelete" type="danger" plain :disabled="busy || loading || selectedRows.length > deleteLimit"
+        <span role="status">已选 {{ selectedRows.length }} 张</span>
+        <el-button :disabled="busy || loading || maintenanceActive || !selectedCompressible.length" @click="start('compress', selectedCompressible)">批量压缩</el-button>
+        <el-button v-if="canDelete" type="danger" plain :disabled="busy || loading"
           @click="start('deleteBatch', selectedRows)">批量删除</el-button>
       </div>
     </div>
@@ -70,7 +84,7 @@
           <div class="media-name">
             <label v-if="canWrite && (canDelete || row.compressAllowed)" class="media-check">
               <input type="checkbox" :aria-label="'选择 ' + row.name" :checked="selected.has(row.id)"
-                :disabled="busy || loading" @change="selectRow(row.id, $event.target.checked)" />
+                :disabled="busy || loading" @change="selectRow(row, $event.target.checked)" />
               <strong>{{ row.name }}</strong>
             </label>
             <strong v-else>{{ row.name }}</strong>
@@ -93,9 +107,15 @@
       </li>
     </ul>
     <p v-else-if="!loading && !readError" class="media-empty" role="status">未找到图片</p>
-    <nav v-if="pageCount > 1" class="media-actions media-pagination" aria-label="媒体分页">
+    <nav v-if="records.length || pageCount > 1" class="media-actions media-pagination" aria-label="媒体分页">
       <el-button :disabled="busy || loading || page === 1" @click="changePage(page - 1)">上一页</el-button>
       <span aria-live="polite">{{ page }} / {{ pageCount }}</span>
+      <label class="media-field">
+        每页张数
+        <select v-model.number="pageSize" :disabled="busy || loading" @change="changePage(1)">
+          <option v-for="size in [24, 60, 120]" :key="size" :value="size">{{ size }}</option>
+        </select>
+      </label>
       <el-button :disabled="busy || loading || page >= pageCount" @click="changePage(page + 1)">下一页</el-button>
     </nav>
 
@@ -116,11 +136,15 @@
           <p v-if="action === 'replace'"><strong>{{ target?.name }}</strong>：请选择相同格式的图片。原始链接不变；外部 CDN 和浏览器缓存不一定立即刷新。</p>
           <label class="media-field">
             选择图片
-            <input type="file" :accept="acceptedTypes" :disabled="busy" @change="file = $event.target.files?.[0] || null" />
+            <input type="file" :accept="acceptedTypes" :disabled="busy" :multiple="action === 'upload'" @change="chooseFiles($event.target.files)" />
           </label>
           <label v-if="action === 'upload'" class="media-check">
             <input v-model="uploadPinned" type="checkbox" :disabled="busy" />锁定保留
           </label>
+          <progress v-if="action === 'upload' && busy && uploadFiles.length" :value="uploadProgress" max="100" aria-label="上传进度" />
+          <p v-if="action === 'upload' && uploadFiles.length" role="status">
+            已选择 {{ uploadFiles.length }} 张<span v-if="busy"> · 已处理 {{ uploadedCount }} / {{ uploadFiles.length }}</span>
+          </p>
           <p v-if="fileError" class="media-warning" role="alert">{{ fileError }}</p>
         </template>
         <form v-if="action === 'rename'" @submit.prevent="submit">
@@ -136,7 +160,7 @@
         <p v-if="action === 'compress'">压缩 {{ targets.length }} 张图片，保留原始链接。外部 CDN 和浏览器缓存不一定立即刷新。</p>
         <template v-if="action === 'delete' || action === 'deleteBatch'">
           <p v-if="action === 'delete'">删除「{{ target?.name }}」？系统将先检查引用。</p>
-          <p v-else>删除已选 {{ targets.length }} 张图片？系统将逐项检查引用。</p>
+          <p v-else>删除已选 {{ targets.length }} 张图片？系统将批量检查引用。</p>
           <p>删除后无法恢复。</p>
         </template>
         <template v-if="action === 'deleteResult' || action === 'forceDelete'">
@@ -169,7 +193,7 @@
         </template>
         <template v-if="action === 'result'">
           <p role="status">{{ resultSummary }}</p>
-          <ul v-if="reports.length" class="media-results" aria-label="未压缩项">
+          <ul v-if="reports.length" class="media-results" aria-label="未完成项">
             <li v-for="item in reports" :key="item.id">
               <strong>{{ item.name }}</strong>
               <p>{{ item.message }}</p>
@@ -183,8 +207,6 @@
           <el-button :disabled="busy" @click="dialogOpen = false">{{ isMutation ? '取消' : '关闭' }}</el-button>
           <el-button v-if="action === 'deleteResult' && canDelete && forceable.length" type="danger" plain :disabled="busy"
             @click="prepareForce">继续强制删除</el-button>
-          <el-button v-if="action === 'result' && maintenanceMore && canWrite && (maintenanceMore !== 'cleanup' || canDelete)"
-            :disabled="busy" @click="action = maintenanceMore">处理下一批</el-button>
           <el-button v-if="isMutation" :type="deleteActions.includes(action) || action === 'cleanup' ? 'danger' : 'primary'" :loading="busy"
             :disabled="!canSubmit" @click="submit">{{ submitLabel }}</el-button>
         </div>
@@ -197,7 +219,7 @@
 import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { compressMedia, deleteMedia, deleteMediaBatch, getMediaReferences, listMedia, maintainMedia, pinMedia, renameMedia, replaceMedia, uploadMedia } from '@/api/media-library'
+import { compressMedia, deleteMedia, deleteMediaBatch, getMediaReferences, getMediaMaintenance, listMedia, maintainMedia, stopMediaMaintenance, pinMedia, renameMedia, replaceMedia, uploadMedia } from '@/api/media-library'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useLoadTask } from '@/composables/useLoadTask'
 import { canonicalMediaPath, mediaPreviewUrl } from '@/utils/media-preview'
@@ -206,11 +228,16 @@ import { isDemoSession } from '@/utils/staff-permissions'
 const props = defineProps({ readOnly: Boolean })
 const route = useRoute()
 const h5 = computed(() => route.meta.h5Alias)
-const keyword = ref(''), pinFilter = ref(''), page = ref(1), pageSize = 24
+const keyword = ref(''), pinFilter = ref(''), page = ref(1), pageSize = ref(24)
 const sort = ref('created_desc'), createdFrom = ref(''), createdTo = ref('')
 const invalidDateRange = computed(() => Boolean(createdFrom.value && createdTo.value && createdFrom.value > createdTo.value))
-let applied = {}, disposed = false, referenceRequest
-onScopeDispose(() => { disposed = true; referenceRequest?.abort() })
+let applied = {}, disposed = false, referenceRequest, pollingTimer, statusRequest
+onScopeDispose(() => {
+  disposed = true
+  referenceRequest?.abort()
+  statusRequest?.abort()
+  clearTimeout(pollingTimer)
+})
 
 function message(error) {
   const response = error?.response
@@ -219,7 +246,7 @@ function message(error) {
 }
 const { data, loading, error: readError, run } = useLoadTask(async () => {
   try {
-    const { data } = await listMedia({ ...applied, page: page.value, size: pageSize })
+    const { data } = await listMedia({ ...applied, page: page.value, size: pageSize.value })
     return data
   } catch (error) { throw new Error(message(error)) }
 })
@@ -228,13 +255,14 @@ const summary = computed(() => data.value?.summary)
 const readOnly = computed(() => props.readOnly || isDemoSession() || data.value?.readOnly === true)
 const canWrite = computed(() => data.value?.readOnly === false && !readOnly.value && !readError.value)
 const canDelete = computed(() => canWrite.value && data.value?.deletionEnabled === true)
-const deleteLimit = 20
-const pageCount = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize)))
-const selected = ref(new Set())
+const deleteBatchSize = 2000
+const pageCount = computed(() => Math.max(1, Math.ceil((data.value?.total || 0) / pageSize.value)))
+const selected = ref(new Map())
 const selectableRows = computed(() => records.value.filter(row => canDelete.value || row.compressAllowed === true))
-const selectedRows = computed(() => selectableRows.value.filter(row => selected.value.has(row.id)))
+const selectedRows = computed(() => [...selected.value.values()])
 const selectedCompressible = computed(() => selectedRows.value.filter(row => row.compressAllowed === true))
-const allSelected = computed(() => selectableRows.value.length > 0 && selectedRows.value.length === selectableRows.value.length)
+const selectedOnPage = computed(() => selectableRows.value.filter(row => selected.value.has(row.id)).length)
+const allSelected = computed(() => selectableRows.value.length > 0 && selectedOnPage.value === selectableRows.value.length)
 const failedPreviews = ref(new Set())
 // Also cover consecutive edits within one backend timestamp tick.
 const latestWrites = ref(new Map())
@@ -255,19 +283,19 @@ function search() {
     createdFrom: createdFrom.value || undefined,
     createdTo: createdTo.value || undefined
   }
+  selected.value.clear()
   changePage(1)
 }
 function changePage(value) {
-  selected.value.clear()
   page.value = value
   load()
 }
-function selectRow(id, checked) {
-  if (checked) selected.value.add(id)
-  else selected.value.delete(id)
+function selectRow(row, checked) {
+  if (checked) selected.value.set(row.id, row)
+  else selected.value.delete(row.id)
 }
 function selectPage(checked) {
-  selected.value = new Set(checked ? selectableRows.value.map(row => row.id) : [])
+  for (const row of selectableRows.value) selectRow(row, checked)
 }
 function preview(row, width) {
   const url = mediaPreviewUrl(row.path, row.previewUrl, width, row.updatedAt)
@@ -288,18 +316,24 @@ function formatSize(bytes) {
 }
 
 const dialogOpen = ref(false), action = ref(''), targets = ref([]), file = ref(null), busy = ref(false)
+const uploadFiles = ref([]), uploadedCount = ref(0), uploadFraction = ref(0)
+const uploadProgress = computed(() => Math.floor((uploadedCount.value + uploadFraction.value) * 100 / (uploadFiles.value.length || 1)))
+const maintenanceJob = ref(null), maintenanceError = ref(''), stopPending = ref(false)
+const maintenanceActive = computed(() => ['QUEUED', 'RUNNING'].includes(maintenanceJob.value?.status))
+const maintenanceName = computed(() => ({ daily: '每日媒体维护', inventory: '同步磁盘', compress: '一键全量压缩', cleanup: '清理无引用图片' })[maintenanceJob.value?.action])
+const maintenanceLabel = computed(() => ({ QUEUED: '排队中', RUNNING: '运行中', DONE: '已完成', STOPPED: '已停止', FAILED: '失败' })[maintenanceJob.value?.status])
 const uploadPinned = ref(false)
 const displayName = ref('')
 const dialogError = ref(''), linkToCopy = ref(''), reports = ref([]), resultSummary = ref('')
 const references = ref(null), referenceError = ref(''), referenceLoading = ref(false)
-const blocked = ref([]), forceText = ref(''), deletionKind = ref(''), maintenanceMore = ref('')
+const blocked = ref([]), forceText = ref(''), deletionKind = ref('')
 const forceInput = ref(null)
 const inventoryPreviewRevision = ref(0)
 const target = computed(() => targets.value[0])
 const deleteActions = ['delete', 'deleteBatch', 'forceDelete']
 const maintenanceActions = {
   inventory: { key: 'inventory', title: '同步磁盘', description: '将磁盘上的图片同步到媒体库索引，不删除原图。' },
-  maintenanceCompress: { key: 'compress', title: '压缩库存', description: '压缩符合条件的库存图片，保留原始链接。外部缓存不一定立即刷新。' },
+  maintenanceCompress: { key: 'compress', title: '一键全量压缩', description: '压缩符合条件的库存图片，保留原始链接。外部缓存不一定立即刷新。' },
   cleanup: { key: 'cleanup', title: '清理无引用图片', description: '仅清理可确认无引用、未保留且已过保护期的图片。删除后无法恢复。' }
 }
 const titles = { upload: '上传图片', rename: '修改显示名称', replace: '替换图片', pin: '设置保留', compress: '压缩图片', references: '图片引用',
@@ -333,9 +367,11 @@ const fileError = computed(() => {
   return ''
 })
 const canSubmit = computed(() => isMutation.value && !busy.value &&
-  (!['upload', 'replace'].includes(action.value) || (Boolean(file.value) && !fileError.value)) &&
+  (action.value !== 'upload' || uploadFiles.value.length > 0) &&
+  (action.value !== 'replace' || (Boolean(file.value) && !fileError.value)) &&
+  (!maintenanceActions[action.value] || !maintenanceActive.value) &&
   (action.value !== 'forceDelete' || (forceable.value.length > 0 && forceText.value === '强制删除')) &&
-  (action.value !== 'deleteBatch' || (targets.value.length > 0 && targets.value.length <= deleteLimit)) &&
+  (action.value !== 'deleteBatch' || (targets.value.length > 0)) &&
   (action.value !== 'rename' || (trimmedName.value && trimmedName.value !== target.value?.name && !nameError.value)))
 const referenceMessage = computed(() => {
   const result = references.value
@@ -349,7 +385,8 @@ function start(kind, rows = []) {
   if (busy.value || (!canWrite.value && !['preview', 'link', 'references'].includes(kind))) return
   if (loading.value && !['preview', 'link'].includes(kind)) return
   if ((deleteActions.includes(kind) || kind === 'cleanup') && !canDelete.value) return
-  if (kind === 'deleteBatch' && (!rows.length || rows.length > deleteLimit)) return
+  if (kind === 'deleteBatch' && !rows.length) return
+  if (maintenanceActions[kind] && maintenanceActive.value) return
   if (kind === 'replace' && rows[0]?.source !== 'MANAGED') return
   if (kind === 'compress' && (!rows.length || rows.some(row => row.compressAllowed !== true))) return
   resetDialog()
@@ -367,6 +404,9 @@ function resetDialog() {
   referenceError.value = ''
   referenceLoading.value = false
   file.value = null
+  uploadFiles.value = []
+  uploadedCount.value = 0
+  uploadFraction.value = 0
   uploadPinned.value = false
   displayName.value = ''
   dialogError.value = ''
@@ -374,7 +414,6 @@ function resetDialog() {
   blocked.value = []
   forceText.value = ''
   deletionKind.value = ''
-  maintenanceMore.value = ''
   resultSummary.value = ''
 }
 async function loadReferences() {
@@ -484,12 +523,15 @@ async function deleteSelection(kind) {
       rejected = [blockedItem(error.response.data?.data, row)]
     }
   } else {
-    const { data } = await deleteMediaBatch(rows.map(row => row.id), forced)
-    if (!Array.isArray(data?.deleted) || !Array.isArray(data?.blocked)) throw new Error('无法确认删除结果，请刷新核对')
-    const deleted = new Set(data.deleted)
-    const blockedById = new Map(data.blocked.map(item => [item.id, item]))
-    rejected = rows.filter(row => !deleted.has(row.id)).map(row => blockedItem(blockedById.get(row.id), row))
-    deletedCount = rows.length - rejected.length
+    for (let offset = 0; offset < rows.length && !disposed; offset += deleteBatchSize) {
+      const batch = rows.slice(offset, offset + deleteBatchSize)
+      const { data } = await deleteMediaBatch(batch.map(row => row.id), forced)
+      if (!Array.isArray(data?.deleted) || !Array.isArray(data?.blocked)) throw new Error('无法确认删除结果，请刷新核对')
+      const deleted = new Set(data.deleted)
+      const blockedById = new Map(data.blocked.map(item => [item.id, item]))
+      rejected.push(...batch.filter(row => !deleted.has(row.id)).map(row => blockedItem(blockedById.get(row.id), row)))
+      deletedCount += batch.filter(row => deleted.has(row.id)).length
+    }
   }
   if (disposed) return
   // A failed forced request must not offer another bypass from stale evidence.
@@ -497,15 +539,90 @@ async function deleteSelection(kind) {
   resultSummary.value = `已删除 ${deletedCount} 张，未删除 ${rejected.length} 张`
   action.value = 'deleteResult'
 }
-async function runMaintenance(kind) {
-  const { data } = await maintainMedia(maintenanceActions[kind].key)
+function chooseFiles(files) {
+  if (action.value === 'upload') uploadFiles.value = Array.from(files || [])
+  else file.value = files?.[0] || null
+}
+async function uploadSelection() {
+  const failures = []
+  for (const [index, image] of uploadFiles.value.entries()) {
+    if (disposed) return
+    let error
+    if (!image.size || image.size > 10 * 1024 * 1024) error = '请选择 10 MiB 以内的非空图片'
+    else if (!acceptedExtensions.value.includes(image.name.split('.').pop()?.toLowerCase())) error = '仅支持 JPEG、PNG 或 GIF 图片'
+    else {
+      try {
+        await uploadMedia(image, uploadPinned.value, event => {
+          if (event.total) uploadFraction.value = Math.min(1, event.loaded / event.total)
+        })
+      } catch (failure) { error = message(failure) }
+    }
+    if (error) failures.push({ id: index, name: image.name, message: error })
+    uploadFraction.value = 0
+    uploadedCount.value++
+  }
   if (disposed) return
-  if (!data || typeof data.more !== 'boolean') throw new Error('无法确认维护结果，请刷新核对')
-  if (data.compressed > 0) inventoryPreviewRevision.value = Date.now()
-  maintenanceMore.value = data.more ? kind : ''
-  resultSummary.value = `同步 ${data.indexed} 张，压缩 ${data.compressed} 张，删除 ${data.deleted} 张，跳过 ${data.skipped} 张` +
-    (data.more ? '。还有下一批未处理。' : '')
+  reports.value = failures
+  resultSummary.value = `上传成功 ${uploadedCount.value - failures.length} 张，失败 ${failures.length} 张`
   action.value = 'result'
+}
+function receiveMaintenance(job) {
+  const previous = maintenanceJob.value
+  maintenanceJob.value = job || null
+  if (!job || previous?.id !== job.id || !maintenanceActive.value) stopPending.value = false
+  if (!job || maintenanceActive.value) return false
+  const newTerminalState = previous?.id !== job.id || previous?.status !== job.status
+  if (newTerminalState && job.compressed > 0) inventoryPreviewRevision.value = Date.now()
+  return newTerminalState
+}
+function schedulePolling() {
+  clearTimeout(pollingTimer)
+  if (!disposed && canWrite.value) pollingTimer = setTimeout(refreshMaintenance, 1000)
+}
+async function refreshMaintenance() {
+  if (disposed || !canWrite.value) return
+  statusRequest?.abort()
+  const current = new AbortController()
+  statusRequest = current
+  try {
+    const { data } = await getMediaMaintenance(current.signal)
+    if (disposed || statusRequest !== current) return
+    maintenanceError.value = ''
+    if (receiveMaintenance(data)) await load()
+    if (maintenanceActive.value) schedulePolling()
+  } catch (error) {
+    if (disposed || statusRequest !== current) return
+    maintenanceError.value = message(error)
+    schedulePolling()
+  } finally {
+    if (statusRequest === current) statusRequest = undefined
+  }
+}
+async function stopTask() {
+  if (!maintenanceActive.value || stopPending.value) return
+  stopPending.value = true
+  try {
+    await stopMediaMaintenance(maintenanceJob.value.id)
+    if (!disposed) schedulePolling()
+  } catch (error) {
+    if (!disposed) {
+      stopPending.value = false
+      maintenanceError.value = message(error)
+      schedulePolling()
+    }
+  }
+}
+async function runMaintenance(kind, ids) {
+  statusRequest?.abort()
+  statusRequest = undefined
+  clearTimeout(pollingTimer)
+  const { data } = await maintainMedia(maintenanceActions[kind].key, ids)
+  if (disposed) return
+  if (!data?.id) throw new Error('无法确认任务是否启动，请刷新核对')
+  maintenanceError.value = ''
+  if (receiveMaintenance(data)) await load()
+  dialogOpen.value = false
+  schedulePolling()
 }
 async function submit() {
   if (!canSubmit.value) return
@@ -513,20 +630,30 @@ async function submit() {
   busy.value = true
   dialogError.value = ''
   try {
-    if (kind === 'upload') await uploadMedia(file.value, uploadPinned.value)
+    if (kind === 'upload') await uploadSelection()
     else if (kind === 'rename') await renameMedia(row.id, trimmedName.value)
     else if (kind === 'replace') await replaceMedia(row.id, file.value)
     else if (kind === 'pin') await pinMedia(row.id, !row.pinned)
-    else if (kind === 'compress') await compressSelection()
+    else if (kind === 'compress') {
+      if (targets.value.length > 1) {
+        await runMaintenance('maintenanceCompress', targets.value.map(item => item.id))
+        selected.value.clear()
+        return
+      }
+      await compressSelection()
+    }
     else if (deleteActions.includes(kind)) await deleteSelection(kind)
-    else if (maintenanceActions[kind]) await runMaintenance(kind)
+    else if (maintenanceActions[kind]) {
+      await runMaintenance(kind)
+      return
+    }
     if (disposed) return
     if (kind === 'upload') page.value = 1
     if (kind === 'replace') latestWrites.value.set(row.id, Date.now())
     selected.value.clear()
-    if (['upload', 'rename', 'replace', 'pin'].includes(kind)) {
+    if (['rename', 'replace', 'pin'].includes(kind)) {
       dialogOpen.value = false
-      ElMessage.success(({ upload: '图片已上传', rename: '显示名称已更新', replace: '图片已替换', pin: '保留状态已更新' })[kind])
+      ElMessage.success(({ rename: '显示名称已更新', replace: '图片已替换', pin: '保留状态已更新' })[kind])
     }
     await load()
   } catch (error) {
@@ -534,8 +661,8 @@ async function submit() {
     dialogError.value = message(error)
     if (deleteActions.includes(kind) || maintenanceActions[kind]) {
       blocked.value = []
-      maintenanceMore.value = ''
-      resultSummary.value = '无法确认完整结果，已重新读取列表'
+      if (maintenanceActions[kind]) schedulePolling()
+          resultSummary.value = '无法确认完整结果，已重新读取列表'
       action.value = deleteActions.includes(kind) ? 'deleteResult' : 'result'
       selected.value.clear()
       await load()
@@ -544,7 +671,10 @@ async function submit() {
     if (!disposed) busy.value = false
   }
 }
-onMounted(load)
+onMounted(async () => {
+  await load()
+  await refreshMaintenance()
+})
 </script>
 
 <style scoped>
@@ -552,6 +682,12 @@ onMounted(load)
 .media-toolbar, .media-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .media-toolbar { justify-content: space-between; }
 .media-toolbar:empty { display: none; }
+.media-maintenance {
+  display: grid; gap: 8px; justify-items: start; padding: 12px;
+  border: 1px solid var(--app-border); border-radius: var(--h5-radius, 12px);
+  background: var(--app-surface); overflow-wrap: anywhere;
+}
+.media-maintenance progress, .media-dialog-content progress { width: 100%; accent-color: var(--app-primary); }
 .media-toolbar h1 { margin: 0; font-size: 1.25rem; font-weight: 650; }
 .media-summary { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 0; }
 .media-summary > div { padding: 12px; border-radius: var(--h5-radius, 12px); background: var(--app-surface); }

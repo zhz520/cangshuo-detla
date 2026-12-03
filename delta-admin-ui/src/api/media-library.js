@@ -7,14 +7,14 @@ export function listMedia(params) {
   return request.get(base, { params, ...silent })
 }
 
-function sendFile(path, file, pinned) {
+function sendFile(path, file, pinned, onUploadProgress) {
   const data = new FormData()
   data.append('file', file)
   if (typeof pinned === 'boolean') data.append('pinned', String(pinned))
-  return request.post(base + path, data, silent)
+  return request.post(base + path, data, { ...silent, onUploadProgress })
 }
 
-export const uploadMedia = (file, pinned) => sendFile('/upload', file, pinned)
+export const uploadMedia = (file, pinned, onUploadProgress) => sendFile('/upload', file, pinned, onUploadProgress)
 export const replaceMedia = (id, file) => sendFile('/' + id + '/replace', file)
 export const pinMedia = (id, pinned) => request.patch(base + '/' + id + '/pin', { pinned }, silent)
 export const renameMedia = (id, name) => request.patch(base + '/' + id + '/name', { name }, silent)
@@ -23,7 +23,9 @@ export const getMediaReferences = (id, signal) => request.get(base + '/' + id + 
 export const deleteMedia = (id, force = false) => request.delete(base + '/' + id, {
   ...silent, timeout: 35000, params: force ? { force: true } : undefined
 })
-// Up to twenty rows are scanned serially; do not abort at the default request timeout.
-const longTask = { ...silent, timeout: 125000 }
+// A batch shares one reference scan with a transaction per item.
+const longTask = { ...silent, timeout: 180000 }
 export const deleteMediaBatch = (ids, force = false) => request.post(base + '/delete-batch', { ids, force }, longTask)
-export const maintainMedia = action => request.post(base + '/maintenance/' + action, null, longTask)
+export const maintainMedia = (action, ids) => request.post(base + '/maintenance/' + action, ids ? { ids } : null, silent)
+export const getMediaMaintenance = signal => request.get(base + '/maintenance/status', { ...silent, signal })
+export const stopMediaMaintenance = id => request.post(base + '/maintenance/' + encodeURIComponent(id) + '/stop', null, silent)

@@ -20,7 +20,7 @@ import java.util.List;
 @Slf4j
 public class MediaDeletion {
     public record Deletion(long id, String status, String reason, long referenceCount,
-                           List<MediaReferenceScanner.Reference> references, boolean complete) {
+                           List<MediaReferenceScanner.Reference> references, boolean complete, long freedBytes) {
         boolean deleted() { return "DELETED".equals(status); }
     }
 
@@ -41,10 +41,19 @@ public class MediaDeletion {
         this.clock = clock;
     }
 
-    // Each image is checked and committed separately, including batch requests.
-    // READ_COMMITTED takes a new read view after waiting for the media row lock.
+    // A fresh per-image transaction rechecks ownership, pin, grace period and file identity.
+    // Full jobs reuse only their tenant-scoped reference snapshot.
     @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 30)
     public Deletion delete(long id, boolean force, boolean cleanup) {
+        return apply(id, force, cleanup, null);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, timeout = 30)
+    public Deletion deleteFromSnapshot(long id, boolean force, boolean cleanup, MediaReferenceScanner.Snapshot snapshot) {
+        return apply(id, force, cleanup, snapshot);
+    }
+
+    private Deletion apply(long id, boolean force, boolean cleanup, MediaReferenceScanner.Snapshot snapshot) {
         var scope = paths.current();
         var asset = assets.require(scope, id, true);
         Long operator = force && !cleanup ? SecurityUtils.getUserId() : null;
@@ -57,10 +66,10 @@ public class MediaDeletion {
             var attrs = file.attributes();
             if (cleanup && (attrs.creationTime().toInstant().isAfter(cutoff)
                     || attrs.lastModifiedTime().toInstant().isAfter(cutoff))) return blocked(id, "GRACE_PERIOD");
-            var result = scanner.scan(scope, asset);
+            var result = snapshot == null ? scanner.scan(scope, asset) : snapshot.lookup(scope, asset);
             if (!result.complete() || (result.referenceCount() > 0 && (!force || cleanup)))
                 return new Deletion(id, result.status(), result.reason(), result.referenceCount(),
-                        result.references(), result.complete());
+                        result.references(), result.complete(), 0);
             if (!file.unchanged()) return blocked(id, "FILE_CHANGED");
             assets.delete(asset);
             Files.delete(file.original());
@@ -68,13 +77,13 @@ public class MediaDeletion {
             if (result.referenceCount() > 0)
                 log.info("管理员已确认删除被引用的媒体: operatorId={}, assetId={}, referenceCount={}",
                         operator, id, result.referenceCount());
-            return new Deletion(id, "DELETED", "DELETED", result.referenceCount(), result.references(), true);
+            return new Deletion(id, "DELETED", "DELETED", result.referenceCount(), result.references(), true, attrs.size());
         } catch (IOException error) {
             throw new BusinessException(409, "无法安全删除此图片");
         }
     }
 
     static Deletion blocked(long id, String reason) {
-        return new Deletion(id, "UNKNOWN", reason, 0, List.of(), false);
+        return new Deletion(id, "UNKNOWN", reason, 0, List.of(), false, 0);
     }
 }

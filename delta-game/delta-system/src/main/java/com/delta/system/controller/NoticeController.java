@@ -1,5 +1,6 @@
 package com.delta.system.controller;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.annotation.OpLog;
@@ -15,6 +16,9 @@ import java.util.List;
 @RequestMapping("/system/notice")
 @RequiredArgsConstructor
 public class NoticeController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final NoticeService noticeService;
 
     @GetMapping("/list")
@@ -36,10 +40,26 @@ public class NoticeController {
     public R<Void> add(@RequestBody Notice notice) { noticeService.save(notice); return R.ok(); }
 
     @OpLog(module = "system", operation = "编辑公告")
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping
-    public R<Void> update(@RequestBody Notice notice) { noticeService.updateById(notice); return R.ok(); }
+    public R<Void> update(@RequestBody Notice notice) {
+        var before = image(noticeService.getById(notice.getId()));
+        if (noticeService.updateById(notice) && !before.isEmpty())
+            PublicImageEvents.detached(mediaEvents, before, image(noticeService.getById(notice.getId())));
+        return R.ok();
+    }
 
     @OpLog(module = "system", operation = "删除公告")
+    @org.springframework.transaction.annotation.Transactional
     @DeleteMapping("/{id}")
-    public R<Void> delete(@PathVariable Long id) { noticeService.removeById(id); return R.ok(); }
+    public R<Void> delete(@PathVariable Long id) {
+        var before = image(noticeService.getById(id));
+        if (noticeService.removeById(id)) PublicImageEvents.detached(mediaEvents, before, java.util.List.of());
+        return R.ok();
+    }
+
+    private static java.util.List<String> image(Notice row) {
+        return row == null ? java.util.List.of() : PublicImageEvents.fields(row.getContent());
+    }
+
 }

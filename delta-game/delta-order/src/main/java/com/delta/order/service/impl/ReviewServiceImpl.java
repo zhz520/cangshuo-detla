@@ -1,5 +1,6 @@
 package com.delta.order.service.impl;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.toolkit.IdWorker;
@@ -38,6 +39,9 @@ import java.util.TreeSet;
 @Service
 @RequiredArgsConstructor
 public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> implements ReviewService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final TenantRegistry tenants;
     private final CustomerMembershipQuery memberships;
 
@@ -163,6 +167,7 @@ public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> impleme
     public void updateAdminReview(Long id, AdminReviewWriteRequest request) {
         var staff = requireStaff();
         Review review = lockReview(id);
+        var before = PublicImageEvents.fields(review.getImages());
         var scope = new RatingScope();
         scope.include(review.getProductId(), review.getPlayerId());
         apply(review, request);
@@ -183,6 +188,7 @@ public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> impleme
         if (review.getAnonymous() == 1) baseMapper.revokeLegacyAuthorReceipt(id);
         refresh(scope);
         audit(staff, "编辑评价", id);
+        PublicImageEvents.detached(mediaEvents, before, PublicImageEvents.fields(review.getImages()));
     }
 
     @Override
@@ -200,6 +206,8 @@ public class ReviewServiceImpl extends ServiceImpl<ReviewMapper, Review> impleme
             audit(staff, "删除评价", id);
         }
         refresh(scope);
+        PublicImageEvents.detached(mediaEvents, rows.stream()
+                .flatMap(row -> PublicImageEvents.fields(row.getImages()).stream()).toList(), List.of());
     }
 
     private void apply(Review review, AdminReviewWriteRequest request) {

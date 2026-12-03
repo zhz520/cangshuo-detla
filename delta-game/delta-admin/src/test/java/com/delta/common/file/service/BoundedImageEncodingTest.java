@@ -38,6 +38,27 @@ class BoundedImageEncodingTest {
         assertThat(ImageIO.read(original.toFile()).getWidth()).isBetween(128, 1199);
     }
 
+    @Test void posterKeepsTallLayoutWhileOrdinaryUploadStaysSmall() throws Exception {
+        var source = new BufferedImage(920, 4600, BufferedImage.TYPE_INT_RGB);
+        var random = new Random(1391);
+        for (int y = 0; y < source.getHeight(); y++)
+            for (int x = 0; x < source.getWidth(); x++) source.setRGB(x, y, random.nextInt());
+        Path original = root.resolve("poster.jpg");
+        assertThat(ImageIO.write(source, "jpg", original.toFile())).isTrue();
+        Path poster = Files.createTempFile(root, "poster-", ".tmp");
+        Path normal = Files.createTempFile(root, "normal-", ".tmp");
+        try (var in = Files.newInputStream(original)) {
+            assertThat(BoundedImageEncoding.encodeUpload(in, "jpg", poster, BoundedImageEncoding.POSTER_LIMIT)).isEqualTo("jpg");
+        }
+        try (var in = Files.newInputStream(original)) {
+            assertThat(BoundedImageEncoding.encodeUpload(in, "jpg", normal, BoundedImageEncoding.NORMAL_LIMIT)).isEqualTo("jpg");
+        }
+        assertThat(Files.size(poster)).isLessThanOrEqualTo(BoundedImageEncoding.POSTER_LIMIT);
+        assertThat(ImageIO.read(poster.toFile()).getHeight()).isGreaterThan(1920);
+        assertThat(Files.size(normal)).isLessThanOrEqualTo(BoundedImageEncoding.NORMAL_LIMIT);
+        assertThat(ImageIO.read(normal.toFile()).getHeight()).isLessThanOrEqualTo(1920);
+    }
+
     @Test void rejectsDisguisedUploadsAndWillNotTurnGifIntoAStill() throws Exception {
         Path gif = root.resolve("motion.gif");
         var source = new BufferedImage(16, 16, BufferedImage.TYPE_BYTE_INDEXED);

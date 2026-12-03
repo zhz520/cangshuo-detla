@@ -14,6 +14,8 @@ import java.util.concurrent.Semaphore;
 
 /** Bounds decode work, never flattens animated GIFs, and emits the requested file format. */
 public final class BoundedImageEncoding {
+    public static final long NORMAL_LIMIT = 500L * 1024;
+    public static final long POSTER_LIMIT = 2L * 1024 * 1024;
     private static final int MAX_INPUT = 10 * 1024 * 1024;
     private static final int MAX_PIXELS = 16_000_000;
     private static final long MAX_GIF_PIXELS = 32_000_000L;
@@ -121,7 +123,7 @@ public final class BoundedImageEncoding {
     }
 
     private static String encodeImage(InputStream in, String claimed, Path output, long maxBytes, boolean select) throws IOException {
-        if (maxBytes < 200L * 1024 || maxBytes > 1024L * 1024) throw new IllegalArgumentException("image byte limit");
+        if (maxBytes < 200L * 1024 || maxBytes > POSTER_LIMIT) throw new IllegalArgumentException("image byte limit");
         acquire();
         try {
             Decoded decoded = read(in, true);
@@ -137,8 +139,14 @@ public final class BoundedImageEncoding {
             if (select) requested = hasAlpha ? "png" : "jpeg";
             if ("jpeg".equals(requested) && hasAlpha) return null;
             boolean png = "png".equals(requested);
+            boolean poster = maxBytes == POSTER_LIMIT;
+            int maxHeight = poster ? Integer.MAX_VALUE : 1920;
+            int lastWidth = -1, lastHeight = -1;
             for (int side : new int[]{1920, 1600, 1360, 1120, 960, 800, 640, 512, 384, 320, 256, 192, 128}) {
-                var sized = ImageEncoding.resize(image, side, side);
+                var sized = ImageEncoding.resize(image, side, poster ? maxHeight : side);
+                if (sized.getWidth() == lastWidth && sized.getHeight() == lastHeight) continue;
+                lastWidth = sized.getWidth();
+                lastHeight = sized.getHeight();
                 for (float quality : png ? new float[]{1f} : JPEG_QUALITY) {
                     Files.newByteChannel(output, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).close();
                     ImageEncoding.write(sized, output, png, quality);

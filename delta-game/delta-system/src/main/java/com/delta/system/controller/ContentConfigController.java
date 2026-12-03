@@ -1,5 +1,6 @@
 package com.delta.system.controller;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.annotation.OpLog;
 import com.delta.common.domain.R;
@@ -14,6 +15,9 @@ import java.util.List;
 @RequestMapping("/system/content")
 @RequiredArgsConstructor
 public class ContentConfigController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final ContentConfigService contentConfigService;
 
     @GetMapping("/list")
@@ -39,6 +43,7 @@ public class ContentConfigController {
     }
 
     @OpLog(module = "system", operation = "编辑内容配置")
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping
     public R<Void> update(@RequestBody ContentConfig config) {
         if (config == null || config.getId() == null || config.getId() <= 0)
@@ -49,15 +54,24 @@ public class ContentConfigController {
         if (!existing.getConfigKey().equals(normalized.getConfigKey()))
             throw new BusinessException(400, "内容键创建后不能修改");
         normalized.setCreatedAt(null);
-        contentConfigService.updateById(normalized);
+        var before = image(contentConfigService.getById(normalized.getId()));
+        if (contentConfigService.updateById(normalized) && !before.isEmpty())
+            PublicImageEvents.detached(mediaEvents, before, image(contentConfigService.getById(normalized.getId())));
         return R.ok();
     }
 
     @OpLog(module = "system", operation = "删除内容配置")
+    @org.springframework.transaction.annotation.Transactional
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
+        var before = image(contentConfigService.getById(id));
         if (!contentConfigService.removeById(id)) throw new BusinessException(404, "内容配置不存在");
+        PublicImageEvents.detached(mediaEvents, before, java.util.List.of());
         return R.ok();
+    }
+
+    private static java.util.List<String> image(ContentConfig row) {
+        return row == null ? java.util.List.of() : PublicImageEvents.fields(row.getConfigValue());
     }
 
     private ContentConfig normalize(ContentConfig source, boolean editing) {

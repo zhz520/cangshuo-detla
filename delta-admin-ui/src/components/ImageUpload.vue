@@ -30,7 +30,7 @@ import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { uploadFile } from '@/api/business'
 
-const props = defineProps({ modelValue: { type: String, default: '' }, disabled: Boolean, logo: Boolean })
+const props = defineProps({ modelValue: { type: String, default: '' }, disabled: Boolean, logo: Boolean, poster: Boolean })
 const emit = defineEmits(['update:modelValue', 'uploading'])
 const uploading = ref(false)
 const previewVisible = ref(false)
@@ -61,7 +61,7 @@ async function handleUpload({ file }) {
   uploading.value = true
   emit('uploading', true)
   try {
-    const res = await uploadFile(file)
+    const res = await uploadFile(file, props.poster)
     emit('update:modelValue', res.data)
   } catch (e) {
     ElMessage.error('上传失败')

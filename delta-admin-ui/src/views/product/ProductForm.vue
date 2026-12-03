@@ -49,7 +49,7 @@
             <h3 v-if="isH5" class="biz-field-heading">商品图片</h3>
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
-                <ImageUpload v-model="form.coverImage" />
+                <ImageUpload poster v-model="form.coverImage" />
                 <span class="form-tip">商品封面推荐 16:9（建议 1600×900，最低 960×540），主体留在中间安全区。详情图默认 16:9 居中裁切，可单独设置。</span>
               </div>
             </el-form-item>
@@ -59,7 +59,7 @@
                   <el-image lazy :src="thumbnailUrl(img,640)" fit="cover" class="product-image" :preview-src-list="imageList" :initial-index="idx" preview-teleported />
                   <el-button circle type="danger" size="small" class="img-del" @click="imageList.splice(idx, 1)">×</el-button>
                 </div>
-                <ImageUpload v-model="newImage" @update:model-value="onImageAdd" />
+                <ImageUpload poster v-model="newImage" @update:model-value="onImageAdd" />
                 <div class="form-tip" style="flex-basis:100%">最多 9 张；使用裁切时建议四边预留约 5% 安全区。</div>
               </div>
             </el-form-item>
@@ -81,7 +81,7 @@
             <el-form-item label="注意事项"><el-input v-model="form.serviceNotice" maxlength="300" clearable /></el-form-item>
             <el-form-item label="详情与须知">
               <div class="description-editor">
-                <RichTextEditor v-model="form.detail" :rows="8" />
+                <RichTextEditor poster v-model="form.detail" :rows="8" />
                 <span class="form-tip">支持字号、颜色、对齐、列表、图片和链接；详情页「详情与须知」按此展示。</span>
               </div>
             </el-form-item>

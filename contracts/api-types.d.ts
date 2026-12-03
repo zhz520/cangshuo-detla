@@ -359,6 +359,7 @@ export interface Compression {
   asset?: MediaAsset
   changed?: boolean
   reason?: string
+  freedBytes?: number
 }
 
 export interface ContentConfig {
@@ -476,6 +477,7 @@ export interface Deletion {
   referenceCount?: number
   references?: Reference[]
   complete?: boolean
+  freedBytes?: number
 }
 
 export interface DepositAmountRequest {
@@ -696,6 +698,21 @@ export interface Invite {
   reason?: string
 }
 
+export interface JobStatus {
+  id?: string
+  action?: string
+  status?: string
+  total?: number
+  scanned?: number
+  indexed?: number
+  compressed?: number
+  deleted?: number
+  skipped?: number
+  freedBytes?: number
+  percent?: number
+  error?: string
+}
+
 export interface JsonNode {
   [key: string]: unknown
 }
@@ -734,6 +751,10 @@ export interface LoginResponse {
   passwordSetupRequired?: boolean
   phoneBound?: boolean
   setupToken?: string
+}
+
+export interface MaintenanceRequest {
+  ids?: number[]
 }
 
 export interface Manual {
@@ -2097,6 +2118,12 @@ export interface RJSONObject {
   data?: Record<string, unknown>
 }
 
+export interface RJobStatus {
+  code?: number
+  msg?: string
+  data?: JobStatus
+}
+
 export interface RJsonNode {
   code?: number
   msg?: string
@@ -2631,12 +2658,6 @@ export interface RRefundView {
   data?: RefundView
 }
 
-export interface RReport {
-  code?: number
-  msg?: string
-  data?: Report
-}
-
 export interface RResult {
   code?: number
   msg?: string
@@ -2888,14 +2909,6 @@ export interface RefundView {
 
 export interface ReplaceTeammateRequest {
   teammatePlayerId?: number
-}
-
-export interface Report {
-  indexed?: number
-  compressed?: number
-  deleted?: number
-  skipped?: number
-  more?: boolean
 }
 
 export interface Request {

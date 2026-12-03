@@ -1,5 +1,6 @@
 package com.delta.product.service.impl;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -25,6 +26,9 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> implements ProductService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final JdbcTemplate jdbc;
 
     @Override
@@ -40,6 +44,16 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     @Override
     @Transactional(rollbackFor = Exception.class)
     public boolean updateById(Product product) {
+        boolean mediaChange = product.getCoverImage() != null || product.getImages() != null || product.getDetail() != null
+                || product.getDescription() != null || product.getDetailMedia() != null || product.getCardMedia() != null
+                || product.isPreOrderNoticeSpecified();
+        var before = mediaChange ? images(getById(product.getId())) : List.<String>of();
+        boolean updated = updateProduct(product);
+        if (updated && !before.isEmpty()) PublicImageEvents.detached(mediaEvents, before, images(getById(product.getId())));
+        return updated;
+    }
+
+    private boolean updateProduct(Product product) {
         if (hasRuleChanges(product)) {
             Product existing = getOne(new LambdaQueryWrapper<Product>()
                     .eq(Product::getId, product.getId()).last("FOR UPDATE"));
@@ -192,8 +206,24 @@ public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> impl
     @Transactional(rollbackFor = Exception.class)
     public int deleteBatch(List<Long> ids) {
         List<Product> products = requireProducts(ids);
-        if (!products.isEmpty()) removeByIds(products.stream().map(Product::getId).toList());
+        if (!products.isEmpty() && removeByIds(products.stream().map(Product::getId).toList()))
+            PublicImageEvents.detached(mediaEvents, products.stream().flatMap(p -> images(p).stream()).toList(), List.of());
         return products.size();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean removeById(java.io.Serializable id) {
+        var before = images(getById(id));
+        boolean removed = super.removeById(id);
+        if (removed) PublicImageEvents.detached(mediaEvents, before, List.of());
+        return removed;
+    }
+
+    private static List<String> images(Product product) {
+        return product == null ? List.of() : PublicImageEvents.fields(product.getCoverImage(), product.getImages(),
+                product.getDetail(), product.getDescription(), product.getDetailMedia(), product.getCardMedia(),
+                product.getPreOrderNotice());
     }
 
     private List<Product> requireProducts(List<Long> ids) {

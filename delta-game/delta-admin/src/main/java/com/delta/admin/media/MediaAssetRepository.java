@@ -8,7 +8,13 @@ import java.time.LocalDateTime;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Repository
 class MediaAssetRepository {
@@ -78,6 +84,23 @@ class MediaAssetRepository {
                 ROW, id).stream().filter(asset -> scope.owns(asset.path())).findFirst().orElseThrow(MediaAssetRepository::notFound);
     }
 
+    Map<Long, MediaAsset> findBatch(MediaPaths.Scope scope, Collection<Long> ids) {
+        String marks = String.join(",", Collections.nCopies(ids.size(), "?"));
+        var found = new HashMap<Long, MediaAsset>();
+        for (var asset : jdbc.query("SELECT " + FIELDS + " FROM media_asset WHERE id IN (" + marks + ")",
+                ROW, ids.toArray())) {
+            if (scope.owns(asset.path())) found.put(asset.id(), asset);
+        }
+        return found;
+    }
+
+    List<MediaAsset> findPaths(MediaPaths.Scope scope, Set<String> paths) {
+        if (paths.isEmpty()) return List.of();
+        String marks = String.join(",", Collections.nCopies(paths.size(), "?"));
+        return jdbc.query("SELECT " + FIELDS + " FROM media_asset WHERE path IN (" + marks + ")",
+                ROW, paths.toArray()).stream().filter(asset -> scope.owns(asset.path()) && paths.contains(asset.path())).toList();
+    }
+
     MediaAsset insert(MediaPaths.Scope scope, String path, String name, long bytes, int width, int height,
                       String mime, boolean pinned) {
         if (!scope.owns(path)) throw notFound();
@@ -101,17 +124,34 @@ class MediaAssetRepository {
             throw notFound();
     }
 
-    List<Long> maintenanceIds(MediaPaths.Scope scope, boolean cleanup, long targetBytes, long after, int limit) {
-        if (cleanup) return jdbc.queryForList("""
-                SELECT id FROM media_asset WHERE id>? AND path REGEXP ? AND pinned=FALSE
-                AND created_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)
-                AND updated_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)
-                ORDER BY id LIMIT ?
-                """, Long.class, after, scope.sqlPattern(), limit);
-        return jdbc.queryForList("""
-                SELECT id FROM media_asset WHERE id>? AND path REGEXP ? AND size_bytes>?
-                ORDER BY id LIMIT ?
-                """, Long.class, after, scope.sqlPattern(), targetBytes, limit);
+    record Candidate(long id, String path, long size) {}
+    record Historical(String path, String name, long bytes, int width, int height, String mime, LocalDateTime time) {}
+
+    Set<String> indexedPaths(MediaPaths.Scope scope) {
+        var found = jdbc.queryForList("SELECT path FROM media_asset WHERE path REGEXP ?", String.class, scope.sqlPattern());
+        return new HashSet<>(found.stream().filter(scope::owns).toList());
+    }
+
+    List<Candidate> maintenanceCandidates(MediaPaths.Scope scope, boolean cleanup, long targetBytes) {
+        String criteria = cleanup
+                ? "pinned=FALSE AND created_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)"
+                    + " AND updated_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)"
+                : "size_bytes>? AND mime<>'image/gif'";
+        Object[] args = cleanup ? new Object[]{scope.sqlPattern()} : new Object[]{scope.sqlPattern(), targetBytes};
+        return jdbc.query("SELECT id,path,size_bytes FROM media_asset WHERE path REGEXP ? AND " + criteria + " ORDER BY id",
+                (rs, i) -> new Candidate(rs.getLong(1), rs.getString(2), rs.getLong(3)), args).stream()
+                .filter(row -> scope.owns(row.path())).toList();
+    }
+
+    void importHistoricalBatch(List<Historical> rows) {
+        jdbc.batchUpdate("""
+                INSERT INTO media_asset(path,name,size_bytes,width,height,mime,created_at,updated_at)
+                VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id
+                """, rows, 100, (sql,row) -> {
+            sql.setString(1,row.path()); sql.setString(2,row.name()); sql.setLong(3,row.bytes());
+            sql.setInt(4,row.width()); sql.setInt(5,row.height()); sql.setString(6,row.mime());
+            sql.setObject(7,row.time()); sql.setObject(8,row.time());
+        });
     }
 
     void updateEncoding(MediaAsset asset, long bytes, int width, int height) {
@@ -124,20 +164,6 @@ class MediaAssetRepository {
                 UPDATE media_asset SET size_bytes=?,width=?,height=?,
                   updated_at=GREATEST(TIMESTAMPADD(SECOND,1,updated_at),CURRENT_TIMESTAMP) WHERE id=?
                 """, bytes, width, height, asset.id());
-    }
-
-    boolean alreadyIndexed(String path) {
-        return Boolean.TRUE.equals(jdbc.query("SELECT 1 FROM media_asset WHERE path=?",
-                (org.springframework.jdbc.core.ResultSetExtractor<Boolean>) java.sql.ResultSet::next, path));
-    }
-
-    void importHistorical(String path, String name, long bytes, int width, int height, String mime,
-                          java.time.LocalDateTime fileTime) {
-        // Don't update a previously imported row or reset its pin/retention state.
-        jdbc.update("""
-                INSERT INTO media_asset(path,name,size_bytes,width,height,mime,created_at,updated_at)
-                VALUES (?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE id=id
-                """, path, name, bytes, width, height, mime, fileTime, fileTime);
     }
 
     long oldUnpinned(MediaPaths.Scope scope) {

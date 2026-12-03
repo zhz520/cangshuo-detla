@@ -2,6 +2,8 @@ package com.delta.common.file.service.impl;
 
 import com.delta.common.file.service.FileService;
 import com.delta.common.file.service.BoundedImageEncoding;
+import com.delta.common.file.service.PublicImageEvents;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,8 +29,16 @@ public class LocalFileServiceImpl implements FileService {
     @Autowired(required = false)
     private TenantProperties tenantProperties;
 
+    @Autowired(required = false)
+    private ApplicationEventPublisher events;
+
     @Override
-    public String upload(MultipartFile file) throws Exception {
+    public String upload(MultipartFile file) throws Exception { return upload(file, false); }
+
+    @Override
+    public String uploadPoster(MultipartFile file) throws Exception { return upload(file, true); }
+
+    private String upload(MultipartFile file, boolean poster) throws Exception {
         if(file==null || file.isEmpty() || file.getSize()>10*1024*1024)
             throw new com.delta.common.exception.BusinessException(400,"上传文件须在10MB以内");
         String original=file.getOriginalFilename()==null?"":file.getOriginalFilename().toLowerCase(java.util.Locale.ROOT);
@@ -46,11 +56,14 @@ public class LocalFileServiceImpl implements FileService {
         String fileName = UUID.randomUUID().toString().replace("-", "") + "." + extension;
 
         Path target = dir.resolve(fileName);
+        BoundedImageEncoding.Info info = null;
+        long encodedBytes = 0;
         if(image) {
             Path temp = Files.createTempFile(dir, ".upload-", ".tmp");
             try {
                 String encoded;
-                long limit = Math.max(200, Math.min(1024, imageMaxKib)) * 1024L;
+                long limit = poster ? BoundedImageEncoding.POSTER_LIMIT
+                        : Math.max(200, Math.min(500, imageMaxKib)) * 1024L;
                 try(var input=file.getInputStream()) {
                     encoded = BoundedImageEncoding.encodeUpload(input, extension, temp, limit);
                 } catch (IOException invalid) {
@@ -60,6 +73,8 @@ public class LocalFileServiceImpl implements FileService {
                         + limit / 1024 + " KB，请缩小图片或减少动图帧数后重试");
                 fileName = UUID.randomUUID().toString().replace("-", "") + "." + encoded;
                 target = dir.resolve(fileName);
+                info = BoundedImageEncoding.header(temp);
+                encodedBytes = Files.size(temp);
                 Files.move(temp, target, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
             } finally {
                 Files.deleteIfExists(temp);
@@ -77,6 +92,10 @@ public class LocalFileServiceImpl implements FileService {
             file.transferTo(target.toFile());
         }
         String prefix=urlPrefix.endsWith("/")?urlPrefix:urlPrefix+"/";
-        return prefix + (tenantId==null?"":tenantId+"/") + datePath + "/" + fileName;
+        String relative = (tenantId==null?"":tenantId+"/") + datePath + "/" + fileName;
+        if (info != null && events != null)
+            events.publishEvent(new PublicImageEvents.Uploaded(tenantId, "/file/" + relative,
+                    file.getOriginalFilename(), encodedBytes, info));
+        return prefix + relative;
     }
 }

@@ -35,7 +35,7 @@ function fixture(readOnly = false) {
   const writes = []
   let failRead = false
   let failCompression = false
-  let inventoryRuns = 0
+  let job, polls = 0, inventoryRuns = 0, nextUpload = 30
   let rows = [seed(1, '引用中的图片'), seed(2, '扫描中的图片'), seed(3, '可处理的图片'),
     seed(5, '批量引用'), seed(6, '批量未知'), seed(7, '可直接删除'), seed(8, '单项可删除')]
   const reference = { table: 'sys_banner', column: 'image_url' }
@@ -48,7 +48,7 @@ function fixture(readOnly = false) {
       if (pathname === api && method === 'GET') {
         if (failRead) return { status: 503, body: { code: 503, msg: '本地模拟读取失败' } }
         const query = new URL(req.url()).searchParams
-        assert.equal(query.get('size'), '24')
+        assert.ok(['24', '60', '120'].includes(query.get('size')))
         const keyword = query.get('keyword') || ''
         let visible = rows.filter(row => row.name.includes(keyword))
         if (query.has('pinned')) visible = visible.filter(row => String(row.pinned) === query.get('pinned'))
@@ -66,6 +66,17 @@ function fixture(readOnly = false) {
       }
       if (method === 'GET' && pathname === api + '/3/references') {
         return ok({ status: 'UNKNOWN', references: [], deleteAllowed: false, reason: 'COVERAGE_UNPROVEN' })
+      }
+      if (method === 'GET' && pathname === api + '/maintenance/status') {
+        if (!job) return ok(null)
+        if (job.status === 'RUNNING' && ++polls >= 2 && (job.action !== 'compress' || job.selected)) {
+          if (job.action === 'inventory') rows.push(seed(9, '磁盘同步图片'))
+          if (job.action === 'cleanup') rows = rows.filter(row => row.id !== 9)
+          job = { ...job, status: 'DONE', scanned: job.total, percent: 100, compressed: job.selected ? 1 : 0,
+            indexed: job.action === 'inventory' ? 121 : 0, deleted: job.action === 'cleanup' ? 1 : 0,
+            skipped: job.action === 'cleanup' ? 2 : job.selected ? 1 : 0, freedBytes: job.action === 'cleanup' ? 1024 : 0 }
+        }
+        return ok(job)
       }
       writes.push([method, pathname])
       assert.equal(readOnly, false, 'no demo writes')
@@ -90,22 +101,26 @@ function fixture(readOnly = false) {
       }
       if (method === 'POST' && pathname.startsWith(api + '/maintenance/')) {
         const action = pathname.split('/').at(-1)
-        const result = { indexed: 0, compressed: 0, deleted: 0, skipped: 0, more: false }
-        if (action === 'inventory') {
-          if (++inventoryRuns === 1) rows.push(seed(9, '磁盘同步图片'))
-          Object.assign(result, { indexed: inventoryRuns === 1 ? 1 : 0, more: inventoryRuns === 1 })
-        } else if (action === 'compress') result.compressed = 1
-        else if (action === 'cleanup') {
-          rows = rows.filter(row => row.id !== 9)
-          Object.assign(result, { deleted: 1, skipped: 2 })
-        } else throw new Error('unexpected maintenance action ' + action)
-        return ok(result)
+        if (action === 'stop') {
+          assert.equal(pathname, api + '/maintenance/' + job.id + '/stop')
+          job = { ...job, status: 'STOPPED' }
+        } else {
+          polls = 0
+          if (action === 'inventory') assert.equal(++inventoryRuns, 1)
+          const ids = req.postDataJSON()?.ids
+          if (ids) assert.deepEqual([...ids].sort(), [1, 3])
+          job = { id: ids ? 'selected' : action, action, selected: !!ids, status: 'RUNNING',
+            total: ids?.length ?? (action === 'inventory' ? 121 : 3), scanned: 0, indexed: 0, compressed: 0, deleted: 0, skipped: 0, freedBytes: 0, percent: 0 }
+        }
+        return ok(job)
       }
       if (pathname === api + '/upload' && method === 'POST') {
         assert.match(req.headers()['content-type'], /^multipart\/form-data;/)
-        assert.match(req.postDataBuffer().toString('latin1'), /name="file"; filename="local.png"/)
-        assert.match(req.postDataBuffer().toString('latin1'), /name="pinned"\r\n\r\ntrue/)
-        const row = seed(4, 'local.png', true)
+        const body = req.postDataBuffer().toString('latin1')
+        assert.match(body, /name="pinned"\r\n\r\ntrue/)
+        const name = body.match(/name="file"; filename="([^"]+)"/)?.[1]
+        assert.ok(['local.png', 'second.png'].includes(name))
+        const row = seed(name === 'local.png' ? 4 : nextUpload++, name, true)
         rows = [row, ...rows]
         return ok(row)
       }
@@ -240,9 +255,13 @@ try {
 
         await button(root, '上传图片').click()
         modal = page.getByRole('dialog', { name: '上传图片' })
-        await modal.getByLabel('选择图片').setInputFiles(file)
+        await modal.getByLabel('选择图片').setInputFiles([file, { ...file, name: 'second.png' }, { ...file, name: 'unsupported.txt' }])
         await modal.getByLabel('锁定保留').check()
         await button(modal, '上传').click()
+        modal = page.getByRole('dialog', { name: '处理结果' })
+        await modal.getByText('上传成功 2 张，失败 1 张').waitFor()
+        await button(modal, '关闭').click()
+        await tile(page, 'second.png').getByText('已保留', { exact: true }).waitFor()
         await tile(page, 'local.png').getByText('已保留', { exact: true }).waitFor()
         await button(tile(page, 'local.png'), '复制链接').waitFor()
         await button(tile(page, 'local.png'), '改名').click()
@@ -282,21 +301,14 @@ try {
         assert.equal(await button(tile(page, '扫描中的图片'), '压缩').count(), 0)
         await button(root, '批量压缩').click()
         await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
-        modal = page.getByRole('dialog', { name: '处理结果' })
-        await modal.getByText('已压缩 1 张，跳过 1 张，失败 0 张').waitFor()
-        await modal.getByText('保留动图或 GIF，不压缩').waitFor()
-        await button(modal, '关闭').click()
+        const bulkStatus = root.getByRole('region', { name: '媒体维护进度' })
+        await bulkStatus.getByText(/压缩 1 · 删除 0 · 跳过 1/).waitFor()
+        assert.deepEqual(media.writes.at(-1), ['POST', api + '/maintenance/compress'])
 
         media.setFailCompression(true)
-        const before = media.writes.length
-        for (const name of ['引用中的图片', '可处理的图片']) {
-          await root.getByRole('checkbox', { name: '选择 ' + name }).check()
-        }
-        await button(root, '批量压缩').click()
+        await button(tile(page, '引用中的图片'), '压缩').click()
         await button(page.getByRole('dialog', { name: '压缩图片' }), '确认压缩').click()
         modal = page.getByRole('dialog', { name: '处理结果' })
-        await modal.getByText('已压缩 0 张，跳过 0 张，失败 1 张，未处理 1 张：请刷新核对结果').waitFor()
-        assert.deepEqual(media.writes.slice(before), [['POST', api + '/1/compress']])
         await modal.getByText('无法核对压缩结果').waitFor()
         await button(modal, '关闭').click()
 
@@ -363,27 +375,30 @@ try {
         await modal.getByText('已删除 1 张，未删除 0 张').waitFor()
         await button(modal, '关闭').click()
         await button(tile(page, '批量未知'), '删除').waitFor()
+        const resized = waitForList(page, params => params.get('size') === '60')
+        await root.getByLabel('每页张数').selectOption('60')
+        await resized
         await filters(page, '上限')
         await root.getByRole('checkbox', { name: '选择本页图片' }).check()
-        assert.equal(await button(root, '批量删除').isDisabled(), true)
+        assert.equal(await button(root, '批量删除').isEnabled(), true)
         await filters(page, '')
         await button(editable(), '复制链接').waitFor()
 
-        const maintenance = async (title, confirm, result) => {
+        const maintenance = async (title, confirm) => {
           await button(root, title).click()
           await button(page.getByRole('dialog', { name: title }), confirm).click()
-          const dialog = page.getByRole('dialog', { name: '处理结果' })
-          await dialog.getByText(result).waitFor()
-          return dialog
         }
-        modal = await maintenance('同步磁盘', '开始同步', /同步 1 张.*还有下一批/)
-        await button(modal, '处理下一批').click()
-        await button(page.getByRole('dialog', { name: '同步磁盘' }), '开始同步').click()
-        modal = page.getByRole('dialog', { name: '处理结果' })
-        await modal.getByText(/同步 0 张/).waitFor()
-        await button(modal, '关闭').click()
-        await button(await maintenance('压缩库存', '开始压缩', /压缩 1 张/), '关闭').click()
-        await button(await maintenance('清理无引用图片', '确认清理', /删除 1 张，跳过 2 张/), '关闭').click()
+        const status = root.getByRole('region', { name: '媒体维护进度' })
+        await maintenance('同步磁盘', '开始同步')
+        await status.getByText('已扫描 121 / 121 张 · 100%').waitFor()
+        assert.equal(await button(root, '处理下一批').count(), 0)
+        await tile(page, '磁盘同步图片').waitFor()
+        await maintenance('一键全量压缩', '开始压缩')
+        await status.getByText('一键全量压缩 · 运行中').waitFor()
+        await button(status, '停止任务').click()
+        await status.getByText('一键全量压缩 · 已停止').waitFor()
+        await maintenance('清理无引用图片', '确认清理')
+        await status.getByText(/删除 1 · 跳过 2 · 释放 1.0 KB/).waitFor()
         await tile(page, '磁盘同步图片').waitFor({ state: 'detached' })
 
         media.setFailRead(true)
@@ -411,7 +426,7 @@ try {
       await root.getByText('演示账号仅可查看').waitFor()
       await root.getByRole('button', { name: '预览 引用中的图片' }).click()
       await page.getByRole('dialog', { name: '图片预览' }).waitFor()
-      assert.equal(await root.getByRole('button', { name: /^(上传图片|替换|删除|批量删除|保留|取消保留|压缩|批量压缩|压缩库存|改名|同步磁盘|清理无引用图片)$/ }).count(), 0)
+      assert.equal(await root.getByRole('button', { name: /^(上传图片|替换|删除|批量删除|保留|取消保留|压缩|批量压缩|一键全量压缩|改名|同步磁盘|清理无引用图片)$/ }).count(), 0)
       assert.equal(await root.getByRole('checkbox').count(), 0)
       assert.deepEqual(media.writes, [])
       assert.deepEqual([...issues], [])

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.39.0",
-  "inputDigest": "sha256:07948126706870a15ff66f58581c86755637bc0157c7accbe46280854b3bdff5",
+  "catalogVersion": "1.39.1",
+  "inputDigest": "sha256:6a834b58672b254ecd3deadc82f0218b8fb7c03dc0c98a434545665c67389265",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 47,
+      "mainJavaCount": 48,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -100,7 +100,7 @@
         {
           "name": "MediaLibraryController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/media/MediaLibraryController.java",
-          "endpoints": 10
+          "endpoints": 12
         },
         {
           "name": "PlayerRemindController",
@@ -272,7 +272,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 139,
+      "mainJavaCount": 140,
       "controllers": [
         {
           "name": "ChatController",
@@ -1621,12 +1621,14 @@
           "compressMedia",
           "deleteMedia",
           "deleteMediaBatch",
+          "getMediaMaintenance",
           "getMediaReferences",
           "listMedia",
           "maintainMedia",
           "pinMedia",
           "renameMedia",
           "replaceMedia",
+          "stopMediaMaintenance",
           "uploadMedia"
         ],
         "urls": []
@@ -2573,8 +2575,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 617,
-    "operations": 618,
-    "schemas": 402
+    "endpoints": 619,
+    "operations": 620,
+    "schemas": 403
   }
 }

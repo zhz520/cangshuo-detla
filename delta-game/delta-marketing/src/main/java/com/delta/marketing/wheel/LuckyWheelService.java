@@ -1,5 +1,6 @@
 package com.delta.marketing.wheel;
 
+import com.delta.common.file.service.PublicImageEvents;
 import static com.delta.marketing.wheel.LuckyWheelModels.*;
 
 import com.delta.common.exception.BusinessException;
@@ -22,6 +23,9 @@ public class LuckyWheelService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> DRAWABLE = Set.of("PAID", "ASSIGNED", "ACCEPTED", "WAITING_TEAMMATE",
             "IN_PROGRESS", "COMPLETED", "CONFIRMED", "REVIEWED", "ARBITRATED");
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final LuckyWheelStore store;
     private final CouponService coupons;
 
@@ -166,6 +170,9 @@ public class LuckyWheelService {
             }
         }
         current.keySet().stream().filter(existing -> !seen.contains(existing)).forEach(store::retirePrize);
+        PublicImageEvents.detached(mediaEvents,
+                current.values().stream().flatMap(prize -> PublicImageEvents.fields(prize.icon()).stream()).toList(),
+                prizes.stream().flatMap(prize -> PublicImageEvents.fields(prize.icon()).stream()).toList());
         return store.withPrizes(store.activity(activityId, false));
     }
 

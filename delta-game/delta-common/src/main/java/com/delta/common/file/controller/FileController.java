@@ -16,10 +16,12 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class FileController {
     private final FileService fileService;
+    private final com.delta.common.security.service.StaffPermissions staffPermissions;
     private final com.delta.common.security.service.RateLimitService limits;
 
     @PostMapping("/upload")
-    public R<String> upload(@RequestParam("file") MultipartFile file, HttpServletRequest request) throws Exception {
+    public R<String> upload(@RequestParam("file") MultipartFile file, HttpServletRequest request,
+                            @RequestParam(defaultValue = "false") boolean poster) throws Exception {
         checkUploadRate(request);
         if ("GUEST".equals(com.delta.common.security.utils.SecurityUtils.getUserType())) {
             if(file.getSize()>5*1024*1024) throw new BusinessException(400,"游客图片须在5MB以内");
@@ -28,7 +30,18 @@ public class FileController {
             if(!Set.of("jpg","jpeg","png","gif").contains(ext))
                 throw new BusinessException(400,"游客仅可上传订单、投诉或聊天图片");
         }
-        String url = fileService.upload(file);
+        if (poster) {
+            var identity = com.delta.common.security.utils.SecurityUtils.getUserType();
+            if (!"ADMIN".equals(identity) || staffPermissions.forStaff(
+                    com.delta.common.security.utils.SecurityUtils.getUserId(), identity).contains("demo.read"))
+                throw new BusinessException(403, "仅管理员可上传商品或轮播海报");
+        }
+        if (poster) {
+            String fileName = java.util.Objects.toString(file.getOriginalFilename(), "").toLowerCase(Locale.ROOT);
+            if (!fileName.matches(".*\\.(jpe?g|png|gif)$"))
+                throw new BusinessException(400, "海报仅支持 JPG、PNG、GIF 图片");
+        }
+        String url = poster ? fileService.uploadPoster(file) : fileService.upload(file);
         return R.ok(url);
     }
 

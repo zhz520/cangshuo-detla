@@ -1,5 +1,6 @@
 package com.delta.player.service.impl;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.player.entity.Player;
@@ -18,6 +19,9 @@ import java.math.BigDecimal;
 @Service
 @RequiredArgsConstructor
 public class PlayerServiceImpl extends ServiceImpl<PlayerMapper, Player> implements PlayerService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final PlayerWalletService playerWalletService;
     private final CrossModuleMapper crossModuleMapper;
     private final JdbcTemplate jdbc;
@@ -81,6 +85,22 @@ public class PlayerServiceImpl extends ServiceImpl<PlayerMapper, Player> impleme
         removeById(id);
         // Preserve player_id-based order and financial history, but release login identity.
         jdbc.update("UPDATE player SET openid=CONCAT('closed:',id),phone='',nickname='已注销打手',real_name='',avatar='',cover_image='',album_images='',story='',voice_url='',introduction='',proof_images='',status='FROZEN',is_online=0,deleted=1 WHERE id=?", id);
+        PublicImageEvents.detached(mediaEvents, images(player), java.util.List.of());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean updateById(Player player) {
+        var before = player.getAvatar() == null && player.getCoverImage() == null && player.getAlbumImages() == null
+                ? java.util.List.<String>of() : images(getById(player.getId()));
+        boolean updated = super.updateById(player);
+        if (updated && !before.isEmpty()) PublicImageEvents.detached(mediaEvents, before, images(getById(player.getId())));
+        return updated;
+    }
+
+    private static java.util.List<String> images(Player player) {
+        return player == null ? java.util.List.of()
+                : PublicImageEvents.fields(player.getAvatar(), player.getCoverImage(), player.getAlbumImages());
     }
 
     private boolean nonzero(BigDecimal amount) {

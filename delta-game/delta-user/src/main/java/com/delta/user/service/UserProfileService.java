@@ -1,5 +1,6 @@
 package com.delta.user.service;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.moderation.TextModerationService;
 import com.delta.user.dto.UserProfileUpdateRequest;
@@ -16,6 +17,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class UserProfileService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final JdbcTemplate jdbc;
     private final WalletService wallets;
     private final ObjectProvider<TextModerationService> moderation;
@@ -42,6 +46,7 @@ public class UserProfileService {
         return profile;
     }
 
+    @org.springframework.transaction.annotation.Transactional
     public void update(long id, UserProfileUpdateRequest request) {
         String nickname = request.nickname(), avatar = request.avatar();
         String bio = request.bio() == null ? null : request.bio().replaceAll("(?U)\\s+", " ").strip();
@@ -66,7 +71,12 @@ public class UserProfileService {
         if (request.publicShowFollows() != null) { fields.add("public_show_follows=?"); values.add(request.publicShowFollows()); }
         if (fields.isEmpty()) return;
         values.add(id);
-        jdbc.update("UPDATE `user` SET " + String.join(",", fields)
+        var oldAvatar = avatar == null ? List.<String>of() : jdbc.query(
+                "SELECT avatar FROM `user` WHERE id=? AND deleted=0 AND status=1 AND is_guest=0 FOR UPDATE",
+                (row, index) -> row.getString(1), id);
+        int updated = jdbc.update("UPDATE `user` SET " + String.join(",", fields)
                 + " WHERE id=? AND deleted=0 AND status=1 AND is_guest=0", values.toArray());
+        if (updated == 1 && !oldAvatar.isEmpty())
+            PublicImageEvents.detached(mediaEvents, PublicImageEvents.fields(oldAvatar.get(0)), PublicImageEvents.fields(avatar));
     }
 }

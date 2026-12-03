@@ -1,5 +1,6 @@
 package com.delta.product.controller;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.domain.R;
 import com.delta.product.entity.Category;
@@ -15,6 +16,9 @@ import java.util.stream.Collectors;
 @RequestMapping("/product/category")
 @RequiredArgsConstructor
 public class CategoryController {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final CategoryService categoryService;
 
     @GetMapping("/tree")
@@ -45,21 +49,33 @@ public class CategoryController {
     @PostMapping
     public R<Void> add(@RequestBody Category cat) { normalize(cat); categoryService.save(cat); return R.ok(); }
 
+    @org.springframework.transaction.annotation.Transactional
     @PutMapping
     public R<Void> update(@RequestBody Category cat) {
         normalize(cat);
         if (cat.getId() == null) throw new com.delta.common.exception.BusinessException(400, "请选择分类");
         // An omitted property preserves the old radius; explicit null restores proportional corners.
+        var before = cat.getIcon() == null ? java.util.List.<String>of() : image(categoryService.getById(cat.getId()));
         boolean updated = cat.isIconRadiusSupplied() && cat.getIconRadius() == null
                 ? categoryService.update(cat, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Category>()
                         .eq(Category::getId, cat.getId()).set(Category::getIconRadius, null))
                 : categoryService.updateById(cat);
         if (!updated) throw new com.delta.common.exception.BusinessException(404, "分类不存在");
+        if (!before.isEmpty()) PublicImageEvents.detached(mediaEvents, before, image(categoryService.getById(cat.getId())));
         return R.ok();
     }
 
+    @org.springframework.transaction.annotation.Transactional
     @DeleteMapping("/{id}")
-    public R<Void> delete(@PathVariable Long id) { categoryService.removeById(id); return R.ok(); }
+    public R<Void> delete(@PathVariable Long id) {
+        var before = image(categoryService.getById(id));
+        if (categoryService.removeById(id)) PublicImageEvents.detached(mediaEvents, before, java.util.List.of());
+        return R.ok();
+    }
+
+    private static java.util.List<String> image(Category row) {
+        return row == null ? java.util.List.of() : PublicImageEvents.fields(row.getIcon());
+    }
 
     private void normalize(Category cat) {
         if (cat.getIconRadius() != null && (cat.getIconRadius() < 0 || cat.getIconRadius() > 50))

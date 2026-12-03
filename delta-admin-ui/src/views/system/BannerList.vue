@@ -24,7 +24,7 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="图片" prop="imageUrl">
           <div class="upload-field">
-            <ImageUpload v-model="form.imageUrl" />
+            <ImageUpload poster v-model="form.imageUrl" />
             <div class="link-tip">图片请适配当前轮播宽高比，主体居中并预留裁切空间。标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
           </div>
         </el-form-item>

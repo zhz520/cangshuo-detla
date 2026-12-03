@@ -37,13 +37,15 @@ public class MediaLibraryService {
         this.assets = assets;
         this.paths = paths;
         this.references = references;
-        this.targetBytes = Math.max(200L, Math.min(1024L, targetKib)) * 1024;
+        this.targetBytes = Math.max(200L, Math.min(500L, targetKib)) * 1024;
     }
 
     public record Page(List<MediaAsset> records, long total, int page, int size,
                        boolean readOnly, boolean deletionEnabled, Summary summary) {}
     public record Summary(long totalCount, long totalBytes) {}
-    public record Compression(MediaAsset asset, boolean changed, String reason) {}
+    public record Compression(MediaAsset asset, boolean changed, String reason, long freedBytes) {
+        Compression(MediaAsset asset, boolean changed, String reason) { this(asset, changed, reason, 0); }
+    }
 
     enum Sort {
         CREATED_DESC, SIZE_DESC, SIZE_ASC;
@@ -61,7 +63,7 @@ public class MediaLibraryService {
     @Transactional(readOnly = true, timeout = 10)
     public Page list(int page, int size, String keyword, Boolean pinned, String sort,
                      LocalDate createdFrom, LocalDate createdTo, boolean readOnly) {
-        if (page < 1 || size < 1 || size > 100 || (keyword != null && keyword.length() > 200))
+        if (page < 1 || size < 1 || size > 120 || (keyword != null && keyword.length() > 200))
             throw new BusinessException(400, "分页或搜索参数无效");
         if (invalidDate(createdFrom) || invalidDate(createdTo)
                 || (createdFrom != null && createdTo != null && createdFrom.isAfter(createdTo)))
@@ -110,7 +112,7 @@ public class MediaLibraryService {
             Path target = scope.resolve(publicPath, true);
             input = Files.createTempFile(target.getParent(), ".media-input-", ".tmp");
             output = Files.createTempFile(target.getParent(), ".media-output-", ".tmp");
-            var info = encodeUpload(file, format, input, output);
+            var info = encodeUpload(file, format, input, output, targetBytes);
             long size = Files.size(output);
             scope.resolve(publicPath, false);
             // Publish the completed inode in a single operation without overwriting an
@@ -154,6 +156,7 @@ public class MediaLibraryService {
         String format = format(asset.path());
         if (!format.equals(format(safeName(file.getOriginalFilename()))))
             throw new BusinessException(400, "替换图片必须与原图格式相同");
+        long limit = imageLimit(scope, asset);
         Path original = resolveOriginal(scope, asset);
         Path input = null;
         Path output = null;
@@ -163,7 +166,7 @@ public class MediaLibraryService {
                 throw new BusinessException(409, "原图格式或大小无法验证");
             input = Files.createTempFile(original.getParent(), ".media-input-", ".tmp");
             output = Files.createTempFile(original.getParent(), ".media-output-", ".tmp");
-            var info = encodeUpload(file, format, input, output);
+            var info = encodeUpload(file, format, input, output, limit);
             long size = Files.size(output);
             publishReplacement(scope, asset, identity, output);
             assets.updateContent(asset, size, info.width(), info.height());
@@ -179,6 +182,19 @@ public class MediaLibraryService {
     @Transactional(timeout = 30)
     public Compression compress(long id) {
         var scope = paths.current();
+        return compressAtLimit(id, imageLimit(scope, assets.require(scope, id, false)));
+    }
+
+    private long imageLimit(MediaPaths.Scope scope, MediaAsset asset) {
+        var refs = references.scan(scope, asset);
+        if (!refs.complete()) throw new BusinessException(503, "引用扫描未完成，无法确认图片压缩上限");
+        boolean poster = refs.references().stream().anyMatch(ref -> MediaReferenceScanner.posterTable(ref.table()));
+        return poster ? BoundedImageEncoding.POSTER_LIMIT : targetBytes;
+    }
+
+    @Transactional(timeout = 30)
+    public Compression compressAtLimit(long id, long limit) {
+        var scope = paths.current();
         var asset = assets.require(scope, id, true); // tenant-routed InnoDB lock, held through replacement
         Path original = resolveOriginal(scope, asset);
         Path output = null;
@@ -191,14 +207,14 @@ public class MediaLibraryService {
                 throw new BusinessException(409, "原图格式和登记信息不符");
             if (info.animated() || "gif".equals(format) || ("png".equals(format) && hasPngAnimation(identity.readPath())))
                 return new Compression(asset, false, "ANIMATED_OR_GIF");
-            if (old.size() <= targetBytes) {
+            if (old.size() <= limit) {
                 if (!identity.unchanged()) throw new BusinessException(409, "原图已变化，请刷新后重试");
                 assets.updateEncoding(asset, old.size(), info.width(), info.height());
                 return new Compression(assets.require(scope, id, false), false, "WITHIN_LIMIT");
             }
             output = Files.createTempFile(original.getParent(), ".media-output-", ".tmp");
             try (var input = Files.newInputStream(identity.readPath(), LinkOption.NOFOLLOW_LINKS)) {
-                if (!BoundedImageEncoding.encode(input, format, output, targetBytes))
+                if (!BoundedImageEncoding.encode(input, format, output, limit))
                     return new Compression(asset, false, "TARGET_UNREACHABLE");
             }
             var encoded = BoundedImageEncoding.validate(output);
@@ -209,7 +225,7 @@ public class MediaLibraryService {
             // A DB failure after the rename can leave stale metadata, but never deletes
             // the canonical URL. Retrying repairs metadata from the current file.
             assets.updateContent(asset, size, encoded.width(), encoded.height());
-            return new Compression(assets.require(scope, id, false), true, "COMPRESSED");
+            return new Compression(assets.require(scope, id, false), true, "COMPRESSED", old.size() - size);
         } catch (AtomicMoveNotSupportedException error) {
             throw new BusinessException(409, "存储不支持原子替换，原图未改动");
         } catch (IOException | UnsupportedOperationException error) {
@@ -219,7 +235,7 @@ public class MediaLibraryService {
         }
     }
 
-    private BoundedImageEncoding.Info encodeUpload(MultipartFile file, String format, Path input, Path output)
+    private BoundedImageEncoding.Info encodeUpload(MultipartFile file, String format, Path input, Path output, long limit)
             throws IOException {
         try (var contents = file.getInputStream()) {
             byte[] bytes = contents.readNBytes((int) MAX_INPUT + 1);
@@ -233,7 +249,7 @@ public class MediaLibraryService {
             if ("png".equals(format) && hasPngAnimation(input))
                 throw new BusinessException(400, "媒体库暂不支持 APNG 上传");
             try (var bytes = Files.newInputStream(input, LinkOption.NOFOLLOW_LINKS)) {
-                if (!BoundedImageEncoding.encode(bytes, format, output, targetBytes))
+                if (!BoundedImageEncoding.encode(bytes, format, output, limit))
                     throw new BusinessException(422, "图片无法在保留原格式的前提下满足体积上限");
             }
             var encoded = BoundedImageEncoding.inspect(output);

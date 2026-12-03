@@ -47,7 +47,7 @@ class MediaMysqlLifecycleTest {
         var service = new MediaLibraryService(repo, paths, scanner, 500);
         var clock = Clock.fixed(Instant.now().plus(Duration.ofDays(2)), ZoneId.systemDefault());
         var deletion = new MediaDeletion(repo, paths, scanner, clock);
-        var maintenance = new MediaMaintenance(paths, repo, service, deletion);
+        var maintenance = new MediaMaintenance(paths, repo, service, deletion, scanner);
         var tx = new TransactionTemplate(new DataSourceTransactionManager(ds));
         tx.setIsolationLevel(TransactionTemplate.ISOLATION_READ_COMMITTED);
         String orphan = "/file/" + DIRECTORY + "1".repeat(32) + ".jpg";
@@ -70,13 +70,25 @@ class MediaMysqlLifecycleTest {
             for (int x = 0; x < noisy.getWidth(); x++) noisy.setRGB(x, y, random.nextInt());
         assertTrue(ImageIO.write(noisy, "png", oversized.toFile()));
         assertTrue(Files.size(oversized) > 500 * 1024);
-        assertEquals(3, maintenance.run("inventory").indexed());
+        try {
+            maintenance.start("inventory");
+            var status = MediaLibrarySafetyTest.awaitMaintenance(maintenance);
+            assertEquals("DONE", status.status());
+            assertEquals(3, status.indexed());
+        } finally {
+            maintenance.shutdown();
+        }
         assertEquals(3, repo.summary(scope).totalCount());
         jdbc.update("INSERT INTO media_fixture_reference(html_body,json_urls) VALUES(?,JSON_ARRAY(?))",
                 "<img src='/file/thumbnail/320/" + DIRECTORY + "2".repeat(32) + ".jpg'>", used);
         long orphanId = id(jdbc, orphan), usedId = id(jdbc, used), largeId = id(jdbc, large);
+        var snapshot = scanner.snapshot(scope, java.util.List.of(orphan, used, large));
+        assertTrue(snapshot.complete());
+        assertEquals(2, snapshot.lookup(scope, repo.require(scope, usedId, false)).referenceCount());
+        assertFalse(snapshot.lookup(scope, repo.require(scope, usedId, false)).deleteAllowed());
+        assertTrue(snapshot.lookup(scope, repo.require(scope, orphanId, false)).deleteAllowed());
         assertEquals("GRACE_PERIOD", new MediaDeletion(repo, paths, scanner).delete(orphanId, false, true).reason());
-        var safe = tx.execute(status -> deletion.delete(orphanId, false, true));
+        var safe = tx.execute(status -> deletion.deleteFromSnapshot(orphanId, false, true, snapshot));
         assertTrue(safe.deleted(), () -> "orphan state: " + safe);
         assertFalse(Files.exists(stale));
         var requiresConfirmation = tx.execute(status -> deletion.delete(usedId, false, false));
@@ -100,6 +112,50 @@ class MediaMysqlLifecycleTest {
         assertTrue(Files.exists(privateFile));
         assertTrue(Files.exists(otherTenant));
         assertEquals(1, repo.summary(scope).totalCount());
+    }
+
+    @Test
+    void currentReferencesExcludeSoftDeletedProductsAndKeepLivePosters() throws Exception {
+        String port = System.getenv("DELTA_MEDIA_QA_PORT");
+        String database = System.getenv("DELTA_MEDIA_QA_DB");
+        assumeTrue(port != null && database != null, "Run via the disposable MySQL fixture");
+        assertTrue(port.matches("[0-9]{1,5}") && database.matches("delta_p2a_[a-f0-9]{32}"));
+        var jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:mysql://127.0.0.1:" + port + "/" + database,
+                "media_fixture", System.getenv("DELTA_MEDIA_QA_AUTH")));
+        var paths = new MediaPaths(uploads.toString(), mock(TenantRegistry.class), "/file/", "");
+        var scope = paths.current();
+        var repo = new MediaAssetRepository(jdbc);
+        var scanner = new MediaReferenceScanner(jdbc);
+        String removed = "/file/" + DIRECTORY + "6".repeat(32) + ".jpg";
+        String shared = "/file/" + DIRECTORY + "7".repeat(32) + ".jpg";
+        String pinned = "/file/" + DIRECTORY + "8".repeat(32) + ".jpg";
+        for (String path : java.util.List.of(removed, shared, pinned)) {
+            var file = scope.resolve(path, true);
+            assertTrue(ImageIO.write(new BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "jpg", file.toFile()));
+            repo.insert(scope, path, "fixture.jpg", Files.size(file), 20, 20, "image/jpeg", path.equals(pinned));
+        }
+        jdbc.update("INSERT INTO product (id, category_id, name, cover_image, detail, deleted) VALUES (13911,1,'removed',?,?,1), (13912,1,'shared',?,'',0)",
+                removed, "<img src='" + shared + "'><img src='" + pinned + "'>", shared);
+        var snapshot = scanner.snapshot(scope, java.util.List.of(removed, shared, pinned));
+        assertTrue(snapshot.complete());
+        assertFalse(snapshot.referenced(removed));
+        assertTrue(snapshot.poster(shared));
+        var delete = new MediaDeletion(repo, paths, scanner);
+        var lifecycle = new MediaLifecycleEvents(paths, repo, scanner, delete, null);
+        try {
+            lifecycle.detached(new com.delta.common.file.service.PublicImageEvents.Detached(null,
+                    java.util.List.of(removed, shared, pinned), java.util.List.of()));
+            long until = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+            while (Files.exists(scope.resolve(removed, false)) && System.nanoTime() < until) Thread.sleep(20);
+            assertFalse(Files.exists(scope.resolve(removed, false)));
+            assertNull(jdbc.queryForObject("SELECT MAX(id) FROM media_asset WHERE path=?", Long.class, removed));
+            assertTrue(Files.exists(scope.resolve(shared, false)));
+            assertTrue(Files.exists(scope.resolve(pinned, false)));
+        } finally {
+            lifecycle.shutdown();
+            jdbc.update("DELETE FROM media_asset WHERE path IN (?,?,?)", removed, shared, pinned);
+            jdbc.update("DELETE FROM product WHERE id IN (13911,13912)");
+        }
     }
 
     private long id(JdbcTemplate jdbc, String path) {

@@ -355,9 +355,21 @@
   },
   {
     "controller": "MediaLibraryController",
+    "handler": "maintenanceStatus",
+    "method": "GET",
+    "path": "/admin/media/maintenance/status"
+  },
+  {
+    "controller": "MediaLibraryController",
     "handler": "maintain",
     "method": "POST",
     "path": "/admin/media/maintenance/{action}"
+  },
+  {
+    "controller": "MediaLibraryController",
+    "handler": "stopMaintenance",
+    "method": "POST",
+    "path": "/admin/media/maintenance/{id}/stop"
   },
   {
     "controller": "MediaLibraryController",

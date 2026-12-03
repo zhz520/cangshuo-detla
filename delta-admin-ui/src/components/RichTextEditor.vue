@@ -60,7 +60,7 @@ import { sanitizeProductNotice, sanitizeRichText } from '@/utils/rich-text'
 const props = defineProps({
   modelValue: { type: String, default: '' }, rows: { type: Number, default: 10 },
   showSource: { type: Boolean, default: true }, showImage: { type: Boolean, default: true },
-  label: { type: String, default: '公告内容' }, productNotice: Boolean
+  label: { type: String, default: '公告内容' }, productNotice: Boolean, poster: Boolean
 })
 const emit = defineEmits(['update:modelValue'])
 const editorRef = ref(null), mode = ref('visual'), source = ref(props.modelValue), uploading = ref(false)
@@ -138,7 +138,7 @@ async function insertImage() {
     if (file.size > 10 * 1024 * 1024) { ElMessage.warning('图片须在10MB以内'); return }
     uploading.value = true
     try {
-      const res = await uploadFile(file), url = res.data
+      const res = await uploadFile(file, props.poster || props.productNotice), url = res.data
       if (typeof url !== 'string' || !/^(?:https?:\/\/|\/file\/)/i.test(url)) throw new Error('无效的图片地址')
       exec('insertImage', url)
     } catch { ElMessage.error('图片上传失败，请重试') }

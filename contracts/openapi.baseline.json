@@ -7493,6 +7493,15 @@
       "post" : {
         "tags" : [ "file-controller" ],
         "operationId" : "upload_2",
+        "parameters" : [ {
+          "name" : "poster",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10284,12 +10293,12 @@
         }
       }
     },
-    "/admin/media/maintenance/{action}" : {
+    "/admin/media/maintenance/{id}/stop" : {
       "post" : {
         "tags" : [ "media-library-controller" ],
-        "operationId" : "maintain",
+        "operationId" : "stopMaintenance",
         "parameters" : [ {
-          "name" : "action",
+          "name" : "id",
           "in" : "path",
           "required" : true,
           "schema" : {
@@ -10302,7 +10311,42 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/RReport"
+                  "$ref" : "#/components/schemas/RJobStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/maintenance/{action}" : {
+      "post" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "maintain",
+        "parameters" : [ {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RJobStatus"
                 }
               }
             }
@@ -17390,6 +17434,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/media/maintenance/status" : {
+      "get" : {
+        "tags" : [ "media-library-controller" ],
+        "operationId" : "maintenanceStatus",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RJobStatus"
                 }
               }
             }
@@ -29145,6 +29207,10 @@
           },
           "reason" : {
             "type" : "string"
+          },
+          "freedBytes" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -29279,45 +29345,6 @@
           }
         }
       },
-      "RReport" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "msg" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/Report"
-          }
-        }
-      },
-      "Report" : {
-        "type" : "object",
-        "properties" : {
-          "indexed" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "compressed" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "deleted" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "skipped" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "more" : {
-            "type" : "boolean"
-          }
-        }
-      },
       "DeleteRequest" : {
         "type" : "object",
         "properties" : {
@@ -29358,6 +29385,10 @@
           },
           "complete" : {
             "type" : "boolean"
+          },
+          "freedBytes" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },
@@ -29388,6 +29419,82 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/Deletion"
+          }
+        }
+      },
+      "JobStatus" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "scanned" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "indexed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "compressed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "deleted" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skipped" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "freedBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "percent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "error" : {
+            "type" : "string"
+          }
+        }
+      },
+      "RJobStatus" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/JobStatus"
+          }
+        }
+      },
+      "MaintenanceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "ids" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
           }
         }
       }

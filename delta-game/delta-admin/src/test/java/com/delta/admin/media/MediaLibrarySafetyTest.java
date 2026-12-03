@@ -49,6 +49,17 @@ class MediaLibrarySafetyTest {
     }
 
     @Test
+    void detachedUrlsAreRestrictedToTheCurrentTenantNamespaceAndHost() {
+        var scope = new MediaPaths.Scope(root.resolve("alpha"), "alpha", Set.of("alpha.test"));
+        String owned = "/file/alpha/" + LEGACY;
+        assertEquals(Set.of(owned), MediaLifecycleEvents.canonical(scope, List.of(
+                "<img src='https://alpha.test" + owned + "?v=1'>", "/file/thumbnail/320/" + LEGACY)));
+        assertEquals(Set.of(), MediaLifecycleEvents.canonical(scope, List.of(
+                "https://other.test" + owned, "/file/beta/" + LEGACY, "//another.test" + owned,
+                "/file/alpha/private/" + LEGACY)));
+    }
+
+    @Test
     void rejectsSymlinkDirectoryWithoutTouchingTarget() throws IOException {
         var scope = new MediaPaths.Scope(root.resolve("alpha"), "alpha", Set.of());
         Path other = Files.createDirectory(root.resolve("other"));
@@ -122,7 +133,8 @@ class MediaLibrarySafetyTest {
         var assets = mock(MediaAssetRepository.class);
         var paths = independentPaths();
         var scope = paths.current();
-        var service = new MediaLibraryService(assets, paths, mock(MediaReferenceScanner.class), 500);
+        var scanner = mock(MediaReferenceScanner.class);
+        var service = new MediaLibraryService(assets, paths, scanner, 500);
         var now = LocalDateTime.now();
         String publicPath = scope.newPath("png", LocalDate.now());
         var original = MediaAsset.fromRow(7, publicPath, "original.png", 90, 2, 2, "image/png", false, now, now);
@@ -130,6 +142,8 @@ class MediaLibrarySafetyTest {
         var target = scope.resolve(publicPath, true);
         Files.write(target, png(2, 2));
         byte[] before = Files.readAllBytes(target);
+        when(scanner.scan(scope, original)).thenReturn(new MediaReferenceScanner.Result(
+                "UNREFERENCED", List.of(), true, "NO_REFERENCES", 0, true));
         when(assets.require(scope, 7, true)).thenReturn(original);
         when(assets.require(scope, 8, true)).thenReturn(historical);
         var renamed = new org.springframework.mock.web.MockMultipartFile("file", "replacement.jpg", "image/jpeg", png(3, 4));
@@ -188,13 +202,23 @@ class MediaLibrarySafetyTest {
         Path privatePath = root.resolve("private/identity").resolve(LEGACY);
         Files.createDirectories(privatePath.getParent());
         Files.copy(diskPath, privatePath);
+        // Cross the old 120-item cutoff in a single async task.
+        for (int i = 0; i < 130; i++) Files.copy(diskPath, diskPath.resolveSibling("%032x.jpg".formatted(100 + i)));
+        when(assets.indexedPaths(scope)).thenReturn(java.util.Set.of(path));
         var service = new MediaLibraryService(assets, paths, scanner, 500);
-        new MediaLibraryJob(tenants, new MediaMaintenance(paths, assets, service, mock(MediaDeletion.class))).inventory();
-        verify(assets).importHistorical(eq(path), eq(diskPath.getFileName().toString()), eq(Files.size(diskPath)),
-                eq(2), eq(3), eq("image/jpeg"), any());
-        verify(assets).importHistorical(contains("11111111"), eq(unknown.getFileName().toString()), eq(Files.size(unknown)),
-                eq(2), eq(3), eq("image/jpeg"), any());
-        verify(assets, never()).alreadyIndexed(contains("private"));
+        var maintenance = new MediaMaintenance(paths, assets, service, mock(MediaDeletion.class), scanner);
+        try {
+            new MediaLibraryJob(tenants, maintenance).inventory();
+            var status = awaitMaintenance(maintenance);
+            assertEquals("DONE", status.status());
+            assertEquals(131, status.indexed());
+            assertEquals(131, status.scanned());
+            assertEquals(100, status.percent());
+            verify(assets).indexedPaths(scope);
+            verify(assets, times(2)).importHistoricalBatch(anyList());
+        } finally {
+            maintenance.shutdown();
+        }
         assertTrue(Files.isRegularFile(unknown));
         assertTrue(Files.isRegularFile(privatePath));
     }
@@ -217,13 +241,25 @@ class MediaLibrarySafetyTest {
         assertEquals(403, assertThrows(BusinessException.class,
                 () -> controller.pin(1, new MediaLibraryController.PinRequest(true))).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.delete(1, true)).getCode());
-        assertEquals(403, assertThrows(BusinessException.class, () -> controller.maintain("cleanup")).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> controller.maintain("cleanup", null)).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, controller::maintenanceStatus).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> controller.stopMaintenance("id")).getCode());
         verifyNoInteractions(maintenance, deletion);
         verifyNoInteractions(service);
         when(service.list(1, 20, null, null, "created_desc", null, null, true))
                 .thenReturn(new MediaLibraryService.Page(List.of(), 0, 1, 20, true, false,
                         new MediaLibraryService.Summary(0, 0)));
         assertTrue(controller.list(1, 20, null, null, "created_desc", null, null).getData().readOnly());
+    }
+
+    static MediaMaintenance.JobStatus awaitMaintenance(MediaMaintenance maintenance) throws InterruptedException {
+        long deadline = System.nanoTime() + java.time.Duration.ofSeconds(20).toNanos();
+        do {
+            var status = maintenance.status(null, false);
+            if (status != null && java.util.Set.of("DONE", "FAILED", "STOPPED").contains(status.status())) return status;
+            Thread.sleep(15);
+        } while (System.nanoTime() < deadline);
+        return fail("Async media task did not finish");
     }
 
     private MediaPaths independentPaths() {

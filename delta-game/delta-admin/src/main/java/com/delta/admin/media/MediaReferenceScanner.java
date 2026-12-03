@@ -17,8 +17,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.concurrent.Semaphore;
 import java.util.regex.Pattern;
+import java.util.function.BooleanSupplier;
 
 /** Counts literal basename references in the routed database; eligibility is a snapshot, not a lock. */
 @Component
@@ -27,7 +32,7 @@ class MediaReferenceScanner {
     record Result(String status, List<Reference> references, boolean deleteAllowed, String reason,
                   long referenceCount, boolean complete) {}
     private static final Set<String> EXCLUDED = Set.of(
-            "media_asset", "schema_migrations", "flyway_schema_history", "databasechangelog", "databasechangeloglock");
+            "media_asset", "operation_log", "schema_migrations", "flyway_schema_history", "databasechangelog", "databasechangeloglock");
     private static final Set<String> SEARCHABLE = Set.of(
             "char", "varchar", "tinytext", "text", "mediumtext", "longtext", "json", "enum", "set");
     private static final Set<String> SCALARS = Set.of(
@@ -42,6 +47,135 @@ class MediaReferenceScanner {
     private final Semaphore scans = new Semaphore(2);
 
     MediaReferenceScanner(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+
+    private static final Pattern EXTENSION = Pattern.compile("\\.(?:jpe?g|png|gif)", Pattern.CASE_INSENSITIVE);
+
+    /** This run-local snapshot never authorizes a new path or a different tenant. */
+    record Snapshot(MediaPaths.Scope scope, Set<String> observed, Map<String, Result> inUse, boolean complete) {
+        Result lookup(MediaPaths.Scope current, MediaAsset asset) {
+            if (!complete || !scope.equals(current) || !observed.contains(asset.path()))
+                return result(List.of(), 0, false, "SCAN_INCOMPLETE");
+            var found = inUse.get(basename(asset.path()));
+            return found != null ? found : result(List.of(), 0, true, "NO_REFERENCES");
+        }
+
+        boolean referenced(String observedPath) {
+            return inUse.containsKey(basename(observedPath));
+        }
+
+        boolean poster(String observedPath) {
+            var result = inUse.get(basename(observedPath));
+            return result != null && result.references().stream().anyMatch(ref ->
+                    posterTable(ref.table()));
+        }
+    }
+
+    static boolean posterTable(String table) {
+        return "product".equals(table) || "product_sku".equals(table) || "banner".equals(table);
+    }
+
+    Snapshot snapshot(MediaPaths.Scope scope, Collection<String> candidates) {
+        return snapshot(scope, candidates, () -> false);
+    }
+
+    Snapshot snapshot(MediaPaths.Scope scope, Collection<String> candidates, BooleanSupplier stop) {
+        var paths = Set.copyOf(candidates);
+        if (!Objects.equals(scope.tenant(), TenantContext.currentIdOrNull())
+                || !paths.stream().allMatch(scope::owns)) return new Snapshot(scope, paths, Map.of(), false);
+        if (paths.isEmpty()) return new Snapshot(scope, paths, Map.of(), true);
+        if (!scans.tryAcquire()) return new Snapshot(scope, paths, Map.of(), false);
+        try {
+            long end = System.nanoTime() + Duration.ofMinutes(2).toNanos();
+            return jdbc.execute((ConnectionCallback<Snapshot>) db -> collectSnapshot(db, scope, paths, end, stop));
+        } catch (DataAccessException failure) {
+            return new Snapshot(scope, paths, Map.of(), false);
+        } finally {
+            scans.release();
+        }
+    }
+
+    private static Snapshot collectSnapshot(Connection db, MediaPaths.Scope scope, Set<String> paths, long end, BooleanSupplier stop) {
+        try {
+            String catalog = db.getCatalog();
+            if (!"MySQL".equalsIgnoreCase(db.getMetaData().getDatabaseProductName()) || catalog == null
+                    || !canSeeCatalog(db, catalog, end)) return new Snapshot(scope, paths, Map.of(), false);
+            var plan = metadata(db, catalog, end);
+            if (!plan.supported() || plan.columns().isEmpty()) return new Snapshot(scope, paths, Map.of(), false);
+            Set<String> names = new HashSet<>();
+            paths.forEach(path -> names.add(basename(path)));
+            var matches = new HashMap<String, Match>();
+            for (var entry : plan.columns().entrySet()) {
+                if (stop.getAsBoolean()) throw new SQLException("Media scan stopped");
+                // One forward-only stream per business table, not one query per image.
+                var columns = entry.getValue();
+                var values = new ArrayList<String>();
+                var filters = new ArrayList<String>();
+                for (String column : columns) {
+                    String expr = "CONVERT(" + checkedId(column) + " USING utf8mb4)";
+                    String filter = "REGEXP_LIKE(" + expr + ",'[.](jpg|jpeg|png|gif)','i')";
+                    filters.add(filter);
+                    values.add("CASE WHEN " + filter + " THEN " + expr + " ELSE NULL END");
+                }
+                String query = "SELECT /*+ MAX_EXECUTION_TIME(" + Math.min(15000, remainingMillis(end))
+                        + ") */ " + String.join(",", values) + " FROM " + checkedId(catalog)
+                        + "." + checkedId(entry.getKey()) + " WHERE " + livePredicate(plan, entry.getKey())
+                        + "(" + String.join(" OR ", filters) + ")";
+                try (var sql = db.prepareStatement(query, java.sql.ResultSet.TYPE_FORWARD_ONLY,
+                        java.sql.ResultSet.CONCUR_READ_ONLY)) {
+                    sql.setFetchSize(Integer.MIN_VALUE); // Connector/J streaming, not all result rows in memory.
+                    sql.setQueryTimeout(Math.max(1, Math.min(15, (remainingMillis(end) + 999) / 1000)));
+                    try (var rows = sql.executeQuery()) {
+                        while (rows.next()) {
+                            remainingMillis(end);
+                            if (stop.getAsBoolean()) throw new SQLException("Media scan stopped");
+                            for (int i = 0; i < columns.size(); i++) {
+                                String value = rows.getString(i+1);
+                                if (value == null) continue;
+                                var ref = new Reference(entry.getKey(), columns.get(i));
+                                for (String name : matches(value, names)) {
+                                    var hits = matches.computeIfAbsent(name, ignored -> new Match());
+                                    hits.cells++;
+                                    hits.locations.add(ref);
+                                }
+                            }
+                        }
+                    }
+                    if (sql.getWarnings() != null) throw new SQLException("Uncertain media snapshot");
+                }
+            }
+            if (stop.getAsBoolean() || !plan.equals(metadata(db, catalog, end)) || !canSeeCatalog(db, catalog, end))
+                return new Snapshot(scope, paths, Map.of(), false);
+            var inUse = new HashMap<String, Result>();
+            matches.forEach((name, hits) -> inUse.put(name,
+                    result(List.copyOf(hits.locations), hits.cells, true, "REFERENCES_FOUND")));
+            return new Snapshot(scope, paths, Map.copyOf(inUse), true);
+        } catch (SQLException failure) {
+            return new Snapshot(scope, paths, Map.of(), false);
+        }
+    }
+
+    private static class Match {
+        long cells;
+        final Set<Reference> locations = new LinkedHashSet<>();
+    }
+
+    static Set<String> matches(String value, Set<String> names) {
+        var hits = new HashSet<String>();
+        var matcher = EXTENSION.matcher(value);
+        while (matcher.find()) {
+            // Same conservative basename semantics as the single-row LOCATE.
+            // Test all supported lengths even if an adjacent hex prefix is present.
+            for (int count = 32; count <= 36 && count <= matcher.start(); count++) {
+                String key = value.substring(matcher.start() - count, matcher.end()).toLowerCase(Locale.ROOT);
+                if (names.contains(key)) hits.add(key);
+            }
+        }
+        return hits;
+    }
+
+    private static String basename(String path) {
+        return path.substring(path.lastIndexOf('/')+1).toLowerCase(Locale.ROOT);
+    }
 
     Result scan(MediaPaths.Scope scope, MediaAsset asset) {
         if (!Objects.equals(scope.tenant(), TenantContext.currentIdOrNull()) || !scope.owns(asset.path()))
@@ -79,7 +213,7 @@ class MediaReferenceScanner {
                 var columns = entry.getValue();
                 for (int offset = 0; offset < columns.size(); offset += MAX_FIELDS_PER_QUERY) {
                     var batch = columns.subList(offset, Math.min(offset + MAX_FIELDS_PER_QUERY, columns.size()));
-                    long[] counts = counts(db, catalog, entry.getKey(), batch, basename, deadline);
+                    long[] counts = counts(db, catalog, plan, entry.getKey(), batch, basename, deadline);
                     for (int i = 0; i < counts.length; i++) {
                         if (counts[i] == 0) continue;
                         total = Math.addExact(total, counts[i]);
@@ -137,7 +271,18 @@ class MediaReferenceScanner {
         return new Plan(searchable, List.copyOf(fields), supported);
     }
 
-    private static long[] counts(Connection db, String catalog, String table, List<String> columns,
+    private static String livePredicate(Plan plan, String table) {
+        if ("lucky_wheel_prize".equals(table)) return "`active`=1 AND ";
+        if ("player_homepage_revision".equals(table))
+            return "`status` IN ('PENDING_SYSTEM','PENDING_REVIEW') AND ";
+        if ("product_sku".equals(table))
+            return "EXISTS (SELECT 1 FROM `product` WHERE `product`.`id`=`product_sku`.`product_id` AND `product`.`deleted`=0) AND ";
+        boolean softDeleted = plan.schema().stream().anyMatch(field -> table.equals(field.table())
+                && "deleted".equals(field.column()) && SCALARS.contains(field.type()));
+        return softDeleted ? "COALESCE(`deleted`,0)<>1 AND " : "";
+    }
+
+    private static long[] counts(Connection db, String catalog, Plan plan, String table, List<String> columns,
                                  String basename, long deadline) throws SQLException {
         var projections = new ArrayList<String>();
         for (String column : columns) {
@@ -148,7 +293,7 @@ class MediaReferenceScanner {
                     + "CAST(LOWER(CONVERT(" + checkedId(column) + " USING utf8mb4)) AS BINARY))>0 THEN 1 END)");
         }
         String query = "SELECT " + hint(deadline) + String.join(",", projections)
-                + " FROM " + checkedId(catalog) + "." + checkedId(table);
+                + " FROM " + checkedId(catalog) + "." + checkedId(table) + " WHERE " + livePredicate(plan, table) + "1=1";
         try (var sql = statement(db, query, deadline)) {
             for (int i = 0; i < columns.size(); i++) sql.setString(i + 1, basename);
             try (var rows = sql.executeQuery()) {

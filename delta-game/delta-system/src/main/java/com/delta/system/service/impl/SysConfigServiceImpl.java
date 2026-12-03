@@ -1,5 +1,6 @@
 package com.delta.system.service.impl;
 
+import com.delta.common.file.service.PublicImageEvents;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.delta.common.redis.service.RedisService;
@@ -37,6 +38,9 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
             packageOf("300", "进阶套餐", "300", "40", 2),
             packageOf("500", "畅玩套餐", "500", "100", 3)
     );
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher mediaEvents;
+
     private final RedisService redisService;
     private final ObjectMapper objectMapper;
 
@@ -63,6 +67,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void updateAdminSetting(SysConfig setting) {
         new ConfigEdits(this).apply(setting);
     }
@@ -178,14 +183,16 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
 
     @Override
     public boolean updateById(SysConfig entity) {
-        // 先查出 configKey 再清缓存（前端可能只传 id + configValue）
-        if (entity.getConfigKey() == null && entity.getId() != null) {
-            SysConfig old = getById(entity.getId());
-            if (old != null) entity.setConfigKey(old.getConfigKey());
-        }
+        SysConfig old = entity.getId() == null || (entity.getConfigKey() != null && entity.getConfigValue() == null)
+                ? null : getById(entity.getId());
+        if (entity.getConfigKey() == null && old != null) entity.setConfigKey(old.getConfigKey());
         boolean ok = super.updateById(entity);
         if (ok && entity.getConfigKey() != null) {
             redisService.deleteObject(CACHE_PREFIX + entity.getConfigKey());
+            if (old != null && entity.getConfigValue() != null && old.getConfigValue() != null
+                    && old.getConfigValue().contains("/file/"))
+                PublicImageEvents.detached(mediaEvents, PublicImageEvents.fields(old.getConfigValue()),
+                        PublicImageEvents.fields(entity.getConfigValue()));
         }
         return ok;
     }
