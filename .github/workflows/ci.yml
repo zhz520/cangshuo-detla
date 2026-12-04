@@ -134,6 +134,8 @@ jobs:
       - name: Test money paths on MySQL
         working-directory: delta-game
         env:
+          # These fixtures compare local business deadlines with MySQL time.
+          JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Shanghai
           WORKBENCH_TEST_MYSQL: '1'
           WITHDRAW_TEST_MYSQL: '1'
           ORDER_REFUND_TEST_MYSQL: '1'

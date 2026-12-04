@@ -114,7 +114,7 @@ python deploy/updater/package_release.py "$env:DELTA_RELEASE_OUTPUT"
 
 三端构建可并行，但必须来自同一固定提交；已有后端镜像按 Boot 分层并复原原始 JAR（镜像内 SHA-256 必须与 ZIP 一致）。独立输出目录默认并行生成三个 ZIP；状态文件 `.package-state.json` 只用于本机，不是 Release 资产。构建内容和提交未变时可执行 `python deploy/updater/package_release.py <输出目录> --resume`；复核输出 SHA-256 后只补打尚未完成的组件，已生成清单绝不覆盖。新提交、版本或构建内容必须使用新目录。不要在同一目录同时启动多个打包进程。
 
-制品上传前核实目标仓库的实际可见性。自托管 SaaS 发行若保留官方 `mysql-connector-j`，含驱动的后端 ZIP 与镜像应通过仅授权运维组件可读取的制品渠道交付；公开 GitHub Release 页面不能作为此类后端资产的存放处。授权中心同步及 worker 读取均须在维护窗口前验证。 本次 1.40.0 由仓库所有者明确签收沿用现有公开 Release 渠道，不作为后续版本的通用许可结论。
+仓库所有者已长期授权本项目自有服务器托管的 SaaS 版本（1.41.0 起）沿用公开的 `zhz520/cangshuo-detla` GitHub Release。包含官方 `mysql-connector-j` 的发布风险及合规口径由仓库所有者签收，无需逐版重复确认；该渠道授权不等于第三方许可证，也不涵盖向第三方交付闭源私有化安装包。若新增私有化交付，使用外置驱动目录或单独评审切换。上传前仍须核对仓库、禁止制品夹带租户数据或凭据，并验证授权中心与签名 worker 能按正式摘要读取。
 
 创建标签和 Release：
 

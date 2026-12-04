@@ -75,10 +75,11 @@ class OrderRefundWorkflowTest {
         jdbc.execute("CREATE TABLE staff_role_member(admin_id BIGINT PRIMARY KEY,role_code VARCHAR(16))");
         jdbc.update("INSERT INTO staff_role VALUES(?,?,1),(?,?,1)", "ADMIN", "[\"order.refund\"]", "CS", "[\"order.refund\"]");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,order_no VARCHAR(64),user_id BIGINT,cs_id BIGINT,amount DECIMAL(12,2),status VARCHAR(32),confirm_time TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)") ;
-        for (String column : List.of("settled INT DEFAULT 0","player_id BIGINT","auto_confirm_deadline TIMESTAMP NULL","teammate_deadline TIMESTAMP NULL"))
+        // Production deadlines are zone-free DATETIME, not session-zone TIMESTAMP.
+        for (String column : List.of("settled INT DEFAULT 0","player_id BIGINT","auto_confirm_deadline DATETIME NULL","teammate_deadline DATETIME NULL"))
             jdbc.execute("ALTER TABLE `order` ADD " + column);
         jdbc.execute("CREATE TABLE order_progress(order_id BIGINT,type VARCHAR(30),from_status VARCHAR(20),to_status VARCHAR(20),operator_type VARCHAR(20),operator_id BIGINT,content VARCHAR(200),created_at TIMESTAMP)");
-        jdbc.execute("CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20),invite_deadline TIMESTAMP NULL,role VARCHAR(20))");
+        jdbc.execute("CREATE TABLE order_player(order_id BIGINT,player_id BIGINT,status VARCHAR(20),invite_deadline DATETIME NULL,role VARCHAR(20))");
         jdbc.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,nickname VARCHAR(32))");
         jdbc.execute("CREATE TABLE `transaction`(id BIGINT PRIMARY KEY, related_order_id BIGINT, related_payment_id BIGINT, type VARCHAR(32), user_type VARCHAR(16))");
         jdbc.execute("CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(12,2))");
