@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import { connectWebSocket, closeWebSocket, onWsMessage, onWsConnect, onWsClose } from '@/utils/websocket'
 import { getToken } from '@/utils/auth'
-import { ElNotification } from 'element-plus'
+import { notifyChat } from '@/utils/chat-notification'
 
 export const useChatStore = defineStore('chat', () => {
   const connected = ref(false)
@@ -49,7 +49,7 @@ export const useChatStore = defineStore('chat', () => {
     if (data.type === 'workbench_changed') {
       badgeSignal.value++
       if (data.handoff === 'received')
-        ElNotification({ title: '已接手会话', message: '可在在线回复中查看交接记录。', type: 'info', duration: 4000 })
+        notifyChat({ title: '已接手会话', message: '可在在线回复中查看交接记录。', type: 'info', duration: 4000 })
       return
     }
     if (!data.sessionId) return
@@ -68,7 +68,7 @@ export const useChatStore = defineStore('chat', () => {
       else if (data.type === 'ORDER') preview = '[订单]'
       if (preview.length > 30) preview = preview.substring(0, 30) + '...'
 
-      ElNotification({
+      notifyChat({
         title: `${senderName}发来新消息`,
         message: preview,
         type: 'info',

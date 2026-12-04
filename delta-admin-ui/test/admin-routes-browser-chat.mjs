@@ -117,6 +117,11 @@ export async function runChatContext({visit,h5,at}) {
     try{
       await page.goto(at('/chat/service'))
       await authenticated
+      socket.send(JSON.stringify({type:'workbench_changed',handoff:'received'}))
+      const toast=page.locator('.el-notification').filter({hasText:'已接手会话'})
+      await toast.waitFor()
+      await toast.getByText('可在在线回复中查看交接记录。').waitFor()
+      assert.equal(await toast.evaluate(el=>getComputedStyle(el).position),'fixed')
       await page.getByRole('button',{name:/甲会话/}).click()
       const began=page.waitForRequest(uploadRequest)
       await page.locator('input[type=file]').setInputFiles(file);await began
