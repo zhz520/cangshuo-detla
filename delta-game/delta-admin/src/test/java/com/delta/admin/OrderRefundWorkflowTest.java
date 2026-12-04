@@ -516,7 +516,9 @@ class OrderRefundWorkflowTest {
         service.reject(r.getId(), 1L, "ADMIN", decision("核验驳回"));
         LocalDateTime deadline = jdbc.queryForObject("SELECT auto_confirm_deadline FROM `order` WHERE id=100",
                 LocalDateTime.class);
-        assertThat(deadline).isAfter(LocalDateTime.now().plusHours(3));
+        // The fallback is computed by SQL CURRENT_TIMESTAMP, so use the same clock.
+        LocalDateTime databaseNow = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class);
+        assertThat(deadline).isBetween(databaseNow.plusHours(3), databaseNow.plusHours(4).plusSeconds(1));
         service.reject(r.getId(), 1L, "ADMIN", decision("重复提交"));
         assertThat(jdbc.queryForObject("SELECT auto_confirm_deadline FROM `order` WHERE id=100", LocalDateTime.class))
                 .isEqualTo(deadline);
