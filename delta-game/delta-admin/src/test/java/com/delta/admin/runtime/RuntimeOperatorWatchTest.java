@@ -1,5 +1,6 @@
 package com.delta.admin.runtime;
 
+import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -8,6 +9,7 @@ import com.delta.common.tenant.TenantProperties;
 import com.delta.common.tenant.TenantRegistry;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 import java.util.Map;
@@ -38,14 +40,21 @@ class RuntimeOperatorWatchTest {
         var watch = new RuntimeOperatorWatch(new TenantRegistry(properties), metrics);
         var logger = (Logger) LoggerFactory.getLogger(RuntimeOperatorWatch.class);
         var captured = new ListAppender<ILoggingEvent>();
+        captured.setContext(logger.getLoggerContext());
         captured.start();
+        Level originalLevel = logger.getLevel();
+        logger.setLevel(Level.INFO);
         logger.addAppender(captured);
+        // A cached Spring context can already hold TenantScheduler's process-wide job
+        // lock. Test alert transitions directly; the scheduler contract has its own test.
+        Runnable inspectBoth = () -> List.of("alpha", "bravo").forEach(tenant ->
+                TenantContext.runAs(tenant, () -> ReflectionTestUtils.invokeMethod(watch, "inspectTenant")));
         try {
-            watch.sampleTenants();
-            watch.sampleTenants();
+            inspectBoth.run();
+            inspectBoth.run();
             active.set(false);
-            watch.sampleTenants();
-            watch.sampleTenants();
+            inspectBoth.run();
+            inspectBoth.run();
             assertThat(captured.list).extracting(ILoggingEvent::getFormattedMessage).containsExactlyInAnyOrder(
                     "runtime_operator scope=alpha signal=ALERT codes=[EMAIL_FAILURES]",
                     "runtime_operator scope=bravo signal=ALERT codes=[INSPECTION_UNAVAILABLE]",
@@ -54,6 +63,7 @@ class RuntimeOperatorWatchTest {
             assertThat(TenantContext.currentIdOrNull()).isNull();
         } finally {
             logger.detachAppender(captured);
+            logger.setLevel(originalLevel);
             captured.stop();
             watch.close();
         }
