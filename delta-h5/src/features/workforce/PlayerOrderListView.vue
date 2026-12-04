@@ -44,6 +44,7 @@ const {rows,pending,error,more,load,reload,refresh}=usePagedList(
 )
 const acceptNotice=ref(''),acceptError=ref(false)
 watch(()=>[active(),route.fullPath],()=>{acceptNotice.value='';acceptError.value=false})
+// 接单无论是否收到成功回执都回读列表，避免按旧的大厅状态再次操作。
 async function refreshAfterAccept(success:boolean,message:string){
   if(success)void refreshBadges()
   acceptNotice.value=success?'已接单':message

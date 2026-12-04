@@ -74,6 +74,7 @@ export function useHomeFlashSales(enabled:()=>boolean) {
   return { items, now:feed.now }
 }
 
+// 秒杀库存和领取状态按商品与当前凭据读取；指定活动不匹配时阻止继续购买，不回退为普通价。
 export function useProductFlashSale(id:()=>string, token:()=>string, expected:()=>unknown = () => undefined) {
   const flash = useFlashResource(() => id() ? JSON.stringify([id(),token()]) : '',
     signal => getFlashSale(id(),signal,token()),

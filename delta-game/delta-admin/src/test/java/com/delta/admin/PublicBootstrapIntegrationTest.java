@@ -376,6 +376,20 @@ class PublicBootstrapIntegrationTest {
         mvc.perform(read(A, "/public/other").with(user("fixture-guest").roles("GUEST"))).andExpect(status().isForbidden());
     }
 
+    @Test void storefrontAndIntegrationsDoNotExposeWholeNamespaces() throws Exception {
+        for (String path : List.of("/app/display/not-registered", "/app/product/1/not-registered",
+                "/product/flash-sale/not-registered", "/order/review/product/1/not-registered",
+                "/order/review/player/1/not-registered", "/common/wechat/callback",
+                "/common/wechat/callback/synthetic/not-registered", "/ws/not-registered")) {
+            mvc.perform(read(A, path)).andExpect(status().isUnauthorized());
+        }
+        for (String path : List.of("/ws/chat", "/user/auth/set-password", "/user/auth/wechat/link-account",
+                "/common/wechat/callback/synthetic/not-registered")) {
+            mvc.perform(request(HttpMethod.POST, "https://" + A + "/api" + path).contextPath("/api"))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
     @Test void skuPricesAreReadOnTheTenantBoundReadOnlyTransaction() throws Exception {
         doAnswer(call -> {
             assertThat(TenantContext.currentIdOrNull()).isEqualTo("alpha");

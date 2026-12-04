@@ -12,12 +12,14 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.*;
 import java.util.*;
 
+/** 按来源订单处理退款后的打手结算追回，并在后续收入入账时抵扣未清偿的欠款。 */
 @Service
 @RequiredArgsConstructor
 public class SettlementRecoveryService {
  private final JdbcTemplate jdbc;
  private final PlayerWalletService wallets;
  private final TransactionService transactions;
+ /** 在退款事件处理事务内，按已结算收入与退款额比例计算应追回金额。 */
  @EventListener
  @Transactional(rollbackFor=Exception.class)
  public void refunded(BusinessEvent event){

@@ -66,6 +66,7 @@ async function load() {
     if (!signal.aborted) error.value = err instanceof Error ? err.message : '充值套餐读取失败'
   } finally { if (!signal.aborted) pending.value = false }
 }
+// 创建充值单前回读套餐与支付配置；套餐下架、金额或赠送额变化时要求重新选择。
 async function start() {
   const token = session.tokens.user, reviewed = selected.value
   if (!token || !reviewed || !channel.value || busy.value || qr.value || resultUnknown.value) return

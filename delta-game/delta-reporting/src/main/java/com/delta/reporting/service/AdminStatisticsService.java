@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Encapsulates the statistics queries used by the admin statistics endpoints. */
+/** 汇总运营后台的订单、账号与收入数据；不供公共首页直接读取。 */
 @Service
 @RequiredArgsConstructor
 public class AdminStatisticsService {

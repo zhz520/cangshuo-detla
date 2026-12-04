@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** 聊天身份由登录态决定；读取会话以及发消息、已读和评价都核对参与关系。 */
 @RestController
 @RequestMapping("/common/chat")
 @RequiredArgsConstructor
@@ -98,6 +99,7 @@ public class ChatController {
         return R.ok(s);
     }
 
+    /** 只允许关联会话成员读取单个会话；角色参数不能替代当前登录身份。 */
     @GetMapping("/session/{id}")
     public R<ChatSession> sessionDetail(@PathVariable Long id,
                                         @RequestParam(required = false) String chatRole) {
@@ -110,6 +112,7 @@ public class ChatController {
         return R.ok(s);
     }
 
+    /** 按当前聊天身份校验会话成员范围后分页读消息。 */
     @GetMapping("/message/list")
     public R<Page<ChatMessage>> messageList(@RequestParam Long sessionId,
             @RequestParam(defaultValue = "1") int pageNum, @RequestParam(defaultValue = "20") int pageSize,
@@ -123,6 +126,7 @@ public class ChatController {
         return R.ok(page);
     }
 
+    /** 只更新当前会话成员自己的已读状态。 */
     @PostMapping("/message/read")
     public R<Integer> markRead(@RequestParam Long sessionId, @RequestParam(required = false) String chatRole) {
         ChatSession s = chatService.getById(sessionId);
@@ -165,6 +169,7 @@ public class ChatController {
         return R.ok(s);
     }
 
+    /** 发送者由服务端认证身份记录，不信任客户端提交的发送人字段。 */
     @PostMapping("/message/send")
     public R<?> send(@RequestBody ChatMessage msg, @RequestParam(required = false) String chatRole) {
         Long userId = SecurityUtils.getUserId();
@@ -190,6 +195,7 @@ public class ChatController {
         return R.ok();
     }
 
+    /** 关闭时再次校验会话状态和参与者，避免覆盖并发转接；已关闭的会话不重复更新。 */
     @PostMapping("/session/{id}/close")
     public R<Void> closeSession(@PathVariable Long id, @RequestParam(required = false) String chatRole) {
         ChatSession s = chatService.getById(id);
@@ -208,6 +214,7 @@ public class ChatController {
         return R.ok();
     }
 
+    /** 仅用户可评价已结束且尚未评分的本人客服会话。 */
     @PostMapping("/session/{id}/rate")
     public R<Void> rateSession(@PathVariable Long id, @RequestBody java.util.Map<String, Object> body,
                                @RequestParam(required = false) String chatRole) {
@@ -237,6 +244,7 @@ public class ChatController {
         return R.ok();
     }
 
+    /** 通过当前会话及调用者身份判断提醒权限，发送条件由短信提醒服务复核。 */
     @PostMapping("/sms-reminder")
     public R<Void> sendSmsReminder(@RequestBody SmsReminderRequest request, jakarta.servlet.http.HttpServletRequest servletRequest,
                                    @RequestParam(required = false) String chatRole) {

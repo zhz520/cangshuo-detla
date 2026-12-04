@@ -38,6 +38,7 @@ public class LocalFileServiceImpl implements FileService {
     @Override
     public String uploadPoster(MultipartFile file) throws Exception { return upload(file, true); }
 
+    /** 按当前租户生成文件路径；图片校验和限额编码通过后才原子发布。 */
     private String upload(MultipartFile file, boolean poster) throws Exception {
         if(file==null || file.isEmpty() || file.getSize()>10*1024*1024)
             throw new com.delta.common.exception.BusinessException(400,"上传文件须在10MB以内");

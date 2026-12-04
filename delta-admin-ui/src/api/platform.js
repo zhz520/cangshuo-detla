@@ -1,3 +1,4 @@
+// 授权目录、更新选择和主题配置分开；能读取目录不代表已具备功能权益。
 import request from '@/utils/request'
 
 export const getFeatureMarket = () => request.get('/admin/platform/market', { silent: true })

@@ -14,6 +14,7 @@ function count(value: unknown) {
   const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
   return typeof n === 'number' && Number.isSafeInteger(n) && n >= 0 ? n : undefined
 }
+// 下单上限同时受商品规则、库存和前端硬上限约束；库存低于起购量时区间为空。
 export function quantityBounds(product?: PurchaseRules, stock?: number) {
   const min = Math.max(1, Math.min(MAX_QUANTITY, count(product?.minOrderQuantity) ?? 1))
   const limit = count(product?.maxOrderQuantity) ?? 0

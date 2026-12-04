@@ -57,6 +57,7 @@ function open(row) {
   visible.value = true
 }
 
+// 工作台待办按目标用户精确读取，不受列表状态筛选影响；旧请求不能打开新的审核弹层。
 async function load(openTask = false) {
   const request = ++revision
   const taskId = route.query.taskId

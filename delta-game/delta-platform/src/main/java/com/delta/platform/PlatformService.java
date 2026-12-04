@@ -16,6 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.*;
 
+/** 按实例读取授权与本地选择，区分授权中心授予的权益和客户实际启用的功能。 */
 @Service
 public class PlatformService implements com.delta.common.sms.service.InstanceIdentityProvider, InstanceWebUrls.Source {
     private final PlatformProperties properties;
@@ -164,6 +165,7 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
                 state.updateComponents(), project == null ? state.remoteProject() : project));
     }
 
+    /** 手动导入仅用于未托管实例；替换授权后清除新授权不再包含的本地开关。 */
     public synchronized Overview importLicense(PlatformLicense.Envelope envelope) {
         var state = store().load();
         if (!state.remoteFeatureEnabled().isEmpty() || state.remoteProject() != null)
@@ -177,6 +179,7 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
         return overview();
     }
 
+    /** 替换授权必须属于当前实例且未过期；拒绝旧签发记录覆盖当前状态。 */
     private PlatformLicense.Claims verifyReplacement(PlatformStateStore.State state, PlatformLicense.Envelope envelope) {
         var next = verifier.verify(envelope, state.instanceId(), clock.instant(),currentCustomerId());
         if (next.expiresAt() != null && !next.expiresAt().isAfter(clock.instant()))
@@ -188,6 +191,7 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
         return next;
     }
 
+    /** 启用前检查权益和依赖；停用前阻止仍被本地已选功能依赖的操作。 */
     public synchronized List<FeatureView> setEnabled(String id, boolean enabled) {
         var feature = catalog.features().stream().filter(item -> item.id().equals(id)).findFirst()
                 .orElseThrow(() -> new BusinessException(404, "功能模块不存在"));
@@ -285,6 +289,7 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
                 .orElseThrow(()->new BusinessException(503,"当前租户登记不可用"));
     }
 
+    /** 共享模式按当前有效租户定位状态文件，并用其登记实例 ID 校验归属。 */
     private PlatformStateStore store(){
         if(!sharedMode())return legacyStore;
         TenantDefinition tenant=currentTenant();
@@ -324,6 +329,7 @@ public class PlatformService implements com.delta.common.sms.service.InstanceIde
         return "VALID";
     }
 
+    /** 基础功能常开；付费功能获授权后仍须本实例主动启用，远端暂停或到期会撤销可用性。 */
     private FeatureView view(PlatformCatalog.Feature feature, PlatformStateStore.State state, PlatformLicense.Claims claims) {
         String status, reason;
         boolean entitled, enabled;

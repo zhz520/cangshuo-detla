@@ -58,6 +58,7 @@ public final class ImageListUtils {
         return normalized;
     }
 
+    /** 仅接收本站媒体相对路径；格式校验不代替调用方检查文件归属。 */
     public static String normalizeLocal(String raw, int maxItems) {
         String normalized = normalize(raw);
         if (normalized == null) return null;

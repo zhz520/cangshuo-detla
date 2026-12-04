@@ -15,6 +15,7 @@ import java.util.Map;
 public final class ConfigEdits {
     private final SysConfigService sysConfigService;
 
+    /** 先用整批拟写值检查登录入口，再逐项按实际配置键保存；事务由调用方管理。 */
     public boolean applyBatch(List<SysConfig> submitted) {
         if (submitted == null || submitted.size() > 200) return false;
         validateCombined(submitted);
@@ -22,6 +23,7 @@ public final class ConfigEdits {
         return true;
     }
 
+    /** 通用编辑器不接受专用配置；密钥占位符或空值不覆盖已保存的密钥。 */
     public void apply(SysConfig submitted) {
         SysConfig old = submitted.getId() == null ? null : sysConfigService.getById(submitted.getId());
         if (old == null) throw new BusinessException(404, "配置项不存在");

@@ -23,6 +23,7 @@ import java.math.RoundingMode;
 import java.util.List;
 import java.util.Set;
 
+/** 维护后台商品状态、价格与分类；批量改价、草稿复制和删除保留各自业务约束。 */
 @Service
 @RequiredArgsConstructor
 public class ProductServiceImpl extends ServiceImpl<ProductMapper, Product> implements ProductService {

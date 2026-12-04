@@ -24,6 +24,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /** Player withdrawal application, listing and deposit gate. */
+/** 处理打手本人的提现记录、凭证与申请；资金变更以申请时的账户及钱包状态为准。 */
 @Service
 public class PlayerWithdrawService {
     private final WithdrawService withdrawService;

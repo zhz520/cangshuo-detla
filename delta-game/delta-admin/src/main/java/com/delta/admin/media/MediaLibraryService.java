@@ -147,6 +147,7 @@ public class MediaLibraryService {
         return assets.require(scope, id, false);
     }
 
+    // 保留业务引用的原地址，只允许同格式替换当前租户已纳管图片；替换前重新核验原文件身份。
     @Transactional(timeout = 30)
     public MediaAsset replace(long id, MultipartFile file) {
         requireUpload(file);

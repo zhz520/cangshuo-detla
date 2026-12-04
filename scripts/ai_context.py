@@ -583,7 +583,7 @@ def main() -> None:
             print("AI context index is current")
         else:
             AI.mkdir(parents=True, exist_ok=True)
-            INDEX.write_text(content, encoding="utf-8")
+            INDEX.write_text(content, encoding="utf-8", newline="\n")
             print("wrote " + rel(INDEX))
     elif args.command == "validate":
         validate()

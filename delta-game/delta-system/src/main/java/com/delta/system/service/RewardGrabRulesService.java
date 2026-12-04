@@ -37,6 +37,7 @@ public class RewardGrabRulesService {
         return new Rules(false,new BigDecimal("1"),new BigDecimal("200"),30,10,5,5,
                 BigDecimal.ZERO,120,5,10);
     }
+    /** 打赏金额上下限和抢单验证参数作为一组规则保存，不允许最低金额大于最高金额。 */
     @Transactional(rollbackFor=Exception.class)
     public void save(Rules rules) {
         if(rules.minAmount().compareTo(rules.maxAmount())>0) throw new BusinessException(400,"最低金额不能高于最高金额");

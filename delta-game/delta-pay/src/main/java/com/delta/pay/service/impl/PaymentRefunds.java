@@ -60,6 +60,7 @@ class PaymentRefunds {
         syncDepositRefund(payments, payment, null);
     }
 
+    /** 锁定原退款申请并复核终审决定，再按其对应支付单执行退款。 */
     void executeApprovedRefund(IService<Payment> payments, Long refundRequestId) {
         if(refundRequestId==null) throw new BusinessException(400,"退款申请ID不能为空");
         var requests=jdbc.queryForList("SELECT order_id,payment_id,amount,reason,status,admin_id,admin_decision " +
@@ -119,6 +120,7 @@ class PaymentRefunds {
         applyRefundResult(payments, result.getOutTradeNo(),result.getOutRefundNo(),result.getTransactionId(),result.getStatus(),result.getAmount());
     }
 
+    /** 按本地支付单加锁，核对退款编号、交易关联与金额后才应用渠道状态。 */
     void applyRefundResult(IService<Payment> payments, String paymentNo,String refundNo,String transactionId,com.wechat.pay.java.service.refund.model.Status status,com.wechat.pay.java.service.refund.model.Amount amount) {
         Payment candidate=payments.getOne(new LambdaQueryWrapper<Payment>().eq(Payment::getPaymentNo,paymentNo));
         if(candidate==null) throw new BusinessException("退款支付单不存在");

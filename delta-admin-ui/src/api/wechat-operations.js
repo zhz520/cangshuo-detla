@@ -1,3 +1,4 @@
+// 公众号授权回传按 state 完成；后续账号、素材与菜单操作按当前选定公众号发起。
 import request from '@/utils/request'
 
 const openPlatformUrl = '/admin/wechat/accounts/open-platform'

@@ -36,6 +36,7 @@ public class SystemNotificationServiceImpl extends ServiceImpl<SystemNotificatio
         save(n);
     }
 
+    // 列表合并客服个人通知和广播，并按当前客服自己的回执补齐广播已读状态。
     @Override
     public Page<SystemNotification> inbox(String type, Long id, long page, long size, String businessType) {
         var query = new LambdaQueryWrapper<SystemNotification>().eq(SystemNotification::getReceiverType, type)
@@ -72,6 +73,7 @@ public class SystemNotificationServiceImpl extends ServiceImpl<SystemNotificatio
                 .eq(SystemNotification::getReceiverType, type).eq(SystemNotification::getReceiverId, id)));
     }
 
+    // 标记前核对角色和接收归属；重复写客服广播回执不覆盖首次已读时间。
     @Override
     public boolean markRead(String type, Long id, Long notificationId) {
         var notice = getById(notificationId);

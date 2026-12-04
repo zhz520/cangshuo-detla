@@ -21,6 +21,7 @@ export function noticeHTML(html=''){
     ALLOWED_URI_REGEXP:/^(?:https?:\/\/|mailto:|tel:|\/(?!\/)|#)/i,
     ALLOW_DATA_ATTR:false,ALLOW_ARIA_ATTR:false,
   })
+  if (!fragment) return ''
   for(const el of fragment.querySelectorAll<HTMLElement>('*')){
     const allowed=Object.entries(styles).map(([key,rule])=>[key,el.style.getPropertyValue(key).trim(),rule] as const)
     el.removeAttribute('style')

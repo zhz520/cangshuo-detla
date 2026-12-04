@@ -32,6 +32,7 @@ public final class OrderTeamShares {
             for (OrderPlayer m : current) {
                 BigDecimal share = share(m, available, sharing);
                 OrderPlayer incoming = replacements.get(m.getId());
+                // 换人前后共用同一席位；按两种结果中较高的分成预留，而不是同时计算两人。
                 if (incoming != null) share = share.max(share(incoming, available, sharing));
                 total = total.add(share);
             }

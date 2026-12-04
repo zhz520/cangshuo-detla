@@ -17,6 +17,7 @@ function connect(actor: () => ChatActor, token: () => string, refresh: Listener)
     clearTimeout(reconnect); clearSocketTimers(); connected.value = false
     const old = socket; socket = undefined; old?.close()
   }
+  // 认证与消息回调只对创建连接时的角色和凭据生效；身份改变后丢弃旧连接的消息。
   function open() {
     const credential = token()
     if (disposed || !credential || socket || !navigator.onLine || typeof WebSocket==='undefined') return

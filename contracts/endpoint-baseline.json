@@ -3373,12 +3373,6 @@
   },
   {
     "controller": "UserAuthController",
-    "handler": "setPassword",
-    "method": "POST",
-    "path": "/user/auth/set-password"
-  },
-  {
-    "controller": "UserAuthController",
     "handler": "smsCode",
     "method": "POST",
     "path": "/user/auth/sms-code"
@@ -3418,12 +3412,6 @@
     "handler": "exchange",
     "method": "POST",
     "path": "/user/auth/wechat/exchange"
-  },
-  {
-    "controller": "WechatAccountLinkController",
-    "handler": "retired",
-    "method": "POST",
-    "path": "/user/auth/wechat/link-account"
   },
   {
     "controller": "WechatWebLoginController",

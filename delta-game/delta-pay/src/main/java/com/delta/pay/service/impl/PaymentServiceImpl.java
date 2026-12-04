@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Public transaction boundary. Internal workflows use this existing payment repository in the same transaction;
  * in particular, query compensation never opens a second transaction or bypasses verified posting checks. */
+/** 按订单、充值和押金场景管理支付单，余额扣款和支付入账使用事务，渠道通知交给验签服务。 */
 @Service
 @RequiredArgsConstructor
 public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> implements PaymentService {

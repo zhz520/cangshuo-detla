@@ -313,6 +313,7 @@ async function retryReadback() {
   try { await confirmDisplaySave() } catch { ElMessage.warning('读取失败，请重试。') }
   finally { submitting.value = false }
 }
+// 只提交当前配置页发生变化的字段；展示配置写入后必须回读，未确认前不重复提交。
 async function handleSave() {
   const tab = active.value
   const changes = dirtyFields(tab.id)

@@ -155,6 +155,7 @@ public class EmailNotificationService {
         return settings();
     }
 
+    // 测试发送只创建队列记录；返回值是入队收件人数，不是邮件送达回执。
     @Transactional(rollbackFor = Exception.class)
     public int test(TestRequest request) {
         SettingsData data = readSettings();
@@ -199,6 +200,7 @@ public class EmailNotificationService {
         throw new BusinessException(409, "该发送记录当前不能重试");
     }
 
+    // 业务事务提交后，按本租户勾选的事件和运营收件人分别入队。
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)

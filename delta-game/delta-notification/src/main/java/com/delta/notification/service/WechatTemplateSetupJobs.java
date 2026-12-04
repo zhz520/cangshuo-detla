@@ -54,6 +54,7 @@ public class WechatTemplateSetupJobs {
         catch(java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
 
+    // 扫码授权进度交给持久轮询任务；发起页面关闭不会取消本地对账。
     public WechatOpenPlatformClient.Authorization start(String domain) {
         var a=client.start();
         jdbc.update("INSERT INTO "+TABLE+"(id,kind,status,domain_name,state_cipher,expires_at,next_run) VALUES(?,'SCAN','PENDING',?,?,?,?)",
@@ -82,6 +83,7 @@ public class WechatTemplateSetupJobs {
         enqueue(accountId,domain);
         return report(accountId);
     }
+    // 仅在当前方案版本仍匹配、报告明确提示回执不在目录时，才允许补建指定模板。
     public Map<String,Object> repair(String accountId,String domain,String role,String scenario,String revision) {
         if(role==null || scenario==null || !WechatAccountService.appliesTo(role,scenario))
             throw new BusinessException(400,"请选择有效的模板场景");
@@ -197,6 +199,7 @@ public class WechatTemplateSetupJobs {
             process(id);
         }
     }
+    // 先认领任务；后续状态写入仍须匹配本次租约，过期的执行者不能覆盖新进度。
     private void process(String id) {
         String lease=UUID.randomUUID().toString();
         if(jdbc.update("UPDATE "+TABLE+" SET lease_id=?,next_run=?,status=CASE WHEN kind='SETUP' THEN 'PROCESSING' ELSE status END WHERE id=? AND status IN ('PENDING','PROCESSING') AND next_run<=?",

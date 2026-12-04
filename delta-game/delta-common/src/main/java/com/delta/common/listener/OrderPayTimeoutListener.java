@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.regex.Pattern;
 
+/** Redis 到期只触发检查；共享模式按事件所属租户执行，由数据库再次判定是否可取消。 */
 @Slf4j
 @Component
 public class OrderPayTimeoutListener extends KeyExpirationEventMessageListener {

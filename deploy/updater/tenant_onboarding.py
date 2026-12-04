@@ -704,7 +704,7 @@ def merge_documents(export_document, credentials_document, existing_document=Non
     return merged, diff
 
 
-def sql_template(document, tenant=None):
+def sql_template(document, tenant=None, *, partial_revokes=False):
     rows = shared_registry.validate_registry(document)
     if tenant:
         if not shared_registry.TENANT_ID.fullmatch(tenant):
@@ -718,7 +718,7 @@ def sql_template(document, tenant=None):
     for row in rows:
         if not row["database"]:
             raise ValueError("tenant has no database credentials: " + row["id"])
-        blocks.append("-- " + row["id"] + "\n" + shared_registry.sql_for(row))
+        blocks.append("-- " + row["id"] + "\n" + shared_registry.sql_for(row, partial_revokes=partial_revokes))
     if not blocks:
         raise ValueError("no active tenant has database credentials")
     return "\n".join(blocks)
@@ -845,7 +845,7 @@ def _sql_command(args):
     merged, unused_diff = merge_documents(
         export_document, credentials_document, None
     )
-    print(sql_template(merged, args.tenant), end="")
+    print(sql_template(merged, args.tenant, partial_revokes=args.partial_revokes == "ON"), end="")
     return 0
 
 
@@ -870,6 +870,8 @@ def build_parser():
     sql.add_argument("--authorization-export", required=True)
     sql.add_argument("--credentials", required=True)
     sql.add_argument("--tenant")
+    sql.add_argument("--partial-revokes", choices=("ON", "OFF"), default="OFF",
+                     help="match the verified @@GLOBAL.partial_revokes of the target server")
     return parser
 
 

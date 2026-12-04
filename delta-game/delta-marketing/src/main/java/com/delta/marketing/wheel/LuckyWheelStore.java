@@ -100,6 +100,7 @@ class LuckyWheelStore {
                     + " ON DUPLICATE KEY UPDATE id=id", orderId, userId, activityIds.get(0));
     }
 
+    // 退款只作废尚未使用的资格，不回收已经发出的奖品。
     void revoke(long orderId) {
         jdbc.update("UPDATE lucky_wheel_chance SET status='VOID',voided_at=CURRENT_TIMESTAMP "
                 + "WHERE order_id=? AND status='AVAILABLE'", orderId);

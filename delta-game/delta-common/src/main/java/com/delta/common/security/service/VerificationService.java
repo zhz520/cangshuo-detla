@@ -15,6 +15,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.*;
 
+/** 按用途区分验证码，Redis 中仅保存用于校验的摘要，不保存明文验证码。 */
 @Service
 @RequiredArgsConstructor
 public class VerificationService {
@@ -68,6 +69,7 @@ public class VerificationService {
         redis.execute(GRAB_CREATE,List.of(namespaced("grab:captcha:"+playerId)),grabDigest(playerId,orderId,device,agent,id,code),String.valueOf(maxAttempts),String.valueOf(seconds));
         metric(playerId,"refreshes");return captchaImage(id,code);
     }
+    /** 校验绑定当前打手、订单和设备信息的验证码；消费成功只证明本次验证通过，不代表已接单。 */
     public void verifyGrab(Long playerId,Long orderId,String device,String agent,String id,String code,String ip) {
         requireDevice(device);
         limits.check("grab-verify-player:"+playerId,30,60);limits.check("grab-verify-ip:"+ip,200,60);
@@ -135,6 +137,7 @@ public class VerificationService {
         limits.check("admin-captcha:"+ip,20,600);
         consume("captcha:"+safeId(id),digest("CAPTCHA",id,"",code));
     }
+    /** 尝试计数、校验和成功后删除由同一 Redis 脚本执行，避免并发重复使用。 */
     private void consume(String key,String expected) {
         String redisKey=namespaced(key);
         Long result=redis.execute(CONSUME,List.of(redisKey,namespaced(key+":attempts")),expected);

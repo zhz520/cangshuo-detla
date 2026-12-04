@@ -50,7 +50,7 @@ for(const status of ['NONE','PENDING','FROZEN','REJECTED','ACTIVE']){
     await expect(page.getByText('¥28.20')).toBeVisible()
     await expect.poll(()=>calls).toContain('GET /player/apply/status')
     await expect(page.getByRole('link',{name:/打手工作台/})).toHaveCount(active?1:0)
-    await expect(page.getByRole('link',{name:'铂金会员'})).toHaveCount(active?1:0)
+    await expect(page.getByText('铂金会员',{exact:true})).toHaveCount(active?1:0)
     await expect(page.getByRole('link',{name:/工作人员/})).toHaveCount(0)
     await page.getByRole('link',{name:'设置',exact:true}).click()
     await expect(page.getByRole('link',{name:'入驻申请与进度'})).toHaveAttribute('href','/work/player/apply')

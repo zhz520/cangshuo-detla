@@ -44,8 +44,20 @@ class SharedRegistryTests(unittest.TestCase):
         tenant = shared_registry.validate_registry(self.registry())[0]
         sql = shared_registry.sql_for(tenant)
         self.assertIn("CREATE DATABASE IF NOT EXISTS `delta_a`", sql)
+        self.assertIn(r"GRANT ALL PRIVILEGES ON `delta\_a`.*", sql)
         self.assertIn("<set-a-random-password>", sql)
         self.assertNotIn("secret-a", sql)
+        self.assertIn("GRANT ALL PRIVILEGES ON `delta_a`.*",
+                      shared_registry.sql_for(tenant, partial_revokes=True))
+
+
+    def test_invalid_account_rejected_before_rendering(self):
+        document = self.registry()
+        document["tenants"]["tenant-a"]["username"] = "invalid user"
+        with self.assertRaises(ValueError):
+            shared_registry.validate_registry(document)
+        with self.assertRaises(ValueError):
+            shared_registry.sql_for({"database": "delta_a", "username": "invalid user"})
 
 
 if __name__ == "__main__":

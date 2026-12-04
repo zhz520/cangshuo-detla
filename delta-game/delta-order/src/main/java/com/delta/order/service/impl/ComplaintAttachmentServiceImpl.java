@@ -162,6 +162,7 @@ public class ComplaintAttachmentServiceImpl implements ComplaintAttachmentServic
             return Optional.empty();
         }
         Order order = orderService.getById(value.orderId());
+        // 上传令牌本身不授予下载权限；原上传者仍须能访问订单，且附件必须已绑定投诉或申诉。
         if (!canAccessOrder(order, actorId, actorType) || !boundToOrder(value.orderId(), token)) {
             return Optional.empty();
         }
@@ -175,6 +176,7 @@ public class ComplaintAttachmentServiceImpl implements ComplaintAttachmentServic
         if (decoded.isEmpty()) return Optional.empty();
         ComplaintAttachmentToken value = decoded.get();
         if (!value.orderId().equals(complaint.getOrderId()) || !tenantMatches(value)) return Optional.empty();
+        // 工作人员入口由调用方检查投诉访问范围；此处再确认附件确实属于这条投诉，而非同单其他投诉。
         if (!contains(complaint.getImages(), token) && !contains(complaint.getAppealImages(), token)) {
             return Optional.empty();
         }
@@ -219,6 +221,7 @@ public class ComplaintAttachmentServiceImpl implements ComplaintAttachmentServic
             unique.add(value);
         }
         if (unique.size() > MAX_ATTACHMENTS) throw new BusinessException(400, "图片数量超过限制");
+        // 旧图片字段只兼容传参格式，内容仍必须是私有附件令牌，不能用公开图片地址替代。
         List<ComplaintAttachmentToken> result = new ArrayList<>();
         for (String value : unique) {
             ComplaintAttachmentToken token = tokenCodec.decode(value)

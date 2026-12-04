@@ -5,6 +5,8 @@ import com.delta.common.exception.BusinessException;
 import com.delta.system.controller.ContentConfigController;
 import com.delta.system.entity.ContentConfig;
 import com.delta.system.service.ContentConfigService;
+import com.delta.system.service.impl.ContentConfigServiceImpl;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -59,13 +61,14 @@ class ContentConfigControllerTest {
 
     @Test
     void updateKeepsTheStableKeyAndMissingRowsReturnNotFound() {
-        ContentConfigService service = mock(ContentConfigService.class);
+        var service = spy(new ContentConfigServiceImpl(mock(ApplicationEventPublisher.class)));
         ContentConfigController controller = new ContentConfigController(service);
         ContentConfig existing = new ContentConfig();
         existing.setId(1L);
         existing.setConfigKey("privacy_policy");
         existing.setConfigValue("old");
-        when(service.getById(1L)).thenReturn(existing);
+        doReturn(existing).when(service).getById(1L);
+        doReturn(true).when(service).updateById(any());
 
         ContentConfig changed = new ContentConfig();
         changed.setId(1L);
@@ -82,7 +85,8 @@ class ContentConfigControllerTest {
         assertThat(controller.update(valid).getCode()).isEqualTo(200);
         verify(service).updateById(argThat(item -> item.getId().equals(1L) && item.getCreatedAt() == null));
 
-        when(service.removeById(8L)).thenReturn(false);
+        doReturn(null).when(service).getById(8L);
+        doReturn(false).when(service).removeById(8L);
         assertThatThrownBy(() -> controller.delete(8L))
                 .isInstanceOfSatisfying(BusinessException.class, error -> assertThat(error.getCode()).isEqualTo(404));
     }

@@ -13,6 +13,7 @@ const amountState=computed(()=>data.value?checkAmount(amount.value,data.value):'
 let job:AbortController|undefined
 watch(()=>[props.id,props.token],()=>{job?.abort();open.value=false;busy.value=false;amount.value='';note.value='';feedback.value='';uncertain.value=undefined;paid.value=undefined},{flush:'sync'})
 onScopeDispose(()=>job?.abort())
+// 未确认打赏结果时保留原请求编号、金额和留言；允许重试的是同一笔打赏意图。
 async function pay(){
   if(!props.token||busy.value||pending.value||receipt.value||!data.value?.eligible||(!uncertain.value&&amountState.value!=='ok'))return
   const {signal}=job=new AbortController(),token=props.token,id=props.id

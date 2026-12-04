@@ -21,6 +21,7 @@ public class OrderAutoAssignTask {
     private final com.delta.common.mapper.CrossModuleMapper players;
     private final ScheduledFulfillment fulfillment;
 
+    /** 自动指派逐单复核待派状态和打手资格，并在锁定打手后重查其接单容量。 */
     public void execute() {
         if (!redisService.tryLock("lock:task:order_assign", 2, TimeUnit.MINUTES)) return;
         try {

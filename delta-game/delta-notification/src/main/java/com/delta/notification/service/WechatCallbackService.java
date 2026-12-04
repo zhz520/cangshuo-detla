@@ -34,6 +34,7 @@ public class WechatCallbackService {
         return echostr == null ? "" : echostr;
     }
 
+    // 用路径指定的公众号配置校验回调，签名通过后才处理事件；加密消息还须校验解密得到的 AppID。
     public String handle(String accountId, String signature, String msgSignature, String timestamp, String nonce,
                          String encryptType, String body) {
         rateLimit(accountId);

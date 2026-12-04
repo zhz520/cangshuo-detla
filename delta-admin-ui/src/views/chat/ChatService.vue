@@ -285,6 +285,7 @@ function clearSelection() {
   inputText.value=''; transferId.value=null; handoff.value={orderIds:[],note:''}; handoffError.value=false
   orderDialogVisible.value=false; complaintVisible.value=false; productDialogVisible.value=false; productPickerVisible.value=false
 }
+// 交接上下文只应用到当前选中的工作人员会话；后端拒绝、找不到或状态冲突时撤销选择。
 async function loadContext() {
   const s=currentSession.value, t=chat.ticket(), serial=++contextRequest
   if (!isStaffChat(s)) return

@@ -99,6 +99,7 @@ public class SmsNoticeService {
         return true;
     }
 
+    // 退款短信先核对退款单与收件范围再认领；网关结果不明不走常规失败重试。
     void deliverOne(Map<String,Object> row){
         if(!RefundChannelPolicy.prepare(jdbc,RefundChannelPolicy.Channel.SMS,row))return;
         String id=String.valueOf(row.get("id"));

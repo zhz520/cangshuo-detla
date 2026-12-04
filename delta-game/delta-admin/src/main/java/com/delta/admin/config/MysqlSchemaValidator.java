@@ -27,7 +27,7 @@ public final class MysqlSchemaValidator {
         try (var in = new BufferedReader(new InputStreamReader(inventory, StandardCharsets.UTF_8))) {
             for (String line; (line = in.readLine()) != null;) {
                 String[] fields = line.split("\t", -1);
-                if (fields.length != 5 || !List.of("T", "C", "I", "F", "R").contains(fields[0])
+                if (fields.length != 5 || !List.of("T", "C", "I", "F", "R", "H", "J", "K").contains(fields[0])
                         || expected.put(new Key(fields[0], fields[1], fields[2]),
                         new Requirement(fields[3], fields[4])) != null) throw new IOException("Invalid packaged inventory");
             }
@@ -46,15 +46,24 @@ public final class MysqlSchemaValidator {
         String catalog = db.getCatalog();
         if (catalog == null || catalog.isBlank()) throw new SQLException("Schema validation needs a selected database");
         Map<Key, String> actual = new HashMap<>();
-        query(db, "SELECT table_name,engine,table_collation FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",
-                r -> actual.put(new Key("T", r.getString(1), "-"), lower(r.getString(2)) + "|" + lower(r.getString(3))));
-        query(db, "SELECT table_name,column_name,column_type,is_nullable,extra FROM information_schema.columns WHERE table_schema=DATABASE()",
+        query(db, "SELECT table_name,engine,table_collation,table_comment FROM information_schema.tables WHERE table_schema=DATABASE() AND table_type='BASE TABLE'",
+                r -> {
+                    String table = r.getString(1);
+                    actual.put(new Key("T", table, "-"), lower(r.getString(2)) + "|" + lower(r.getString(3)));
+                    Key comment = new Key("H", table, "-");
+                    if (expected.containsKey(comment)) actual.put(comment, r.getString(4));
+                });
+        query(db, "SELECT table_name,column_name,column_type,is_nullable,extra,collation_name,column_comment FROM information_schema.columns WHERE table_schema=DATABASE()",
                 r -> {
                     String type = lower(r.getString(3)), extra = lower(r.getString(5));
                     String flags = extra.contains("auto_increment") ? "auto" : extra.contains("stored generated") ? "stored"
                             : extra.contains("virtual generated") ? "virtual" : "-";
                     actual.put(new Key("C", r.getString(1), r.getString(2)), (type.equals("tinyint(1)") ? "tinyint" : type)
                             + "|" + lower(r.getString(4)) + "|" + flags);
+                    Key collation = new Key("K", r.getString(1), r.getString(2));
+                    if (expected.containsKey(collation)) actual.put(collation, lower(r.getString(6)));
+                    Key comment = new Key("J", r.getString(1), r.getString(2));
+                    if (expected.containsKey(comment)) actual.put(comment, r.getString(7));
                 });
         query(db, "SELECT table_name,index_name,non_unique,column_name,sub_part,collation,is_visible FROM information_schema.statistics "
                         + "WHERE table_schema=DATABASE() ORDER BY table_name,index_name,seq_in_index",

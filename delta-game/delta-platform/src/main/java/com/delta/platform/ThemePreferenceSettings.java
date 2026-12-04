@@ -66,6 +66,7 @@ public class ThemePreferenceSettings {
         configs.evictCache(key);
     }
 
+    /** 用户自选只支持系统明暗主题，选项和开关在同一事务保存，不改变租户当前主题。 */
     @Transactional(rollbackFor = Exception.class)
     public Snapshot preferences(Boolean enabled, List<String> choices) {
         if (choices != null) {

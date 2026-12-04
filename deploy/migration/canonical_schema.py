@@ -23,7 +23,7 @@ STEPS = ("V001__baseline.sql", "V002__additions.sql", "V003__defaults.sql", "V00
          "V010__vip_home_seckill.sql", "V011__review_public_anonymous.sql", "V012__product_card_media.sql",
          "V013__public_user_home.sql", "V014__category_radius_manual_membership.sql",
          "V015__grab_risk.sql", "V016__product_rules_lucky_wheel.sql",
-         "V017__media_asset.sql")
+         "V017__media_asset.sql", "V018__read_indexes_and_comments.sql")
 REVIEW_FLAG_MARKER = "-- V011: normalize an existing review flag, preserving established 0 and 1"
 REVIEW_FLAG_SHA256 = "5f5c1c45c0436dc3eaa4bbb8f7502c98c9ca4c17d2a62213a964426a71017df1"
 LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
@@ -40,6 +40,64 @@ FORBIDDEN = {
     **{("chat_session", k): LEGACY_DB + "migration/V20261114_4__chat_session_active_unique.sql"
        for k in ("uk_id1_id2", "uk_id1_id2_active", "uk_id1_id2_status")},
 }
+
+
+V018_INDEXES = {
+    ("order", "idx_order_hall_created"): ("status", "deleted", "player_id", "created_at"),
+    ("chat_session", "idx_chat_session_peer_recent"): ("id1", "status", "last_message_at"),
+    ("media_asset", "idx_media_asset_created"): ("created_at",),
+}
+V018_TABLE_COMMENTS = {
+    "user": "客户账号与公开资料",
+    "product": "商品及可售状态",
+    "order": "订单主记录与履约状态",
+    "payment": "支付单与渠道交易记录",
+    "transaction": "客户余额流水",
+    "order_settlement_ledger": "订单结算账本",
+    "chat_session": "客服会话与参与者",
+    "media_asset": "租户公开媒体索引",
+}
+
+V018_COLUMN_COMMENTS = {
+    ("media_asset", "path"): ("VARCHAR(512) COLLATE utf8mb4_0900_bin NOT NULL",
+                              "varchar(512)", "utf8mb4_0900_bin", "租户内公开文件的精确访问路径"),
+    ("media_asset", "size_bytes"): ("BIGINT NOT NULL", "bigint", None, "原始媒体文件字节数"),
+}
+
+
+def v018_ddl():
+    """Reviewable additive DDL only; skip definitions already present."""
+    sql = ["-- V018: online read indexes and table comments. No business data writes.", "SET NAMES utf8mb4;"]
+    for (table, name), cols in V018_INDEXES.items():
+        columns = ",".join(chr(96) + c + chr(96) for c in cols)
+        sql.extend([
+            "SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.statistics "
+            f"WHERE table_schema=DATABASE() AND table_name='{table}' AND index_name='{name}'), 'DO 0',",
+            f"  'ALTER TABLE `{table}` ADD INDEX `{name}` ({columns}), ALGORITHM=INPLACE, LOCK=NONE');",
+            "PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;",
+        ])
+    for table, comment in V018_TABLE_COMMENTS.items():
+        sql.extend([
+            "SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.tables "
+            f"WHERE table_schema=DATABASE() AND table_name='{table}' AND BINARY table_comment=BINARY '{comment}'), 'DO 0',",
+            f"  'ALTER TABLE `{table}` COMMENT=''{comment}'', ALGORITHM=INPLACE, LOCK=NONE');",
+            "PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;",
+        ])
+    for (table, name), (definition, _, _, comment) in V018_COLUMN_COMMENTS.items():
+        sql.extend([
+            "SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns "
+            f"WHERE table_schema=DATABASE() AND table_name='{table}' AND column_name='{name}' "
+            f"AND BINARY column_comment=BINARY '{comment}'), 'DO 0',",
+            f"  'ALTER TABLE `{table}` MODIFY COLUMN `{name}` {definition} COMMENT ''{comment}'', ALGORITHM=INPLACE, LOCK=NONE');",
+            "PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;",
+        ])
+    return "\n".join(sql) + "\n"
+
+
+def v018_index_matches(table, name, columns):
+    return ("(SELECT GROUP_CONCAT(IF(non_unique=1 AND sub_part IS NULL AND collation='A' AND is_visible='YES',"
+            "column_name,'~') ORDER BY seq_in_index SEPARATOR ',') FROM information_schema.statistics "
+            f"WHERE table_schema=DATABASE() AND table_name='{table}' AND index_name='{name}')='{','.join(columns)}'")
 
 
 def digest(path):
@@ -144,6 +202,24 @@ def contract(root=ROOT):
             if sql != legacy_alignment(root):
                 raise ValueError("unreviewed legacy alignment: " + file)
             continue  # All three objects are already declared by V001.
+        if file.endswith("V018__read_indexes_and_comments.sql"):
+            if sql != v018_ddl():
+                raise ValueError("unreviewed V018 statement: " + file)
+            for (table, name), cols in V018_INDEXES.items():
+                if any(("C", table, col) not in objects for col in cols):
+                    raise ValueError("unknown V018 index column: " + table)
+                put("I", table, name, "key|" + ",".join(cols), file)
+            for table, comment in V018_TABLE_COMMENTS.items():
+                if ("T", table, "-") not in objects:
+                    raise ValueError("unknown V018 comment table: " + table)
+                put("H", table, "-", comment, file)
+            for (table, name), (_, coltype, collation, comment) in V018_COLUMN_COMMENTS.items():
+                if objects[("C", table, name)][0] != coltype + "|no|-":
+                    raise ValueError("V018 comment must preserve existing column type: " + table + "." + name)
+                put("J", table, name, comment, file)
+                if collation:
+                    put("K", table, name, collation, file)
+            continue
         if file.endswith("V010__vip_home_seckill.sql"):
             sql, sep, defaults = sql.partition("\n" + LEGAL_DEFAULTS_MARKER + "\n")
             if not sep or hashlib.sha256(defaults.strip().encode("utf-8")).hexdigest() != LEGAL_DEFAULTS_SHA256:
@@ -295,7 +371,31 @@ def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False, step_
                        "SELECT s.id,s.name,s.ord,1 FROM (SELECT 1 id,'高级打手' name,30 ord "
                        "UNION ALL SELECT 2,'金牌打手',10 UNION ALL SELECT 3,'魔王护',20) s "
                        "WHERE @delta_empty_on_entry=1;")
+        if step["id"] == "mysql/V018":
+            sql.append(guard("v018_media_path_collation",
+                             "EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() "
+                             "AND table_name='media_asset' AND column_name='path' "
+                             "AND collation_name='utf8mb4_0900_bin')"))
+            # MODIFY repeats the full published column definition only to add a comment.
+            # Never normalize a tenant whose type, default, flags or collation has drifted.
+            for (table, name), (_, coltype, collation, _) in V018_COLUMN_COMMENTS.items():
+                charset_guard = ("character_set_name='utf8mb4' AND collation_name='" + collation + "'"
+                                 if collation else "character_set_name IS NULL AND collation_name IS NULL")
+                sql.append(guard("v018_" + name + "_definition",
+                                 "EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() "
+                                 f"AND table_name='{table}' AND column_name='{name}' AND column_type='{coltype}' "
+                                 "AND is_nullable='NO' AND column_default IS NULL AND extra='' "
+                                 "AND generation_expression='' AND " + charset_guard + ")"))
+            # Before any DDL, refuse a same-named index with a different definition.
+            for (table, name), cols in V018_INDEXES.items():
+                sql.append(guard(name, "NOT EXISTS(SELECT 1 FROM information_schema.statistics "
+                                 f"WHERE table_schema=DATABASE() AND table_name='{table}' AND index_name='{name}') OR "
+                                 + v018_index_matches(table, name, cols)))
         sql.append((root / step["file"]).read_text("utf-8"))
+        if step["id"] == "mysql/V018":
+            sql.append(guard("v018_index_shapes", " AND ".join(
+                v018_index_matches(table, name, cols) for (table, name), cols in V018_INDEXES.items())))
+
         if step["id"] == "mysql/V017":
             # CREATE IF NOT EXISTS must not receipt a pre-existing case-insensitive table.
             # The shipped TSV covers types and indexes, but not per-column collations.

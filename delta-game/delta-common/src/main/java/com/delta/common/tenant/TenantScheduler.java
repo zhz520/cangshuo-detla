@@ -55,6 +55,7 @@ public final class TenantScheduler {
         }
     }
 
+    /** 从无租户上下文开始，逐个执行启用租户的任务，退出作用域后再进入下一租户。 */
     private static void runForTenants(TenantRegistry registry, TenantTask task) {
         if (TenantContext.currentIdOrNull() != null) throw new IllegalStateException("scheduled fan-out requires a clean tenant context");
         if (registry == null || !registry.isSharedEnabled()) {

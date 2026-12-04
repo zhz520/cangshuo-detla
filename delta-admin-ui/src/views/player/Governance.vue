@@ -38,6 +38,7 @@ function preview(row){selected.value=row;try{payload.value=JSON.parse(row.payloa
 function review(row){preview(row)}
 async function submitReview(){saving.value=true;try{await request.put('/cs/governance/revisions/'+selected.value.id,decision);reviewVisible.value=false;await load()}finally{saving.value=false}}
 async function recheck(row){await request.post('/cs/governance/revisions/'+row.id+'/recheck');await load()}
+// 区分驳回和关闭弹窗；批准注销须由服务端判断未完成业务和余额等阻断条件。
 async function privacyReview(row){const {value}=await ElMessageBox.prompt('填写处理说明。批准注销将清除个人资料并撤销登录；未完成业务或余额会阻止注销。','处理隐私申请',{inputPattern:/.+/,inputErrorMessage:'请填写说明'});let approved=true;try{await ElMessageBox.confirm('批准此申请？','审核决定',{confirmButtonText:'批准',cancelButtonText:'驳回',distinguishCancelAndClose:true})}catch(action){if(action==='close')return;approved=false}await request.put('/admin/privacy/requests/'+row.id,{approved,note:value});await load()}
 async function shift(row){await request.put('/cs/governance/shifts/'+row.id,{online:!row.online});await load()}
 watch([kind,()=>route.query.taskId],load,{immediate:true})

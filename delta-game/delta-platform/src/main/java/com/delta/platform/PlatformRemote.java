@@ -20,6 +20,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** 按实例同步授权中心快照，并为独立实例提交经过验签的更新计划。 */
 @Service @Slf4j
 public class PlatformRemote {
     private final PlatformProperties properties;
@@ -154,6 +155,7 @@ public class PlatformRemote {
         }catch(Exception ignored) {}
         return latest;
     }
+    /** 更新按制品分别比对已安装版本，避免部分组件已升级时隐藏剩余更新。 */
     JsonNode currentUpdates(JsonNode cached,String currentVersion) {
         if(!cached.isObject())return json.createObjectNode();
         var updates=((com.fasterxml.jackson.databind.node.ObjectNode)cached).deepCopy();
@@ -195,6 +197,7 @@ public class PlatformRemote {
         for(var allowed:claims.path("allowedDomains")){String name=allowed.asText();if(name.equals(host)||(name.startsWith("*.")&&host.endsWith(name.substring(1))&&host.length()>name.length()-1))return true;}
         return false;
     }
+    /** 未接入授权中心时不触发远端停用；已接入时按项目状态、暂停策略和维护截止时间判定。 */
     public boolean suspended() {
         if(properties.getReportUrl()==null||properties.getReportUrl().isBlank())return false;
         var claims=project();
@@ -223,6 +226,7 @@ public class PlatformRemote {
         synchronize(true);
     }
 
+    /** 同一租户复用进行中的同步请求；自动与手动触发分别受各自的频率条件约束。 */
     private void synchronize(boolean manual) {
         var payload = authorityConfigured() ? platform.reportPayload() : null;
         if (payload == null) {
@@ -274,6 +278,7 @@ public class PlatformRemote {
         }
     }
 
+    /** 先验证并应用项目及授权，再更新商城缓存；缓存写盘失败不撤销已应用的授权。 */
     private void requestSnapshot(PlatformService.ReportPayload payload) {
         try {
             var request=(com.fasterxml.jackson.databind.node.ObjectNode)json.valueToTree(payload);
@@ -337,6 +342,7 @@ public class PlatformRemote {
         if(response.body().length()>2_000_000)throw new IllegalArgumentException();
         var result=json.readTree(response.body());if(response.statusCode()/100!=2)throw new BusinessException(response.statusCode(),result.path("message").asText("授权中心请求失败"));return result;
     }
+    /** 共享组禁止实例侧安装；独立实例校验更新计划后只写入执行队列，不在请求内安装。 */
     public JsonNode install(JsonNode selection) {
         if(sharedMode())throw new BusinessException(409,"共享服务组版本由平台统一发布，租户后台不能独立安装后端容器");
         if(!Files.exists(path("installer-ready")))throw new BusinessException(409,"本实例尚未接入更新执行器");
@@ -353,6 +359,7 @@ public class PlatformRemote {
             var result=json.createObjectNode();result.put("id",plan.path("id").asText());result.put("status","QUEUED");atomic(path("update-result.json"),json.writeValueAsBytes(result));return result;
         }catch(BusinessException error){throw error;}catch(InterruptedException error){Thread.currentThread().interrupt();throw new BusinessException(503,"更新请求已中断");}catch(Exception error){throw new BusinessException(503,"更新计划暂不可用，请稍后重试");}finally{planning.set(false);}
     }
+    /** 购买由授权中心创建；返回链接前核对签名、当前实例、模块、有效期和跳转目标。 */
     public String checkout(String moduleId) {
         if(moduleId==null||!moduleId.matches("[A-Za-z0-9_-]{1,64}"))throw new BusinessException(400,"功能编号不正确");
         var payload=platform.reportPayload();if(payload==null)throw new BusinessException(403,"维护授权无效，暂时不能购买功能");

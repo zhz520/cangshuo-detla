@@ -38,6 +38,7 @@ public class CsWithdrawController {
                     w.setPlayerPhone(player.getPhone());
                 }
             }
+            // 优先展示申请时的收款账户快照，避免后续账户修改改变这笔核对依据。
             if(w.getAccountNoSnapshot()!=null) {
                 w.setAccountType(w.getAccountTypeSnapshot());w.setAccountNo(w.getAccountNoSnapshot());w.setAccountName(w.getAccountNameSnapshot());w.setQrcodeUrl(w.getAccountQrcodeSnapshot());
             } else if (w.getAccountId() != null) {

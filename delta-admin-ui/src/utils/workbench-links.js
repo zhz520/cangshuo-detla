@@ -25,6 +25,7 @@ export function workbenchBadges(summary, visible = () => true) {
   return { top, menu }
 }
 
+// 按待办类型传递会话、订单或审核记录定位参数，落地页仍按当前账号读取数据。
 export function taskLocation(task) {
   const path = taskPaths[task.kind]
   if (!path) return null

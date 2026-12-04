@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+/** 负责协同队伍的邀请、换人、分成和主手变更；写操作以当前订单和成员状态为准。 */
 @Service
 @RequiredArgsConstructor
 public class OrderTeamService {
@@ -93,6 +94,7 @@ public class OrderTeamService {
         return new Candidates(out, maxConcurrent(), requiredLevelId, requiredLevelId == null ? null : order.getPlayerLevelName());
     }
 
+    /** 创建待接受的协同名额；邀请对象和替换对象都要在当前订单上下文中校验。 */
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void invite(Long orderId, Actor actor, Invite request) {
         addMember(orderId, actor, request, false);
@@ -187,6 +189,7 @@ public class OrderTeamService {
                 "后台已向 " + name + " 发出协同邀请");
     }
 
+    /** 只接受目标打手本人仍有效的待处理邀请；事务内锁定并复核履约及账号状态。 */
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void accept(Long orderId, Long playerId, Long memberId) {
         Order order = requireOrder(orderId);
@@ -262,6 +265,7 @@ public class OrderTeamService {
         cancel(orderId, actor, row, now, reason);
     }
 
+    /** 用成员记录 ID 定位要撤下的人；校验操作者、订单状态和原因后再处理在队成员。 */
     @Transactional(rollbackFor = Exception.class)
     public void remove(Long orderId, Actor actor, Long memberId, String rawReason) {
         Order order = requireOrder(orderId);

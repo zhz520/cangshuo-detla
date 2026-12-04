@@ -79,6 +79,7 @@ public class CustomerMembershipQuery {
         return facts(List.of(userId)).getOrDefault(userId, new Facts(null, BigDecimal.ZERO));
     }
 
+    /** 从当前租户计算累计实付减退款的净额，并读取人工等级；游客不参与会员计算。 */
     public Map<Long, Facts> facts(Collection<Long> customerIds) {
         var ids = validIds(customerIds);
         if (ids.isEmpty()) return Map.of();

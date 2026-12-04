@@ -24,6 +24,7 @@ watch(data,settings=>{form.value=settings?{
   spendRankPublicProfile:settings.spendRankVisible&&settings.spendRankPublicProfile===true,
   purchaseFeedConsent:settings.purchaseFeedConsent,
 }:undefined})
+// 关闭消费榜展示时一并关闭榜单主页入口，保存后回读个人设置和公开榜单。
 async function save(){
   const token=session.tokens.user, payload=form.value
   if(!token||!payload||pending.value||busy.value)return

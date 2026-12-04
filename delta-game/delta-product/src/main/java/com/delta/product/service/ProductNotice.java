@@ -113,6 +113,7 @@ public final class ProductNotice {
         }
     }
 
+    /** 校验用户确认的是当前商品清洗后的提示版本；提示变更后必须重新确认。 */
     public static String requireAcknowledged(Long productId, String html, String suppliedRevision) {
         String revision = revision(productId, sanitize(html));
         if (revision != null && !revision.equals(suppliedRevision))

@@ -38,6 +38,7 @@ async function beforeBooking(event:MouseEvent,id:string) {
   } catch (e) { if(!signal.aborted)bookingIssue.value=e instanceof Error?e.message:'无法读取下单提示，请重试' }
   finally { if(!signal.aborted)pending.value=false }
 }
+// 将已确认的须知绑定到当前身份和指定打手的结算地址，跳转未完成时撤销暂存。
 async function continueBooking() {
   const current=intent.value
   if(!current?.notice.revision || !noticeOpen.value)return

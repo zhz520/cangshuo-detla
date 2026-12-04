@@ -1,3 +1,4 @@
+// 会话接口沿用当前角色凭据；会话 ID 不替代后端的聊天成员校验。
 import type { CustomerMembershipBadge } from '../../components/membership/customerMembership'
 import type { PublicUserIdentity } from '../../shared/publicUser'
 import { positiveId, request } from '../../integrations/http'

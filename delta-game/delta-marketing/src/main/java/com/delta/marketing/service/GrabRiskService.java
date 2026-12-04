@@ -86,6 +86,7 @@ public class GrabRiskService {
         return new GrabRiskPage<>(rows, total, page, size);
     }
 
+    // 只允许未复核事件写入结论，条件更新与审计同事务，重复提交不能覆盖第一次处理。
     @Transactional
     public void review(long id, GrabRiskReview input) {
         long actor = access.require(true);

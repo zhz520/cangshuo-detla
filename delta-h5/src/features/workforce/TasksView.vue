@@ -55,6 +55,7 @@ function path(t:Task) {
   if(role.value==='user' && t.kind==='CONFIRM') return '/orders/'+t.id
   return ''
 }
+// 按当前角色确认待办已读；返回时若身份未变，再回读列表和角标。
 async function mark(task?:Task) {
   if(busy.value || !token.value) return
   busy.value=true; issue.value=''

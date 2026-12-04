@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+/** 只返回可公开用户的主页和子列表；评价与关注各自检查该主页的展示开关。 */
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
@@ -47,6 +48,7 @@ public class PublicUserHomeService {
     private static final String REVIEW_COUNT = "SELECT COUNT(*) FROM review r" + REVIEWS;
     private static final String FOLLOW_COUNT = "SELECT COUNT(*)" + FOLLOWS;
 
+    /** 先要求解析到租户，仅按公开投影读取主页，并对昵称和头像做公开展示处理。 */
     public Optional<PublicUserHome> find(long id) {
         requireTenant();
         var rows = jdbc.query("SELECT u.nickname,u.avatar,u.bio,u.public_show_reviews,u.public_show_follows,"
@@ -69,6 +71,7 @@ public class PublicUserHomeService {
                 u.bio(), days, u.follows() ? count(FOLLOW_COUNT, id) : 0, u.reviews(), u.follows(), card));
     }
 
+    /** 先检查该主页及评价可见性，只返回允许公开的评价投影。 */
     public Optional<PageResult<PublicUserReview>> reviews(long id, PageQuery query) {
         return page(id, query, "public_show_reviews", REVIEW_COUNT, """
                 SELECT r.id,r.rating,r.content,r.images,CAST(r.created_at AS DATE) AS created_at,
@@ -82,6 +85,7 @@ public class PublicUserHomeService {
                 BuyerPrivacy.maskPhone(rs.getString("player_nickname"))));
     }
 
+    /** 按主页的关注公开设置分页；不将用户私下关注当作公共数据。 */
     public Optional<PageResult<PublicPlayerCard>> follows(long id, PageQuery query) {
         return page(id, query, "public_show_follows", FOLLOW_COUNT, "SELECT " + CARD_FIELDS + FOLLOWS
                 + " ORDER BY f.created_at DESC,f.player_id DESC LIMIT ? OFFSET ?", PublicUserHomeService::card);

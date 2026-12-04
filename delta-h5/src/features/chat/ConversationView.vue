@@ -57,6 +57,7 @@ function reset() {
   rating.value=5; comment.value=''; reminder.value='CS_MESSAGE_REMINDER';chooser.value=undefined;choices.value=[];choosing.value=false
   if (token() && id.value) void load(1)
 }
+// 按订单进入时先向服务端解析可访问的会话，再用该会话编号读取消息。
 async function load(targetPage:number, quiet=false) {
   const credential=token(), entryId=id.value, signal=current.signal
   if (!credential || !entryId || signal.aborted) return
@@ -122,6 +123,7 @@ async function action(work:(room:string,credential:string,signal:AbortSignal)=>P
     if (!signal.aborted) feedback.value=err instanceof Error?err.message:'操作失败，请稍后重试'
   } finally { if(!signal.aborted) busy.value=false }
 }
+// 发送结果不明确时先回读会话并阻止重发，避免同一条消息被提交两次。
 async function send(event?:Event) {
   const input=event?.target as HTMLInputElement | undefined, file=input?.files?.[0], body=text.value.trim()
   if (input) input.value=''

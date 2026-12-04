@@ -41,6 +41,7 @@ class WxPayCallbackService {
     private final PaymentRefunds refunds;
     private final OrderPaymentPosting posting;
 
+    /** 由当前租户的渠道客户端验签解密，再交给锁单与幂等入账逻辑。 */
     void handleWxPayV3Notify(IService<Payment> payments, String jsonData, String serial, String nonce, String timestamp, String signature) {
         log.info("处理微信支付V3回调");
         WxPayConfiguration.CachedClients clients = wxPayConfiguration.getClients();
@@ -66,6 +67,7 @@ class WxPayCallbackService {
         }
     }
 
+    /** 先验证退款通知，再把渠道结果交给退款状态处理；通知内容本身不能绕过本地校验。 */
     void handleWxRefundV3Notify(IService<Payment> payments, String body,String serial,String nonce,String timestamp,String signature) {
         var clients=wxPayConfiguration.getClients();if(clients==null) throw new BusinessException("支付配置不可用");
         var request=new RequestParam.Builder().serialNumber(serial).nonce(nonce).signature(signature).timestamp(timestamp).body(body).build();

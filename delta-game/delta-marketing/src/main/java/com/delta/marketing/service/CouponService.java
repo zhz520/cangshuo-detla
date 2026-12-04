@@ -44,6 +44,7 @@ public class CouponService {
         return issue(templateId, userId, true);
     }
 
+    // 主动领券和转盘发券共用限额：锁券模板后核对总量与个人领取次数，发券和计数在同一事务。
     private Long issue(Long templateId, Long userId, boolean optional) {
         if (!enabled()) return unavailable(optional, 403, "优惠券发放已关闭");
         var rows = jdbc.queryForList("SELECT total,claimed,per_user_limit,valid_days FROM coupon_template WHERE id=? AND status=1 FOR UPDATE", templateId);

@@ -18,7 +18,12 @@ async function readOnly(page:Page,role:Actor,table:Record<string,unknown>,width:
     const req=r.request(),url=new URL(req.url()),path=url.pathname.slice(4)
     if(path==='/system/config/site'&&url.searchParams.get('view')==='age-confirmation')return r.fallback()
     expect(req.method(),path).toBe('GET')
-    const data=path==='/system/config/theme'?{id:width===320?'default':'dark'}:path==='/system/config/site'?(table[path]??{}):table[path]
+    const defaults:Record<string,unknown>={
+      '/system/config/theme':{id:width===320?'default':'dark'}, '/system/config/site':{},
+      '/workbench/summary':{systemUnread:0,chatUnread:0},
+      '/user/lucky-wheel/orders/51':{activityId:null,activityName:'',availableChances:0,prizes:[]},
+    }
+    const data=Object.hasOwn(table,path)?table[path]:defaults[path]
     expect(data!==undefined,path).toBe(true)
     if(path.startsWith('/order/')||path==='/user/wallet'||path==='/user/profile'||path==='/player/profile'){
       expect(req.headers().authorization==='Bearer deep-test-'+role,path).toBe(true)

@@ -1,7 +1,7 @@
 package com.delta.common.config;
 
 import org.springframework.aop.interceptor.AsyncUncaughtExceptionHandler;
-import org.springframework.aop.interceptor.SimpleAsyncUncaughtExceptionHandler;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.AsyncConfigurer;
 import com.delta.common.tenant.BackgroundJobOutcome;
@@ -22,12 +22,14 @@ public class AsyncConfig implements AsyncConfigurer {
 
     @Override
     public AsyncUncaughtExceptionHandler getAsyncUncaughtExceptionHandler() {
-        var delegate = new SimpleAsyncUncaughtExceptionHandler();
+        var log = LoggerFactory.getLogger(AsyncConfig.class);
         return (error, method, arguments) -> {
+            String job = method.getDeclaringClass().getSimpleName() + "." + method.getName();
             try {
-                BackgroundJobOutcome.record(outcomes, method.getDeclaringClass().getSimpleName() + "." + method.getName(), "async_failed");
+                BackgroundJobOutcome.record(outcomes, job, "async_failed");
             } finally {
-                delegate.handleUncaughtException(error, method, arguments);
+                // 异常消息和异步参数可能携带订单、手机号或外部请求详情。
+                log.error("异步任务失败 job={} failureType={}", job, error.getClass().getName());
             }
         };
     }

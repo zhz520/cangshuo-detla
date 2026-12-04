@@ -29,6 +29,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+/** 统一系统配置的读缓存与写入失效逻辑；后台编辑视图与业务读取使用不同入口。 */
 @Service
 @RequiredArgsConstructor
 public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig> implements SysConfigService {
@@ -101,6 +102,7 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
         if (key != null && !key.isBlank()) redisService.deleteObject(CACHE_PREFIX + key);
     }
 
+    /** 缺失或无法解析时使用默认套餐；公开读取还要排除停用项。 */
     @Override
     public List<RechargePackage> getRechargePackages(boolean activeOnly) {
         String json = getConfigValue(RECHARGE_PACKAGES_KEY);

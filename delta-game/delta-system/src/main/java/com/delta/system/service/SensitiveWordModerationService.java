@@ -58,6 +58,7 @@ public class SensitiveWordModerationService implements TextModerationService {
         return tenantPatterns.computeIfAbsent(tenantKey(), ignored -> compilePatterns());
     }
 
+    /** 将租户词库并入基础词，先匹配长词，按字面而非正则表达式解释运营输入。 */
     private List<Pattern> compilePatterns() {
         Map<String, String> unique = new LinkedHashMap<>();
         for (String baseline : BASELINE_WORDS) {

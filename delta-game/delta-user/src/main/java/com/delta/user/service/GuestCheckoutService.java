@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+/** 管理游客订单、查单与转绑；游客凭据只授予对应订单范围内的能力。 */
 @Service
 @RequiredArgsConstructor
 public class GuestCheckoutService {
@@ -43,6 +44,7 @@ public class GuestCheckoutService {
 
     private record GuestProfile(long userId, String nickname, int status, int deleted, String maskedPhone, String lookupHash) {}
 
+    /** 先检查游客下单开关和隐私同意，再在建单事务内处理临时身份与订单。 */
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public GuestOrderSession create(GuestOrderCreateRequest request, String clientIp) {
         requireGuestCheckoutEnabled();
@@ -88,6 +90,7 @@ public class GuestCheckoutService {
         return session(profile, order.getId());
     }
 
+    /** 校验手机号和查单码的哈希，并限制同一来源的查询频率；成功后才继续游客会话。 */
     public GuestOrderSession lookup(GuestLookupRequest request, String clientIp) {
         String phone = request.phone().trim();
         String phoneHash = hash("GUEST_PHONE:" + phone);
@@ -101,6 +104,7 @@ public class GuestCheckoutService {
         return session(profile, null);
     }
 
+    /** 核对游客凭据和已登录用户，再在事务内迁移该游客订单的关联身份。 */
     @Transactional(rollbackFor = Exception.class)
     public void bind(Long registeredUserId, GuestLookupRequest request) {
         limits.check("guest-bind:" + registeredUserId, 10, 3600);

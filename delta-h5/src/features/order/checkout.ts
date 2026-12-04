@@ -10,6 +10,7 @@ export interface FormField {
   placeholder?: string
   required?: number
 }
+// 报价是服务端计算的当前购买方案快照，包含规格、数量、选人、优惠及适用的秒杀时限。
 export interface Quote {
   productId: number | string
   productName: string

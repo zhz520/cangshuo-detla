@@ -13,6 +13,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+/** 授权商城和实例更新由具备系统管理权限的管理员操作；商城读取、同步及功能开关另检查访问域名。 */
 @RestController
 @RequestMapping("/admin/platform")
 @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
@@ -48,6 +49,7 @@ public class PlatformController {
         platform.requireLicenseDomain(request.getServerName());
         return R.ok(withCommercialMetadata(platform.features()));
     }
+    /** 远端商城元数据只补充价格、期限和版本提示，不改变本地判定的权益和启用状态。 */
     List<PlatformService.FeatureView> withCommercialMetadata(List<PlatformService.FeatureView> source) {
         var commercial = remote.commercialModules();
         return source.stream().map(feature -> {

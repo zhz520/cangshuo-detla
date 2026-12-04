@@ -1,3 +1,4 @@
+// 为未显式声明权限的管理路由提供默认权限，PC 与工作人员 H5 共用规范路径。
 export function permissionFor(path) {
   if (/^\/product(?:\/|$)/.test(path)) return 'product.manage'
   if (['/platform/features', '/platform/themes', '/platform/updates'].includes(path)) return 'system.manage'

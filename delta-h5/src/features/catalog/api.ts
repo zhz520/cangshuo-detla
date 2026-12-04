@@ -1,3 +1,4 @@
+// 商品目录和秒杀预览可在未登录状态读取；个性化报价继续使用调用方的会话。
 import type { Category, PageProduct, Product, PublicPlayerVO, PagePublicPlayerVO } from '../../../../contracts/api-types'
 import { positiveId, request } from '../../integrations/http'
 import type { FlashState, SaleWindow } from './flashWindow'

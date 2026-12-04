@@ -39,6 +39,7 @@ const lifecycleIndex=computed(()=>{
   return 0
 })
 const lifecycleSteps=['接单确认','服务准备','服务进行','订单完结'] as const
+// 仅在已归属的履约视图展示客户下单资料；大厅和待接指派不展示这些字段。
 const displayedFields=computed(()=>{
   if(!data.value?.held||offer.value)return []
   let value=data.value.order.extraFields
@@ -117,6 +118,7 @@ async function run(fn:(token:string)=>Promise<unknown>) {
   }
 }
 const labels:Record<DecisionAction,string>={'reject-assign':'拒绝指派',start:'开始服务',complete:'提交完单','replace-self':'申请替换自己','replace-all':'申请替换全队'}
+// 按主打手或已接邀队友的身份及当前状态决定可确认的动作，不能替代后端履约校验。
 function canDecide(action:DecisionAction){
   const row=data.value
   if(!row||!scope())return false

@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
+/** 管理订单优惠券的预占、释放和核销；以券的持有人、状态与有效期限制变更。 */
 @Service
 @RequiredArgsConstructor
 public class CouponRedemptionService {
@@ -39,6 +40,7 @@ public class CouponRedemptionService {
         return new CouponDiscount(couponId, String.valueOf(row.get("name")), discount);
     }
 
+    /** 预占只匹配当前买家尚可用且未过期的券；抢占失败由调用方回滚下单事务。 */
     @Transactional(rollbackFor = Exception.class)
     public void lock(Long userId, Long couponId, Long orderId) {
         ensureRedeemEnabled();
@@ -48,12 +50,14 @@ public class CouponRedemptionService {
         if (updated != 1) throw new BusinessException(409, "优惠券正在被其他订单使用");
     }
 
+    /** 只释放绑定该订单的预占券；已过期的券不会恢复为可用。 */
     @Transactional(rollbackFor = Exception.class)
     public void release(Long orderId) {
         jdbc.update("UPDATE user_coupon SET status=CASE WHEN expires_at<=CURRENT_TIMESTAMP THEN 'EXPIRED' ELSE 'AVAILABLE' END," +
                 "used_order_id=NULL WHERE used_order_id=? AND status='LOCKED'", orderId);
     }
 
+    /** 支付侧仅把该订单仍预占的券转成已使用，重复调用不会重写已用记录。 */
     @Transactional(rollbackFor = Exception.class)
     public void consume(Long orderId) {
         jdbc.update("UPDATE user_coupon SET status='USED',used_at=CURRENT_TIMESTAMP WHERE used_order_id=? AND status='LOCKED'", orderId);

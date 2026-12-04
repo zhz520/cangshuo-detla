@@ -18,6 +18,7 @@ public class TeammateInviteTimeoutTask {
         jobs.run("teammate-invite-timeout", this::executeForTenant);
     }
 
+    /** 只让已过期且尚未响应的队友邀请失效，不在这一任务中释放整单。 */
     void executeForTenant() {
         for (Long id : scheduledTaskMapper.selectExpiredInviteOrderIds()) {
             fulfillment.run(id, () -> {

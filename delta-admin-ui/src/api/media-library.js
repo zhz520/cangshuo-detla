@@ -15,6 +15,7 @@ function sendFile(path, file, pinned, onUploadProgress) {
 }
 
 export const uploadMedia = (file, pinned, onUploadProgress) => sendFile('/upload', file, pinned, onUploadProgress)
+// 文件替换与新建上传分开：替换用媒体记录编号，上传才指定是否保留。
 export const replaceMedia = (id, file) => sendFile('/' + id + '/replace', file)
 export const pinMedia = (id, pinned) => request.patch(base + '/' + id + '/pin', { pinned }, silent)
 export const renameMedia = (id, name) => request.patch(base + '/' + id + '/name', { name }, silent)

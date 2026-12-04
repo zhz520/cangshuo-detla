@@ -180,6 +180,7 @@ public class WechatContentService {
         }
     }
 
+    // 真实群发要求显式开启、二次确认和当前公众号下的已审批任务；审批人与执行人必须分离。
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> send(String accountId, long id, long actor, boolean confirm) throws Exception {
         if (!confirm) throw new BusinessException(400, "真实群发必须再次确认");

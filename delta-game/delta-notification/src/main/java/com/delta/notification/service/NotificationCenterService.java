@@ -93,6 +93,7 @@ public class NotificationCenterService {
         }
     }
 
+    // 按业务事件及订单归属确定收件人；退款使用退款单维度去重，不与普通订单提醒混用。
     private void dispatch(String eventType,String sourceType,Long sourceId,Long orderId,String baseMessage,String eventStamp,
                           BusinessEvent.Approval approval,Long refundRequestId){
         String group=OfficialWechatService.groupForEvent(eventType);
@@ -193,6 +194,7 @@ public class NotificationCenterService {
         }
     }
 
+    // 有归属客服时仅考虑该客服，且必须当班并具备对应通知类别的权限。
     private void addStaff(Map<String,Recipient> recipients,String group,Map<String,Object> order){
         Long owner = order == null || order.get("cs_id") == null ? null : ((Number) order.get("cs_id")).longValue();
         for(Map<String,Object> staff:jdbc.queryForList(

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** 封装密码登录及短信找回流程；写入与登录核验由调用方事务协调。 */
 @Service
 @RequiredArgsConstructor
 public class PasswordCredentialService {

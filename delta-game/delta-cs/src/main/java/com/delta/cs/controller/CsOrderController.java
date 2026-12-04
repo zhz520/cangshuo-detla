@@ -28,6 +28,7 @@ public class CsOrderController {
     private final OrderRefundWorkflowService refunds;
     private final CsRoutingService csRouting;
 
+    // 客服队列只含本人负责和未分配的未归档订单；异常条件在分页前应用。
     @GetMapping("/list")
     public R<Page<Order>> list(PageQuery query, @RequestParam(value = "status", required = false) String status,
                                 @RequestParam(value = "orderNo", required = false) String orderNo,
@@ -75,6 +76,7 @@ public class CsOrderController {
         return R.ok();
     }
 
+    // 发起退款需有显式退款权限并能处理该订单；此入口创建申请，不直接打款。
     @org.springframework.security.access.prepost.PreAuthorize("@staffPermissions.allowed('order.refund')")
     @com.delta.common.annotation.OpLog(module="order",operation="创建订单退款申请")
     @PostMapping("/{id}/refund")

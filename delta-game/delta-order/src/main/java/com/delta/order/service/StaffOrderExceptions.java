@@ -29,6 +29,7 @@ public enum StaffOrderExceptions {
     StaffOrderExceptions(String predicate) { this.predicate = predicate; }
 
     public static LambdaQueryWrapper<Order> listQuery(String exceptionType) {
+        // 同一组条件同时生成展示标签与分页前的筛选结果；标签不是订单生命周期状态。
         String marks = Arrays.stream(values())
                 .map(flag -> "CASE WHEN (" + flag.predicate + ") THEN '" + flag.name() + "' END")
                 .collect(Collectors.joining(","));

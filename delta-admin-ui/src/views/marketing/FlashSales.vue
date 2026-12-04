@@ -96,6 +96,7 @@ function statusOf(row) {
   if (now.value >= row.endsAtMs) return states.ENDED
   return row.remainingStock > 0 ? states.LIVE : states.SOLD_OUT
 }
+// 用服务端时间样本和本机单调时钟估算活动状态，在下一个开始或结束时间重新计算。
 function scheduleStatus() {
   clearTimeout(timer)
   if (!serverNow) return

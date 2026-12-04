@@ -18,6 +18,7 @@ async function mock(page:Page,overrides:Replies={}){
     [site]:publicSite,
     '/api/system/config/theme':{id:'default',userSwitchEnabled:'false'},
     [tree]:[], '/api/product/recommend/categories':[],
+    '/api/product/flash-sale/home':{serverNow:Date.now(),items:[]},
     '/api/system/notice/active':[], '/api/app/display/purchase-feed':{enabled:false,items:[]},
     '/api/app/players/categories':[{id:3,name:'进阶组'}], '/api/app/players/layout':{licensed:true,layout:'compact'},
     '/api/app/players':rows([publicPlayer]), '/api/app/players/47':publicPlayer, '/api/app/players/47/reviews':rows([]),

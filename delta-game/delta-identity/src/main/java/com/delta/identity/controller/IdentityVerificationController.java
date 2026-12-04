@@ -24,6 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.*;
 
 /** User identity verification submission and administrator review. */
+/** 区分当前用户实名提交和员工审核入口；核验结果及失败次数由实名服务维护。 */
 @RestController
 @Import({IdentityApplicationService.class, IdentityDocumentImages.class})
 @RequiredArgsConstructor
@@ -89,6 +90,7 @@ public class IdentityVerificationController {
         return R.ok(Map.of("side", side, "uploaded", true));
     }
 
+    /** 从当前请求与登录身份读取实名提交上下文，不接受由客户端指定的用户归属。 */
     @PostMapping("/user/identity/submit")
     @OpLog(module = "identity", operation = "提交实名认证资料")
     public R<Void> submit(@Valid @RequestBody SubmitRequest body, HttpServletRequest request) {

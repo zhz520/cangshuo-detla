@@ -1,4 +1,4 @@
-import { picture,type End,type Frame,type Pair,type Run } from './mediaFrame'
+import { picture,type End,type Pair,type Run } from './mediaFrame'
 import { readProductText, type ProductTeaser } from './productFlight'
 import { nextTick } from 'vue'
 import type { Router,RouteLocationNormalized } from 'vue-router'

@@ -114,6 +114,7 @@ public class FlashSaleService {
         } else {
             if (!oldProduct.equals(productId) && hasParticipants(id))
                 throw new BusinessException(409, "已有用户参与，不能更换商品");
+            // 调整总库存时保留已占用名额，避免编辑活动把已占用库存重新放回。
             int consumed = previous.totalStock() - previous.remainingStock();
             if (stock < consumed) throw new BusinessException(409, "库存不能低于已占用名额");
             jdbc.update("""
@@ -220,6 +221,7 @@ public class FlashSaleService {
             return null;
         }
         if (claimed(open.id(), userId)) throw new BusinessException(409, "该账号已参加过本次秒杀");
+        // 扣库存前再取一次时间，避免校验通过后跨过结束边界仍占到名额。
         LocalDateTime reservedAt = now();
         int stock = jdbc.update("""
                 UPDATE flash_sale_activity SET remaining_stock=remaining_stock-1
@@ -235,6 +237,7 @@ public class FlashSaleService {
     }
 
     public void attachOrder(Reservation reservation, Long orderId) {
+        // 占名额和绑定订单由同一下单事务串联；绑定失败时，订单与库存扣减一起回滚。
         if (reservation == null) return;
         int changed = jdbc.update("""
                 UPDATE flash_sale_claim SET order_id=?,status='ORDERED'
@@ -310,6 +313,7 @@ public class FlashSaleService {
                 // Lock even soft-deleted products, in the same product -> activity -> claim order.
                 jdbc.queryForList("SELECT id FROM product WHERE id=? FOR UPDATE", Long.class, productId);
                 jdbc.queryForList("SELECT id FROM flash_sale_activity WHERE id=? FOR UPDATE", Long.class, activityId);
+                // 取消后只回补库存，不删除账号的参加记录；条件更新保证重复扫描不会重复回补。
                 if (jdbc.update("UPDATE flash_sale_claim SET status='RELEASED' WHERE id=? AND status='ORDERED'", claimId) == 1)
                     jdbc.update("UPDATE flash_sale_activity SET remaining_stock=remaining_stock+1 WHERE id=?", activityId);
             });

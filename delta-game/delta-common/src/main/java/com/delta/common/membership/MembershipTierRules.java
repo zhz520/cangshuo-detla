@@ -42,6 +42,7 @@ public final class MembershipTierRules {
         }
     }
 
+    /** 手动指定的等级仍在可用档位中时优先采用，否则按累计净消费匹配门槛。 */
     public static Tier effective(List<Tier> tiers, BigDecimal net, Long override) {
         Tier chosen = tiers.get(0);
         for (Tier tier : tiers) {

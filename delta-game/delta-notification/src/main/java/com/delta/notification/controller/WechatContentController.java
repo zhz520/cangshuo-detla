@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/** 处理当前公众号的内容资料和发布入口；素材、草稿和公众号实际发布不是同一状态。 */
 @RestController
 @RequiredArgsConstructor
 public class WechatContentController {

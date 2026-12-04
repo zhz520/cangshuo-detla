@@ -39,6 +39,7 @@ final class PlatformStateStore {
         if (this.initialInstanceId != null) UUID.fromString(this.initialInstanceId);
     }
 
+    /** 文件缺失才初始化实例身份；已有状态损坏或与登记实例不符时拒绝读取，不重建身份。 */
     State load() {
         if (!Files.exists(path)) {
             var state = new State(1, initialInstanceId == null ? UUID.randomUUID().toString() : initialInstanceId,
@@ -60,6 +61,7 @@ final class PlatformStateStore {
         }
     }
 
+    /** 在同目录写临时文件并原子替换，避免读到只写了一部分的授权状态。 */
     void save(State state) {
         Path temporary = null;
         try {

@@ -523,6 +523,7 @@ router.beforeEach(async (to, from, next) => {
         next({ path: h5 ? h5Path('/system/config') : '/system/config', query: { ...to.query, tab: legacyTab }, hash: to.hash, replace: true })
         return
       }
+      // 页面入口分别核对操作权限、角色和功能权益，拒绝时留在原 PC 或 H5 壳内。
       const permission=to.meta.permission||permissionFor(canonicalAdminPath(to.path))
       if(permission&&!can(permission)){next(h5 ? '/h5/403' : '/403');return}
       if (to.matched.some(record => record.meta.roles && !record.meta.roles.includes(user?.role))) { next(h5 ? '/h5/403' : '/403'); return }

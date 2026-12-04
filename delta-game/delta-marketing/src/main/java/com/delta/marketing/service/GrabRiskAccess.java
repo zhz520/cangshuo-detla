@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 public class GrabRiskAccess {
     private final StaffPermissions permissions;
 
+    // 风控复核与白名单只向有系统权限的管理员开放；演示账号不可写入。
     public long require(boolean write) {
         if (!"ADMIN".equals(SecurityUtils.getUserType())) throw new BusinessException(403, "仅限管理员");
         long id = SecurityUtils.getUserId();

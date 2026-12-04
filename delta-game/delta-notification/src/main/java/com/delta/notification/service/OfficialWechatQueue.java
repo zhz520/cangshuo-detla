@@ -56,6 +56,7 @@ final class OfficialWechatQueue {
    // A concurrent producer already queued this exact event.
   }
  }
+ // 先用条件更新认领待发记录；请求结果不明确时记为送达未知，不自动重发。
  boolean deliver(BooleanSupplier licensed, Predicate<WechatNotificationSender.Selection> enabled, Delivery transport){
   try{
    jdbc.update("UPDATE wechat_notice_queue SET status='EXPIRED',last_error='WECHAT_EXPIRED' WHERE status IN ('PENDING','RETRY') AND created_at<?",LocalDateTime.now().minusDays(1));

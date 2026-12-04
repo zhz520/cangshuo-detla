@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** 区分客户售后、客服初审和终审接口；决定权限及资金状态由工作流复核。 */
 @RestController
 @RequiredArgsConstructor
 public class RefundController {
@@ -30,6 +31,7 @@ public class RefundController {
     private final CsRoutingService csRouting;
     private final com.delta.common.membership.CustomerMembershipQuery memberships;
 
+    /** 从登录身份取得买家或游客身份，服务端再确认其与订单的关系。 */
     @PostMapping("/order/{orderId}/refunds")
     public R<CustomerRefundView> requestByCustomer(@PathVariable Long orderId,
                                                    @RequestBody RefundCreateRequest request) {
@@ -38,6 +40,7 @@ public class RefundController {
         return R.ok(CustomerRefundView.from(refunds.requestByCustomer(orderId, actor, type, request), actor, type));
     }
 
+    /** 只允许原申请方撤回尚可撤销的退款申请。 */
     @PostMapping("/refund/{id}/cancel")
     @PreAuthorize("hasAnyRole('USER','GUEST')")
     public R<CustomerRefundView> cancelPendingCustomerRefund(@PathVariable Long id) {
@@ -54,6 +57,7 @@ public class RefundController {
                 .map(request -> CustomerRefundView.from(request, actor, type)).toList());
     }
 
+    /** 客服先核对订单处理范围；这里只创建退款申请，不直接退款。 */
     @OpLog(module = "refund", operation = "客服创建退款申请")
     @PostMapping("/cs/refunds/{orderId}")
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
@@ -91,6 +95,7 @@ public class RefundController {
         return R.ok(refunds.auditTrail(id));
     }
 
+    /** 进入初审前检查该客服能否处理申请关联的订单。 */
     @OpLog(module = "refund", operation = "客服开始退款初审")
     @PostMapping("/cs/refunds/{id}/review/start")
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
@@ -99,6 +104,7 @@ public class RefundController {
         return R.ok(refunds.startReview(id, SecurityUtils.getUserId(), SecurityUtils.getUserType()));
     }
 
+    /** 提交客服初审建议及说明；是否出款仍取决于终审和渠道结果。 */
     @OpLog(module = "refund", operation = "客服提交退款初审")
     @PostMapping("/cs/refunds/{id}/review")
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
@@ -126,6 +132,7 @@ public class RefundController {
         return R.ok(refund);
     }
 
+    /** 传递当前工作人员身份，由退款服务复核终审权限和状态。 */
     @OpLog(module = "refund", operation = "同意退款")
     @PostMapping({"/cs/refunds/{id}/approve", "/admin/refunds/{id}/approve"})
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
@@ -140,6 +147,7 @@ public class RefundController {
         return R.ok(refunds.reject(id, SecurityUtils.getUserId(), SecurityUtils.getUserType(), decision));
     }
 
+    /** 由退款工作流按已有退款单和渠道状态决定是否可重试，不重新建立订单。 */
     @OpLog(module = "refund", operation = "重试退款")
     @PostMapping({"/cs/refunds/{id}/retry", "/admin/refunds/{id}/retry"})
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")

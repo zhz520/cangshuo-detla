@@ -16,7 +16,7 @@ export function precompress() {
           const data = asset.type === 'chunk' ? asset.code : asset.source
           const [gzipBytes, brotliBytes] = await Promise.all([
             gz(data, { level: 9 }),
-            br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 7 } })
+            br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } })
           ])
           this.emitFile({ type: 'asset', fileName: asset.fileName + '.gz', source: gzipBytes })
           this.emitFile({ type: 'asset', fileName: asset.fileName + '.br', source: brotliBytes })

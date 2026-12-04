@@ -5,6 +5,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.socket.WebSocketSession;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** 保存本节点在线连接，共享模式按租户和聊天身份区分同号用户。 */
 @Slf4j
 @Component
 public class WebSocketSessionManager {

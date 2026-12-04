@@ -34,6 +34,7 @@ final class WechatAccountRegistry {
                 });
     }
 
+    // 此入口只维护直连公众号，空白密钥字段保留既有值；开放平台账号必须经扫码授权。
     Map<String, Object> saveAccount(Map<String, Object> body) {
         String id = text(body.get("id"));
         String name = required(body.get("name"), "请填写公众号名称", 80);

@@ -22,6 +22,7 @@ public final class OrderAcceptanceRefund {
                 && blocks(order, orders);
     }
 
+    // 订单仍显示已支付或已指派时，也要查退款申请，不能仅凭订单状态放行。
     public static boolean blocks(Order order, OrderService orders) {
         return "REFUNDING".equals(order.getStatus()) || "REFUNDED".equals(order.getStatus())
                 || orders.exists(new LambdaQueryWrapper<Order>().eq(Order::getId, order.getId()).exists(BLOCKING_REQUEST));
@@ -34,6 +35,7 @@ public final class OrderAcceptanceRefund {
             jdbc.update("INSERT INTO operation_log(module,operation,operator_type,operator_id,target_type,target_id,detail) "
                             + "VALUES('order','ACCEPT_BLOCKED_REFUND','PLAYER',?,'order',?,?)",
                     playerId, order.getId(), MESSAGE);
+            // 接单事务对此专用异常不回滚，保留拒绝审计；此时尚未写入任何接单结果。
             throw new AuditedDenial();
         }
     }

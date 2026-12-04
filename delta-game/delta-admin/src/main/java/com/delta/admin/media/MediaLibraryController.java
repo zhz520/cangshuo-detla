@@ -5,8 +5,6 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.service.StaffPermissions;
 import com.delta.common.security.utils.SecurityUtils;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
@@ -16,10 +14,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
-import java.io.IOException;
 import java.util.List;
 
 
+/** 媒体库入口；查询、上传、改名和维护操作交给当前租户的媒体服务，控制器单独校验操作权限。 */
 @RestController
 @RequestMapping("/admin/media")
 public class MediaLibraryController {
@@ -28,15 +26,15 @@ public class MediaLibraryController {
     private final StaffPermissions permissions;
     private final MediaMaintenance maintenance;
     private final MediaDeletion deletion;
-    private final ObjectMapper mapper;
+    private final MaintenanceJson json;
 
     MediaLibraryController(MediaLibraryService media, StaffPermissions permissions,
-                           MediaMaintenance maintenance, MediaDeletion deletion, ObjectMapper mapper) {
+                           MediaMaintenance maintenance, MediaDeletion deletion, MaintenanceJson json) {
         this.media = media;
         this.permissions = permissions;
         this.maintenance = maintenance;
         this.deletion = deletion;
-        this.mapper = mapper;
+        this.json = json;
     }
 
     @GetMapping({"", "/"})
@@ -166,13 +164,7 @@ public class MediaLibraryController {
         if (type == null || (!MediaType.APPLICATION_JSON.includes(type)
                 && !new MediaType("application", "*+json").includes(type)))
             throw new BusinessException(415, "媒体维护请求体必须是 JSON");
-        MaintenanceRequest request;
-        try {
-            request = mapper.readerFor(MaintenanceRequest.class)
-                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(body);
-        } catch (IOException malformed) {
-            throw new BusinessException(400, "媒体库请求参数格式无效");
-        }
+        MaintenanceRequest request = json.read(body);
         return R.ok(maintenance.start(action, request == null ? null : request.ids()));
     }
 

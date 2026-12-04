@@ -16,6 +16,7 @@ public class InviteRewardListener {
     private final JdbcTemplate jdbc;
     private final SysConfigService configs;
 
+    // 确认有效订单后锁定待奖励邀请关系；奖励记录、邀请人余额与流水在同一事务提交。
     @EventListener
     @Transactional(rollbackFor = Exception.class)
     public void onConfirmed(OrderConfirmedEvent event) {

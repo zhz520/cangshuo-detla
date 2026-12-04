@@ -1,3 +1,4 @@
+// 发送测试邮件只入运营队列，不能从请求成功推断邮件已送达。
 import request from '@/utils/request'
 
 export const getEmailNotificationSettings = (config = {}) => request.get('/admin/email-notifications/settings', config)

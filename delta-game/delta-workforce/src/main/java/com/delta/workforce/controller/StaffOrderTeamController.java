@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+/** 工作人员协同入口；在具体动作上校验读写权限，并将操作者传给队伍服务。 */
 @RestController
 @RequestMapping({"/admin/order/{id}/teammates", "/cs/order/{id}/teammates"})
 @RequiredArgsConstructor
@@ -23,6 +24,7 @@ public class StaffOrderTeamController {
     private final OrderService orders;
     private final CsRoutingService routing;
 
+    /** 读取队伍前复核订单范围；客服只可读取自己有权处理的订单。 */
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.read')")
     public R<List<OrderPlayer>> roster(@PathVariable Long id) {

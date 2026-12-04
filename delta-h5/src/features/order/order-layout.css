@@ -1,6 +1,6 @@
 /* Order surfaces share the H5 tenant tokens, not a second palette. */
 .ord-sheet { min-inline-size: 0; overflow-wrap: anywhere; }
-.ord-sheet > header, .ord-divider { padding-block-end: var(--ui-space-2); }
+.ord-sheet > header { padding-block-end: var(--ui-space-2); }
 .ord-hero { display: grid; gap: var(--ui-space-2); padding: var(--ui-space-5); border-radius: var(--ui-radius-lg);
   color: var(--on-accent); background: var(--accent); overflow-wrap: anywhere; }
 .ord-hero .muted { color: inherit; opacity: .78; }

@@ -60,6 +60,7 @@ public class CsRelayReviewService {
         return page;
     }
 
+    // 在同一事务锁定待审申请和订单，复核原主手、履约与队伍分成，再把订单交新主手确认。
     @Transactional(rollbackFor = Exception.class, isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public R<Void> approve(Long id, Map<String, Long> body) {
         OrderRelayRequest relay = relayRequestService.getOne(new LambdaQueryWrapper<OrderRelayRequest>()
@@ -92,6 +93,7 @@ public class CsRelayReviewService {
                 .eq(OrderPlayer::getRole, "PRIMARY").eq(OrderPlayer::getStatus,"ACCEPTED")
                 .last("LIMIT 1 FOR UPDATE"));
         if(originalOp==null)return R.fail(409,"原接单记录已变化，请刷新后重试");
+        // 原主手转为交棒分成成员；只取消其发出且尚未接受的队友邀请。
         // Update original player's OrderPlayer role
         originalOp.setRole("RELAY_OUT");
         originalOp.setSplitType(relay.getSplitType());

@@ -19,6 +19,7 @@ function allowedURL(raw: string, image: boolean) {
   } catch { /* invalid link */ }
 }
 
+// 运营录入的下单须知只保留允许的标签、样式和地址；过滤后才交给阅读器渲染。
 export function orderNoticeFragment(html: string) {
   const fragment = DOMPurify.sanitize(html, {
     RETURN_DOM_FRAGMENT:true,
@@ -27,6 +28,7 @@ export function orderNoticeFragment(html: string) {
     ALLOW_DATA_ATTR:false, ALLOW_ARIA_ATTR:false,
     ALLOWED_URI_REGEXP:/^(?:https:\/\/|\/(?!\/))/i,
   })
+  if (!fragment) return document.createDocumentFragment()
   for (const el of fragment.querySelectorAll<HTMLElement>('*')) {
     const declarations = Object.entries(presentation).map(([key, rule]) =>
       [key, rule, el.style.getPropertyValue(key).trim()] as const)

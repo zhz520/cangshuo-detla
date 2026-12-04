@@ -50,6 +50,7 @@ public class ChatSmsReminderService {
         }
     }
 
+    /** 仅允许当前会话双方按支持的提醒类型发送；冷却窗口用于限制重复发送，扣费随发送异常回滚。 */
     @Transactional(rollbackFor = Exception.class)
     public void sendReminder(Long sessionId, long myEncodedId, String reminderCode) {
         if (sessionId == null) {

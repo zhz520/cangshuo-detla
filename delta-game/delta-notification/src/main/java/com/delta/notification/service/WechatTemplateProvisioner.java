@@ -113,6 +113,7 @@ public class WechatTemplateProvisioner {
             refreshFailed = false;
         }
 
+        // 保留人工映射；自动配置只在当前公众号目录核实模板与字段后写入对应角色和场景。
         String configure(WechatProvisioningScheme s, boolean duplicate, boolean allowRepair, boolean automatic) throws Exception {
             var existing = catalog.existing(account, s);
             boolean managed = existing != null && "AUTO_SEMANTIC".equals(existing.source()) && s.semantic();

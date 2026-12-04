@@ -161,14 +161,13 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertNotRegex(sql, r"(?im)^\s*(?:UPDATE|DELETE|DROP|TRUNCATE)\s")
 
     def test_v017_adds_only_an_exact_path_media_asset_table_and_receipt(self):
-        step = schema.plan()[-1]
+        step = next(row for row in schema.plan() if row["id"] == "mysql/V017")
         self.assertEqual(step["id"], "mysql/V017")
         raw = (schema.ROOT / step["file"]).read_text("utf-8")
         self.assertIn("`path` VARCHAR(512) COLLATE utf8mb4_0900_bin NOT NULL", raw)
         self.assertEqual(raw.count(";"), 1)
         self.assertNotRegex(raw, r"(?im)^\s*(?:ALTER|DROP|INSERT|UPDATE|DELETE|TRUNCATE)\s")
         sql = schema.render(step_id=step["id"])
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V016'))=16", sql)
         self.assertLess(sql.index("delta_guard_complete_predecessors"), sql.index(raw))
         self.assertLess(sql.index(raw), sql.index("delta_guard_media_asset_path_collation"))
@@ -194,6 +193,20 @@ class CanonicalSchemaTest(unittest.TestCase):
             ("C", "media_asset", "updated_at", "datetime|no|-"),
             ("R", "schema_migrations", step["id"], step["sha256"]),
         ])
+
+    def test_v018_only_adds_reviewed_indexes_and_comments(self):
+        step = schema.plan()[-1]
+        self.assertEqual(step["id"], "mysql/V018")
+        raw = (schema.ROOT / step["file"]).read_text("utf-8")
+        self.assertEqual(raw, schema.v018_ddl())
+        sql = schema.render(step_id=step["id"])
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V017'))=17", sql)
+        self.assertLess(sql.index("delta_guard_idx_order_hall_created"), sql.index(raw))
+        self.assertLess(sql.index(raw), sql.index("delta_guard_v018_index_shapes"))
+        self.assertLess(sql.index("delta_guard_v018_index_shapes"), sql.index("INSERT INTO schema_migrations"))
+        self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
+        self.assertNotRegex(raw, r"(?im)^\s*(?:INSERT|UPDATE|DELETE|DROP|TRUNCATE)\s")
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

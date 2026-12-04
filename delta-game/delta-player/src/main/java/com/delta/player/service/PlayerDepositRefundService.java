@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Player-initiated deposit refunds with customer-service review and original-channel refund. */
+/** 处理打手押金退款申请、审核及重试；原路退款绑定该笔押金支付单，不与普通订单混用。 */
 @Service
 @RequiredArgsConstructor
 public class PlayerDepositRefundService {

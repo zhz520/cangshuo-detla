@@ -1,3 +1,4 @@
+// 管理员与客服走独立前缀；撤回、移除以队伍成员记录 ID 定位，不能传打手账号 ID。
 import request from '@/utils/request'
 
 function root(admin, id) {

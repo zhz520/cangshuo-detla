@@ -57,6 +57,7 @@ public class WechatWebLoginService {
                 + "&redirect_uri=" + encode(redirect) + "&response_type=code&scope=snsapi_base&state=" + state + "#wechat_redirect", state);
     }
 
+    // 先比对浏览器状态再领取一次性授权记录；回跳只带短期票据，不在 URL 返回登录令牌。
     public String complete(String code, String state, String browserState) throws Exception {
         if (!sameBrowser(state, browserState))
             throw new BusinessException(400, "微信授权未完成，请重新登录");
@@ -80,6 +81,7 @@ public class WechatWebLoginService {
         return origin() + "/#" + target + (target.contains("?") ? "&" : "?") + "wechat_ticket=" + ticket;
     }
 
+    // 登录票据只能兑换一次；未绑定手机号时只返回绑定凭据，不能进入已登录业务。
     public Completion exchange(String ticket) {
         var claim = checked(redis.getAndDelete(LOGIN + requireTicket(ticket)));
         if (claim.containsKey("account")) throw new BusinessException(401, "登录凭据无效");
@@ -103,6 +105,7 @@ public class WechatWebLoginService {
         return verification.send(phone, "WECHAT_BIND", ticket, captchaId, captchaCode, ip);
     }
 
+    // 短信校验通过后，未注册号码走绑定，已有账号走显式确认，不在这一步转移微信身份。
     public Completion bindPhone(String ticket, String phone, String requestId, String code, Long accountId) {
         String key = PHONE + requireTicket(ticket);
         var claim = phoneClaim(key, accountId);

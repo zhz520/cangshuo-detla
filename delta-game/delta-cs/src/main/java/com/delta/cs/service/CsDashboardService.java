@@ -31,6 +31,7 @@ public class CsDashboardService {
     private final StatsMapper statsMapper;
     private final JdbcTemplate jdbc;
 
+    // 订单类指标按本人或未分配队列计算；金额和提现待办按财务权限单独控制。
     public Map<String, Object> dashboard(Long csId, boolean canFinance) {
         Map<String, Object> result = new HashMap<>();
         LocalDateTime todayStart = LocalDateTime.of(LocalDate.now(), LocalTime.MIN);

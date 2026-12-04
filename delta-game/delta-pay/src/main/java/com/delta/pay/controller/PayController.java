@@ -47,6 +47,7 @@ import com.delta.common.tenant.TenantContext;
 import com.delta.common.tenant.TenantProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 
+/** 按订单、余额充值与打手押金区分支付入口；微信异步通知走各自的渠道校验。 */
 @Slf4j
 @RestController
 @RequestMapping("/pay")
@@ -297,6 +298,7 @@ public class PayController {
         }
     }
 
+    /** 先关闭或确认已有微信支付状态，避免微信与余额通道对同一订单重复处理。 */
     @PostMapping("/balance/{orderId}")
     public R<Payment> balancePay(@PathVariable Long orderId) {
         if(!paymentService.closeWxPayment(orderId,SecurityUtils.getUserId())) return R.fail(4010,"该订单已通过微信支付，请刷新订单");
@@ -360,6 +362,7 @@ public class PayController {
         }
     }
 
+    /** 把微信支付通知和签名头交给服务验签入账；不把请求内容直接当作已支付状态。 */
     @PostMapping("/wx/notify")
     public org.springframework.http.ResponseEntity<Map<String, String>> wxNotify(HttpServletRequest httpRequest, @RequestBody String jsonData) {
         Map<String, String> response = new HashMap<>();
@@ -384,6 +387,7 @@ public class PayController {
         }
     }
 
+    /** 把微信退款通知交给渠道验签和退款工作流；区别于后台提交的人工退款决定。 */
     @PostMapping("/wx/refund-notify")
     public org.springframework.http.ResponseEntity<Map<String,String>> refundNotify(HttpServletRequest request,@RequestBody String body) {
         try {
@@ -413,6 +417,7 @@ public class PayController {
                 .body(body);
     }
 
+    /** 只处理支付公钥和商户私钥两类配置；上传内容不作为公开媒体。 */
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping("/config/upload")
     public R<String> uploadCertificate(@RequestParam("configKey") String configKey,

@@ -35,6 +35,7 @@ public class DisplayPrivacyService {
         return result;
     }
 
+    /** 排行与购买动态独立更新；并发首次保存撞到唯一键时，仅重试本次提交的字段。 */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> update(Long userId, Map<String, Object> body) {
         Boolean rankVisible = bool(body.get("spendRankVisible"), "消费排行展示设置无效");

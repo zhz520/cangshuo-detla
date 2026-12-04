@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.HashMap;
 import java.util.Map;
 
+// 收件人类型和编号取自登录身份；通知列表的类型参数只筛业务分类，不切换收件人。
 @RestController
 @RequestMapping("/message")
 @RequiredArgsConstructor
@@ -77,6 +78,7 @@ public class MessageController {
         return R.ok();
     }
 
+    // 记录当前用户对指定小程序模板的授权反馈，不在此处投递消息。
     @PostMapping("/subscribe/report")
     public R<Void> reportSubscribe(@RequestBody Map<String, String> body) {
         String templateId = body.get("templateId");

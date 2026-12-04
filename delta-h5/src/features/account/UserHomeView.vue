@@ -37,6 +37,7 @@ const owner=computed(()=>Boolean(token() && ownerId.value && (privateRoute.value
 const preview=ref(false)
 watch([publicId,token,privateRoute],()=>{preview.value=false},{flush:'sync'})
 const managing=computed(()=>owner.value && !preview.value)
+// 公开主页只展示公开投影；本人开启管理视图时才读取申请状态和会员详情。
 const ownerToken=()=>managing.value ? token() : ''
 const player=useScopedResource(ownerToken,signal=>playerApplication(ownerToken(),signal))
 const member=useScopedResource(ownerToken,signal=>membership(ownerToken(),signal))

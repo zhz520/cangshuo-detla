@@ -35,6 +35,7 @@ watch(deadline,(value,_,cleanup)=>{
     cleanup(()=>clearInterval(clock))
   }
 })
+// 发起支付前以服务端回读核对待支付状态和已确认金额，变动时须重新确认。
 function reviewLatest(current:Order){
   const reviewed=order.value
   order.value=current
@@ -77,6 +78,7 @@ async function payBalance() {
   } catch (e) { if (run === generation) error.value = e instanceof Error ? e.message : '无法确认余额支付状态' }
   finally { busy.value = false }
 }
+// 二维码只用于引导支付；是否到账以同一会话读取到的订单状态为准。
 function pollOrder(run: number, token: string, tries = 0) {
   if (run !== generation || !qr.value || token !== actorToken.value) return
   const scope=role.value

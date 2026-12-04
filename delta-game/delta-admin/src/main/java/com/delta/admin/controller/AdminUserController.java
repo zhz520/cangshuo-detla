@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/** 后台用户管理入口；账号字段变更与资金调整分开，余额写入不经过普通用户资料保存。 */
 @RestController
 @Import(AdminBalanceAdjustmentService.class)
 @RequestMapping("/admin/user")

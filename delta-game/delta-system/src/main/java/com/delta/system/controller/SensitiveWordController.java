@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Locale;
 import java.util.Set;
 
+/** 维护运营词库；写入后只失效当前租户的审核缓存，让规则在下次审核时重新加载。 */
 @RestController
 @RequestMapping("/system/sensitive-word")
 @RequiredArgsConstructor

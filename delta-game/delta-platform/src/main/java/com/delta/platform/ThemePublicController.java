@@ -18,6 +18,7 @@ public class ThemePublicController {
     private final PlatformService platform;
     private final SysConfigService configs;
 
+    /** 公开配置只在当前访问域名拥有已启用权益时返回拟态主题，否则将拟态配置回退为默认主题。 */
     @GetMapping("/theme")
     public R<Map<String, String>> theme(HttpServletRequest request) {
         String stored = configs.getConfigValue(ThemeController.ACTIVE_THEME_KEY, ThemeController.DEFAULT_THEME);

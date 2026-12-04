@@ -78,6 +78,7 @@ public class OfficialWechatService {
  synchronized boolean deliver(){
   return queue.deliver(() -> platform.featureEnabled(FEATURE_ID), this::enabled, this::send);
  }
+ // 开放平台收件人必须按当前发送号的 AppID 查找，不能拿其他公众号的 OpenID 投递。
  private List<String> recipient(WechatNotificationSender.Selection sender,Object type,Object id){
   if(!sender.ready())return List.of();
   if(sender.managed())return jdbc.queryForList("SELECT openid FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",String.class,sender.appId(),type,id);
@@ -88,6 +89,7 @@ public class OfficialWechatService {
   // Managed and Direct accounts in wechat_mp_account carry explicit enabled state and must not be blocked by legacy sys_config toggles.
   return sender.ready() && (sender.managed() || "DIRECT".equals(sender.status()) || "true".equals(setting));
  }
+ // 只用当前发送号和收件角色对应的模板；模板或审批快照不合格时不向微信发请求。
  private void send(Map<String,Object> row,WechatNotificationSender.Selection sender)throws Exception{
   var bindings=recipient(sender,row.get("user_type"),row.get("user_id"));
   if(bindings.isEmpty())throw new DeliveryError("RECIPIENT_NOT_BOUND");
@@ -176,6 +178,7 @@ public class OfficialWechatService {
   if(!enabled(sender))throw new BusinessException(503,"尚未启用或选择通知发送公众号");
   return bindingOAuth.start(type,id,requestDomain,sender);
  }
+ // 授权回调只完成发起人和原发送号的绑定；发送号或模式在扫码期间变化时要求重新绑定。
  @Transactional(rollbackFor=Exception.class)
  public void finishBinding(String rawType,Long id,String code,String state,String requestDomain)throws Exception{
   String type=canonicalUserType(rawType);

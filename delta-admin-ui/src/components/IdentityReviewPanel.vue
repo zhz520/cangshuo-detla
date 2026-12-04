@@ -60,6 +60,7 @@ async function load() {
   } finally { if (userId === props.userId) loading.value = false }
 }
 
+// 只提交当前用户尚待审核的申请；驳回必须填写原因，回执成功后再刷新待办。
 async function submit() {
   const userId = props.userId
   if (saving.value || loading.value || detail.value?.status !== 'PENDING' || String(detail.value.user_id) !== String(userId)) return

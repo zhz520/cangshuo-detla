@@ -6,6 +6,7 @@
     <artifactId>delta-player</artifactId>
     <description>打手模块</description>
     <dependencies>
+        <dependency><groupId>com.squareup.okhttp3</groupId><artifactId>okhttp</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-common</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-order</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-pay</artifactId></dependency>

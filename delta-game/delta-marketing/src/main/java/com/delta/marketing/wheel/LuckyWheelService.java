@@ -60,6 +60,7 @@ public class LuckyWheelService {
      * READ_COMMITTED makes the cap and refund check see committed state after waiting on row locks. */
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public DrawResult draw(long orderId, long userId) {
+        // 校验订单归属后再取抽奖资格；用过的资格返回原开奖记录，不重新扣库存或发券。
         var order = ownedOrder(orderId, userId, true);
         var chance = store.chance(orderId, userId, true);
         if (chance == null) throw unavailable();
@@ -121,6 +122,7 @@ public class LuckyWheelService {
         return store.records(activityId, beforeId, pageSize(size));
     }
 
+    // 更新奖项沿用已发放数量，保留已有奖项的类型与绑定券；下架不改写历史中奖。
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Activity save(Long id, ActivityInput input) {
         if (input == null || input.enabled() == null) throw invalid("必须指定活动启用状态");
@@ -176,6 +178,7 @@ public class LuckyWheelService {
         return store.withPrizes(store.activity(activityId, false));
     }
 
+    // 人工核销仅用于实物或服务奖项，重复核销返回已完成的记录。
     @Transactional
     public WinningRecord fulfill(long recordId, long operatorId) {
         var record = store.record(recordId, true);

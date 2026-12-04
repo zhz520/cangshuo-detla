@@ -39,6 +39,7 @@ final class WechatAudienceDirectory {
                 }, accountId);
     }
 
+    // 按公众号分批取回粉丝资料，只接收本批请求中的成员；远端批次全成功后才开始落库。
     Map<String, Object> syncFans(String accountId) throws Exception {
         accounts.accountSummary(accountId);
         List<String> openids = collectFollowerIds(accountId);

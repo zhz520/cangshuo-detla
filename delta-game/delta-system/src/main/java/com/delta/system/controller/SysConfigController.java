@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/** 区分管理端设置编辑和用户端公开站点配置；站点接口只返回专用投影。 */
 @RestController
 @RequestMapping("/system/config")
 @RequiredArgsConstructor

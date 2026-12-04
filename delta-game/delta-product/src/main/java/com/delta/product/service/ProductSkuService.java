@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.List;
 
+/** 维护商品规格与库存；匿名目录只返回已启用的规格，建单按服务端价格和库存校验。 */
 @Service
 @RequiredArgsConstructor
 public class ProductSkuService {
@@ -84,6 +85,7 @@ public class ProductSkuService {
                 .map(s -> new PublishedSku(s.id,s.name,s.price,s.stock,ProductRules.currentUnitPrice(product,s.price,sales))).toList());
     }
 
+    /** 在调用方建单事务中锁定商品，使规格配置和库存预占有一致的并发边界。 */
     @Transactional(propagation=Propagation.MANDATORY)
     public void lockForOrder(long productId) {
         if (requireProduct(productId,true)!=1) throw new BusinessException(409,"商品已下架");

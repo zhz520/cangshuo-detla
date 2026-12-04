@@ -5,6 +5,7 @@ import argparse
 import fcntl
 import json
 import os
+import re
 import shutil
 import subprocess
 from datetime import datetime, timezone
@@ -20,8 +21,8 @@ DEFAULT_CONTAINERS = [
 ]
 
 
-def command(args, timeout=30):
-    return subprocess.run(args, check=False, stdout=subprocess.PIPE,
+def command(args, timeout=30, *, input=None):
+    return subprocess.run(args, check=False, input=input, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, timeout=timeout)
 
 
@@ -61,7 +62,14 @@ def docker_stats(containers):
 
 
 def mysql_snapshot(container, databases):
-    names = ",".join("'" + name.replace("'", "''") + "'" for name in databases)
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", container):
+        raise ValueError("invalid metrics container")
+    if not 1 <= len(databases) <= 100 or any(
+            not re.fullmatch(r"[a-zA-Z0-9_]{1,64}", name) for name in databases):
+        raise ValueError("invalid metrics database list")
+    # 仅将库名作为十六进制数据字面量；查询经 stdin 传入，shell 不解释 SQL。
+    names = ",".join("CONVERT(X'" + name.encode("ascii").hex() + "' USING utf8mb4)"
+                     for name in dict.fromkeys(databases))
     sql = (
         "SELECT CONCAT('table:',table_schema),COUNT(*) FROM information_schema.tables "
         "WHERE table_schema IN (" + names + ") AND table_type='BASE TABLE' GROUP BY table_schema;"
@@ -69,8 +77,9 @@ def mysql_snapshot(container, databases):
         "('Threads_connected','Threads_running','Innodb_buffer_pool_pages_free',"
         "'Innodb_buffer_pool_pages_total','Innodb_row_lock_current_waits','Uptime');"
     )
-    result = command(["docker", "exec", container, "sh", "-lc",
-                      'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql -uroot -N -B -e "' + sql + '"'], timeout=45)
+    result = command(["docker", "exec", "-i", container, "sh", "-c",
+                      'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; exec mysql -uroot -N -B'],
+                     timeout=45, input=sql.encode("ascii"))
     if result.returncode != 0:
         message = result.stderr.decode("utf-8", "replace").strip().splitlines()
         raise RuntimeError(message[-1] if message else "mysql metrics failed")
@@ -122,7 +131,7 @@ def main():
         record["load"] = list(os.getloadavg())
         record["disk"] = {key: getattr(shutil.disk_usage("/www"), key) for key in ("total", "used", "free")}
         record["containers"] = docker_stats(args.containers)
-        record["mysql"] = mysql_snapshot(args.mysql_container, [x for x in args.databases.split(",") if x])
+        record["mysql"] = mysql_snapshot(args.mysql_container, args.databases.split(","))
         record["errors30m"] = error_counts(args.containers)
     except Exception as error:
         record["error"] = type(error).__name__

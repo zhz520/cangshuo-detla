@@ -4,6 +4,7 @@ import { positiveId, request, type Role } from '../../integrations/http'
 export type Id = string | number
 export type Page<T> = { records: T[]; pages: number | string }
 export type Profile = { id: Id; nickname?: string; isOnline: number; status: string; levelName?: string; avatar?:string; balance?: string | number }
+// 协同操作区分成员记录与打手账号；换人通过原成员记录关联，分成与状态按成员返回。
 export type Member = { id: Id; orderId: Id; playerId: Id; orderNo?: string; nickname?: string; fromNickname?: string; toNickname?: string; status: string; replacesParticipantId?: Id; splitType?: string; splitAmount?: number|string }
 export type ServiceOrder = PublicUserIdentity & {
   id: Id; orderNo?: string; productName?: string; createdAt?:string; status: string; playerId?: Id; gameAccount?: string;
@@ -30,6 +31,7 @@ export const workOrder = (token: string, id: Id, signal: AbortSignal) => read<Se
 export const progress = (token: string, id: Id, signal: AbortSignal) => read<Progress[]>(order(id) + '/progress',token,signal)
 export const challenge = (token: string, id: Id, deviceId: string, signal?:AbortSignal) =>
   request<Challenge>(order(id) + '/accept-challenge', { ...auth(token), query:{ deviceId },signal })
+// 列举工作台可发起的履约动作；订单状态、成员归属和动作资格仍由服务端校验。
 export type OrderAction = 'accept' | 'reject-assign' | 'start' | 'complete' | 'progress' | 'invite-teammate' | 'accept-invite' | 'reject-invite' | 'replace-self' | 'replace-all'
 export const actOrder = (token: string, id: Id, action: OrderAction, body: object = {}) =>
   request<void>(order(id) + '/' + action, { ...auth(token), method:'POST', body })

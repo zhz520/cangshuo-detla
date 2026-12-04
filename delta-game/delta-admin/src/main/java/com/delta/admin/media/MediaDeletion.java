@@ -53,6 +53,7 @@ public class MediaDeletion {
         return apply(id, force, cleanup, snapshot);
     }
 
+    // 持有租户素材行锁时核对保留标记、引用和文件身份；人工强制删除也不能跳过不完整的扫描。
     private Deletion apply(long id, boolean force, boolean cleanup, MediaReferenceScanner.Snapshot snapshot) {
         var scope = paths.current();
         var asset = assets.require(scope, id, true);

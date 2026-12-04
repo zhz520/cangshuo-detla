@@ -138,13 +138,14 @@ html:root[data-theme='dark'] .chat-service :is(input,textarea,.el-textarea__inne
 }
 
 /* Dashboard cards, mobile workbench and analytics tiles */
-html:root[data-theme='dark'] :is(.stat-card,.mobile-card,.analytics-panel,.workbench-card,.binding-header,.status-card,.binding-guide) {
+html:root[data-theme='dark'] :is(.stat-card,.mobile-card,.analytics-panel,.binding-header,.status-card,.binding-guide) {
   background: var(--el-bg-color) !important;
   border-color: var(--el-border-color) !important;
   color: var(--el-text-color-primary) !important;
 }
 html:root[data-theme='dark'] .stat-card .el-card__body { background: var(--el-bg-color) !important; }
-html:root[data-theme='dark'] :is(.metric-card,.presence-card,.summary-grid > div,.workbench-card .metrics div,.event-card,.player-list article) {
+/* Preserve specificity when pruning old workbench and guide selectors. */
+html:root[data-theme='dark'] :is(.metric-card,.presence-card,.summary-grid > div,.player-list.player-list article) {
   background: var(--el-fill-color-light) !important;
   border-color: var(--el-border-color) !important;
   color: var(--el-text-color-primary) !important;

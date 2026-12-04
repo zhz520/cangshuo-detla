@@ -1,4 +1,4 @@
-// Read-only by default; explicit --write replaces only the two generated Markdown files.
+// Read-only by default; explicit --write replaces only the generated Markdown files.
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -90,16 +90,19 @@ for (const file of files) {
       if(n.importClause.isTypeOnly)continue
       imports.set(norm(n.importClause.name.text), local(file,spec))
     }
-    // Treat a demand-loaded panel as a real component edge, not as an untracked dynamic tag.
+    // Treat demand-loaded SFCs as component edges, not as untracked dynamic tags.
     visit(script,n=>{
-      if(!ts.isVariableDeclaration(n)||!n.initializer||!ts.isCallExpression(n.initializer)||n.initializer.expression.getText()!=='lazyPanel')return
+      if(!ts.isVariableDeclaration(n)||!n.initializer||!ts.isCallExpression(n.initializer))return
+      const factory=n.initializer.expression.getText()
+      if(factory!=='lazyPanel'&&factory!=='defineAsyncComponent')return
       const loader=n.initializer.arguments[0]
-      assert(ts.isObjectBindingPattern(n.name)&&loader&&ts.isArrowFunction(loader)&&ts.isCallExpression(loader.body)&&loader.body.expression.kind===ts.SyntaxKind.ImportKeyword,file+': expected lazyPanel literal import')
-      const view=n.name.elements.find(b=>(b.propertyName??b.name).getText()==='view')
-      assert(view&&ts.isIdentifier(view.name),file+': missing lazyPanel view binding')
+      assert(loader&&ts.isArrowFunction(loader)&&ts.isCallExpression(loader.body)&&loader.body.expression.kind===ts.SyntaxKind.ImportKeyword,
+        file+': expected '+factory+' literal import')
+      const view=factory==='lazyPanel'?(ts.isObjectBindingPattern(n.name)&&n.name.elements.find(b=>(b.propertyName??b.name).getText()==='view')?.name):n.name
+      assert(view&&ts.isIdentifier(view),file+': missing '+factory+' view binding')
       const spec=literal(loader.body.arguments[0],file)
-      assert(spec.endsWith('.vue'),file+': expected lazy panel SFC')
-      imports.set(norm(view.name.text),local(file,spec))
+      assert(spec.endsWith('.vue'),file+': expected demand-loaded SFC')
+      imports.set(norm(view.text),local(file,spec))
     })
   }
   function template(node, routeScope='*') {
@@ -118,7 +121,10 @@ for (const file of files) {
         const expr = node.props.find(p=>p.arg?.content==='is')?.exp?.content
         // Router slot and native button/div choice are not local shared component imports.
         const bootSkeleton = file.endsWith('/PendingSkeleton.vue') && expr === "'delta-skeleton'" && read(app+'public/entry-skeleton.js').includes("customElements.define('delta-skeleton',")
-        assert(bootSkeleton || (file===shell && expr==='Component') || /^.+\?\s*'button'\s*:\s*'div'$/.test(expr), file + ': resolve dynamic :is=' + expr)
+        // UiIcon emits native SVG shapes compiled by scripts/icon-parts.ts, not Vue components.
+        const iconPart = file===src+'shared/UiIcon.vue' && expr==='part.tag' && node.props.some(p=>
+          p.type===7 && p.name==='for' && p.exp?.content==='(part,index) in drawing?.parts')
+        assert(bootSkeleton || iconPart || (file===shell && expr==='Component') || /^.+\?\s*'button'\s*:\s*'div'$/.test(expr), file + ': resolve dynamic :is=' + expr)
       } else if (node.tagType===1) assert([...framework].some(x=>norm(x)===norm(tag)), file + ': unbound component ' + tag)
       if (['button','RouterLink','a','summary','legend','label'].includes(tag)) {
         const aria = node.props.find(p=>p.type===6 && p.name==='aria-label')?.value?.content

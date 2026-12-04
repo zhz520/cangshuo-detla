@@ -61,6 +61,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         }
     }
 
+    /** 首帧以当前租户的有效凭证绑定聊天身份；后续帧重新核对会话，撤销后关闭连接。 */
     private void processTextMessage(WebSocketSession session, TextMessage message) throws Exception {
         Map<String, Object> data = JSON.parseObject(message.getPayload());
         if(data==null){closeQuietly(session);return;}
@@ -253,6 +254,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler {
         if ("CS".equals(otherType)) pushToMember("ADMIN", String.valueOf(rawOther), senderKey, msgJson);
     }
 
+    /** 提交转接后只发送工作台刷新提示，订单和交接备注仍须用有权访问的接口读取。 */
     @org.springframework.transaction.event.TransactionalEventListener(phase = org.springframework.transaction.event.TransactionPhase.AFTER_COMMIT)
     public void notifyHandoff(com.delta.common.chat.service.ChatHandoffService.Transferred event) {
         if (sharedMode() && TenantContext.currentIdOrNull() == null) return;

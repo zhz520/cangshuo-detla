@@ -38,6 +38,7 @@ public class WechatOperationsController {
         return R.ok(setup.start(request.getServerName()));
     }
 
+    // 兼容前端的完成轮询：这里只读本次授权的进度，落库和模板配置由持久任务推进。
     @PostMapping("/admin/wechat/accounts/open-platform/complete")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
     public R<WechatOpenPlatformClient.Progress> completeOpenPlatform(@RequestBody OpenPlatformCompletion body, HttpServletRequest request) {

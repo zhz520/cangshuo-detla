@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 TENANT_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,47}$")
 DB_NAME = re.compile(r"^[A-Za-z0-9_]{1,64}$")
+DB_USER = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,31}$")
 
 
 def normalize_host(value):
@@ -55,6 +56,8 @@ def validate_registry(document):
         password = raw.get("password", "")
         if active and (not hosts or not jdbc_url or not username or not password):
             raise ValueError("active tenant requires hosts, jdbcUrl, username and password: " + tenant_id)
+        if not isinstance(username, str) or (username and not DB_USER.fullmatch(username)):
+            raise ValueError("invalid database account name: " + tenant_id)
         if jdbc_url and not str(jdbc_url).startswith("jdbc:mysql://"):
             raise ValueError("only MySQL JDBC URLs are supported: " + tenant_id)
         database = ""
@@ -106,15 +109,22 @@ def redacted(document):
     return copy
 
 
-def sql_for(tenant):
+def sql_for(tenant, *, partial_revokes=False):
     db = tenant["database"]
     user = tenant["username"]
+    if not isinstance(db, str) or not DB_NAME.fullmatch(db):
+        raise ValueError("invalid database name")
+    if not isinstance(user, str) or not DB_USER.fullmatch(user):
+        raise ValueError("invalid database account name")
+    # 数据库级 GRANT 不能让下划线匹配另一租户的库名。
+    grant_db = db if partial_revokes else db.replace("_", r"\_")
     return (
+        "-- Apply only with @@GLOBAL.partial_revokes = {mode}, verified separately.\n"
         "CREATE DATABASE IF NOT EXISTS `{db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;\n"
         "CREATE USER IF NOT EXISTS '{user}'@'%' IDENTIFIED BY '<set-a-random-password>';\n"
-        "GRANT ALL PRIVILEGES ON `{db}`.* TO '{user}'@'%';\n"
+        "GRANT ALL PRIVILEGES ON `{grant_db}`.* TO '{user}'@'%';\n"
         "FLUSH PRIVILEGES;\n"
-    ).format(db=db, user=user)
+    ).format(db=db, grant_db=grant_db, user=user, mode="ON" if partial_revokes else "OFF")
 
 
 def main():
@@ -122,6 +132,8 @@ def main():
     parser.add_argument("command", choices=("validate", "redact", "sql"))
     parser.add_argument("registry")
     parser.add_argument("--tenant", help="tenant id for sql output")
+    parser.add_argument("--partial-revokes", choices=("ON", "OFF"), default="OFF",
+                        help="match the verified @@GLOBAL.partial_revokes of the target server")
     args = parser.parse_args()
     document = load(args.registry)
     tenants = validate_registry(document)
@@ -138,7 +150,7 @@ def main():
             if not tenant["database"]:
                 raise ValueError("tenant has no database: " + tenant["id"])
             print("-- " + tenant["id"])
-            print(sql_for(tenant), end="")
+            print(sql_for(tenant, partial_revokes=args.partial_revokes == "ON"), end="")
     return 0
 
 

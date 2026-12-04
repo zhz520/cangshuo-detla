@@ -96,6 +96,7 @@ public class ChatHandoffService {
         return new Context(ids, notes.isEmpty() ? "" : notes.get(0));
     }
 
+    /** 锁定会话后核对交接版本、接手权限和在线状态；会话、关联订单及交接记录在同一事务更新。 */
     @Transactional
     public long transfer(long id, Long actor, String role, Long target, Long version, String rawNote) {
         Room s = room(id,actor,role,true);

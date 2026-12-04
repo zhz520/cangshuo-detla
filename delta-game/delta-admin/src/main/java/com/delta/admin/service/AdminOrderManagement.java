@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.*;
 
+// 后台订单写操作在服务层复核实例与管理员权限，并把订单状态检查、变更和操作审计放在同一事务。
 @Service
 @RequiredArgsConstructor
 public class AdminOrderManagement {
@@ -93,6 +94,7 @@ public class AdminOrderManagement {
         return actor;
     }
 
+    // 人工录单沿用商品下单规则，只创建待支付单，不生成支付流水。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Order create(Manual input) {
         long actor = admin();
@@ -122,6 +124,7 @@ public class AdminOrderManagement {
         audit(actor, id, "编辑备注", "更新非资金字段 remark");
     }
 
+    // 批量动作按订单编号锁定并先核对整批；删除只隐藏订单，终态订单还须证明账务已结清。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void batch(Batch input) {
         long actor = admin();

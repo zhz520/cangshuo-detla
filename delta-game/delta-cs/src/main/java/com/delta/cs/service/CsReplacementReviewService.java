@@ -62,6 +62,7 @@ public class CsReplacementReviewService {
         return page;
     }
 
+    // 同意换人是撤下当前在队人员并重回待指派，不直接指定接手打手。
     @Transactional(rollbackFor = Exception.class)
     public R<Void> approve(Long id, java.util.Map<String, String> body) {
         PlayerReplaceRequest req = replaceRequestService.getOne(new LambdaQueryWrapper<PlayerReplaceRequest>()

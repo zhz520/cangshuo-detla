@@ -13,6 +13,7 @@ import java.math.BigDecimal;
 public class CouponRefundListener {
     private final JdbcTemplate jdbc;
 
+    // 累计退款达到订单金额才解除已用券与订单的关联；过期券不会恢复为可用，重复事件不再命中原记录。
     @EventListener
     public void onOrderRefunded(BusinessEvent event) {
         if (!"ORDER_REFUNDED".equals(event.getEventType()) || event.getOrderId() == null) return;

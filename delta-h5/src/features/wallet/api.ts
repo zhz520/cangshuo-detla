@@ -1,3 +1,4 @@
+// 用户钱包读取与充值发起分开；真实入账状态以服务端钱包和流水为准。
 import { request } from '../../integrations/http'
 
 export interface Transaction {

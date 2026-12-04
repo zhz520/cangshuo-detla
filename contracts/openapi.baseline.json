@@ -4481,24 +4481,6 @@
         }
       }
     },
-    "/user/auth/wechat/link-account" : {
-      "post" : {
-        "tags" : [ "wechat-account-link-controller" ],
-        "operationId" : "retired",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RVoid"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/user/auth/wechat/exchange" : {
       "post" : {
         "tags" : [ "wechat-web-login-controller" ],
@@ -4615,34 +4597,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RMapStringObject"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/user/auth/set-password" : {
-      "post" : {
-        "tags" : [ "user-auth-controller" ],
-        "operationId" : "setPassword",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/PasswordSetupRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RLoginResponse"
                 }
               }
             }
@@ -10327,6 +10281,13 @@
           "name" : "action",
           "in" : "path",
           "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Content-Type",
+          "in" : "header",
+          "required" : false,
           "schema" : {
             "type" : "string"
           }
@@ -21290,27 +21251,6 @@
             "type" : "string"
           }
         }
-      },
-      "PasswordSetupRequest" : {
-        "type" : "object",
-        "properties" : {
-          "setupToken" : {
-            "type" : "string",
-            "minLength" : 1,
-            "pattern" : "[A-Za-z0-9_-]{43}"
-          },
-          "password" : {
-            "type" : "string",
-            "maxLength" : 72,
-            "minLength" : 0
-          },
-          "confirmation" : {
-            "type" : "string",
-            "maxLength" : 72,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "confirmation", "password", "setupToken" ]
       },
       "PasswordResetRequest" : {
         "type" : "object",

@@ -45,6 +45,7 @@ public class ImageThumbnailController {
         return thumbnailFor(tenant, width, year, month, day, filename, headers);
     }
 
+    /** 路径中的租户必须和请求已解析的租户一致，不能用路径选择其他租户。 */
     @GetMapping("/file/thumbnail/{width}/{tenant}/{year}/{month}/{day}/{filename:.+}")
     public ResponseEntity<FileSystemResource> tenantThumbnail(@PathVariable int width, @PathVariable String tenant,
             @PathVariable String year, @PathVariable String month, @PathVariable String day, @PathVariable String filename,

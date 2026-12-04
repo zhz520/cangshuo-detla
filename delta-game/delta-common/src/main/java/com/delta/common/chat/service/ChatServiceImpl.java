@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.dao.DuplicateKeyException;
 import java.time.LocalDateTime;
 
+/** 消息与已读写入都在锁定会话后检查参与关系；客服会话中的订单卡片还会校验并登记关联订单。 */
 @Service
 @RequiredArgsConstructor
 public class ChatServiceImpl extends ServiceImpl<ChatSessionMapper, ChatSession> implements ChatSessionService {
@@ -23,6 +24,7 @@ public class ChatServiceImpl extends ServiceImpl<ChatSessionMapper, ChatSession>
         return getOne(new LambdaQueryWrapper<ChatSession>().eq(ChatSession::getId,id).last("FOR UPDATE"));
     }
 
+    /** 锁定并核对订单的客户和客服；相同会话与订单的关联可重复提交。 */
     private void linkOrder(ChatSession s, long order) {
         var owners = jdbc.queryForList("SELECT cs_id FROM `order` WHERE id=? AND user_id=? FOR UPDATE",
                 Long.class,order,ChatParticipantId.getRawId(s.getId1()));
@@ -80,6 +82,7 @@ public class ChatServiceImpl extends ServiceImpl<ChatSessionMapper, ChatSession>
         return s;
     }
 
+    /** 落库前锁定会话并复核成员；订单关联、消息和会话时间随同一事务提交。 */
     @org.springframework.transaction.annotation.Transactional
     public void saveMessage(ChatMessage msg) {
         ChatSession s = locked(msg.getSessionId());

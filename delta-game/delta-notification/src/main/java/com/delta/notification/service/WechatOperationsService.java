@@ -63,6 +63,7 @@ public class WechatOperationsService {
         return menu(accountId);
     }
 
+    // 发布前锁定该公众号草稿，核对它仍与预览内容一致，微信确认成功后才标记已发布。
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> publishMenu(String accountId, Object expected) throws Exception {
         accounts.accountSummary(accountId);
@@ -129,6 +130,7 @@ public class WechatOperationsService {
         if (!"TEXT".equals(replyType) && (mediaId.isBlank() || mediaId.length() > 128)) throw new BusinessException(400, "媒体回复需要填写已上传的素材 Media ID");
         int priority = body.get("priority") instanceof Number number ? Math.max(-1000, Math.min(1000, number.intValue())) : 0;
         boolean enabled = !(body.get("enabled") instanceof Boolean value) || value;
+        // 开放平台规则由授权中心按公众号和版本整体保存；直连规则才写入本地表。
         if (managed) {
             String appId = (String) account.get("appId");
             var snapshot = openPlatform.replyRules(appId);

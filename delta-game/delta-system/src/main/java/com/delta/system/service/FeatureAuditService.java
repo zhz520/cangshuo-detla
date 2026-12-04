@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Map;
 
+/** 为打赏和抢单规则保留变更前后值，操作者从当前登录上下文获取。 */
 @Service
 @RequiredArgsConstructor
 public class FeatureAuditService {

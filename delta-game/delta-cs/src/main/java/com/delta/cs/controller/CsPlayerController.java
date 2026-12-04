@@ -175,6 +175,7 @@ public class CsPlayerController {
         return R.ok();
     }
 
+    // 解除冻结只恢复可用状态，不替打手上班。
     @OpLog(module = "player", operation = "解冻打手")
     @PutMapping("/{id}/unfreeze")
     public R<Void> unfreeze(@PathVariable Long id) {

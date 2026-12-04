@@ -508,6 +508,7 @@ function blockedItem(item, row) {
       : reason === 'UNKNOWN' ? '尚无法确认全部引用' : '无法确认删除结果')
   return { ...item, reason, id: row.id, name: row.name, message: label }
 }
+// 按服务端逐项结果区分已删除和被阻止的媒体；强制确认仅处理被列为可强制删除的项。
 async function deleteSelection(kind) {
   const forced = kind === 'forceDelete'
   const rows = forced ? forceable.value : targets.value
@@ -612,6 +613,7 @@ async function stopTask() {
     }
   }
 }
+// 媒体维护由服务端异步执行；取得任务编号后才切换到状态轮询。
 async function runMaintenance(kind, ids) {
   statusRequest?.abort()
   statusRequest = undefined

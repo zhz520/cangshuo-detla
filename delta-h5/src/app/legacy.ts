@@ -123,6 +123,7 @@ export function legacyDestination(path: string, search: string, hash: string): s
   return suffix ? target + '?' + suffix : target
 }
 
+// 登录或绑定完成后只回到站内允许的业务页，并从回跳地址移除授权凭据参数。
 export function safeReturn(raw: unknown): string {
   if (typeof raw !== 'string' || !raw.startsWith('/') || raw.startsWith('//') || /[\\\x00-\x1f]/.test(raw)) return '/'
   const url = new URL(raw, 'https://local.invalid')

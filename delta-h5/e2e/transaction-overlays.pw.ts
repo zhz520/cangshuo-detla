@@ -199,7 +199,7 @@ test('接单详情：异常挑战不可提交，免验证码也须确认；返�
     return ok(r,p==='/api/player/order/hall'?{records:[order],pages:1}:p==='/api/player/profile'?{id:7}:[])
   })
   await page.goto('/work/player/hall')
-  const link=page.getByRole('link',{name:/LOCAL-61/}),open=page.getByRole('button',{name:'接单',exact:true})
+  const link=page.getByRole('link',{name:'查看详情：本地回归服务'}),open=page.getByRole('button',{name:'接单',exact:true})
   const dlg=page.getByRole('dialog',{name:'接单验证'}),submit=dlg.getByRole('button',{name:'确认接单'})
   try{
     await link.click();await open.click()

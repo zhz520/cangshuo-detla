@@ -18,6 +18,7 @@ type Options = {
   signal?: AbortSignal
 }
 
+// 浏览器请求仅发往当前站点的 API；用户或打手的失效响应交由发起请求时捕获的会话守卫处理。
 export async function request<T>(path: string, options: Options = {}): Promise<T> {
   if (!path.startsWith('/') || path.startsWith('//') || /[\\?#]/.test(path))
     throw new TypeError('Invalid API path')

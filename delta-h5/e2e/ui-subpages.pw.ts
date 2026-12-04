@@ -110,6 +110,7 @@ for (const width of [320,390]) test.describe('用户端真实子页 · '+width,(
     const statuses:Array<string|null>=[]
     await reads(page,theme,{
       '/api/user/profile':{role:'user',data:{id:51}},
+      '/api/workbench/summary':{role:'user',data:{systemUnread:0,chatUnread:0}},
       '/api/order/my':q=>{
         statuses.push(q.get('status'));return {role:'user',data:records(q.get('status')==='PENDING_PAYMENT'?[due]:[paid,due])}
       },

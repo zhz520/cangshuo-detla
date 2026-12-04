@@ -10,6 +10,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.util.Map;
 
+/** 业务请求按更新状态、维护策略和登记域名处理；恢复入口的放行不替代后续鉴权。 */
 @Component @Order(-200) @RequiredArgsConstructor
 public class ProjectMaintenanceFilter extends OncePerRequestFilter {
     private final PlatformRemote remote;

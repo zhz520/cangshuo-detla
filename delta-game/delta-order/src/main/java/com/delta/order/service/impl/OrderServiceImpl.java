@@ -37,6 +37,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** 管理待支付订单与履约状态迁移；客户、客服和打手入口分别携带操作者身份。 */
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements OrderService {
@@ -66,6 +67,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         return super.getById(id);
     }
 
+    /** 从已解析的买家和请求创建待支付订单；同一事务重算报价、占用库存并关联优惠。 */
     @Override
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public Order createOrder(Long userId, CreateOrderRequest req) {
@@ -139,6 +141,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         return order;
     }
 
+    /** 只允许本人取消；未支付走库存回补，已支付且未接单转退款申请，不直接出款。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void cancelOrder(Long orderId, Long userId) {
@@ -463,6 +466,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 "USER", order.getUserId(), orderId, "您的订单服务已完成，请在" + autoConfirmHours + "小时内确认"));
     }
 
+    /** 复核订单归属及已完成状态，允许履约后才确认并触发结算事件。 */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void confirmOrder(Long orderId, Long userId) {

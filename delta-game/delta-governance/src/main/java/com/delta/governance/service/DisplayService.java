@@ -24,6 +24,7 @@ public class DisplayService {
     private final SysConfigService configs;
     private final CustomerMembershipQuery memberships;
 
+    /** 按本月实付减退款后的金额排名；只有主动公开主页的用户才返回 ID、头像和公开会员标识。 */
     public Map<String, Object> spending(int limit) {
         if (!enabled("display.spend_rank.enabled")) return disabled();
         int size = Math.max(1, Math.min(limit, 50));
@@ -63,6 +64,7 @@ public class DisplayService {
 
     private record RankRow(long userId, String nickname, String avatar, BigDecimal spend, boolean publicProfile) {}
 
+    /** 仅展示近 30 天内符合状态且商品仍上架的订单，使用独立的购买动态同意设置。 */
     public PurchaseFeedResponse feed(int limit) {
         if (!enabled("display.purchase_feed.enabled")) return new PurchaseFeedResponse(false, List.of());
         int size = Math.max(1, Math.min(limit, 20));

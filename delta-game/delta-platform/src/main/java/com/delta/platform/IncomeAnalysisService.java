@@ -25,6 +25,7 @@ public class IncomeAnalysisService {
     public Comparison compare(LocalDate startDate, LocalDate endDate) {
         return compare(startDate, endDate, null);
     }
+    /** 高级报表先校验功能与域名授权；按结算日比较本期与紧邻的等长上期。 */
     public Comparison compare(LocalDate startDate, LocalDate endDate, String requestDomain) {
         platform.requireFeature("advanced_income_reports", requestDomain);
         if (startDate == null || endDate == null || startDate.isBefore(LocalDate.of(2000, 1, 1))

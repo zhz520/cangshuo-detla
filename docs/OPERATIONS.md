@@ -112,6 +112,8 @@ python deploy/updater/package_release.py "$env:DELTA_RELEASE_OUTPUT"
 - `cangshuo-h5.zip`
 - `release-manifest.json`
 
+制品上传前核实目标仓库的实际可见性。自托管 SaaS 发行若保留官方 `mysql-connector-j`，含驱动的后端 ZIP 与镜像应通过仅授权运维组件可读取的制品渠道交付；公开 GitHub Release 页面不能作为此类后端资产的存放处。授权中心同步及 worker 读取均须在维护窗口前验证。 本次 1.40.0 由仓库所有者明确签收沿用现有公开 Release 渠道，不作为后续版本的通用许可结论。
+
 创建标签和 Release：
 
 ```powershell

@@ -67,7 +67,9 @@ class ThumbnailRepresentationTest {
         String jpgTag = jpeg.getHeader("ETag"), webpTag = webp.getHeader("ETag");
         assertThat(webpTag).isNotBlank().isNotEqualTo(jpgTag);
         assertThat(webp.getHeader("Vary")).contains("Accept");
-        assertThat(webp.getHeader("Cache-Control")).contains("public", "immutable");
+        // 图片可以保留原 URL 替换，浏览器须重校验，不能长期当作不可变资源。
+        assertThat(webp.getHeader("Cache-Control")).contains("public", "no-cache", "must-revalidate")
+                .doesNotContain("immutable");
         assertThat(webp.getHeader("X-Content-Type-Options")).isEqualTo("nosniff");
         mvc.perform(get(URL).header("Accept", "image/webp").header("If-None-Match", "\"other\", " + webpTag))
                 .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]))

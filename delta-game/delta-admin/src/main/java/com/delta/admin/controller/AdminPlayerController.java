@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
+/** 聚合后台打手查询、入驻审核及押金管理；资金和审核命令分别交给相应服务处理。 */
 @RestController
 @Import(AdminPlayerProfileCommands.class)
 @RequestMapping("/admin/player")
@@ -136,6 +137,7 @@ public class AdminPlayerController {
         return R.ok();
     }
 
+    // 通过入驻审核须先核验申请资料与所选等级；只更新仍待审记录，并在成功后发送带审核人快照的事件。
     private void approveApplication(Long id, Integer levelId) {
         governance.checkApplication(id);
         if (levelId != null) {

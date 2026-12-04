@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Regular-member product favorites and player follows. */
+/** 按调用者提供的本人编号维护商品收藏和打手关注，不将交互记录直接当作公共主页数据。 */
 @Service
 @RequiredArgsConstructor
 public class UserEngagementService {

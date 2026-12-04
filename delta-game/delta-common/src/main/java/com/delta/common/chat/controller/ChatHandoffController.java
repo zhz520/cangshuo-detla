@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** 交接信息与操作仅向有聊天管理权限的工作人员开放，具体会话归属由服务层校验。 */
 @RestController
 @RequestMapping("/common/chat/session")
 @RequiredArgsConstructor

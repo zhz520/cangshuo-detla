@@ -55,6 +55,7 @@ public class LeasedTenantJobs implements AutoCloseable {
         return value;
     }
 
+    /** 按部署命名空间、租户和任务名竞争租约，不让不同租户共用同一把调度锁。 */
     public void run(String job, TenantScheduler.TenantTask task) {
         name(job);
         if (TenantContext.currentIdOrNull() != null || CURRENT.get() != null)

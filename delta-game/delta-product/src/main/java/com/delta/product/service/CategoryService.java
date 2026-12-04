@@ -8,4 +8,7 @@ import java.util.List;
 
 public interface CategoryService extends IService<Category> {
     List<PublicCategorySummary> listPublicRoots();
+
+    void updateWithMedia(Category value);
+    void deleteWithMedia(Long id);
 }

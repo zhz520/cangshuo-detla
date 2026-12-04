@@ -28,6 +28,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/** 后台订单读写入口；订单操作权限在入口检查，生命周期和资金处理由对应业务服务完成。 */
 @RestController
 @Import(AdminOrderManagement.class)
 @RequestMapping("/admin/order")

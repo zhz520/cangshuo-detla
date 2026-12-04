@@ -22,6 +22,7 @@ public class PlayerDirectoryLayoutController {
     private final PlatformService platform;
     private final PlayerDirectoryLayoutService layouts;
 
+    /** 按访问域名核对列表布局权益；未启用时返回基础布局，不读取定制值。 */
     @GetMapping("/app/players/layout")
     public R<Map<String, Object>> publicLayout(HttpServletRequest request) {
         boolean licensed = platform.featureEnabled(FEATURE_ID, request.getServerName());

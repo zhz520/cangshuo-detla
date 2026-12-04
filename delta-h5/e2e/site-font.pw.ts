@@ -12,7 +12,7 @@ for (const width of [320,390]) test('font selection, refresh hint and reset at '
   await page.route('**/api/**',async route=>{
     const url=new URL(route.request().url()), path=url.pathname
     const site={site_name:'电竞首页',age_confirmation_enabled:'false',site_font_family:choice}
-    const data=path==='/api/public/bootstrap'?{site,categories:[],banners:[],products:[{id:51,name:'服务订单',price:'128.50'}]}:
+    const data=path==='/api/public/bootstrap'?{site,categories:[],banners:[],products:[{id:51,name:'服务订单',price:'128.50'},{id:52,name:'杭州市',price:'28.50'}]}:
       path.endsWith('/config/site')?(url.searchParams.has('view')?{age_confirmation_enabled:'false'}:site):
       path.endsWith('/config/theme')?{id:'default',userSwitchEnabled:'false'}:
       path.endsWith('/purchase-feed')?{enabled:false,items:[]}:
@@ -70,6 +70,15 @@ for (const width of [320,390]) test('font selection, refresh hint and reset at '
       const drawn=await session.send('CSS.getPlatformFontsForNode',{nodeId})
       expect(drawn.fonts.some(f=>f.isCustomFont&&f.familyName==='DeltaHeavy'&&f.glyphCount>=4)).toBe(true)
       console.log(width,'weight-900 glyph provider:',drawn.fonts)
+      // These characters are absent from core; verify the smaller common subset renders them.
+      const commonProduct=page.getByText('杭州市',{exact:true}).first()
+      await expect(commonProduct).toBeVisible()
+      await commonProduct.evaluate(el=>el.setAttribute('data-common-font-probe',''))
+      await page.evaluate(()=>document.fonts.ready)
+      const {nodeId:commonNode}=await session.send('DOM.querySelector',{nodeId:root.nodeId,selector:'[data-common-font-probe]'})
+      const commonGlyphs=await session.send('CSS.getPlatformFontsForNode',{nodeId:commonNode})
+      expect(commonGlyphs.fonts.some(f=>f.isCustomFont&&f.familyName==='DeltaHeavy'&&f.glyphCount===3)).toBe(true)
+      expect(transfers.some(e=>e.file===prefix+'common.woff2'&&e.body>0)).toBe(true)
     }
     // Hold modules: the shell remembers the choice, but a stale hint alone may not fetch.
     const intercept=(route:import('@playwright/test').Route)=>route.abort()

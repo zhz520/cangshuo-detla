@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.List;
 
+/** 续约和释放都校验租约持有者，防止旧任务改动后续持有者的租约。 */
 @Component
 @RequiredArgsConstructor
 public class RedisScheduleLeaseStore implements ScheduleLeaseStore {

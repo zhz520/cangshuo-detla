@@ -33,6 +33,7 @@ public class TenantRequestFilter extends OncePerRequestFilter {
         }
     }
 
+    /** 共享模式只接受已登记且启用的域名租户，未知域名不回退到默认租户。 */
     private void filterByTenant(HttpServletRequest request, HttpServletResponse response,
                                 FilterChain chain, LogContext context) throws ServletException, IOException {
         if (!registry.isSharedEnabled()) {

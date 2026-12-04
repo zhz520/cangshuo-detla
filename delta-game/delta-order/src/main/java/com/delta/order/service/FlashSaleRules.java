@@ -37,6 +37,7 @@ final class FlashSaleRules {
         }
     }
     record Listing(Activity activity, ProductState product) {}
+    // 联动上下架的活动即使已结束，只要仍有自动上下架标记，就不能回退到普通购买。
     static boolean purchaseRestricted(List<Activity> activities, ProductState product, LocalDateTime now) {
         return activities.stream().anyMatch(a -> a.sync && a.enabled &&
                 (a.pending(now) || (product != null && product.autoStatus != null)));

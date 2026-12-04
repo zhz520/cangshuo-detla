@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 final class MissingConfigDefaults {
     private final SysConfigService sysConfigService;
 
+    /** 仅补齐不存在的内置项，不以新默认值覆盖运营已保存的配置。 */
     void ensure(String key, String name, String value, String valueType, String group, String remark) {
         boolean exists = sysConfigService.exists(new LambdaQueryWrapper<SysConfig>()
                 .eq(SysConfig::getConfigKey, key));

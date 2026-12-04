@@ -102,6 +102,7 @@ service.interceptors.response.use(
   }
 )
 
+// 请求发出前检查付费功能的启用状态和操作权限；这层只控制前端入口，服务端仍需独立校验。
 async function sendRequest(config) {
   const access = paidRequestAccess(config.url)
   if (access) {

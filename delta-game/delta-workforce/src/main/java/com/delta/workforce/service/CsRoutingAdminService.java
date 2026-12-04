@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Administrative queries and transactional writes for CS routing rules and groups. */
+/** 维护客服分派规则、客服组和班次配置；规则目标通过结构化条件保存。 */
 @Service
 @RequiredArgsConstructor
 public class CsRoutingAdminService {

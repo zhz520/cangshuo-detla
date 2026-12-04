@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 /** JDBC persistence for identity submissions and review queries. */
+/** 实名资料的数据访问层；状态行加锁由调用方事务持有，证件哈希、脱敏号和证明图分开读取。 */
 @Service
 @RequiredArgsConstructor
 public class IdentityVerificationStore {

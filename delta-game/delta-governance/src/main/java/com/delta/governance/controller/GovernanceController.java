@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/** 按调用者身份划分入驻邀请、打手主页审核和员工班次入口。 */
 @RestController
 @RequiredArgsConstructor
 public class GovernanceController {
@@ -86,6 +87,7 @@ public class GovernanceController {
         return R.ok(admin.shifts());
     }
 
+    /** 管理员可以代操作；客服只能修改自己的班次状态。 */
     @PutMapping("/cs/governance/shifts/{id}")
     @OpLog(module = "shift", operation = "员工上下班操作")
     public R<Void> shift(@PathVariable Long id, @RequestBody Map<String, Boolean> body) {

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
+/** 面向用户端提供消费排行和最近购买，两类展示各自受开关与隐私设置控制。 */
 @RestController
 @RequestMapping("/app/display")
 @RequiredArgsConstructor

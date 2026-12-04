@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+/** 供管理员处理抢单风控记录与例外名单；名单变更独立于正常的接单资格判断。 */
 @RestController
 @RequestMapping("/admin/grab-risk")
 @PreAuthorize("hasRole('ADMIN')")

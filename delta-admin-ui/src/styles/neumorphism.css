@@ -203,16 +203,16 @@ html:root[data-theme='neumorphism'] .el-pagination.is-background .el-pager li.is
 html:root[data-theme='neumorphism'] .el-pagination.is-background :is(.btn-next:disabled, .btn-prev:disabled, .el-pager li.is-disabled) { box-shadow: none; }
 
 /* Custom page surfaces; other leaf pages share the card, table and form rules. */
-html:root[data-theme='neumorphism'] :is(.login-box, .analytics-panel, .mobile-card, .workbench-card, .binding-header, .status-card, .binding-guide, .form-section, .layout-option, .template-editor, .notification-guide, .event-card, .field-type-guide, .field-table-wrap) { background: var(--app-surface); border-color: var(--app-border-soft); border-radius: 18px; box-shadow: var(--app-shadow); color: var(--app-text); }
-html:root[data-theme='neumorphism'] :is(.metric-card, .presence-card, .summary-grid > div, .workbench-card .metrics div, .proof-empty, .event-editor, .final-example) { background: var(--app-surface); border-color: var(--app-border-soft); border-radius: 14px; box-shadow: var(--neu-shadow-inset); }
+html:root[data-theme='neumorphism'] :is(.login-box, .analytics-panel, .mobile-card, .binding-header, .status-card, .binding-guide, .form-section, .layout-option, .template-editor) { background: var(--app-surface); border-color: var(--app-border-soft); border-radius: 18px; box-shadow: var(--app-shadow); color: var(--app-text); }
+/* Preserve specificity when pruning old workbench and guide selectors. */
+html:root[data-theme='neumorphism'] :is(.metric-card, .presence-card, .summary-grid.summary-grid > div, .proof-empty, .event-editor, .final-example) { background: var(--app-surface); border-color: var(--app-border-soft); border-radius: 14px; box-shadow: var(--neu-shadow-inset); }
 html:root[data-theme='neumorphism'] .stat-card .el-card__body { background: var(--app-surface); }
-html:root[data-theme='neumorphism'] :is(.stat-icon, .tool-icon, .product-grid .tool-icon, .guide-mark, .cat-icon-placeholder, .workbench-card .categories button) { background: var(--app-surface); color: var(--app-primary); box-shadow: var(--neu-shadow-small); border-color: var(--app-border-soft); border-radius: 14px; }
+html:root[data-theme='neumorphism'] :is(.stat-icon, .tool-icon, .product-grid .tool-icon, .guide-mark, .cat-icon-placeholder):not(html) { background: var(--app-surface); color: var(--app-primary); box-shadow: var(--neu-shadow-small); border-color: var(--app-border-soft); border-radius: 14px; }
 html:root[data-theme='neumorphism'] :is(.dashboard-title, .stat-value, .analytics-heading h3, .metric-card > strong, .presence-card strong, .card-heading strong, .funnel-copy strong, .login-title, .platform-page h2, .platform-page h3, .section-title strong) { color: var(--app-text); }
 html:root[data-theme='neumorphism'] .text-primary { color: var(--app-primary) !important; }
 html:root[data-theme='neumorphism'] .dashboard-title::before,
 html:root[data-theme='neumorphism'] :is(.bar, .bar.bar-purple, .bar-track i, .funnel-track i, .rank-top, .mobile-hero, .batch-action-bar) { background: var(--neu-primary-gradient); }
 html:root[data-theme='neumorphism'] :is(.bar-wrapper, .bar-track, .funnel-track) { background: var(--app-surface-soft); box-shadow: var(--neu-shadow-inset); }
-html:root[data-theme='neumorphism'] .workbench-card { border-top-color: var(--app-primary); }
 html:root[data-theme='neumorphism'] :is(.batch-count, .status-grid button, .config-group-item, .cat-item, .qr-item) { color: var(--app-text-regular); background: var(--app-surface); border-color: var(--app-border-soft); }
 html:root[data-theme='neumorphism'] .batch-summary small { color: #e5ecfa; }
 html:root[data-theme='neumorphism'] :is(.status-grid button:active, .config-group-item:hover, .cat-item:hover, .qr-item:hover) { color: var(--app-primary); background: var(--app-primary-soft); }
@@ -220,9 +220,9 @@ html:root[data-theme='neumorphism'] :is(.config-group-item.active, .cat-item.act
 html:root[data-theme='neumorphism'] .config-group-count { background: var(--app-surface-soft); color: var(--app-text-muted); }
 html:root[data-theme='neumorphism'] .config-group-item.active .config-group-count { background: var(--app-primary-soft); color: var(--app-primary); }
 html:root[data-theme='neumorphism'] .cat-check { color: var(--app-primary); }
-html:root[data-theme='neumorphism'] :is(.form-section .section-title, .rich-text-editor .toolbar, .guide-table th, .guide-table .source-group-row td) { background: var(--app-surface-soft); border-color: var(--app-border); color: var(--app-text-regular); }
+html:root[data-theme='neumorphism'] :is(.form-section .section-title, .rich-text-editor .toolbar):not(html) { background: var(--app-surface-soft); border-color: var(--app-border); color: var(--app-text-regular); }
 html:root[data-theme='neumorphism'] :is(.editor-content, .toolbar-field select, .toolbar-field input[type='color'], .platform-content pre, .json-example, .platform-preview pre, .generated-json pre, .final-preview, .key-explain) { color: var(--app-text); background: var(--app-surface); border-color: var(--app-border); }
-html:root[data-theme='neumorphism'] :is(.rich-text-editor, .guide-table td, .guide-table th, .proof-image, .team-member, .binding-actions) { border-color: var(--app-border-soft); }
+html:root[data-theme='neumorphism'] :is(.rich-text-editor, .proof-image, .team-member, .binding-actions):not(html) { border-color: var(--app-border-soft); }
 html:root[data-theme='neumorphism'] .binding-actions { background: var(--app-surface); box-shadow: var(--neu-shadow-small); }
 html:root[data-theme='neumorphism'] .login-container .login-btn { background: var(--neu-primary-gradient); box-shadow: var(--neu-shadow-small); }
 html:root[data-theme='neumorphism'] .captcha-image { background: var(--app-surface-soft); color: var(--app-text-muted); border-color: var(--app-border); }
@@ -253,7 +253,7 @@ html:root[data-theme='neumorphism'] :is(.el-dialog__body, .el-drawer__body) { ov
 html:root[data-theme='neumorphism'] :is(.el-dialog__footer, .el-message-box__btns) .el-button { margin-bottom: 4px; }
 
 @media (max-width: 1024px) {
-  html:root[data-theme='neumorphism'] :is(.analytics-panel, .workbench-card, .binding-header, .mobile-card) { box-shadow: var(--neu-shadow-small); }
+  html:root[data-theme='neumorphism'] :is(.analytics-panel, .binding-header, .mobile-card) { box-shadow: var(--neu-shadow-small); }
   html:root[data-theme='neumorphism'] .el-card__header :is(.toolbar, .header, .header-actions, .header-right, .toolbar > div) { flex-wrap: wrap; gap: 10px; min-width: 0; }
   html:root[data-theme='neumorphism'] .layout-page-frame .el-row > .el-col { min-width: 0; }
 }
@@ -265,16 +265,16 @@ html:root[data-theme='neumorphism'] :is(.el-dialog__footer, .el-message-box__btn
   html:root[data-theme='neumorphism'] :is(.card-header, .player-header, .user-header, .detail-header) { align-items: flex-start; }
   html:root[data-theme='neumorphism'] .el-dialog__footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   html:root[data-theme='neumorphism'] .el-dialog__footer .el-button + .el-button { margin-left: 0; }
-  html:root[data-theme='neumorphism'] :is(.notification-guide .guide-table tr, .template-editor) { background: var(--app-surface); border-color: var(--app-border-soft); }
+  html:root[data-theme='neumorphism'] .template-editor.template-editor:not(html) { background: var(--app-surface); border-color: var(--app-border-soft); }
 }
 
 /* Dialog content is teleported, so target its real classes as well as page roots. */
-html:root[data-theme='neumorphism'] :is(.balance-info, .order-people, .product-gallery, .picker-card-cover, .proof-image, .notification-guide .guide-role, .event-heading code, .event-head code) { background: var(--app-surface-soft); border-color: var(--app-border-soft); }
+html:root[data-theme='neumorphism'] :is(.balance-info.balance-info, .order-people, .product-gallery, .picker-card-cover, .proof-image, .event-heading code) { background: var(--app-surface-soft); border-color: var(--app-border-soft); }
 html:root[data-theme='neumorphism'] .picker-card { background: var(--app-surface); border-color: var(--app-border-soft); border-radius: 14px; box-shadow: var(--neu-shadow-small); }
 html:root[data-theme='neumorphism'] .picker-card:hover { border-color: var(--app-primary); }
 html:root[data-theme='neumorphism'] :is(.product-title, .picker-card-name, .person-name, .progress-content, .balance-text) { color: var(--app-text); }
 html:root[data-theme='neumorphism'] .order-progress-section .section-title { color: var(--app-text); border-left-color: var(--app-primary); }
-html:root[data-theme='neumorphism'] :is(.rank:not(.rank-top), .notification-guide .guide-role) { color: var(--app-primary); background: var(--app-primary-soft); }
+html:root[data-theme='neumorphism'] :is(.rank:not(.rank-top)) { color: var(--app-primary); background: var(--app-primary-soft); }
 html:root[data-theme='neumorphism'] .rank-top { color: #fff; }
 html:root[data-theme='neumorphism'] .proof-empty { color: var(--app-text-muted); }
 html:root[data-theme='neumorphism'] .mobile-account-list button.danger span { color: var(--el-color-danger); }

@@ -11,6 +11,7 @@ public class OrderRelayRequest {
     @TableId(type = IdType.AUTO)
     private Long id;
     private Long orderId;
+    // 接力单分别记录原打手及分成、审核结果和接手打手；与客户发起的换人申请分开存储。
     private Long originalPlayerId;
     private String splitType;
     private BigDecimal splitAmount;

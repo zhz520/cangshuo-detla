@@ -64,6 +64,7 @@ public class TenantResourceStats {
         this.clock = clock;
     }
 
+    // 仅汇总当前实例的库表和上传目录；共享模式按有效租户独立采样和缓存。
     public Summary current() {
         boolean shared = tenants.isSharedEnabled();
         String tenant = shared ? TenantContext.requireId() : "@standalone";

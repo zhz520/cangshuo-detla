@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /** Staff role, permission and member assignment rules. */
+/** 维护可分配角色与权限；角色变更必须遵守内置角色和权限码边界。 */
 @Service
 @RequiredArgsConstructor
 public class StaffRoleService {

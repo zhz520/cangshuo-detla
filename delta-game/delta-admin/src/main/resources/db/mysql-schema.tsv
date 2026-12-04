@@ -1086,6 +1086,14 @@ F	chat_session	uk_id1_id2	absent	deploy/migration/mysql/V004__obsolete_keys.sql
 F	chat_session	uk_id1_id2_active	absent	deploy/migration/mysql/V004__obsolete_keys.sql
 F	chat_session	uk_id1_id2_status	absent	deploy/migration/mysql/V004__obsolete_keys.sql
 F	user_coupon	uk_coupon_user_template	absent	deploy/migration/mysql/V004__obsolete_keys.sql
+H	chat_session	-	客服会话与参与者	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	media_asset	-	租户公开媒体索引	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	order	-	订单主记录与履约状态	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	order_settlement_ledger	-	订单结算账本	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	payment	-	支付单与渠道交易记录	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	product	-	商品及可售状态	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	transaction	-	客户余额流水	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+H	user	-	客户账号与公开资料	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 I	admin	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	admin	uk_username	unique|username	deploy/migration/mysql/V001__baseline.sql
 I	analytics_daily_visitor	PRIMARY	unique|visit_date,visitor_key	deploy/migration/mysql/V001__baseline.sql
@@ -1102,6 +1110,7 @@ I	chat_message	idx_conv_time	key|conversation_id,created_at	deploy/migration/mys
 I	chat_message	idx_created_at	key|created_at	deploy/migration/mysql/V001__baseline.sql
 I	chat_message	idx_session_created	key|session_id,created_at	deploy/migration/mysql/V001__baseline.sql
 I	chat_session	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
+I	chat_session	idx_chat_session_peer_recent	key|id1,status,last_message_at	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 I	chat_session	idx_id1	key|id1	deploy/migration/mysql/V001__baseline.sql
 I	chat_session	idx_id2	key|id2	deploy/migration/mysql/V001__baseline.sql
 I	chat_session	uk_chat_session_active_pair	unique|id1,id2,active_pair_slot	deploy/migration/mysql/V002__additions.sql
@@ -1166,6 +1175,7 @@ I	lucky_wheel_record	idx_lwr_activity	key|activity_id,id	deploy/migration/mysql/
 I	lucky_wheel_record	idx_lwr_user_activity	key|user_id,activity_id,id	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 I	lucky_wheel_record	uk_lwr_chance	unique|chance_id	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 I	media_asset	PRIMARY	unique|id	deploy/migration/mysql/V017__media_asset.sql
+I	media_asset	idx_media_asset_created	key|created_at	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 I	media_asset	uk_media_asset_path	unique|path	deploy/migration/mysql/V017__media_asset.sql
 I	notice	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	notice	idx_status	key|status	deploy/migration/mysql/V001__baseline.sql
@@ -1176,6 +1186,7 @@ I	operation_log	idx_operator	key|operator_type,operator_id	deploy/migration/mysq
 I	order	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	order	idx_created_at	key|created_at	deploy/migration/mysql/V001__baseline.sql
 I	order	idx_order_cs	key|cs_id	deploy/migration/mysql/V002__additions.sql
+I	order	idx_order_hall_created	key|status,deleted,player_id,created_at	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 I	order	idx_player_id_status	key|player_id,status	deploy/migration/mysql/V001__baseline.sql
 I	order	idx_status	key|status	deploy/migration/mysql/V001__baseline.sql
 I	order	idx_status_auto_confirm	key|status,auto_confirm_deadline	deploy/migration/mysql/V001__baseline.sql
@@ -1356,6 +1367,9 @@ I	withdraw	idx_created_at	key|created_at	deploy/migration/mysql/V001__baseline.s
 I	withdraw	idx_player_id	key|player_id	deploy/migration/mysql/V001__baseline.sql
 I	withdraw	idx_status	key|status	deploy/migration/mysql/V001__baseline.sql
 I	workbench_receipt	PRIMARY	unique|receiver_type,receiver_id,task_kind,task_id,task_version	deploy/migration/mysql/V001__baseline.sql
+J	media_asset	path	租户内公开文件的精确访问路径	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+J	media_asset	size_bytes	原始媒体文件字节数	deploy/migration/mysql/V018__read_indexes_and_comments.sql
+K	media_asset	path	utf8mb4_0900_bin	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 R	schema_migrations	mysql/V001	6877edf0316e7b530f138f696ff84e877a5e7c68ff76a873aa7fac35a316b6fb	deploy/migration/mysql/V001__baseline.sql
 R	schema_migrations	mysql/V002	1c6ac8b774eba43714a604d22e793b37f2115f99beef070ebc9cf03e509ed1a4	deploy/migration/mysql/V002__additions.sql
 R	schema_migrations	mysql/V003	8558d4a5c0f3ba04e16874e287d21c8e3e5abbfe766a7b42dcdafe21f0fa750c	deploy/migration/mysql/V003__defaults.sql
@@ -1373,6 +1387,7 @@ R	schema_migrations	mysql/V014	d33a9673a81a0bc02ae4442fbc35f49c4e6f84be15a1a9253
 R	schema_migrations	mysql/V015	f7eb58294619d4c0665034266144b4d7e77e99dde0b136c30ba92dceed4095da	deploy/migration/mysql/V015__grab_risk.sql
 R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8cb14e445c26c334e	deploy/migration/mysql/V016__product_rules_lucky_wheel.sql
 R	schema_migrations	mysql/V017	6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691	deploy/migration/mysql/V017__media_asset.sql
+R	schema_migrations	mysql/V018	5e88da12840255abd366e27c972288ad33a18c8fff0e47052c3cc063e5a302f3	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

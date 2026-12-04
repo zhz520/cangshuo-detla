@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.time.LocalDateTime;
 import org.springframework.stereotype.Service;
 
+/** 处理买家提交的一次履约评价；在建评价前核对订单归属、履约资格和展示约束。 */
 @Service
 @RequiredArgsConstructor
 public class ReviewSubmissionService {

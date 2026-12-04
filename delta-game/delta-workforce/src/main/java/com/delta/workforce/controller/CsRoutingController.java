@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/** 仅具备系统管理权限的管理员可维护客服分配规则、班次和客服组。 */
 @RestController
 @RequestMapping("/admin/cs-routing")
 @RequiredArgsConstructor

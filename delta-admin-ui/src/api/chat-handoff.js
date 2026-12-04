@@ -1,3 +1,4 @@
+// 客服会话交接通过专用接口提交，由后端重新检查接手人和会话权限。
 import request from '@/utils/request'
 
 const room = id => '/common/chat/session/' + id

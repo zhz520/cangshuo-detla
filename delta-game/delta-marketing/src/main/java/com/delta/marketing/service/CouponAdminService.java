@@ -37,6 +37,7 @@ public class CouponAdminService {
                 t.name(), t.type(), t.value(), t.minSpend(), t.validDays(), t.total(), t.perUserLimit(), t.status());
     }
 
+    // 已发券仍读取模板面额和门槛，因此首张券领出后不能再改这些计价条款。
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, Map<String, Object> body) {
         var current = jdbc.queryForList("SELECT claimed,type,coupon_value,min_spend FROM coupon_template WHERE id=? FOR UPDATE", id);

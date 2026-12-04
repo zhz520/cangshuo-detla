@@ -76,6 +76,7 @@ public class IdentityAttemptLimitService {
         }
     }
 
+    /** 在独立事务中锁定并记录本账号的失败次数，使外部核验失败回滚时仍保留限流状态。 */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public State recordFailure(long userId) {
         Settings settings = settings();

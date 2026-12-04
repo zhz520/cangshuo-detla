@@ -19,6 +19,7 @@ public class OrderPlayer {
     private BigDecimal splitAmount;
     private Long invitedBy;
     private String invitedByType;
+    // 协同换人邀请指向被替换的队员记录，而非打手账号；分成校验按同一席位处理。
     private Long replacesParticipantId;
     private LocalDateTime invitedAt;
     private LocalDateTime inviteDeadline;

@@ -55,6 +55,11 @@
       "paths": [
         "delta-game/delta-common/src/main/java/com/delta/common/*Tenant*",
         "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java",
+        "delta-game/delta-admin/src/main/java/com/delta/admin/config/MysqlSchemaValidator.java",
+        "delta-game/delta-admin/src/main/resources/db/mysql-schema.tsv",
+        "deploy/migration/*",
+        "deploy/migration/mysql/*",
+        "deploy/qa/check_v018_mysql.py",
         "delta-game/delta-admin/src/main/resources/db/migration/*",
         "delta_game.sql",
         "delta_game_recharge_migration.sql",

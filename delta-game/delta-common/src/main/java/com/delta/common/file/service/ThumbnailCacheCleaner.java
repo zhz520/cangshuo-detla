@@ -146,6 +146,7 @@ public class ThumbnailCacheCleaner {
         }
     }
 
+    /** 只处理可识别的缩略图和临时编码文件，按年龄与容量保留较新的衍生缓存。 */
     private static Result cleanupEntries(DirectoryStream<Path> files, SecureDirectoryStream<Path> secure,
                                          Duration maxAge, long maxBytes) throws IOException {
         Instant now = Instant.now();

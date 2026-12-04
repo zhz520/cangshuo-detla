@@ -89,7 +89,11 @@
         <!-- Hutool -->
         <dependency>
             <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
+            <artifactId>hutool-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-crypto</artifactId>
         </dependency>
 
         <!-- EasyExcel -->
@@ -134,6 +138,13 @@
             <groupId>com.aliyun</groupId>
             <artifactId>dysmsapi20170525</artifactId>
             <version>${aliyun-dysmsapi.version}</version>
+            <exclusions>
+                <!-- tea-xml leaks its coverage agent into the runtime dependency graph. -->
+                <exclusion>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>org.jacoco.agent</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- commons-pool2 for Redis lettuce -->

@@ -84,6 +84,7 @@ class MediaLifecycleEvents {
         }
     }
 
+    // 仅重查已解除引用的本租户文件；引用扫描不完整时整批停止回收。
     private void reclaim(MediaPaths.Scope requested, Set<String> removed) {
         TenantContext.clear();
         try (var ignored = requested.tenant() == null ? null : TenantContext.open(requested.tenant())) {

@@ -22,6 +22,7 @@ public class CsAuthController {
 
     private final com.delta.common.security.service.StaffSessionRotation rotation;
 
+    // 刷新只接受已登录的管理员或客服，交由员工会话轮换服务处理；响应不缓存。
     @PostMapping("/refresh")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','CS')")
     public R<Map<String,String>> refresh(HttpServletRequest request, HttpServletResponse response) {

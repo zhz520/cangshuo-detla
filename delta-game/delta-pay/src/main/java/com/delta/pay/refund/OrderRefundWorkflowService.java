@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** Staff decisions share one locked workflow; preliminary review is optional. */
+/** 管理退款申请、复核、出款和回退；申请与审批分离，金额以本地订单和支付记录为准。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
@@ -190,6 +191,7 @@ public class OrderRefundWorkflowService {
         return request;
     }
 
+    /** 锁定退款申请再进入初审；已处于初审中或完成初审时，直接返回现状。 */
     @Transactional(rollbackFor = Exception.class)
     public RefundRequest startReview(Long id, Long operatorId, String operatorType) {
         requireStaff(operatorType);
@@ -236,6 +238,7 @@ public class OrderRefundWorkflowService {
         return request;
     }
 
+    /** 先校验终审权限，再锁申请并复核状态；已批准的重复请求返回当前记录。 */
     @Transactional(rollbackFor = Exception.class)
     public RefundRequest approve(Long id, Long operatorId, String operatorType, RefundDecisionRequest decision) {
         String role = decisions.requireGrant(operatorId, normalizeActorType(operatorType));

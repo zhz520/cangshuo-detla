@@ -33,6 +33,7 @@ public class SkuStock {
 
     private record Hold(long skuId, int quantity) {}
 
+    /** 只归还已取消订单中尚未释放的预占；占用记录标记与库存回增必须在同一事务完成。 */
     @Transactional(propagation = Propagation.MANDATORY)
     public void releaseCancelled(long orderId) {
         List<Hold> holds = jdbc.query("""

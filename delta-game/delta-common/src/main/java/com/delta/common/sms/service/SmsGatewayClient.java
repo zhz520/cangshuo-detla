@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /** Server-to-server client for the authority SMS gateway. */
+/** 区分客户自配与授权中心短信通道；发送和套餐调用使用当前实例的通道配置。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

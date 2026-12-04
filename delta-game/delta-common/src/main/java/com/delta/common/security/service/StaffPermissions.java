@@ -8,6 +8,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.util.*;
 
+/** 后台权限以启用中的员工角色授权为准，不仅凭 Token 中的管理员或客服身份。 */
 @Service("staffPermissions")
 @RequiredArgsConstructor
 public class StaffPermissions {
@@ -23,6 +24,7 @@ public class StaffPermissions {
         // Refund is an explicit grant even for roles with all other permissions.
         return granted.contains(permission)||(!"order.refund".equals(permission)&&granted.contains("*"));
     }
+    /** 会员等级人工调整仅开放给有用户管理权限的非演示管理员。 */
     public boolean canSetCustomerMembership() {
         if (!"ADMIN".equals(SecurityUtils.getUserType())) return false;
         var grants = forStaff(SecurityUtils.getUserId(), "ADMIN");

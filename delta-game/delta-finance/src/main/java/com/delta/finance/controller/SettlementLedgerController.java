@@ -24,12 +24,14 @@ import java.util.Objects;
 public class SettlementLedgerController {
     private final SettlementLedgerService ledger;
 
+    /** 列表需财务读取权限，按日期查询并限制最多返回一千行。 */
     @GetMapping
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('finance.read')")
     public R<List<Map<String, Object>>> list(@RequestParam LocalDate from, @RequestParam LocalDate to) {
         return R.ok(ledger.rows(from, to, 1000));
     }
 
+    /** 导出另校验财务导出权限并记录操作；超一万行拒绝，要求缩小日期范围。 */
     @GetMapping("/export")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('finance.export')")
     @OpLog(module = "finance", operation = "导出订单分账Excel对账台账")

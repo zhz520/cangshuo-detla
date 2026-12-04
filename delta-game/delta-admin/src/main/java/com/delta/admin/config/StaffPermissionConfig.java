@@ -12,6 +12,7 @@ import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.config.annotation.*;
 import java.util.Set;
 
+// 按员工路由补齐权限门槛；已声明具体权限的端点走自身鉴权，资源归属仍由业务入口核对。
 @Configuration
 @RequiredArgsConstructor
 public class StaffPermissionConfig implements WebMvcConfigurer {

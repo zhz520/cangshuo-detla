@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.util.Map;
 
+/** 公众号网页登录与账户绑定共用回调入口；菜单里的账号绑定、匿名换票和手机号确认各用自己的凭据。 */
 @RestController
 @RequestMapping("/user/auth/wechat")
 @RequiredArgsConstructor

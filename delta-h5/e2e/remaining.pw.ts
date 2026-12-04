@@ -108,6 +108,10 @@ test('player chat route ignores caller-supplied role and reads only as a player'
   })
   await fixtureApi(page,r=>{
     const url=new URL(r.request().url())
+    if(url.pathname==='/api/workbench/summary'){
+      expect(r.request().headers().authorization).toBe('Bearer player-fixture')
+      return ok(r,{systemUnread:0,chatUnread:0})
+    }
     expect(url.searchParams.get('chatRole')).toBe('PLAYER')
     expect(r.request().headers().authorization).toBe('Bearer player-fixture')
     if(url.pathname.endsWith('/session/77'))return ok(r,{id:77,targetName:'测试对方'})

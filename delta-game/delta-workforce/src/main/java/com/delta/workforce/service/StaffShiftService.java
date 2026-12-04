@@ -27,6 +27,7 @@ public class StaffShiftService {
         return result;
     }
 
+    /** 仅变更目标员工的接待状态；通知派发读取该状态，不把它当作登录会话。 */
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> toggle(Long staffId, String role, boolean online) {
         if (!"CS".equals(role)) throw new BusinessException(403, "仅客服账号可以切换上班状态");

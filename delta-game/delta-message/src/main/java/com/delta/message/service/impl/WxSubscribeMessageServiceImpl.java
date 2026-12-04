@@ -35,6 +35,7 @@ public class WxSubscribeMessageServiceImpl implements WxSubscribeMessageService 
     private final PlayerService playerService;
     private final SubscribeMessageLogService subscribeMessageLogService;
 
+    // 只在当前租户的小程序客户端、模板和收件人标识均可用时发送；发送失败单独记录结果。
     @Async
     @Override
     public void sendAsync(String userType, Long userId, String templateId,

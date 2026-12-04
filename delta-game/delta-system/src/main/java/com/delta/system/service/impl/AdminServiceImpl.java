@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+/** 维护工作人员账号与会话版本，重用已删除账号的用户名时保留原账号记录。 */
 @Service
 @RequiredArgsConstructor
 public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements AdminService {
@@ -40,6 +41,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
         }
     }
 
+    /** 角色或启用状态实际变化时同步递增会话版本，使旧会话在下次校验时失效。 */
     @Transactional(rollbackFor = Exception.class)
     @Override
     public boolean updateAdmin(Admin entity) {
@@ -61,6 +63,7 @@ public class AdminServiceImpl extends ServiceImpl<AdminMapper, Admin> implements
         if (baseMapper.revokeSessions(id) != 1) throw new BusinessException(404, "工作人员不存在");
     }
 
+    /** 必须在账号写入事务内调用：锁定同名记录，只为已删除的旧账号归档用户名。 */
     private void archiveDeletedOwner(String username, Long currentId) {
         Admin existing = baseMapper.findAnyByUsernameForUpdate(username);
         if (existing == null || (currentId != null && currentId.equals(existing.getId()))) return;

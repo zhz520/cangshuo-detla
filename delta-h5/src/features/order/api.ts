@@ -1,3 +1,4 @@
+// 订单读写显式传用户或游客角色；角色选择不改变后端对订单归属的校验。
 import type { Order, PageOrder } from '../../../../contracts/api-types'
 import { positiveId, request } from '../../integrations/http'
 import type { CustomerRole } from '../../integrations/session'

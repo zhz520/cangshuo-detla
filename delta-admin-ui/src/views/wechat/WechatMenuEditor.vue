@@ -175,6 +175,7 @@ async function saveMenu() {
   catch (error) { ElMessage.error(error?.message || '菜单保存失败') }
   finally { busy.value = false }
 }
+// 发布会覆盖当前公众号的线上普通菜单，只发送已保存的草稿快照，不发送未保存编辑。
 async function publishMenu() {
   if (busy.value || dirty.value || !ready.value || !roots.value.length) return
   const snapshot = JSON.parse(saved.value)

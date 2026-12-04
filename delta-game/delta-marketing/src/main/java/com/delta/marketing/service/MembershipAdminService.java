@@ -47,6 +47,7 @@ public class MembershipAdminService {
         return result;
     }
 
+    // 保存开关与等级规则前先核对自定义图标的租户归属。
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> save(boolean enabled, List<?> tiersValue) {
         List<MembershipTierRules.Tier> tiers = MembershipTierRules.parseEditable(JSON.toJSONString(tiersValue));

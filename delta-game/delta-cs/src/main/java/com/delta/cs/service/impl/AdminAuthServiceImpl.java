@@ -41,6 +41,7 @@ public class AdminAuthServiceImpl implements AdminAuthService {
     private final com.delta.common.security.service.RateLimitService limits;
     private final VerificationService verification;
 
+    // 先限流验码，再锁员工账号核验；业务拒绝不回滚登录失败统计。
     @Override
     @org.springframework.transaction.annotation.Transactional(noRollbackFor = BusinessException.class)
     public AdminLoginResponse login(AdminLoginRequest request) {

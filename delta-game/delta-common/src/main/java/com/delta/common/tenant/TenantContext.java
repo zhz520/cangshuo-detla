@@ -19,6 +19,7 @@ public final class TenantContext {
         return id;
     }
 
+    /** 允许同租户嵌套，但禁止同一线程在未退出原作用域时切换租户。 */
     public static Scope open(String tenantId) {
         String valid = TenantIds.requireContext(tenantId);
         String previous = CURRENT.get();

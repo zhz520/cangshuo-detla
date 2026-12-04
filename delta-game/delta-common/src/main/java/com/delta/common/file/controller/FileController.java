@@ -19,6 +19,7 @@ public class FileController {
     private final com.delta.common.security.service.StaffPermissions staffPermissions;
     private final com.delta.common.security.service.RateLimitService limits;
 
+    /** 按身份限制上传；游客只能上传小图，海报上传仅开放给非演示管理员。 */
     @PostMapping("/upload")
     public R<String> upload(@RequestParam("file") MultipartFile file, HttpServletRequest request,
                             @RequestParam(defaultValue = "false") boolean poster) throws Exception {
@@ -45,6 +46,7 @@ public class FileController {
         return R.ok(url);
     }
 
+    /** 打手主页语音走独立的格式和大小约束，不沿用普通图片上传规则。 */
     @PostMapping("/profile-audio")
     @PreAuthorize("hasAnyRole('ADMIN','PLAYER')")
     public R<String> profileAudio(@RequestParam("file") MultipartFile file) throws Exception {

@@ -5,11 +5,11 @@
   // The router remains the sole authority for navigation, parameters and access.
   const families={
     home:['/','/pages/index/index'], catalog:['/catalog','/pages/category/index','/pages/product/list'],
-    players:['/players','/pages/players/index'], player:['/players/:id','/pages/players/detail'],
-    product:['/products/:id','/pages/product/detail'], account:['/account','/pages/mine/index'],
+    players:['/players','/pages/players/index'], player:['/players/:id','/users/:id','/pages/players/detail'],
+    product:['/products/:id','/pages/product/detail'], account:['/account','/account/home','/pages/mine/index'],
     messages:['/messages','/inbox','/work/player/messages','/work/player/inbox','/pages/chat/list','/pages-player/chat/list','/pages/message/index'],
     chat:['/messages/:id','/messages/by-order/:id','/work/player/messages/:id','/work/player/messages/by-order/:id','/pages/chat/room','/pages-player/chat/room'],
-    records:['/orders','/complaints','/work/player/orders','/work/player/hall','/work/tasks','/work/player/invites','/pages/order/list','/pages-player/order/list','/pages-player/hall/index','/pages/workbench/index','/pages/complaint/list','/pages-player/invite/list'],
+    records:['/orders','/account/lucky-wheel-records','/complaints','/work/player/orders','/work/player/hall','/work/tasks','/work/player/invites','/pages/order/list','/pages-player/order/list','/pages-player/hall/index','/pages/workbench/index','/pages/complaint/list','/pages-player/invite/list'],
     order:['/orders/:id','/work/player/orders/:id','/pages/order/detail','/pages-player/order/detail'],
     checkout:['/checkout/:id','/checkout/repeat/:id','/pages/order/create'],
     payment:['/orders/:id/pay','/pages/order/pay','/wallet/recharge','/pages/wallet/recharge'],

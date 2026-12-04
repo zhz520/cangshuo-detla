@@ -1,3 +1,4 @@
+// 客服规则、班次和客服组使用不同命令；权限和归属由管理后台接口校验。
 import request from '@/utils/request'
 
 export function csRoutingStaff() {

@@ -40,6 +40,7 @@ async function prepare(id: number) {
   if (!ready) issue.value = '公告正文暂时无法打开，重试将重新打开首页。'
   return ready
 }
+// 等站点弹出规则载入后再按公告版本筛选，手动阅读或已有弹层时不抢占。
 async function auto() {
   if (manualOpening || props.everyVisit === undefined || !canOpen()) return
   const next = props.items?.filter(n => Number(n.popupDisplay) === 1 && notYetShown(revision(n), props.everyVisit === true))

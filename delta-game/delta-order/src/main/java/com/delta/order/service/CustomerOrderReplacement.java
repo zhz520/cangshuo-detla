@@ -30,6 +30,7 @@ public class CustomerOrderReplacement {
         queries.requireOwner(order);
         Long userId = order.getUserId();
         if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail("当前状态不允许申请换人");
+        // 进行中只是申请入口条件；退款或未结投诉阻断履约时，也不能发起换人。
         OrderLifecycleGuard.requireFulfillable(jdbc, id);
         // 防重复
         long pending = replaceRequestService.count(new LambdaQueryWrapper<PlayerReplaceRequest>()
@@ -38,6 +39,7 @@ public class CustomerOrderReplacement {
         if (pending > 0) return R.fail("已有换人申请正在处理中");
         req.setOrderId(id);
         req.setUserId(userId);
+        // 记录申请当时的主打手供客服处理；提交申请本身不会更新订单指派。
         req.setOldPlayerId(order.getPlayerId());
         req.setStatus("PENDING");
         req.setCreatedAt(java.time.LocalDateTime.now());

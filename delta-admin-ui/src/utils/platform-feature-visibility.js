@@ -12,6 +12,7 @@ export function platformFeatureAllowed(id) {
   return !id || enabledPlatformFeatures.value?.has(id) === true
 }
 
+// 只接收当前管理员会话的权益结果，菜单只展示已启用且未失效的功能。
 export function applyPlatformFeatureVisibility(features, token) {
   if (!token || token !== getToken() || getUserInfo()?.role !== 'admin') return enabledPlatformFeatures.value
   pending = null

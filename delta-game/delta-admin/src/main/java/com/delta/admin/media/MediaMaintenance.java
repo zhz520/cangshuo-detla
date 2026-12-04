@@ -99,6 +99,7 @@ class MediaMaintenance {
 
     JobStatus daily() { return enqueue(paths.current(), "daily", Set.of()); }
 
+    // 同一媒体根目录只运行一项维护；重复请求返回原任务，冲突的每日任务留待本次结束后补跑。
     private JobStatus enqueue(MediaPaths.Scope scope, String action, Set<Long> selection) {
         synchronized (active) {
             var current = active.get(scope.root());
@@ -134,6 +135,7 @@ class MediaMaintenance {
     @PreDestroy
     void shutdown() { executor.shutdownNow(); }
 
+    // 后台线程恢复入队时的租户并复核媒体范围；退出时清除上下文，避免复用线程串租户。
     private void execute(MediaPaths.Scope scope, Job job) {
         try {
             TenantContext.clear();

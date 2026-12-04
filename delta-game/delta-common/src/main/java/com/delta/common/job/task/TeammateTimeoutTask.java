@@ -18,6 +18,7 @@ public class TeammateTimeoutTask {
         jobs.run("teammate-timeout", this::executeForTenant);
     }
 
+    /** 组队期限届满后释放整单回接单池；订单状态更新成功后才释放成员并通知双方。 */
     void executeForTenant() {
         for (Long id : scheduledTaskMapper.selectTeammateTimeoutOrderIds()) {
             fulfillment.run(id, () -> {

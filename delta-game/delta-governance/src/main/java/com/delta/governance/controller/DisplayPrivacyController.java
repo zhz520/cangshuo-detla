@@ -24,6 +24,7 @@ public class DisplayPrivacyController {
         return R.ok(privacy.current(SecurityUtils.getUserId()));
     }
 
+    /** 只更新当前登录用户的展示偏好，用户 ID 不从请求体读取。 */
     @PutMapping
     public R<Map<String, Object>> update(@RequestBody Map<String, Object> body) {
         return R.ok(privacy.update(SecurityUtils.getUserId(), body));

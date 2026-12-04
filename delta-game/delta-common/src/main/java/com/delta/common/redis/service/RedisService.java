@@ -6,6 +6,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import java.util.concurrent.TimeUnit;
 
+/** 对业务缓存和短锁统一加租户命名空间，调用者只传业务键。 */
 @Service
 @RequiredArgsConstructor
 public class RedisService {
@@ -35,6 +36,7 @@ public class RedisService {
         if(Boolean.TRUE.equals(result)) ownedLocks.get().put(namespaced,owner);
         return Boolean.TRUE.equals(result);
     }
+    /** 只释放本线程记录且仍属于自身的锁，避免超时后删掉后来持有者的锁。 */
     public void unlock(String key) {
         String namespaced = tenantKeys.key(key);
         String owner=ownedLocks.get().remove(namespaced);

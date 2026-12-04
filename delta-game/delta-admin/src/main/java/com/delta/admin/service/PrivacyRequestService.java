@@ -34,6 +34,7 @@ public class PrivacyRequestService {
                 row.getObject("reviewed_at", LocalDateTime.class)), userId);
     }
 
+    // 按用户加锁，同一用户已有待处理的隐私申请时，不再创建第二条。
     @Transactional(rollbackFor = Exception.class)
     public void request(Long userId, String kind, String note) {
         jdbc.queryForList("SELECT id FROM `user` WHERE id=? FOR UPDATE", userId);
@@ -47,6 +48,7 @@ public class PrivacyRequestService {
         return jdbc.queryForList("SELECT r.*,u.nickname FROM privacy_request r LEFT JOIN `user` u ON u.id=r.user_id WHERE (? IS NULL OR r.id=?) ORDER BY r.created_at DESC LIMIT 300", taskId, taskId);
     }
 
+    // 仅处理待审申请；注销复用账号归档的资金与订单校验，清理身份资料和绑定后才写审核结果。
     @Transactional(rollbackFor = Exception.class)
     public void review(String id, boolean approved, String note, Long reviewerId) {
         var requests = jdbc.queryForList("SELECT * FROM privacy_request WHERE id=? FOR UPDATE", id);

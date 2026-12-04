@@ -42,6 +42,7 @@ public class CsComplaintWorkflow {
     private final CsRoutingService csRouting;
     private final com.delta.order.service.ComplaintAttachmentService complaintAttachments;
 
+    // 先锁订单，再锁其投诉，用同一订单行串行化投诉处理与履约、退款的状态检查。
     private Complaint lockComplaintOrderFirst(Long id) {
         var ids = jdbc.queryForList("SELECT order_id FROM complaint WHERE id=?", Long.class, id);
         if (ids.isEmpty()) return null;
@@ -50,6 +51,7 @@ public class CsComplaintWorkflow {
                 .eq(Complaint::getOrderId, ids.get(0)).last("FOR UPDATE"));
     }
 
+    // 锁单后检查客服归属、用户归属及互斥的退款和未结投诉，再绑定附件、建单并标记争议。
     @Transactional(rollbackFor = Exception.class)
     public R<Void> create(Complaint complaint) {
         if(complaint==null) return R.fail(400,"投诉内容不能为空");
@@ -97,6 +99,7 @@ public class CsComplaintWorkflow {
         return R.ok();
     }
 
+    // 仲裁在争议订单上执行，退款及冻结另校验权限；退款分支先建审批单，投诉保持处理中。
     @Transactional(rollbackFor = Exception.class)
     public R<Void> resolve(Long id, Complaint complaint) {
         Complaint c = lockComplaintOrderFirst(id);

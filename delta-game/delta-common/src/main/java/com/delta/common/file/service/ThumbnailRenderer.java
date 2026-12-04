@@ -51,6 +51,7 @@ public final class ThumbnailRenderer {
     // Only validated traits, never pixels or Accept strings. Disk derivatives outlive this hint.
     private final Cache<String, Traits> traits = Caffeine.newBuilder().maximumSize(4096).build();
 
+    /** 按浏览器接受的格式协商；透明像素不转 JPEG，GIF 和识别出的 APNG 保留原件。 */
     public Representation render(Path source, Path cache, String identity, int width, List<String> accept)
             throws IOException, InterruptedException {
         var preferences = ThumbnailAccept.inPreferenceOrder(accept);

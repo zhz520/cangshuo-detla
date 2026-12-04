@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.List;
 import java.util.Map;
 
+/** 后台公众号运营入口；编辑和发布按公众号编号调用，写操作仍需要 system.manage。 */
 @RestController
 @RequiredArgsConstructor
 public class WechatOperationsToolsController {

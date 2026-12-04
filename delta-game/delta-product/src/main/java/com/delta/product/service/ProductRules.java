@@ -27,6 +27,7 @@ public final class ProductRules {
         return quantity;
     }
 
+    /** 校验起购量、限购量、展示销量和涨价参数；最大数量 0 表示不限购。 */
     public static void validate(Product rule) {
         int min = minimum(rule), max = maximum(rule);
         if (min < 1 || max < 0 || max != 0 && max < min)
@@ -49,6 +50,7 @@ public final class ProductRules {
             throw new BusinessException(400, "涨价封顶价不能低于商品基础价或任一规格价格");
     }
 
+    /** 启用涨价才按有效销量和规则计算当前价格，未启用直接保留基础单价。 */
     public static BigDecimal currentUnitPrice(Product product, BigDecimal base, long sales) {
         if (!Boolean.TRUE.equals(product.getPriceHikeEnabled()) || base == null) return base;
         // The product row lock serializes validation with SKU edits and checkout.

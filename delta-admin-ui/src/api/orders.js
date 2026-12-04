@@ -4,6 +4,7 @@ import request from '@/utils/request'
 export const adminOrderCreateManual = data => request.post('/admin/order/manual', data)
 export const adminOrderEditRemark = (id, data) => request.put('/admin/order/' + id + '/remark', data)
 export const adminOrderDelete = id => request.delete('/admin/order/' + id)
+// 批量运营动作按所选订单编号提交同一个操作，由服务端判断各订单是否允许变更。
 export const adminOrderBatch = data => request.post('/admin/order/batch', data)
 export const orderProductOptions = id => request.get('/app/product/' + id + '/skus')
 export function adminOrderList(params, config = {}) {

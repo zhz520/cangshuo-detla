@@ -317,6 +317,7 @@ async function saveBulkCs(){
   try {await adminOrderBatch({action:'ASSIGN_CS',ids:csIds.value,targetId:csTarget.value}); csOpen.value=false; ElMessage.success('已指派客服'); await fetchData()}
   finally {mutating.value=false}
 }
+// 提交新备注时带上编辑前的值，供服务端检查是否已被其他操作覆盖。
 async function saveNote(){
   if(!editing.value || mutating.value)return
   const {id,previousRemark,remark}=editing.value
@@ -461,6 +462,7 @@ function isFull(row) {
   return Number(row.activeOrders)+Math.max(1,batchPlayers.value.length)>assignmentCandidates.value?.maxConcurrent ||
     batchPlayers.value.some(o=>String(o.playerId)===String(row.id) || (o.designatedPlayerId && String(o.designatedPlayerId)!==String(row.id)))
 }
+// 指派基于当前可选打手列表；批量走管理端接口，单单按管理员或客服角色提交。
 async function handleAssign(row) {
   if (assigning.value || playerLoading.value || candidateError.value || !playerList.value.includes(row) || isFull(row)) return
   assigning.value = true

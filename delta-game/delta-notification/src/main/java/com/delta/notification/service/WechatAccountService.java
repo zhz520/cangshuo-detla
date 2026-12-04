@@ -29,6 +29,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * valid for that account. Template IDs are account-specific and must never be
  * copied between tenants or between official accounts.
  */
+/** 按当前公众号账号组织配置、授权与模板操作；账号参数不能用另一个公众号的模板或授权状态替代。 */
 @Service
 public class WechatAccountService {
     public static final List<String> ROLES = List.of("USER", "PLAYER", "ADMIN", "CS");
@@ -203,6 +204,7 @@ public class WechatAccountService {
         return account.appId();
     }
 
+    // 发通知取凭据前重新核对公众号仍启用、AppID 和模式未变，不换用默认账号。
     private Account notificationAccount(WechatNotificationSender.Selection sender) {
         Account account = registry.requireAccount(sender.accountId());
         if (account == null || !account.enabled() || !account.appId().equals(sender.appId()) ||

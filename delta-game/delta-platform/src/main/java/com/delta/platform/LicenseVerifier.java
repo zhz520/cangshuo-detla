@@ -12,6 +12,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
 import java.util.*;
 
+/** 用部署公钥验证授权归属；授权是否已生效由调用方另按时间判定。 */
 final class LicenseVerifier {
     private final PlatformProperties properties;
     private final ObjectMapper json;

@@ -58,6 +58,7 @@ async function loadSkus(id) {
   try {const res=await orderProductOptions(id); if(job===skuRequest) catalog.value=res.data}
   catch(e) {if(job===skuRequest) error.value=e.message || '读取商品规格失败，请重新选择商品'}
 }
+// 代客手工单只创建待支付订单；应付金额以服务端创建回执为准。
 async function save() {
   if(saving.value || !valid.value) return
   saving.value=true; error.value=''

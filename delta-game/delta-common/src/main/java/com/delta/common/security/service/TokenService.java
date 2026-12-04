@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+/** 登录凭证必须对应当前租户中的会话和账户状态；签名有效不代表会话仍有效。 */
 @Slf4j
 @Service
 public class TokenService {
@@ -115,6 +116,7 @@ public class TokenService {
         return null;
     }
 
+    /** 查询会话时核对租户、员工有效代次和账号指纹，账号状态变更后撤销原会话。 */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getUserContext(String uuid) {
         if (uuid == null) return null;
@@ -164,6 +166,7 @@ public class TokenService {
         return context;
     }
 
+    /** 续期只轮换现有员工会话的代次，不能延长会话的绝对期限。 */
     public String refreshStaff(String token, StaffSessionRotation staffRotation) {
         Claims claims = parseToken(token);
         if (claims == null || !staff(claims.get("userType", String.class))

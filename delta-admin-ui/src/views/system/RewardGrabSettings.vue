@@ -35,6 +35,7 @@ async function read(){
   try{const {data}=await getRewardGrabSettings();if(sameStaffSession(token,getToken()))form.value=data}
   finally{loading.value=false}
 }
+// 写入打赏与接单风控配置后，只在原会话回读成功时确认保存完成。
 async function save(){
   if(!form.value||saving.value||loading.value||!canEdit.value)return
   const value={...form.value},token=getToken()

@@ -21,6 +21,7 @@ public class OrderAutoCompleteTask {
         jobs.run("order-auto-complete", this::executeForTenant);
     }
 
+    /** 先完成待确认订单的条件更新，更新成功才写进度、通知并发布确认事件。 */
     void executeForTenant() {
         for (Long id : scheduledTaskMapper.selectAutoConfirmOrderIds()) {
             fulfillment.run(id, () -> {

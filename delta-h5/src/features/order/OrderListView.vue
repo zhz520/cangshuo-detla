@@ -19,6 +19,7 @@ const {role,token:actorToken}=useOrderActor()
 const route=useRoute(),tab=computed(()=>orderTab(route.query.tab))
 const ownerToken=()=>route.name==='orders'&&role.value==='user'?actorToken.value:''
 const {data:owner}=useScopedResource(ownerToken,s=>getProfile(ownerToken(),s))
+// 只有当前正式账号与订单归属一致时才显示本人操作；游客查单不开放这些入口。
 function ownerActions(item:Order) {
   return role.value==='user'&&!!owner.value?.id&&String(owner.value.id)===String(item.userId)
 }

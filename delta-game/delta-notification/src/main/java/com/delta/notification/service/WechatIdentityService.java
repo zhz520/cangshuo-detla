@@ -106,6 +106,7 @@ public class WechatIdentityService {
         assertIdentityOnly(source);
     }
 
+    // 按固定顺序锁定相关账号并复核绑定快照；只转移微信登录身份，不合并订单或资金。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public WechatWebLoginService.Completion merge(Map<String,String> proof) {
         Long targetId = Long.valueOf(proof.get("target"));

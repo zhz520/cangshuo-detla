@@ -558,6 +558,7 @@ async function showDetail(id) {
   }
 }
 
+// 空值表示取消个人押金覆盖、恢复统一规则；保存后回读打手详情确认实际配置。
 async function saveDepositOverride() {
   if (!detailData.value?.id || depositOverrideSaving.value) return
   depositOverrideSaving.value = true

@@ -14,6 +14,7 @@ import java.security.MessageDigest;
 import java.util.*;
 import org.springframework.stereotype.Service;
 
+/** 处理当前用户实名资料、自动核验和员工审核；入口复核实例实名能力和请求来源。 */
 @Service
 @RequiredArgsConstructor
 public class IdentityApplicationService {
@@ -101,6 +102,7 @@ public class IdentityApplicationService {
         }
     }
 
+    /** 核对隐私同意及核验能力，并用独立事务维护用户失败次数；通过后才保存实名结果。 */
     @Transactional(rollbackFor = Exception.class)
     public void autoVerify(RequestOrigin origin, String name, String documentNumber, boolean privacyAccepted) {
         requireAccess(origin);

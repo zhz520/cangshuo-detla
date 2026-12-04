@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class BackgroundEntryPointTest {
     private static final String SYSTEM = "ChatWebSocketHandler.closeStaleUnauthenticated";
     private static final Set<String> NODE = Set.of("ThumbnailCacheCleaner.scheduledCleanup",
-            "PlatformReporter.report", "RuntimeOperatorWatch.sample");
+            "PlatformReporter.report", "RuntimeOperatorWatch.sample", "MediaLibraryJob.inventory", "MediaLibraryJob.daily");
     private static final Set<String> LEASED = Set.of("IdentityVerificationCleanup.clearAbandonedDrafts",
             "WechatTemplateSetupJobs.tick", "WechatTemplateSetupJobs.checkSchemeUpdates",
             "NotificationDeliveryJobs.pollWechat", "NotificationDeliveryJobs.pollSms", "NotificationDeliveryJobs.pollEmail",

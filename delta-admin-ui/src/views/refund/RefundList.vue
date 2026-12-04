@@ -273,6 +273,7 @@ async function startReview(row) {
   ElMessage.success('已开始初审')
   await Promise.all([load(), loadDetail(row.id)])
 }
+// 初审仅提交处理建议和说明，不等同于批准、驳回或实际退款。
 async function submitReview() {
   if (reviewForm.recommendation === 'REJECT' && reviewForm.note.trim().length < 2) {
     ElMessage.warning('建议驳回时请填写至少2字说明')
@@ -309,6 +310,7 @@ function liveFacts(row) {
 }
 let mounted = true
 onBeforeUnmount(() => { mounted = false })
+// 以当前角色可见的退款实况供确认；提交前再次核对权限、订单、支付与结算信息，变化时停止。
 async function decide(action, row) {
   const role = userStore.role, actor = userStore.adminId
   const available = r => mounted && userStore.role === role && userStore.adminId === actor && hasRefundGrant.value

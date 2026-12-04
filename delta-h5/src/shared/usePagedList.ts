@@ -1,4 +1,5 @@
 import { onScopeDispose,ref,shallowRef,watch } from 'vue'
+// 作用域变化时中止旧页读取并清空列表；同一作用域可保留快照，等首页重读成功后替换。
 export function usePagedList<T extends {id?:number|string}>(
   scope:()=>string,
   fetchPage:(page:number,signal:AbortSignal)=>Promise<T[]|{records?:T[];pages?:number|string}>,

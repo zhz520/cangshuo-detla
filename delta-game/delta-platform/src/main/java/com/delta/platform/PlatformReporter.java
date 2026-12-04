@@ -10,6 +10,7 @@ import com.delta.common.tenant.BackgroundJobOutcome;
 import org.springframework.context.ApplicationEventPublisher;
 import com.delta.common.tenant.TenantScheduler;
 
+/** 各节点逐租户刷新本地授权快照；一次同步失败不阻断后续租户。 */
 @Slf4j
 @Component
 @RequiredArgsConstructor

@@ -50,9 +50,16 @@ public class ProductController {
         if (!isPrivilegedRequest()) {
             resolvedStatus = 1;
         }
+        if (keyword != null && keyword.length() > 200) {
+            throw new BusinessException(400, "商品搜索关键词过长");
+        }
         LambdaQueryWrapper<Product> wrapper = new LambdaQueryWrapper<Product>()
-                .like(keyword != null, Product::getName, keyword)
                 .eq(resolvedStatus != null, Product::getStatus, resolvedStatus);
+        if (keyword != null && !keyword.isEmpty()) {
+            // 搜索按字面量匹配，不将客户输入解释成 LIKE 通配符。
+            String literal = keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            wrapper.apply("name LIKE {0} ESCAPE '!'", "%" + literal + "%");
+        }
         // 分类过滤：优先子分类精确匹配，否则按父分类查其下所有子分类商品
         if (categoryId != null) {
             wrapper.eq(Product::getCategoryId, categoryId);

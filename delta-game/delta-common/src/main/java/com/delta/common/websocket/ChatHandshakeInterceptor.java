@@ -17,6 +17,7 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 import java.util.Map;
 import java.net.URI;
 
+/** 共享模式确认握手域名与来源同属一个启用租户，并把租户保存给后续消息回调。 */
 @Component
 @RequiredArgsConstructor
 public class ChatHandshakeInterceptor implements HandshakeInterceptor {

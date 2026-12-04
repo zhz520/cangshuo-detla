@@ -206,6 +206,7 @@ async function saveCurrent(){
   }catch(err){if(!signal.aborted)saveFeedback.value=err instanceof Error?err.message:'保存结果未确认'}
   finally{if(!signal.aborted)saveBusy.value=false}
 }
+// 报价必须与当前商品、规格、数量和选人一致；已选秒杀不能静默切换活动或退回普通价。
 function verifyQuote(result:Quote,productId:string,selected:PlayerSelection,chosenSku:string,requestedQty:number){
   const activity=result.flashSale ? positiveId(result.flashActivityId ?? '') : ''
   if ((flashIntent.value && activity!==flashIntent.value) ||
@@ -236,6 +237,7 @@ async function refreshQuote() {
     if (!signal.aborted) quoting.value = false
   }
 }
+// 提交前回读商品规则和报价；请求可能已送达但结果未确认时，先核对订单，不盲目重发。
 async function submit() {
   const token = session.tokens.user, productId = id.value, amount = quotedAmount.value, acceptedFlash=flashIntent.value
   if (flashExpired.value || (flashDeadline && performance.now()>=flashDeadline) || (!token&&(booking.value||flashIntent.value||!guestAllowed.value)) || !productId || !allowed.value || !amount || !validSku.value || !validQuantity.value || needsNotice.value || pending.value || quoting.value || submitting.value || uncertain.value || error.value) return

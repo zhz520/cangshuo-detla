@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.39.2",
-  "inputDigest": "sha256:337631a29950490091ca64ca67da8d8c5ae2284fb36a690f70e8d875d5c1cf5c",
+  "catalogVersion": "1.40.0",
+  "inputDigest": "sha256:eabeb17abf82c59e59ff90554bf158b557e22476afa27ee5945c57aa4c911713",
   "counts": {
     "modules": 19,
-    "controllers": 129,
+    "controllers": 128,
     "adminViews": 105,
     "adminRoutes": 83,
     "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 195,
+    "backendTests": 196,
     "adminTests": 101,
     "h5Tests": 85
   },
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 49,
+      "mainJavaCount": 50,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -174,7 +174,6 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserAuthPolicyGateTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserEngagementControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserLoginPolicyControllerTest.java",
-        "delta-game/delta-admin/src/test/java/com/delta/admin/WechatAccountLinkControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatIdentityServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatNotificationSenderRequestTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatWebLoginServiceTest.java",
@@ -263,6 +262,8 @@
         "delta-game/delta-admin/src/test/java/com/delta/platform/TenantPlatformStateTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/ThemeControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/ThemePublicControllerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/player/service/MediaGatewayAddressTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/player/service/PlayerOrderCategoryFilterTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/workbench/WorkbenchIntegrationTest.java"
       ]
     },
@@ -639,7 +640,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 50,
+      "mainJavaCount": 49,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -655,11 +656,6 @@
           "name": "OfficialWechatController",
           "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/OfficialWechatController.java",
           "endpoints": 12
-        },
-        {
-          "name": "WechatAccountLinkController",
-          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatAccountLinkController.java",
-          "endpoints": 1
         },
         {
           "name": "WechatCallbackController",
@@ -834,7 +830,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 57,
+      "mainJavaCount": 58,
       "controllers": [
         {
           "name": "PlayerAccountController",
@@ -1046,7 +1042,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 53,
+      "mainJavaCount": 52,
       "controllers": [
         {
           "name": "AppHomeController",
@@ -1081,7 +1077,7 @@
         {
           "name": "UserAuthController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/UserAuthController.java",
-          "endpoints": 10
+          "endpoints": 9
         },
         {
           "name": "UserController",
@@ -1559,21 +1555,6 @@
         ],
         "urls": [
           "/admin/flash-sales"
-        ]
-      },
-      {
-        "module": "governance.js",
-        "exports": [
-          "createGovernanceInvitation",
-          "loadGovernance",
-          "recheckGovernanceRevision",
-          "reviewGovernanceRevision",
-          "reviewPrivacyRequest",
-          "updateGovernanceInvitation",
-          "updateGovernanceShift"
-        ],
-        "urls": [
-          "/cs/governance/invitations"
         ]
       },
       {
@@ -2576,8 +2557,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 619,
-    "operations": 620,
-    "schemas": 403
+    "endpoints": 617,
+    "operations": 618,
+    "schemas": 402
   }
 }

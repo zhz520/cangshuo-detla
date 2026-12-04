@@ -1435,12 +1435,6 @@ export interface PasswordResetRequest {
   confirmation: string
 }
 
-export interface PasswordSetupRequest {
-  setupToken: string
-  password: string
-  confirmation: string
-}
-
 export interface PayRequest {
   amount: number
   requestId: string

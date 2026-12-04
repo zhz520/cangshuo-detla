@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 import java.time.LocalDateTime;
 
+// 站内通知按收件人角色和编号归属；客服广播共用一条通知，个人已读另存回执。
 @Data
 @TableName("system_notification")
 public class SystemNotification {

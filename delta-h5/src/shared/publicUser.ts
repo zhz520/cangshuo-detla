@@ -13,6 +13,7 @@ export function isHiddenIdentity(flag?: IdentityFlag) {
   return flag != null && flag !== false && flag !== 0 && flag !== '0'
 }
 
+// 匿名或游客记录不生成主页入口，即使响应中还有用户编号。
 export function publicUserHome(identity: PublicUserIdentity) {
   const { userId, anonymous, isGuest } = identity
   if (isHiddenIdentity(anonymous) || isHiddenIdentity(isGuest)) return undefined

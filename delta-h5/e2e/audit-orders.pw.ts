@@ -13,7 +13,9 @@ async function fixture(page: Page, reads: Reads, role: 'user'|'player'|'guest'|'
   await page.route('**/api/**', async route => {
     const req=route.request(), url=new URL(req.url()), path=url.pathname.slice(4)
     if (path==='/system/config/site' && url.searchParams.get('view')==='age-confirmation') return route.fallback()
-    const table:Reads={'/system/config/theme':{id:'default',userSwitchEnabled:'false'},'/system/config/site':{},...reads}
+    const table:Reads={'/system/config/theme':{id:'default',userSwitchEnabled:'false'},'/system/config/site':{},
+      '/workbench/summary':{systemUnread:0,chatUnread:0},
+      '/user/lucky-wheel/orders/91':{activityId:null,activityName:'',availableChances:0,prizes:[]},...reads}
     expect(req.method(), path).toBe('GET')
     expect(Object.hasOwn(table,path), path).toBe(true)
     const handler=table[path]
@@ -43,7 +45,7 @@ test('下单：报价拆分，改回手填不沿用已选资料',async({page})=>
   await expect(page.getByLabel('战区（必填）')).toHaveValue('东区')
   await page.getByLabel('已保存资料').selectOption('')
   await expect(page.getByLabel('战区（必填）')).toBeEmpty()
-  await expect(page.getByText('商品原价 ¥10.00')).toBeVisible()
+  await expect(page.getByText('商品小计 ¥10.00')).toBeVisible()
   await expect(page.getByText(/打手加价.*5%.*0.50/)).toBeVisible()
 })
 test('复购：旧等级停用须提示，保留有效资料，按当前商品重报',async({page})=>{

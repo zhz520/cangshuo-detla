@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
+/** 区分登录角色的通知绑定与管理员的公众号通知运维；普通绑定钩子不承担后台模板管理。 */
 @RestController
 @RequiredArgsConstructor
 public class OfficialWechatController {

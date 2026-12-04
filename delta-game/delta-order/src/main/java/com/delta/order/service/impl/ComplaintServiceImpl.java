@@ -108,6 +108,7 @@ public class ComplaintServiceImpl extends ServiceImpl<ComplaintMapper, Complaint
 
         String status = order.getStatus();
         boolean afterSaleWindow = false;
+        // 确认或评价后，只有仍有未到释放时间的待结算收益才能发起投诉；不要仅根据订单状态判断售后窗口。
         if ("CONFIRMED".equals(status) || "REVIEWED".equals(status)) {
             afterSaleWindow = !jdbc.queryForList("SELECT id FROM player_income_settlement WHERE order_id=? " +
                     "AND status='PENDING' AND release_at>CURRENT_TIMESTAMP LIMIT 1 FOR UPDATE", Long.class, order.getId()).isEmpty();
@@ -151,6 +152,7 @@ public class ComplaintServiceImpl extends ServiceImpl<ComplaintMapper, Complaint
         if (OrderLifecycleGuard.hasBlockingRefund(jdbc, orderId))
             throw new BusinessException(409, "订单已有关联退款，不能重新进入争议");
         String from = order.getStatus();
+        // 申诉能否重开争议取决于原裁决与订单现状；已结算的重做单不能再进入争议。
         boolean rejected = "REJECT".equals(complaint.getResult())
                 && ("CONFIRMED".equals(from) || "REVIEWED".equals(from));
         boolean redo = "REDO".equals(complaint.getResult())

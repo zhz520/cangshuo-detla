@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+/** 聚合访客首页所需配置、商品和轮播；使用当前解析出的租户并限制公开字段。 */
 @Service
 @RequiredArgsConstructor
 public class PublicBootstrapService {

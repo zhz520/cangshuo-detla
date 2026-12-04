@@ -25,6 +25,7 @@ public class GovernanceAdminService {
         return jdbc.queryForList("SELECT i.*,(SELECT COUNT(*) FROM player_enrollment e WHERE e.invite_token=i.token) AS registrations FROM player_invitation i ORDER BY i.created_at DESC LIMIT 300");
     }
 
+    /** 签发邀请时记录推荐人和单设备约束；如填写有效期，必须晚于当前时间。 */
     public String createInvite(String name, boolean oneDevice, LocalDateTime expiresAt, Long referrerId) {
         if (expiresAt != null && !expiresAt.isAfter(LocalDateTime.now())) throw new BusinessException(400, "有效期必须在未来");
         String token = UUID.randomUUID().toString().replace("-", "");
@@ -42,6 +43,7 @@ public class GovernanceAdminService {
         return jdbc.queryForList("SELECT a.id,a.nickname,a.role,COALESCE(s.online,0) AS online FROM admin a LEFT JOIN staff_shift s ON s.admin_id=a.id WHERE a.deleted=0 AND a.status=1");
     }
 
+    /** 先锁员工记录，再在同一事务中替换其班次状态，串行处理同一员工的并发写入。 */
     @Transactional(rollbackFor = Exception.class)
     public void shift(Long id, boolean online) {
         jdbc.queryForList("SELECT id FROM admin WHERE id=? FOR UPDATE", id);

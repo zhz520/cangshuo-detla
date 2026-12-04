@@ -132,12 +132,6 @@ public class UserAuthController {
         return R.ok(buildLoginResponse(user));
     }
 
-    @PostMapping("/set-password")
-    public R<LoginResponse> setPassword(@jakarta.validation.Valid @RequestBody com.delta.user.dto.PasswordSetupRequest request) {
-        User user=passwords.completeSetup(request.getSetupToken(),request.getPassword(),request.getConfirmation());
-        return R.ok(buildLoginResponse(user));
-    }
-
     @PostMapping("/password-login")
     public R<LoginResponse> passwordLogin(@jakarta.validation.Valid @RequestBody com.delta.user.dto.PasswordLoginRequest request,jakarta.servlet.http.HttpServletRequest servlet) {
         return loginPolicy.passwordLogin(request, servlet::getRemoteAddr, passwordEncoder);

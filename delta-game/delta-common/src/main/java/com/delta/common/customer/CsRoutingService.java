@@ -41,6 +41,7 @@ public class CsRoutingService {
         return resolveRule("DEFAULT", 0L).csId();
     }
 
+    /** 订单优先沿用仍启用的所属客服；未指派或原客服失效时按商品和分类规则解析。 */
     public Long resolveForOrder(Long orderId) {
         if (orderId == null) return null;
         Long assigned = orderCsId(orderId);
@@ -76,6 +77,7 @@ public class CsRoutingService {
         return owner == null || owner.equals(csId);
     }
 
+    /** 订单未指派时允许客服处理；有归属时只允许所属客服，订单不存在另行拒绝。 */
     public void assertCsCanHandleOrder(Long orderId, Long csId) {
         if (orderId == null) throw new BusinessException(404, "订单不存在");
         List<Long> rows = jdbc.queryForList("SELECT cs_id FROM `order` WHERE id=?", Long.class, orderId);

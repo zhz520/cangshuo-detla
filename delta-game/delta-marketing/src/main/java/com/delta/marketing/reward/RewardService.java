@@ -98,6 +98,7 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         // Lock order -> customer wallet -> player wallet consistently for payment and reversal.
         Wallet wallet=wallets.getByUserId(userId);
         if(wallet==null) throw new BusinessException("钱包不存在");
+        // 重试只在用户、订单、金额和备注匹配时返回原结果，不能复用请求编号创建另一笔打赏。
         Reward previous=getOne(new LambdaQueryWrapper<Reward>().eq(Reward::getUserId,userId).eq(Reward::getRequestId,requestId));
         if(previous!=null) {
             if(!previous.getOrderId().equals(orderId) || previous.getAmount().compareTo(amount)!=0
@@ -152,6 +153,7 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
                 }
             });
     }
+    // 冲正锁定原订单、双方钱包和打赏记录；已冲正直接返回，打手余额不足时先记待追回。
     @Transactional(rollbackFor=Exception.class)
     public Reward reverse(Long id,Long adminId,String reason) {
         Reward snapshot=getById(id);if(snapshot==null) throw new BusinessException(404,"打赏记录不存在");

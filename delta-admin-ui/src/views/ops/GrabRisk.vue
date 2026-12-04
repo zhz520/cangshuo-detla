@@ -87,6 +87,7 @@ function selectTab(next) {
   if (next === 'events') loadOverview()
 }
 function openEditor(mode, row = null) { if (canWrite.value) editor.value = { mode, row } }
+// 风控页面不向演示账号开放写操作；系统管理权限仍由对应的服务端接口核验。
 function save(mode, row, payload) {
   if (!canWrite.value) throw new Error('当前账号不能维护风控记录')
   return mutateRisk(mode, row, payload)

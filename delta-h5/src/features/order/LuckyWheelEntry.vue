@@ -47,6 +47,7 @@ function reset() {
 }
 watch(scope,reset,{flush:'sync'})
 onScopeDispose(reset)
+// 抽奖结果以服务端回执为准，转盘动画只展示已返回的奖品，不在前端决定中奖。
 async function draw() {
   if (!panel.value?.open || !props.token || busy.value || spinning.value || result.value || needsRecheck.value || !chances.value) return
   const {signal}=job=new AbortController()

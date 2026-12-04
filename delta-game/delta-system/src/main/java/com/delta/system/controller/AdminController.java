@@ -22,6 +22,7 @@ public class AdminController {
     private final AdminService adminService;
     private final PasswordEncoder passwordEncoder;
 
+    /** 强制下线通过撤销工作人员会话实现，不删除账号或更改启用状态。 */
     @PostMapping("/{id}/force-offline")
     @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
     @OpLog(module = "staff", operation = "强制工作人员下线")
@@ -79,6 +80,7 @@ public class AdminController {
         return R.ok();
     }
 
+    /** 禁止删除当前登录账号；删除管理员前检查是否仍有可用的管理账号。 */
     @OpLog(module = "system", operation = "删除管理员")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {

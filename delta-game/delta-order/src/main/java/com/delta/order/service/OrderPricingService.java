@@ -19,6 +19,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+/** 从服务端商品、规格、打手和优惠信息生成报价；实际建单可要求锁定规格。 */
 @Service
 @RequiredArgsConstructor
 public class OrderPricingService {
@@ -144,6 +145,7 @@ public class OrderPricingService {
         return config;
     }
 
+    /** 指定或更换打手时读取目标打手的涨价比例；存在秒杀认领的订单不允许指定。 */
     public BigDecimal reassignmentRate(long orderId,long playerId){
         if(playerId<=0) throw new BusinessException(400,"请选择有效的打手");
         if(flashSale!=null && flashSale.hasClaim(orderId))

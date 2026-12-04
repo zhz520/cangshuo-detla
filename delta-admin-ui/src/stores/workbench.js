@@ -26,6 +26,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     loading.value = false
   }
 
+  // 同一会话续期保留当前工作台；人员、角色或会话归属变化时使旧待办与在途响应失效。
   function syncOwner() {
     const token = getToken() || '', info = getUserInfo()
     const identity = JSON.stringify([info?.adminId, info?.role])
@@ -43,6 +44,7 @@ export const useWorkbenchStore = defineStore('workbench', () => {
     if (timer && getToken() && !isDemoSession()) changed()
   }
 
+  // 工作台摘要只用于当前会话；演示账号或不可见页面不发起刷新。
   function refresh() {
     syncOwner()
     const token = getToken()

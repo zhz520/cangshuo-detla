@@ -213,7 +213,7 @@ def main():
                              not all(re.fullmatch(r"[0-9a-f]{64}", sha or "") for sha in hashes)):
         cli.error("provide a JAR and lowercase SHA-256 for each selected version, and --java-image")
     schema.check()
-    steps = schema.plan()
+    steps = [step for step in schema.plan() if step["id"] <= STEP]
     assert_equal([step["id"] for step in steps[-2:]], ["mysql/V016", STEP])
     batch = schema.render()
     v016_sql = (ROOT / steps[-2]["file"]).read_text("utf-8")
@@ -225,7 +225,8 @@ def main():
     runtime, jars = None, None
     if not args.sql_only:
         jars = tuple(file.resolve(strict=True) for file in files)
-        inventory = schema.contract()
+        inventory = "".join(line for line in schema.contract().splitlines(keepends=True)
+                            if "V018__" not in line)
         old_inventory = "".join(line for line in inventory.splitlines(keepends=True)
                                 if not line.rstrip("\n").endswith("\t" + steps[-1]["file"]))
         validate_package(jars[0], hashes[0], "1.38.0", old_inventory)

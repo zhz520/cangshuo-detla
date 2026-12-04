@@ -45,6 +45,7 @@ public class OpLogAspect {
 
     @AfterThrowing(pointcut="@annotation(opLog)",throwing="error")
     public void afterThrowing(JoinPoint point,OpLog opLog,Throwable error){try{recordLog(point,opLog,"未成功（"+error.getClass().getSimpleName()+"）");}catch(Exception ignored){}}
+    /** 审计只提取操作者、路径目标、请求来源和结果，不序列化请求体。 */
     private void recordLog(JoinPoint joinPoint, OpLog opLog,String outcome) {
         OperationLog record = new OperationLog();
         record.setModule(opLog.module());

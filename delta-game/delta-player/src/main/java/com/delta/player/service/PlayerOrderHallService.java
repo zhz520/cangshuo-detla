@@ -13,12 +13,13 @@ import com.delta.player.entity.Player;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.membership.CustomerMembershipQuery;
 import lombok.RequiredArgsConstructor;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
+/** 提供打手大厅和接单挑战；筛选或挑战通过并不等于订单已被认领。 */
 @Service
 @RequiredArgsConstructor
 public class PlayerOrderHallService {
@@ -63,8 +64,10 @@ public class PlayerOrderHallService {
                 .orderByDesc(Order::getCreatedAt);
         List<Long> ids = parseCategoryIds(categoryIds);
         if (!ids.isEmpty()) {
-            String inList = ids.stream().map(String::valueOf).collect(Collectors.joining(","));
-            w.inSql(Order::getProductId, "SELECT id FROM product WHERE category_id IN (" + inList + ")");
+            String arguments = IntStream.range(0, ids.size())
+                    .mapToObj(i -> "{" + i + "}").collect(Collectors.joining(","));
+            w.apply("product_id IN (SELECT id FROM product WHERE category_id IN (" + arguments + "))",
+                    ids.toArray());
         }
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), w);
         var tiers = memberships.find(page.getRecords().stream().map(Order::getUserId).toList());
@@ -81,18 +84,22 @@ public class PlayerOrderHallService {
         return page;
     }
 
-    private static List<Long> parseCategoryIds(String categoryIds) {
-        if (categoryIds == null || categoryIds.trim().isEmpty()) return Collections.emptyList();
-        if(categoryIds.length()>2000) throw new BusinessException(400,"分类筛选条件过长");
-        List<Long> list = new ArrayList<>();
-        for (String s : categoryIds.split(",")) {
-            s = s.trim();
-            if (s.isEmpty()) continue;
+    /** 区分不筛选与无效输入；无效分类列表不静默扩大查询范围。 */
+    static List<Long> parseCategoryIds(String categoryIds) {
+        if (categoryIds == null || categoryIds.isBlank()) return List.of();
+        if (categoryIds.length() > 2000) throw new BusinessException(400, "分类筛选条件过长");
+        String[] parts = categoryIds.split(",", -1);
+        if (parts.length > 100) throw new BusinessException(400, "分类筛选最多支持 100 项");
+        var ids = new LinkedHashSet<Long>();
+        for (String part : parts) {
             try {
-                list.add(Long.valueOf(s));
-            } catch (NumberFormatException ignored) { }
-            if(list.size()>=100) break;
+                long id = Long.parseLong(part.trim());
+                if (id <= 0) throw new NumberFormatException();
+                ids.add(id);
+            } catch (NumberFormatException invalid) {
+                throw new BusinessException(400, "分类编号无效");
+            }
         }
-        return list;
+        return List.copyOf(ids);
     }
 }

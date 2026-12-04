@@ -31,6 +31,7 @@ public class OrderController {
     private final OrderProgressService orderProgressService;
     private final com.delta.common.security.service.RateLimitService limits;
 
+    /** 查询服务端报价而不创建订单；规格、指派打手和优惠只作为待校验的报价条件。 */
     @GetMapping("/quote")
     public R<com.delta.order.dto.OrderQuote> quote(@RequestParam Long productId,
             @RequestParam(required=false) Long designatedPlayerId,@RequestParam(required=false) Integer playerLevelId,
@@ -42,6 +43,7 @@ public class OrderController {
         return R.ok(orderPricing.quote(productId,designatedPlayerId,playerLevelId,userId,couponId,skuId,false,quantity));
     }
 
+    /** 从登录态取买家并限流，订单金额和实际占用在下单事务中确定。 */
     @PostMapping
     public R<Order> create(@jakarta.validation.Valid @RequestBody CreateOrderRequest request) {
         Long userId=SecurityUtils.getUserId();
@@ -59,6 +61,7 @@ public class OrderController {
         return queries.detail(id);
     }
 
+    /** 先校验调用者拥有此订单，再读取履约记录。 */
     @GetMapping("/{id}/progress")
     public R<List<OrderProgress>> progress(@PathVariable Long id) {
         queries.requireOwner(orderService.getById(id));
@@ -70,6 +73,7 @@ public class OrderController {
         return R.ok(history);
     }
 
+    /** 校验归属后依据订单是否已支付选择取消或发起退款流程。 */
     @PostMapping("/{id}/cancel")
     public R<Void> cancel(@PathVariable Long id) {
         Order order=orderService.getById(id);
@@ -78,6 +82,7 @@ public class OrderController {
         return R.ok();
     }
 
+    /** 只有订单归属人可以提交完成确认；服务端重新校验可确认状态。 */
     @PostMapping("/{id}/confirm")
     public R<Void> confirm(@PathVariable Long id) {
         Order order=orderService.getById(id);

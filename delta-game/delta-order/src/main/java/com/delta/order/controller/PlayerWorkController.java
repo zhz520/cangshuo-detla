@@ -43,6 +43,7 @@ public class PlayerWorkController {
                 && !OrderAcceptanceRefund.blocks(order, orderService);
         if(!primary&&!teammate&&!available) return R.fail(404,"订单不存在");
         fillPlayerMembership(java.util.List.of(order));
+        // 可接单或已指派并不等于已接单；这两个阶段的详情仍隐藏履约资料。
         if(available || "ASSIGNED".equals(order.getStatus())) {
             hideFulfillmentDetails(order);
         } else {
@@ -185,6 +186,7 @@ public class PlayerWorkController {
      */
     @PostMapping("/{id}/progress")
     public R<Void> updateProgress(@PathVariable Long id, @RequestBody ProgressRequest req) {
+        // 此入口只允许主接打手提交进度；队友可以查看已加入的订单，但不能走此入口更新。
         orderService.submitPlayerProgress(id, SecurityUtils.getUserId(), req == null ? null : req.getContent(),
                 req == null ? null : req.getImages(), true);
         return R.ok();

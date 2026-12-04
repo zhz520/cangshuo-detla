@@ -25,6 +25,7 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 
+// 把可见且仍待处理的业务记录投影为工作台待办；已读与确认只记在接收者回执上，不推进原业务状态。
 @Service
 @RequiredArgsConstructor
 public class WorkbenchService {
@@ -80,6 +81,7 @@ public class WorkbenchService {
                 + "AND ap.to_status='ASSIGNED' AND ap.created_at>rr.reviewed_at))";
     }
 
+    // 集中定义各类待办的可见权限、待处理条件和加急阈值；适用的类型同时定义已办口径。
     enum Kind {
         ASSIGN("待指派订单", "order.manage", "`order` t", "t.id", "t.order_no", "t.status",
                 "COALESCE((SELECT MAX(p.created_at) FROM order_progress p WHERE p.order_id=t.id AND p.to_status='PAID'),t.updated_at)", "t.status='PAID' AND t.player_id IS NULL", "30",
@@ -156,6 +158,7 @@ public class WorkbenchService {
         }
     }
 
+    // 打手和客户按本人业务生成待办；员工按当前权限与授权功能裁剪，演示账号不进入业务待办。
     Scope scope(String type, long id, String domain) {
         if ("PLAYER".equals(type)) {
             var deposit = WithdrawDepositPolicy.evaluate(id, jdbc, config, payments);
@@ -207,6 +210,7 @@ public class WorkbenchService {
         return new Scope(type, id, List.copyOf(kinds), List.copyOf(platformTasks));
     }
 
+    // 普通通配权限不能替代退款审批的显式授权。
     private boolean can(Set<String> granted, String code) {
         return granted.contains(code) || (!"order.refund".equals(code) && granted.contains("*"));
     }
@@ -298,6 +302,7 @@ public class WorkbenchService {
         return new TaskPage(tasks, items.size() > limit);
     }
 
+    // 仅对当前仍可见且版本匹配的待办写回执；重复确认保留首次确认时间。
     public void read(Scope scope, List<TaskRef> refs, boolean acknowledge) {
         if (refs == null || refs.isEmpty() || refs.size() > 50)
             throw new BusinessException(400, "请选择 1 到 50 项待办");
@@ -332,6 +337,7 @@ public class WorkbenchService {
                 params.toArray());
     }
 
+    // 汇总、列表与回执写入共用当前待办投影，避免写入超出查询范围的任务。
     private Query joined(Scope scope, String kind) {
         var branches = new ArrayList<String>();
         var args = new ArrayList<Object>();

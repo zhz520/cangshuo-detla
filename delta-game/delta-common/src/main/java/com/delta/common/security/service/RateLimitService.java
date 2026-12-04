@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import com.delta.common.tenant.TenantKeyEncoder;
 import java.util.List;
 
+/** 在限流窗口首个请求中原子计数并设定过期，避免异常中断留下无期限计数。 */
 @Service
 @RequiredArgsConstructor
 public class RateLimitService {

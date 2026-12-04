@@ -24,6 +24,7 @@ public class PlayerDirectoryLayoutService {
 
     private final JdbcTemplate jdbc;
 
+    /** 历史配置缺失或不在当前支持范围时，公开目录使用默认网格布局。 */
     public String currentLayout() {
         String value = jdbc.query("SELECT config_value FROM sys_config WHERE config_key=? LIMIT 1",
                 rs -> rs.next() ? rs.getString(1) : null, CONFIG_KEY);

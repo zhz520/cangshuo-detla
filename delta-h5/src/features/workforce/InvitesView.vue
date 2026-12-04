@@ -43,6 +43,7 @@ async function ask(member:Member,action:Choice['action'],event:MouseEvent){
   if(el.isConnected&&!el.open&&confirm.value===choice&&data.value?.includes(member))el.showModal()
 }
 function change(to:'received'|'sent'){tab.value=to;issue.value=''}
+// 只处理当前列表中的待接受邀请，操作按成员记录定位，完成后回读列表确认状态。
 async function submit(){
   const chosen=confirm.value, token=session.tokens.player, mine=generation
   if(!decision.value?.open || !chosen || !token || busy.value || tab.value!=='received'

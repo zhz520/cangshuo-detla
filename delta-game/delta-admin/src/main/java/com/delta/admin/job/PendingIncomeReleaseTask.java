@@ -89,6 +89,7 @@ public class PendingIncomeReleaseTask {
         }
     }
 
+    // 调用方按条开启事务；只释放扣除已冲正后的待结算收益，有阻断争议则延后。
     void releaseOne(Long settlementId) {
         // Refund recovery locks the order before the pending-income row. Use that order here too.
         var owners = jdbc.queryForList("SELECT order_id FROM player_income_settlement WHERE id=?", Long.class, settlementId);

@@ -42,6 +42,7 @@ const cases:Record<string,string> = {
   member:'登录后查看',
   coupons:'登录后查看',
   invites:'登录后查看',
+  'lucky-wheel-records':'登录查看中奖记录',
   display:'暂无内容',
   identity:'登录后实名认证',
   wallet:'登录查看余额',

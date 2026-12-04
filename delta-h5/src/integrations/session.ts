@@ -7,6 +7,7 @@ function read(role: Role) {
   if(import.meta.env.SSR)return ''
   try { return (role==='guest'?sessionStorage:localStorage).getItem(key(role)) ?? '' } catch { return '' }
 }
+// 凭据按站点和角色分开保存；游客查单凭据仅保留在当前标签页。
 export const useSession = defineStore('session', () => {
   const tokens = ref<Record<Role, string>>({ user: read('user'), player: read('player'), cs: read('cs'),guest:read('guest') })
   const generation = { user:0, player:0 }
@@ -34,6 +35,7 @@ export const useSession = defineStore('session', () => {
     window.addEventListener('storage',changed);sync()
     return ()=>window.removeEventListener('storage',changed)
   }
+  // 只让发出请求的那一代会话处理失效，避免旧请求的 401 清掉后来登录的账号。
   function guardRequest(role:'user'|'player',sent: string) {
     if (!sent || tokens.value[role] !== sent) return
     const owner = generation[role]

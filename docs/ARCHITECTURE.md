@@ -103,11 +103,23 @@ Controller -> Service -> Mapper/JdbcTemplate -> MySQL
 
 ## 6. 数据与文件
 
-- 基础建表脚本为 `delta_game.sql`；启动兼容由 `DatabaseCompatibility` 补齐字段、索引和兼容表；复杂变更另放迁移目录。
-- 生产三库当前各 76 张表，基础 SQL 不是生产表数的完整来源。
+- 新装与升级以 `deploy/migration/mysql/` 的 canonical 计划为准，`delta_game.sql` 只作历史归档，不能作为升级脚本。
+- 下表覆盖 canonical schema 的全部 107 张表（不含 MySQL 内部表、临时表或外部租户的数据）；不把此数字当作生产实时观测。
 - 基础表没有物理外键，应用层必须保证关联删除和状态一致。
 - 上传文件按租户隔离；旧路径需要按当前 Host 解析，跨租户路径必须拒绝。
 - 数据库、Redis、上传文件、支付证书和密钥不能跨客户复制。
+
+| 领域 | canonical 表 |
+| --- | --- |
+| 用户与身份 | `user`, `user_game_info`, `user_favorite`, `user_subscribe`, `guest_checkout_profile`, `guest_user_link`, `identity_verification`, `admin`, `player`, `player_account`, `player_enrollment`, `player_follow`, `player_level`, `player_homepage_revision` |
+| 商品与营销 | `banner`, `category`, `category_form_field`, `coupon_template`, `flash_sale_activity`, `flash_sale_claim`, `invite_code`, `invite_relation`, `invite_reward`, `invite_reward_debt`, `lucky_wheel_activity`, `lucky_wheel_chance`, `lucky_wheel_prize`, `lucky_wheel_record`, `player_reward`, `price_rule`, `product`, `product_sku`, `product_spec`, `recommend_category`, `user_coupon` |
+| 订单与履约 | `order`, `order_player`, `order_progress`, `order_relay_request`, `order_sku_hold`, `player_invitation`, `player_replace_request`, `review`, `grab_risk_event`, `grab_risk_whitelist` |
+| 支付与账本 | `order_finance_snapshot`, `order_settlement_ledger`, `order_settlement_refund`, `payment`, `player_deposit_refund`, `player_income_settlement`, `player_refund_recovery`, `player_wallet`, `refund_request`, `refund_request_audit`, `transaction`, `wallet`, `withdraw` |
+| 客服与通知 | `chat_message`, `chat_session`, `chat_session_handoff`, `chat_session_order`, `complaint`, `cs_group`, `cs_group_member`, `cs_routing_rule`, `email_notice_queue`, `notice`, `quick_reply`, `sms_notice_queue`, `staff_notification_receipt`, `subscribe_message_log`, `system_notification`, `staff_shift`, `staff_shift_window`, `workbench_receipt` |
+| 治理、媒体与运行配置 | `analytics_daily_visitor`, `content_config`, `display_privacy`, `media_asset`, `operation_log`, `privacy_request`, `schema_migrations`, `sensitive_word`, `staff_role`, `staff_role_member`, `statistics_daily`, `sys_config` |
+| 公众号接入与消息运营 | `wechat_article_draft`, `wechat_autoreply_rule`, `wechat_channel_qr`, `wechat_fan`, `wechat_mass_send_task`, `wechat_material`, `wechat_menu_draft`, `wechat_message`, `wechat_mp_account`, `wechat_mp_display_preference`, `wechat_mp_template`, `wechat_mp_template_catalog`, `wechat_notice_queue`, `wechat_notice_recipient`, `wechat_notice_sender`, `wechat_official_binding`, `wechat_official_binding_conflict_backup`, `wechat_tag`, `wechat_template_setup_job` |
+
+V018 为订单大厅、客服近期会话和媒体时间分页新增三个只读路径索引，并补齐核心表和媒体路径、体积字段的中文注释；不删除历史索引、不变更列类型或数据。媒体路径列的二进制排序规则纳入预检；有历史漂移时拒绝迁移，不静默转换。
 
 ## 7. 授权中心
 

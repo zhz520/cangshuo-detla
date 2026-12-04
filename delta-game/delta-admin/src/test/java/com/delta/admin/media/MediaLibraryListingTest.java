@@ -87,7 +87,7 @@ class MediaLibraryListingTest {
         var media = spy(new MediaLibraryService(assets, paths, mock(MediaReferenceScanner.class), 500));
         doReturn(null).when(media).upload(any(), anyBoolean());
         var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(media, permissions,
-                mock(MediaMaintenance.class), mock(MediaDeletion.class), new com.fasterxml.jackson.databind.ObjectMapper())).build();
+                mock(MediaMaintenance.class), mock(MediaDeletion.class), new MaintenanceJson(new com.fasterxml.jackson.databind.ObjectMapper()))).build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
         try {
@@ -113,7 +113,7 @@ class MediaLibraryListingTest {
         when(permissions.forStaff(7L, "ADMIN")).thenReturn(List.of("*"));
         var maintenance = mock(MediaMaintenance.class);
         var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(mock(MediaLibraryService.class),
-                permissions, maintenance, mock(MediaDeletion.class), new com.fasterxml.jackson.databind.ObjectMapper())).build();
+                permissions, maintenance, mock(MediaDeletion.class), new MaintenanceJson(new com.fasterxml.jackson.databind.ObjectMapper()))).build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
         try {

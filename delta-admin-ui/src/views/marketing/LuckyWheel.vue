@@ -249,6 +249,7 @@ async function confirmFulfill(record) {
     await submitFulfill(record)
   } catch { /* Cancelled. */ }
 }
+// 仅允许待履约的实物奖品核销；回执未确认是目标记录且已核销时，回读而不在本地标为完成。
 async function submitFulfill(record) {
   if (!record || !canWrite.value || !isPendingPhysical(record) || fulfilling.value != null) return
   fulfilling.value = record.id

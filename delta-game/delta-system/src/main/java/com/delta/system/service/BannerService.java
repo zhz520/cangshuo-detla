@@ -16,4 +16,7 @@ public interface BannerService extends IService<Banner> {
                 .and(w -> w.isNull(Banner::getEndTime).or().ge(Banner::getEndTime, now))
                 .orderByAsc(Banner::getSortOrder));
     }
+
+    void updateWithMedia(Banner value);
+    void deleteWithMedia(Long id);
 }

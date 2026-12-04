@@ -38,6 +38,7 @@ public class DashboardAnalyticsService {
         this.clock = clock;
     }
 
+    /** 按统一时钟选取近三十个自然日，返回同口径的趋势、待办与经营汇总。 */
     public Map<String, Object> snapshot() {
         LocalDate today = LocalDate.now(clock);
         LocalDate firstDay = today.minusDays(29);

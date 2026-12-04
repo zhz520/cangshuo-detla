@@ -44,6 +44,7 @@ public class InviteRewardRefundListener {
             return;
         }
 
+        // 已发奖励按邀请人当前可用余额追回，不扣成负数；不足额单列欠款。
         var wallets = jdbc.queryForList("SELECT balance FROM wallet WHERE user_id=? FOR UPDATE", inviter);
         BigDecimal balance = wallets.isEmpty() ? BigDecimal.ZERO : (BigDecimal) wallets.get(0).get("balance");
         if (balance == null) balance = BigDecimal.ZERO;

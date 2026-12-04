@@ -57,6 +57,7 @@ const pages = new Set(['/admin/chat/message/list', '/admin/chat/session/list', '
 // Admin management GET returns a row array (not the published catalog envelope).
 export const seededSku = Object.freeze({ id: 910001, name: '合成基础规格', price: 48, stock: 9, enabled: true, revision: 1 })
 function read(pathname) {
+  if (pathname === '/admin/media/maintenance/status') return ok(null)
   if (pathname === '/admin/media') return ok({ records: [], total: 0, page: 1, size: 24, readOnly: false, deletionEnabled: false })
   if (pathname === '/admin/system/resource-stats') return ok({
     enabledModuleCount: 1, databaseTableCount: 10, databaseBytes: 1048576,

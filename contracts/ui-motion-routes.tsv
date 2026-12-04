@@ -5,6 +5,7 @@ account	/account/home	delta-h5/src/features/account/UserHomeView.vue	function-pa
 account	/account/identity	delta-h5/src/features/account/IdentityView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/identity
 account	/account/invites	delta-h5/src/features/account/BenefitsView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/invites
 account	/account/library	delta-h5/src/features/account/LibraryView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/library
+account	/account/lucky-wheel-records	delta-h5/src/features/order/LuckyWheelRecordsView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/lucky-wheel-records
 account	/account/membership	delta-h5/src/features/account/BenefitsView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/membership
 account	/account/privacy	delta-h5/src/features/account/PrivacyView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/privacy
 account	/account/profile	delta-h5/src/features/account/ProfileView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/account/profile
@@ -31,6 +32,7 @@ admin-h5	/h5/marketing	-	redirect:/h5/marketing/coupons	destination	light|dark|f
 admin-h5	/h5/marketing/coupons	@/views/marketing/Coupons.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/marketing/coupons
 admin-h5	/h5/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/marketing/flash-sales
 admin-h5	/h5/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/marketing/invites
+admin-h5	/h5/marketing/lucky-wheel	@/views/marketing/LuckyWheel.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/marketing/lucky-wheel
 admin-h5	/h5/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/marketing/membership
 admin-h5	/h5/material-review	@/views/player/Governance.vue	function-page	admin|cs	light|dark|frost	layout	h5:/h5/material-review
 admin-h5	/h5/messages	@/views/staff-h5/Messages.vue	function-page	admin|cs	light|dark|frost	layout	h5:/h5/messages
@@ -75,6 +77,7 @@ admin-h5	/h5/system/config	@/views/system/SysConfig.vue	function-page	admin&admi
 admin-h5	/h5/system/content	@/views/system/ContentSettings.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/content
 admin-h5	/h5/system/email-notifications	@/views/system/EmailNotifications.vue	redirect:system/config?tab=email	admin&admin	light|dark|frost	destination	h5:/h5/system/email-notifications
 admin-h5	/h5/system/identity-account	@/views/system/SmsAccount.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/identity-account
+admin-h5	/h5/system/media	@/views/system/MediaLibrary.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/media
 admin-h5	/h5/system/notice	@/views/system/NoticeList.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/notice
 admin-h5	/h5/system/operation-log	@/views/system/OperationLog.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/operation-log
 admin-h5	/h5/system/player-layout	@/views/system/PlayerLayoutSettings.vue	function-page	admin&admin	light|dark|frost	layout	h5:/h5/system/player-layout
@@ -115,6 +118,7 @@ admin-pc	/marketing	-	redirect:/marketing/coupons	destination	default|neumorphis
 admin-pc	/marketing/coupons	@/views/marketing/Coupons.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/coupons
 admin-pc	/marketing/flash-sales	@/views/marketing/FlashSales.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/flash-sales
 admin-pc	/marketing/invites	@/views/marketing/Invites.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/invites
+admin-pc	/marketing/lucky-wheel	@/views/marketing/LuckyWheel.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/lucky-wheel
 admin-pc	/marketing/membership	@/views/marketing/MembershipLevels.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/marketing/membership
 admin-pc	/material-review	@/views/player/Governance.vue	function-page	admin|cs	default|neumorphism|dark	layout	pc:/material-review
 admin-pc	/ops-analytics	-	redirect:/ops-analytics/customers	destination	default|neumorphism|dark	destination	pc:redirect:/ops-analytics
@@ -155,6 +159,7 @@ admin-pc	/system/config	@/views/system/SysConfig.vue	function-page	admin&admin	d
 admin-pc	/system/content	@/views/system/ContentSettings.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/content
 admin-pc	/system/email-notifications	@/views/system/EmailNotifications.vue	redirect:system/config?tab=email	admin&admin	default|neumorphism|dark	destination	pc:/system/email-notifications
 admin-pc	/system/identity-account	@/views/system/SmsAccount.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/identity-account
+admin-pc	/system/media	@/views/system/MediaLibrary.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/media
 admin-pc	/system/notice	@/views/system/NoticeList.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/notice
 admin-pc	/system/operation-log	@/views/system/OperationLog.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/operation-log
 admin-pc	/system/player-layout	@/views/system/PlayerLayoutSettings.vue	function-page	admin&admin	default|neumorphism|dark	layout	pc:/system/player-layout

@@ -57,6 +57,7 @@ async function load(){
 }
 function show(row){selected.value=row;visible.value=true}
 const canReverse=row=>can('finance.manage')&&!isDemoSession()&&['PAID','REVERSAL_PENDING'].includes(row.status)
+// 冲正确认后再次核对操作会话和资金权限；待追回不视为已扣回打手收益。
 async function reverse(row){
   if(reversing.value||!canReverse(row))return
   const token=getToken();reversing.value=true

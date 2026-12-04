@@ -6,6 +6,7 @@ import { provideChatLive } from './realtime'
 import type { ChatActor } from './api'
 
 const key:InjectionKey<ReturnType<typeof makeShellUnread>>=Symbol('shell-unread')
+// 角标读取当前聊天身份的工作台汇总，切换角色或凭据时不沿用上一身份的计数。
 function makeShellUnread(actor:()=>ChatActor,token:()=>string){
   const scope=()=>token()?actor()+':'+token():''
   let lastRead=0

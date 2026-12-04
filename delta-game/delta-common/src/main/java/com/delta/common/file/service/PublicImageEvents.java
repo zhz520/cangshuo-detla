@@ -16,6 +16,7 @@ public final class PublicImageEvents {
         return Arrays.stream(values).filter(value -> value != null && !value.isBlank()).toList();
     }
 
+    /** 记录媒体字段的变更前后值及所属租户；这里不直接删除文件。 */
     public static void detached(ApplicationEventPublisher events, List<String> before, List<String> after) {
         if (events == null || before.equals(after) || before.stream().noneMatch(value -> value.contains("/file/"))) return;
         events.publishEvent(new Detached(TenantContext.currentIdOrNull(), List.copyOf(before), List.copyOf(after)));

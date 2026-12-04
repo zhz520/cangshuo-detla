@@ -58,6 +58,7 @@ public class SettlementEventListener {
         settleOrder(event.getOrderId());
     }
 
+    // 锁单后只结算已确认或已评价、无阻断争议且匹配唯一足额支付的订单；分成先进入售后观察期。
     @Transactional(rollbackFor = Exception.class)
     public void settleOrder(Long orderId) {
         Order order = orderService.getOne(new LambdaQueryWrapper<Order>()

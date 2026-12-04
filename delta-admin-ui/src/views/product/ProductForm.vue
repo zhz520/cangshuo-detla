@@ -338,6 +338,7 @@ async function loadDetail() {
   } catch { /* The page read alert owns retry; never mount a default edit form on failure. */ }
   finally { pageLoading.value = false }
 }
+// 详情未就绪不允许保存；提交时清洗下单须知，关闭转盘则清除商品与活动的关联。
 async function handleSubmit() {
   if (!detailReady.value || pageLoading.value || submitting.value) return
   submitting.value = true

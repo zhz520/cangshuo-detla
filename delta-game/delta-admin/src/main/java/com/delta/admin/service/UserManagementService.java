@@ -84,6 +84,7 @@ public class UserManagementService {
         }
     }
 
+    // 只改正式客户的手动等级覆盖值；传空恢复自动计算，不改消费流水或历史订单折扣。
     @Transactional(rollbackFor = Exception.class)
     public void setMembershipLevel(long id, Long next) {
         // Tenant routing applies to account, rules and audit; lock the same real customer we update.
@@ -141,6 +142,7 @@ public class UserManagementService {
         audit("修改用户状态",id,before,snapshot(user));
     }
     private boolean nonzero(BigDecimal amount){return amount!=null&&amount.signum()!=0;}
+    // 停用并归档账号前，核对用户及关联打手的未完订单、余额、提现和待追回款项。
     @Transactional(rollbackFor=Exception.class)
     public void delete(Long id) {
         User user=locked(id);Wallet wallet=wallets.getByUserId(id);

@@ -27,6 +27,7 @@ public class OpsAnalyticsService {
         db = new NamedParameterJdbcTemplate(jdbc);
     }
 
+    /** 在同一只读快照中按筛选日期汇总客户交易，并返回分页数据。 */
     public Map<String,Object> customers(LocalDate start, LocalDate end, int page, int pageSize, String granularity) {
         var period = OpsPeriod.of(start,end,page,pageSize);
         if (!"day".equalsIgnoreCase(granularity) && !"week".equalsIgnoreCase(granularity))
@@ -40,6 +41,7 @@ public class OpsAnalyticsService {
         return CouponReport.read(db,period,templateId);
     }
 
+    /** 在同一只读快照中读取售后汇总和明细排序，避免数据在同次响应中错位。 */
     public Map<String,Object> refunds(LocalDate start, LocalDate end, int page, int pageSize, String sort) {
         var period = OpsPeriod.of(start,end,page,pageSize);
         if (!"rate".equalsIgnoreCase(sort) && !"count".equalsIgnoreCase(sort))

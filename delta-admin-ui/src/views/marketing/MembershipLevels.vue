@@ -219,6 +219,7 @@ function applyIcon() {
   iconDialog.value = false
 }
 
+// 按等级顺序提交整套门槛与折扣配置，消费门槛为零的基础等级必须保持启用。
 async function save() {
   if (!dirty.value || saving.value) return
   if (rows.value.some(row => row.minSpend == null || row.discountRate == null)) {

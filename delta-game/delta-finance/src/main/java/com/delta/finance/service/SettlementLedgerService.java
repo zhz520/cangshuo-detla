@@ -15,6 +15,7 @@ import java.util.Map;
 public class SettlementLedgerService {
     private final JdbcTemplate jdbc;
 
+    /** 按结算日期区间查询台账；限制日期跨度和返回行数。 */
     public List<Map<String, Object>> rows(LocalDate from, LocalDate to, int limit) {
         if (to.isBefore(from) || from.plusDays(366).isBefore(to))
             throw new BusinessException(400, "请选择不超过一年的有效日期范围");

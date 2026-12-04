@@ -26,6 +26,7 @@ public class WithdrawReviewService {
     private final TransactionService transactionService;
     private final ApplicationEventPublisher eventPublisher;
 
+    /** 锁定并复核待审申请；以数据库申请金额更新冻结余额、提现状态和流水。 */
     @Transactional(rollbackFor = Exception.class)
     public void approve(Long id, Withdraw w) {
         Withdraw withdraw = withdrawService.getOne(new LambdaQueryWrapper<Withdraw>().eq(Withdraw::getId,id).last("FOR UPDATE"));
@@ -56,6 +57,7 @@ public class WithdrawReviewService {
                 "提现已完成，金额 " + withdraw.getAmount() + " 元，请查看打款凭证"));
     }
 
+    /** 在钱包和申请锁内退回冻结金额、记录原因并更新流水，避免重复退回。 */
     @Transactional(rollbackFor = Exception.class)
     public void reject(Long id, String reason, RejectValidation validation) {
         if (validation == RejectValidation.REASON_FIRST) reason = validatedReason(reason);

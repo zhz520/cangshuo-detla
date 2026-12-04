@@ -181,6 +181,7 @@ async function toggle(feature, enabled) {
   catch { /* Request interceptor displays the server error. */ }
   finally { changing.value = '' }
 }
+// 本地只发起授权中心结算并标记返回；跳出页面不代表购买或启用已完成。
 async function buy(feature) {
   if (buying.value || syncing.value || loading.value || changing.value) return
   buying.value = feature.id

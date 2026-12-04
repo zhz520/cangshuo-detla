@@ -27,6 +27,7 @@ public class CsComplaintAttachmentController {
     private final ComplaintAttachmentService attachments;
     private final CsRoutingService csRouting;
 
+    // 附件令牌不能单独授权；先核对客服处理关联订单的资格，再读取该投诉绑定的附件。
     @PreAuthorize("@staffPermissions.allowed('order.manage')")
     @GetMapping("/{complaintId}/attachment/{token}")
     public ResponseEntity<byte[]> download(@PathVariable Long complaintId, @PathVariable String token) {

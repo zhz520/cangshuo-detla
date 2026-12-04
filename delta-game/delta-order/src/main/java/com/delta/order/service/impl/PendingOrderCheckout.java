@@ -34,6 +34,7 @@ record PendingOrderCheckout(Long userId, Long adminId) {
         if ("false".equalsIgnoreCase(sysConfigService.getConfigValue("order.purchase_enabled", "true"))) {
             throw new BusinessException(403, "前台购买功能已暂停，请稍后再试");
         }
+        // 手工录单与线上下单都锁定买家账号，使同一买家的限购检查和订单写入串行。
         if(userId==null || jdbc.queryForList("SELECT id FROM `user` WHERE id=? AND deleted=0 AND status=1 FOR UPDATE",userId).isEmpty())
             throw new BusinessException(403,"账号不可用，请重新登录");
         if ("REQUIRED".equalsIgnoreCase(sysConfigService.getConfigValue("identity.prompt_mode", "OFF"))) {
