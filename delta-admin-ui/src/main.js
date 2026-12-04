@@ -12,7 +12,7 @@ import './styles/motion-tokens.css'
 import { installViewport } from './utils/responsive'
 import { installClientPlatform } from './utils/client-platform'
 import { loadingFeedback, failNavigation } from './utils/loading-feedback'
-import { clearRecovery, isChunkFailure, recoverChunk, revealApp, showBootFailure } from './utils/entry-recovery'
+import { isChunkFailure, recoverChunk, revealApp, showBootFailure } from './utils/entry-recovery'
 
 function renderFailure(error) {
   const pending = loadingFeedback.destination
@@ -49,7 +49,6 @@ try {
   app.mount('#app-root')
   router.isReady().then(async () => {
     await nextTick()
-    if (!loadingFeedback.routeError) clearRecovery(location.pathname)
     revealApp()
   }).catch(async () => {
     await nextTick()

@@ -15,10 +15,10 @@
     if (script?.tagName !== 'SCRIPT' || script.type !== 'module' || !shell() || !script.src) return
     const url = new URL(script.src, location.href)
     if (url.origin !== location.origin || !url.pathname.startsWith('/assets/')) return
-    const key = 'delta:admin:recovered'
+    const key = 'delta:admin:recovered:' + location.pathname
     try {
-      if (sessionStorage.getItem(key) !== location.pathname) {
-        sessionStorage.setItem(key, location.pathname)
+      if (Date.now() - Number(sessionStorage.getItem(key)) >= 300000) {
+        sessionStorage.setItem(key, String(Date.now()))
         location.reload()
         return
       }

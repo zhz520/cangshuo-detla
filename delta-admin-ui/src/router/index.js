@@ -3,7 +3,7 @@ import { getToken, getUserInfo, removeToken } from '@/utils/auth'
 import {loadStaffPermissions,can,permissionFor} from '@/utils/staff-permissions'
 import { beginNavigation, finishNavigation, failNavigation } from '@/utils/loading-feedback'
 import { buildH5Routes, canonicalAdminPath, h5Path, h5RedirectTarget, isH5Path } from '@/utils/h5-route'
-import { clearRecovery, isChunkFailure, recoverChunk } from '@/utils/entry-recovery'
+import { isChunkFailure, recoverChunk } from '@/utils/entry-recovery'
 import { navigationMotion } from '@/utils/navigation-motion'
 import { legacyConfigTabs, legacyMembershipTarget } from '@/utils/config-sections'
 
@@ -569,7 +569,6 @@ router.beforeEach(async (to, from, next) => {
 router.afterEach((to, from, failure) => {
   navigationMotion.settle(to, from, router.options.history.state.position, Boolean(failure))
   finishNavigation(to)
-  if (!failure) clearRecovery(to.fullPath)
 })
 router.onError((error, to, from) => {
   navigationMotion.settle(to, from, null, true)

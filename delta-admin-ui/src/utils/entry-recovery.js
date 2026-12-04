@@ -1,5 +1,5 @@
 // 只重试资源失败，不重放业务请求；无 sessionStorage 时直接给出手动恢复。
-const key = 'delta:admin:recovered'
+const recoveryKey = path => 'delta:admin:recovered:' + pathOnly(path)
 const pathOnly = path => String(path || location.pathname).split(/[?#]/, 1)[0]
 let useReload = false
 
@@ -12,20 +12,15 @@ export function recoverChunk(target = location.pathname) {
   if (useReload) return true
   if (typeof target !== 'string' || !target.startsWith('/') || target.startsWith('//') || target.includes('\\')) return false
   try {
-    if (sessionStorage.getItem(key) === pathOnly(target)) return false
-    sessionStorage.setItem(key, pathOnly(target))
+    const key = recoveryKey(target)
+    if (Date.now() - Number(sessionStorage.getItem(key)) < 300000) return false
+    sessionStorage.setItem(key, String(Date.now()))
   } catch { return false }
   useReload = true
   const href = new URL(target, location.href).href
   if (href === location.href) location.reload()
   else location.replace(href)
   return true
-}
-
-export function clearRecovery(path) {
-  try {
-    if (!useReload && sessionStorage.getItem(key) === pathOnly(path)) sessionStorage.removeItem(key)
-  } catch { /* Storage is optional. */ }
 }
 
 export function revealApp() {
