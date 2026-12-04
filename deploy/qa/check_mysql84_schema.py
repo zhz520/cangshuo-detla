@@ -210,7 +210,12 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017','mysql/V018'); "
+                  "ALTER TABLE `order` DROP INDEX idx_order_hall_created, COMMENT=''; "
+                  "ALTER TABLE chat_session DROP INDEX idx_chat_session_peer_recent, COMMENT=''; "
+                  "ALTER TABLE `user` COMMENT=''; ALTER TABLE product COMMENT=''; "
+                  "ALTER TABLE payment COMMENT=''; ALTER TABLE `transaction` COMMENT=''; "
+                  "ALTER TABLE order_settlement_ledger COMMENT=''; "
                   "DROP TABLE media_asset; "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
                   "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
@@ -318,13 +323,13 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(corners, db), "0\t14")
             assert_equal(f.sql(override, db), "123")
             v015 = schema.render(step_id="mysql/V015")
-            validate(db, "R:schema_migrations.mysql/V015", exact=False)
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='mysql/V015'", db), "0")
             f.sql(v015, db, stage="V015 risk observation tables")
             f.sql("INSERT INTO grab_risk_event(player_id,order_id,event_type,occurred_at,status) "
                   "VALUES(13504001,13504002,'CAPTCHA_REJECTED',NOW(),'OPEN')", db)
             f.sql(v015, db, stage="V015 replay")
             assert_equal(f.sql("SELECT COUNT(*) FROM grab_risk_event WHERE player_id=13504001", db), "1")
-            validate(db, "R:schema_migrations.mysql/V016", exact=False)
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='mysql/V016'", db), "0")
             v016 = schema.render(step_id="mysql/V016")
             f.sql(v016, db, stage="V016 product rules and wheel tables")
             f.sql("INSERT INTO product(category_id,name,price) SELECT id,'fixture-v016',20.00 FROM category WHERE name='fixture-v014'",db)
@@ -334,7 +339,7 @@ def verify(connector, image=IMAGE):
             f.sql(v016, db, stage="V016 replay preserves explicit rule settings")
             assert_equal(f.sql(defaults, db), "2\t4\t11\t1\t0\t0")
             print("PASS: V016 defaults and replay preserve customer-configured product rules", flush=True)
-            validate(db, "R:schema_migrations.mysql/V017", exact=False)
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='mysql/V017'", db), "0")
             v017 = schema.render(step_id="mysql/V017")
             f.sql(v017, db, stage="V017 tenant media metadata")
             f.sql("INSERT INTO media_asset(path,name,size_bytes,width,height,mime,pinned) VALUES "
@@ -342,6 +347,12 @@ def verify(connector, image=IMAGE):
             f.sql(v017, db, stage="V017 replay preserves edited media metadata")
             assert_equal(f.sql("SELECT COUNT(*) FROM media_asset WHERE path='/file/a.png' AND pinned=1", db), "1")
             print("PASS: V017 media table additive and replay preserves rows", flush=True)
+            assert_equal(f.sql("SELECT COUNT(*) FROM schema_migrations WHERE id='mysql/V018'", db), "0")
+            v018 = schema.render(step_id="mysql/V018")
+            for stage in ("apply V018 on legacy fixture", "V018 replay"):
+                f.sql(v018, db, stage=stage)
+                assert_equal(f.sql("SELECT COUNT(*) FROM media_asset WHERE path='/file/a.png' AND pinned=1", db), "1")
+            print("PASS: V018 legacy upgrade and replay preserve existing media row", flush=True)
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)
