@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { serveDist, origin, session } from './admin-routes-browser-fixture.mjs'
 const { chromium } = await import(process.env.QA_PLAYWRIGHT_MODULE || '../../deploy/qa/node_modules/playwright-core/index.mjs')
-const dist = path.resolve('delta-admin-ui/dist')
+const dist = path.resolve(process.env.ADMIN_DIST || 'delta-admin-ui/dist')
 const html = await readFile(path.join(dist, 'index.html'), 'utf8')
 const entry = html.match(/<script type="module"[^>]+src="([^"]+)"/)?.[1]
 assert.ok(entry?.startsWith('/assets/'))
@@ -37,7 +37,7 @@ try {
         assert.equal(layout.footer==='flex',mobile)
         assert.equal(layout.nav==='none',mobile)
       } finally {release()}
-      await page.waitForURL('**'+login(mobile))
+      await page.waitForURL(url => url.pathname === login(mobile))
       await page.locator('#admin-boot').waitFor({state:'detached'})
       assert.deepEqual(errors,[])
       await ctx.close()
