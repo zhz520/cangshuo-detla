@@ -193,10 +193,13 @@ class MediaMaintenance {
                     var info = BoundedImageEncoding.header(identity.readPath());
                     var attrs = identity.attributes();
                     if (!format.equals(info.format()) || !identity.unchanged()) job.skipped++;
-                    else batch.add(new MediaAssetRepository.Historical(canonical, file.getFileName().toString(),
-                            attrs.size(), info.width(), info.height(), MediaLibraryService.mime(format),
-                            LocalDateTime.ofInstant(attrs.creationTime().compareTo(attrs.lastModifiedTime()) > 0
-                                    ? attrs.creationTime().toInstant() : attrs.lastModifiedTime().toInstant(), ZoneId.systemDefault())));
+                    else {
+                        var diskTime = LocalDateTime.ofInstant(attrs.creationTime().compareTo(attrs.lastModifiedTime()) > 0
+                                ? attrs.creationTime().toInstant() : attrs.lastModifiedTime().toInstant(), ZoneId.systemDefault());
+                        batch.add(new MediaAssetRepository.Historical(canonical, file.getFileName().toString(),
+                                attrs.size(), info.width(), info.height(), MediaLibraryService.mime(format),
+                                MediaRetentionAge.indexedAt(canonical, diskTime, java.time.LocalDate.now())));
+                    }
                     break;
                 } catch (IOException ignored) { job.skipped++; break; }
                 catch (BusinessException busy) {

@@ -59,12 +59,13 @@ public class MediaDeletion {
         Long operator = force && !cleanup ? SecurityUtils.getUserId() : null;
         if (asset.pinned()) return blocked(id, "PINNED");
         var cutoff = Instant.now(clock).minus(Duration.ofHours(24));
-        var dbCutoff = LocalDateTime.now(clock).minusHours(24);
-        if (cleanup && (asset.createdAt().isAfter(dbCutoff) || asset.updatedAt().isAfter(dbCutoff)))
+        var now = LocalDateTime.now(clock);
+        if (cleanup && MediaRetentionAge.indexProtected(asset.path(), asset.createdAt(), asset.updatedAt(), now))
             return blocked(id, "GRACE_PERIOD");
         try (var file = scope.capture(scope.resolve(asset.path(), false))) {
             var attrs = file.attributes();
-            if (cleanup && (attrs.creationTime().toInstant().isAfter(cutoff)
+            if (cleanup && !MediaRetentionAge.historical(asset.path(), now.toLocalDate())
+                    && (attrs.creationTime().toInstant().isAfter(cutoff)
                     || attrs.lastModifiedTime().toInstant().isAfter(cutoff))) return blocked(id, "GRACE_PERIOD");
             var result = snapshot == null ? scanner.scan(scope, asset) : snapshot.lookup(scope, asset);
             if (!result.complete() || (result.referenceCount() > 0 && (!force || cleanup)))

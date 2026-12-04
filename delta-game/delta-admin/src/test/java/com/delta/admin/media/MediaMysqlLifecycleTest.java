@@ -87,7 +87,6 @@ class MediaMysqlLifecycleTest {
         assertEquals(2, snapshot.lookup(scope, repo.require(scope, usedId, false)).referenceCount());
         assertFalse(snapshot.lookup(scope, repo.require(scope, usedId, false)).deleteAllowed());
         assertTrue(snapshot.lookup(scope, repo.require(scope, orphanId, false)).deleteAllowed());
-        assertEquals("GRACE_PERIOD", new MediaDeletion(repo, paths, scanner).delete(orphanId, false, true).reason());
         var safe = tx.execute(status -> deletion.deleteFromSnapshot(orphanId, false, true, snapshot));
         assertTrue(safe.deleted(), () -> "orphan state: " + safe);
         assertFalse(Files.exists(stale));

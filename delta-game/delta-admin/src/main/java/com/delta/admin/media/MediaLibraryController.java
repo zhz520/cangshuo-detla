@@ -5,12 +5,18 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.security.service.StaffPermissions;
 import com.delta.common.security.utils.SecurityUtils;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.InvalidMediaTypeException;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import java.io.IOException;
 import java.util.List;
 
 
@@ -22,13 +28,15 @@ public class MediaLibraryController {
     private final StaffPermissions permissions;
     private final MediaMaintenance maintenance;
     private final MediaDeletion deletion;
+    private final ObjectMapper mapper;
 
     MediaLibraryController(MediaLibraryService media, StaffPermissions permissions,
-                           MediaMaintenance maintenance, MediaDeletion deletion) {
+                           MediaMaintenance maintenance, MediaDeletion deletion, ObjectMapper mapper) {
         this.media = media;
         this.permissions = permissions;
         this.maintenance = maintenance;
         this.deletion = deletion;
+        this.mapper = mapper;
     }
 
     @GetMapping({"", "/"})
@@ -140,8 +148,31 @@ public class MediaLibraryController {
     @PostMapping("/maintenance/{action}")
     @PreAuthorize(ADMIN)
     @OpLog(module = "media", operation = "维护媒体")
-    public R<MediaMaintenance.JobStatus> maintain(@PathVariable String action, @RequestBody(required = false) MaintenanceRequest request) {
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @io.swagger.v3.oas.annotations.media.Content(
+            mediaType = MediaType.APPLICATION_JSON_VALUE,
+            schema = @io.swagger.v3.oas.annotations.media.Schema(implementation = MaintenanceRequest.class)))
+    public R<MediaMaintenance.JobStatus> maintain(
+            @PathVariable String action,
+            @RequestHeader(value = HttpHeaders.CONTENT_TYPE, required = false) String contentType,
+            @io.swagger.v3.oas.annotations.Parameter(hidden = true) @RequestBody(required = false) byte[] body) {
         requireWritable();
+        if (body == null || body.length == 0) return R.ok(maintenance.start(action, null));
+        MediaType type;
+        try {
+            type = contentType == null ? null : MediaType.parseMediaType(contentType);
+        } catch (InvalidMediaTypeException invalid) {
+            throw new BusinessException(400, "媒体库请求参数格式无效");
+        }
+        if (type == null || (!MediaType.APPLICATION_JSON.includes(type)
+                && !new MediaType("application", "*+json").includes(type)))
+            throw new BusinessException(415, "媒体维护请求体必须是 JSON");
+        MaintenanceRequest request;
+        try {
+            request = mapper.readerFor(MaintenanceRequest.class)
+                    .with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(body);
+        } catch (IOException malformed) {
+            throw new BusinessException(400, "媒体库请求参数格式无效");
+        }
         return R.ok(maintenance.start(action, request == null ? null : request.ids()));
     }
 

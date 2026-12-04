@@ -18,7 +18,7 @@ export const uploadMedia = (file, pinned, onUploadProgress) => sendFile('/upload
 export const replaceMedia = (id, file) => sendFile('/' + id + '/replace', file)
 export const pinMedia = (id, pinned) => request.patch(base + '/' + id + '/pin', { pinned }, silent)
 export const renameMedia = (id, name) => request.patch(base + '/' + id + '/name', { name }, silent)
-export const compressMedia = id => request.post(base + '/' + id + '/compress', null, silent)
+export const compressMedia = id => request.post(base + '/' + id + '/compress', {}, silent)
 export const getMediaReferences = (id, signal) => request.get(base + '/' + id + '/references', { ...silent, signal })
 export const deleteMedia = (id, force = false) => request.delete(base + '/' + id, {
   ...silent, timeout: 35000, params: force ? { force: true } : undefined
@@ -26,6 +26,6 @@ export const deleteMedia = (id, force = false) => request.delete(base + '/' + id
 // A batch shares one reference scan with a transaction per item.
 const longTask = { ...silent, timeout: 180000 }
 export const deleteMediaBatch = (ids, force = false) => request.post(base + '/delete-batch', { ids, force }, longTask)
-export const maintainMedia = (action, ids) => request.post(base + '/maintenance/' + action, ids ? { ids } : null, silent)
+export const maintainMedia = (action, ids) => request.post(base + '/maintenance/' + action, ids ? { ids } : {}, silent)
 export const getMediaMaintenance = signal => request.get(base + '/maintenance/status', { ...silent, signal })
-export const stopMediaMaintenance = id => request.post(base + '/maintenance/' + encodeURIComponent(id) + '/stop', null, silent)
+export const stopMediaMaintenance = id => request.post(base + '/maintenance/' + encodeURIComponent(id) + '/stop', {}, silent)

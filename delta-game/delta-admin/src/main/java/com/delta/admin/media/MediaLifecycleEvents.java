@@ -126,7 +126,9 @@ class MediaLifecycleEvents {
                 if (!info.format().equals(MediaLibraryService.format(path)) || !file.unchanged()) continue;
                 imported.add(new MediaAssetRepository.Historical(path, file.original().getFileName().toString(),
                         file.attributes().size(), info.width(), info.height(), MediaLibraryService.mime(info.format()),
-                        LocalDateTime.ofInstant(file.attributes().lastModifiedTime().toInstant(), ZoneId.systemDefault())));
+                        MediaRetentionAge.indexedAt(path,
+                                LocalDateTime.ofInstant(file.attributes().lastModifiedTime().toInstant(), ZoneId.systemDefault()),
+                                java.time.LocalDate.now())));
             } catch (IOException ignored) {
                 // Missing or unsafe legacy files are never removed through this path.
             }

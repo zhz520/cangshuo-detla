@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.39.1",
-  "inputDigest": "sha256:6a834b58672b254ecd3deadc82f0218b8fb7c03dc0c98a434545665c67389265",
+  "catalogVersion": "1.39.2",
+  "inputDigest": "sha256:337631a29950490091ca64ca67da8d8c5ae2284fb36a690f70e8d875d5c1cf5c",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -10,7 +10,7 @@
     "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 194,
+    "backendTests": 195,
     "adminTests": 101,
     "h5Tests": 85
   },
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 48,
+      "mainJavaCount": 49,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -201,6 +201,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaLibrarySafetyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaMysqlLifecycleTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaReferenceScannerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/media/MediaRetentionAgeTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/AccountAuditPrivacyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/RequestLogContextTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/observability/ScheduledLogContextTest.java",

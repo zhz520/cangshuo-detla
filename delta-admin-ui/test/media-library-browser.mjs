@@ -100,6 +100,9 @@ function fixture(readOnly = false) {
         ] })
       }
       if (method === 'POST' && pathname.startsWith(api + '/maintenance/')) {
+        assert.match(req.headers()['content-type'], /^application\/json\b/)
+        const payload = req.postDataJSON()
+        assert.deepEqual(payload, payload.ids ? { ids: payload.ids } : {})
         const action = pathname.split('/').at(-1)
         if (action === 'stop') {
           assert.equal(pathname, api + '/maintenance/' + job.id + '/stop')
@@ -107,7 +110,7 @@ function fixture(readOnly = false) {
         } else {
           polls = 0
           if (action === 'inventory') assert.equal(++inventoryRuns, 1)
-          const ids = req.postDataJSON()?.ids
+          const ids = payload.ids
           if (ids) assert.deepEqual([...ids].sort(), [1, 3])
           job = { id: ids ? 'selected' : action, action, selected: !!ids, status: 'RUNNING',
             total: ids?.length ?? (action === 'inventory' ? 121 : 3), scanned: 0, indexed: 0, compressed: 0, deleted: 0, skipped: 0, freedBytes: 0, percent: 0 }
@@ -153,6 +156,8 @@ function fixture(readOnly = false) {
         ? { status: 503, body: { code: 503, msg: '无法核对压缩结果' } }
         : ok({ asset: rows.find(row => row.id === 1), changed: false, reason: 'ANIMATED_OR_GIF' })
       if (pathname === api + '/6/compress' && method === 'POST') {
+        assert.match(req.headers()['content-type'], /^application\/json\b/)
+        assert.deepEqual(req.postDataJSON(), {})
         return ok({ asset: rows.find(row => row.id === 6), changed: false, reason: 'WITHIN_LIMIT' })
       }
       throw new Error('unexpected media request: ' + method + ' ' + pathname)

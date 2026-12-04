@@ -134,10 +134,12 @@ class MediaAssetRepository {
 
     List<Candidate> maintenanceCandidates(MediaPaths.Scope scope, boolean cleanup, long targetBytes) {
         String criteria = cleanup
-                ? "pinned=FALSE AND created_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)"
-                    + " AND updated_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)"
+                ? "pinned=FALSE AND ((created_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP)"
+                    + " AND updated_at<=TIMESTAMPADD(HOUR,-24,CURRENT_TIMESTAMP))"
+                    + " OR (created_at=updated_at AND SUBSTRING(path,?,10)<?))"
                 : "size_bytes>? AND mime<>'image/gif'";
-        Object[] args = cleanup ? new Object[]{scope.sqlPattern()} : new Object[]{scope.sqlPattern(), targetBytes};
+        Object[] args = cleanup ? new Object[]{scope.sqlPattern(), scope.prefix().length() + 1,
+                MediaRetentionAge.historicalBefore(java.time.LocalDate.now())} : new Object[]{scope.sqlPattern(), targetBytes};
         return jdbc.query("SELECT id,path,size_bytes FROM media_asset WHERE path REGEXP ? AND " + criteria + " ORDER BY id",
                 (rs, i) -> new Candidate(rs.getLong(1), rs.getString(2), rs.getLong(3)), args).stream()
                 .filter(row -> scope.owns(row.path())).toList();

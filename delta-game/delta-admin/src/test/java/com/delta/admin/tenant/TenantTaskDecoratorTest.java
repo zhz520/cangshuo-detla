@@ -18,6 +18,39 @@ class TenantTaskDecoratorTest {
     }
 
     @Test
+    void queuedContinuationMayRunOnSameWorkerAfterOriginalScopeCloses() throws Exception {
+        var decorator = new TenantTaskDecorator();
+        var pool = Executors.newSingleThreadExecutor();
+        var result = new java.util.concurrent.CompletableFuture<String>();
+        var workerAfter = new java.util.concurrent.CompletableFuture<String>();
+        try {
+            pool.submit(() -> TenantContext.runAs("tenant-a", () -> {
+                var queued = decorator.decorate(() -> result.complete(TenantContext.requireId()));
+                pool.execute(() -> {
+                    try { queued.run(); }
+                    catch (RuntimeException failure) { result.completeExceptionally(failure); }
+                    finally { workerAfter.complete(TenantContext.currentIdOrNull()); }
+                });
+            })).get(5, TimeUnit.SECONDS);
+            assertThat(result.get(5, TimeUnit.SECONDS)).isEqualTo("tenant-a");
+            assertThat(workerAfter.get(5, TimeUnit.SECONDS)).isNull();
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void stillBoundInlineCallerCannotCrossTenants() throws Exception {
+        var decorator = new TenantTaskDecorator();
+        var task = TenantContext.callAs("tenant-a", () -> decorator.decorate(
+                () -> org.junit.jupiter.api.Assertions.fail("must not run in another scope")));
+        TenantContext.runAs("tenant-b", () -> {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, task::run);
+            assertThat(TenantContext.requireId()).isEqualTo("tenant-b");
+        });
+    }
+
+    @Test
     void asynchronousTaskReceivesTenantAndWorkerContextIsCleared() throws Exception {
         TenantTaskDecorator decorator = new TenantTaskDecorator();
         AtomicReference<String> first = new AtomicReference<>();

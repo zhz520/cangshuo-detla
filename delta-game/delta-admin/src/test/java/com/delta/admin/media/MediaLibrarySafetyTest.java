@@ -232,7 +232,7 @@ class MediaLibrarySafetyTest {
         when(permissions.forStaff(7L, "ADMIN")).thenReturn(List.of("*", "demo.read"));
         var maintenance = mock(MediaMaintenance.class);
         var deletion = mock(MediaDeletion.class);
-        var controller = new MediaLibraryController(service, permissions, maintenance, deletion);
+        var controller = new MediaLibraryController(service, permissions, maintenance, deletion, new com.fasterxml.jackson.databind.ObjectMapper());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.upload(null, true)).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.compress(1)).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.replace(1, null)).getCode());
@@ -241,7 +241,7 @@ class MediaLibrarySafetyTest {
         assertEquals(403, assertThrows(BusinessException.class,
                 () -> controller.pin(1, new MediaLibraryController.PinRequest(true))).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.delete(1, true)).getCode());
-        assertEquals(403, assertThrows(BusinessException.class, () -> controller.maintain("cleanup", null)).getCode());
+        assertEquals(403, assertThrows(BusinessException.class, () -> controller.maintain("cleanup", null, null)).getCode());
         assertEquals(403, assertThrows(BusinessException.class, controller::maintenanceStatus).getCode());
         assertEquals(403, assertThrows(BusinessException.class, () -> controller.stopMaintenance("id")).getCode());
         verifyNoInteractions(maintenance, deletion);

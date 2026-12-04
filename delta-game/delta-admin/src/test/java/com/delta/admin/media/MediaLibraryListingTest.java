@@ -66,6 +66,15 @@ class MediaLibraryListingTest {
             var noMatch = media.list(1, 10, "nothing", null, "created_desc", null, null, false);
             assertEquals(0, noMatch.total());
             assertEquals(largest.summary(), noMatch.summary());
+
+            var recent = LocalDateTime.now().withNano(0);
+            insert(jdbc, 7, "alpha", "copied", 1, false, "2026-01-02T12:00:00");
+            insert(jdbc, 8, "alpha", "edited", 1, false, "2026-01-02T12:00:00");
+            jdbc.update("UPDATE media_asset SET created_at=?,updated_at=? WHERE id=7", recent, recent);
+            jdbc.update("UPDATE media_asset SET updated_at=? WHERE id=8", recent);
+            assertEquals(List.of(4L, 7L), new MediaAssetRepository(jdbc)
+                    .maintenanceCandidates(paths.current(), true, 500 * 1024).stream()
+                    .map(MediaAssetRepository.Candidate::id).toList());
         }
     }
 
@@ -78,7 +87,7 @@ class MediaLibraryListingTest {
         var media = spy(new MediaLibraryService(assets, paths, mock(MediaReferenceScanner.class), 500));
         doReturn(null).when(media).upload(any(), anyBoolean());
         var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(media, permissions,
-                mock(MediaMaintenance.class), mock(MediaDeletion.class))).build();
+                mock(MediaMaintenance.class), mock(MediaDeletion.class), new com.fasterxml.jackson.databind.ObjectMapper())).build();
         SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
                 Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
         try {
@@ -93,6 +102,38 @@ class MediaLibraryListingTest {
             verify(media).upload(file, false);
             verify(media).upload(file, true);
             verifyNoInteractions(assets);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void maintenanceAcceptsEmptyPostsWithoutTreatingNonJsonBodyAsAllImages() throws Exception {
+        var permissions = mock(StaffPermissions.class);
+        when(permissions.forStaff(7L, "ADMIN")).thenReturn(List.of("*"));
+        var maintenance = mock(MediaMaintenance.class);
+        var mvc = MockMvcBuilders.standaloneSetup(new MediaLibraryController(mock(MediaLibraryService.class),
+                permissions, maintenance, mock(MediaDeletion.class), new com.fasterxml.jackson.databind.ObjectMapper())).build();
+        SecurityContextHolder.getContext().setAuthentication(new TestingAuthenticationToken(
+                Map.of("userId", 7L, "userType", "ADMIN"), null, "ROLE_ADMIN"));
+        try {
+            String base = "/admin/media/maintenance/";
+            mvc.perform(post(base + "inventory")).andExpect(status().isOk());
+            mvc.perform(post(base + "compress").contentType("application/x-www-form-urlencoded;charset=UTF-8")
+                    .content(new byte[0])).andExpect(status().isOk());
+            mvc.perform(post(base + "cleanup").contentType("text/plain")).andExpect(status().isOk());
+            mvc.perform(post(base + "cleanup").contentType("application/json").content("{}")).andExpect(status().isOk());
+            mvc.perform(post(base + "compress").contentType("application/json").content("{\"ids\":[11,12]}"))
+                    .andExpect(status().isOk());
+            mvc.perform(post(base + "compress").contentType("application/x-www-form-urlencoded").content("ids=11"))
+                    .andExpect(status().isUnsupportedMediaType());
+            mvc.perform(post(base + "compress").contentType("application/json").content("{"))
+                    .andExpect(status().isBadRequest());
+            verify(maintenance).start("inventory", null);
+            verify(maintenance).start("compress", null);
+            verify(maintenance, times(2)).start("cleanup", null);
+            verify(maintenance).start("compress", List.of(11L, 12L));
+            verifyNoMoreInteractions(maintenance);
         } finally {
             SecurityContextHolder.clearContext();
         }
