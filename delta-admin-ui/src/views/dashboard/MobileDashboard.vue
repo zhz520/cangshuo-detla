@@ -18,7 +18,7 @@
       </div>
       <H5EmptyState v-if="error" type="error" :label="error" @retry="refreshAll" />
       <H5EmptyState v-if="workbench.error" type="error" :label="workbench.error" @retry="workbench.refresh" />
-      <H5PageSkeleton v-if="(loading || workbench.loading) && !summary && !Object.keys(stats).length" />
+      <H5PageSkeleton v-if="(loading || workbench.loading) && !summary && !Object.keys(stats).length" type="dashboard" />
       <div v-else class="status-grid" :style="{ '--columns': statusTiles.length || 1 }">
         <button v-for="item in statusTiles" :key="item.key" type="button" @click="item.kind !== undefined ? openTasks(item.kind) : go(item.route)">
           <strong :class="{ urgent: item.alert }">{{ item.count }}</strong><span>{{ item.label }}</span>
@@ -33,7 +33,7 @@
     <section v-if="analyticsAllowed" class="dash-card dash-revenue-card">
       <div class="dash-heading"><h2>今日数据</h2><small>北京时间</small></div>
       <H5EmptyState v-if="analyticsError" type="error" :label="analyticsError" @retry="loadAnalytics" />
-      <H5PageSkeleton v-if="analyticsLoading && !analytics" />
+      <H5PageSkeleton v-if="analyticsLoading && !analytics" type="dashboard" />
       <template v-if="analytics">
         <div class="daily-revenue"><span>今日已收款</span><strong>{{ formatMoney(today.revenue) }}</strong></div>
         <div class="today-grid"><div v-for="metric in todayMetrics" :key="metric.key"><strong>{{ metric.value }}</strong><span>{{ metric.label }}</span></div></div>

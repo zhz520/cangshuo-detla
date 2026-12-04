@@ -135,9 +135,14 @@ html[data-client='qq'] .h5-bottom-nav { backdrop-filter: none; background-color:
 .app-loading { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 4000; overflow: hidden; pointer-events: none; background: var(--app-border); }
 .app-loading__bar { display: block; width: 40%; height: 100%; background: var(--app-primary); animation: app-progress var(--delta-motion-pulse) var(--delta-motion-ease) infinite; }
 @keyframes app-progress { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
-.app-route-error { position: fixed; top: calc(12px + var(--app-safe-top, 0px)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); z-index: 4001; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border: 1px solid var(--el-color-danger-light-8); border-radius: 8px; background: var(--app-surface); box-shadow: 0 4px 20px #17191c18; }
-.app-route-error > span { min-width: 0; overflow-wrap: anywhere; }
-.app-route-error .el-button + .el-button { margin-left: 0; }
+#app-root { height: 100%; }
+.app-route-error { min-height: 100%; display: grid; place-items: center; padding: 20px; background: var(--app-bg, #f2f5f8); color: var(--app-text, #23354a); }
+.app-route-error > section { width: min(100%, 30rem); box-sizing: border-box; padding: clamp(18px,5vw,32px); border: 1px solid var(--app-border); border-radius: 16px; background: var(--app-surface, #fff); }
+.app-route-error h1 { margin: 0; font-size: 1.4rem; }
+.app-route-error p { margin: 12px 0 20px; color: var(--app-text-regular); }
+.app-recovery-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.app-recovery-actions .el-button + .el-button { margin: 0; }
+.app-recovery-actions a { color: var(--app-primary); padding: 8px; }
 .site-config-error { position: fixed; right: calc(12px + var(--app-safe-right, 0px)); bottom: calc(12px + var(--app-safe-bottom, 0px)); max-width: calc(100% - 24px); z-index: 2100; display: flex; align-items: center; gap: 8px; padding: 4px 12px; border: 1px solid var(--app-border); border-radius: 8px; background: var(--app-surface); box-shadow: var(--app-shadow); }
 
 @media (prefers-reduced-motion: reduce) {

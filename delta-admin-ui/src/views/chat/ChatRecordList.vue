@@ -5,7 +5,8 @@
         <span>聊天记录</span>
         <span class="header-tip">只读，用于投诉核查与合规审计，不可修改或删除</span>
       </template>
-      <el-table :data="list" v-loading="loading" stripe @row-click="goDetail">
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="客服记录" />
+      <el-table v-show="!loading || list.length > 0" :data="list" v-loading="loading" stripe @row-click="goDetail">
         <el-table-column prop="id" label="会话ID" width="100" />
         <el-table-column prop="targetName" label="参与者" min-width="220" show-overflow-tooltip />
         <el-table-column prop="lastMessage" label="最后消息" min-width="180" show-overflow-tooltip>
@@ -30,6 +31,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

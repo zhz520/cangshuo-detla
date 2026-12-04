@@ -15,7 +15,8 @@
       </BatchActionBar>
       <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 位用户</span>
         <button v-if="batchAllowed" type="button" :disabled="batchBusy" @click="tableRef?.toggleAllSelection()">全选本页</button></div>
-      <el-table :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="tableRef" row-key="id" :data="list" v-loading="loading" stripe @selection-change="onSelectionChange">
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="用户列表" />
+      <el-table v-show="!loading || list.length > 0" :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="tableRef" row-key="id" :data="list" v-loading="loading" stripe @selection-change="onSelectionChange">
         <el-table-column v-if="batchAllowed" type="selection" class-name="biz-select" width="48" :selectable="row => !batchBusy && row.id > 0" />
         <el-table-column v-if="isH5" label="用户" class-name="biz-summary">
           <template #default="{ row }">
@@ -161,6 +162,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
 import { isH5Path } from '@/utils/h5-route'
 import { useResponsive } from '@/utils/responsive'

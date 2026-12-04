@@ -37,11 +37,11 @@
         <el-button :disabled="!eligible('CANCEL')" @click="changeOrders('CANCEL', selected)">取消待支付</el-button>
         <el-button type="danger" plain :disabled="!eligible('DELETE')" @click="changeOrders('DELETE', selected)">删除所选</el-button>
       </div>
-      <H5PageSkeleton v-if="isH5 && loading && !list.length" />
+      <LoadFeedback v-if="!loadError" shape="list" :loading="loading && !list.length" label="订单" />
       <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 笔订单</span>
         <button v-if="canManage" type="button" @click="orderTable?.toggleAllSelection()">全选本页</button>
       </div>
-      <el-table v-show="!isH5 || list.length || (!loading && !loadError)" :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="orderTable" row-key="id" :data="list" v-loading="loading || mutating" stripe @selection-change="rows => selected=rows">
+      <el-table v-show="list.length || (!loading && !loadError)" :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" ref="orderTable" row-key="id" :data="list" v-loading="loading || mutating" stripe @selection-change="rows => selected=rows">
         <template v-if="isH5" #empty><H5EmptyState label="没有符合条件的订单"><el-button v-if="query.orderNo || query.status || query.exceptionType || query.csId != null" @click="resetSearch">清除筛选</el-button></H5EmptyState></template>
         <el-table-column v-if="canManage" type="selection" class-name="biz-select" width="48" :selectable="row => allowed('DELETE',row) || allowed('ASSIGN_CS',row)" />
         <el-table-column v-if="isH5" label="订单" class-name="biz-summary">

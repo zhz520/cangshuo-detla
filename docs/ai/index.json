@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.41.0",
-  "inputDigest": "sha256:17219351cae98b6458b7926da87b5b10739708bb87cdaf3927b75793c366ea72",
+  "inputDigest": "sha256:b3c78166b6617b21dd1c1f181f431950a1145dd6f38c7eab3c478507834e5336",
   "counts": {
     "modules": 19,
     "controllers": 128,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 196,
-    "adminTests": 101,
+    "adminTests": 102,
     "h5Tests": 85
   },
   "modules": [
@@ -2050,6 +2050,7 @@
       }
     ],
     "tests": [
+      "delta-admin-ui/test/admin-boot-browser.mjs",
       "delta-admin-ui/test/admin-dashboard-browser.mjs",
       "delta-admin-ui/test/admin-entry-budget-browser.mjs",
       "delta-admin-ui/test/admin-motion-browser.mjs",

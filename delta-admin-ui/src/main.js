@@ -1,4 +1,4 @@
-import { createApp } from 'vue'
+import { createApp, nextTick } from 'vue'
 import { createPinia } from 'pinia'
 import { ElMessage, provideGlobalConfig } from 'element-plus'
 import 'element-plus/es/components/message/style/css'
@@ -11,15 +11,51 @@ import './styles/responsive.css'
 import './styles/motion-tokens.css'
 import { installViewport } from './utils/responsive'
 import { installClientPlatform } from './utils/client-platform'
+import { loadingFeedback, failNavigation } from './utils/loading-feedback'
+import { clearRecovery, isChunkFailure, recoverChunk, revealApp, showBootFailure } from './utils/entry-recovery'
+
+function renderFailure(error) {
+  const pending = loadingFeedback.destination
+  const path = pending || location.pathname + location.search + location.hash
+  if (isChunkFailure(error) && recoverChunk(path)) return
+  failNavigation(error, { fullPath: path })
+  revealApp()
+}
+
+// Vite 可能先于 router.onError 通知；缺少目的路由时才由全局兜底。
+// 不阻止动态 import 拒绝，避免 Vue Router 把 undefined 当成组件。
+window.addEventListener('vite:preloadError', event => {
+  if (!loadingFeedback.destination) renderFailure(event.payload)
+})
+window.addEventListener('unhandledrejection', event => {
+  if (isChunkFailure(event.reason)) {
+    renderFailure(event.reason)
+    event.preventDefault()
+  }
+})
 
 installClientPlatform()
 const stopViewport = installViewport()
 if (import.meta.hot) import.meta.hot.dispose(stopViewport)
 
 const app = createApp(App)
+app.config.errorHandler = renderFailure
 bindElementApp(app)
 provideGlobalConfig({ locale: zhCn }, app, true)
 app.use(ElMessage)
 app.use(createPinia())
 app.use(router)
-app.mount('#app')
+try {
+  app.mount('#app-root')
+  router.isReady().then(async () => {
+    await nextTick()
+    if (!loadingFeedback.routeError) clearRecovery(location.pathname)
+    revealApp()
+  }).catch(async () => {
+    await nextTick()
+    if (loadingFeedback.routeError) revealApp()
+    else showBootFailure()
+  })
+} catch {
+  showBootFailure()
+}

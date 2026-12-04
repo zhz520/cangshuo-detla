@@ -12,7 +12,8 @@
         </el-form-item>
         <el-form-item><el-button type="primary" @click="fetchData">查询</el-button></el-form-item>
       </el-form>
-      <el-table :data="list" v-loading="loading" stripe>
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="提现申请" />
+      <el-table v-show="!loading || list.length > 0" :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column label="打手" min-width="150">
           <template #default="{ row }">
@@ -101,6 +102,7 @@
   </div>
 </template>
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { watch } from 'vue'
 import { useResponsive } from '@/utils/responsive'

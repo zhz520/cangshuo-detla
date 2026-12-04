@@ -8,7 +8,7 @@
     </header>
     <template v-if="tab === 'events'">
       <section class="topic-block"><h2>事件概览</h2><p class="scope-note">{{ overviewBasis }}</p>
-        <AsyncState :loading="overview.loading.value" :error="overview.error.value" @retry="loadOverview">
+        <AsyncState shape="stat" :loading="overview.loading.value" :error="overview.error.value" @retry="loadOverview">
           <div v-if="overview.data.value" class="topic-results">
             <TopicMetrics :metrics="riskMetrics" :values="overview.data.value" />
             <TopicChart title="按原因统计事件" :rows="overview.data.value.byReason" label-key="label" :metrics="reasonMetrics" />
@@ -31,7 +31,7 @@
         <el-button @click="reset">重置</el-button>
       </form>
     </section>
-    <AsyncState :loading="list.loading.value" :error="list.error.value" @retry="loadList">
+    <AsyncState shape="table" :loading="list.loading.value" :error="list.error.value" @retry="loadList">
       <TopicRows v-if="list.data.value" :title="tab === 'events' ? '风险事件' : '限时白名单'"
         :empty="tab === 'events' ? '没有符合条件的风险事件' : '没有符合条件的白名单记录'"
         :columns="tab === 'events' ? eventColumns : whitelistColumns" v-bind="list.data.value" :page="page" :size="size" @page="setPage">

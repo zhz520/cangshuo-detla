@@ -59,7 +59,7 @@
       <el-button native-type="submit" :disabled="busy || invalidDateRange">搜索</el-button>
     </form>
 
-    <LoadFeedback :loading="loading" :error="readError" label="媒体库" @retry="load" />
+    <LoadFeedback :shape="records.length ? undefined : 'grid'" :loading="loading" :error="readError" label="媒体库" @retry="load" />
     <div v-if="canWrite && selectableRows.length" class="media-selection">
       <label class="media-check">
         <input type="checkbox" :checked="allSelected" :indeterminate="selectedOnPage > 0 && !allSelected"

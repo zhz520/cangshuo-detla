@@ -2,7 +2,7 @@ const TOKEN_KEY = globalThis.__CANGSHUO_INSTANCE__?.adminTokenKey || 'delta_admi
 const USER_KEY = globalThis.__CANGSHUO_INSTANCE__?.adminUserKey || 'delta_admin_user'
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY)
+  try { return localStorage.getItem(TOKEN_KEY) } catch { return null }
 }
 
 export function setToken(token) {
@@ -11,14 +11,18 @@ export function setToken(token) {
 }
 
 export function removeToken() {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
+  try {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+  } catch { /* Storage may be blocked. */ }
   window.dispatchEvent(new Event('staff:session-changed'))
 }
 
 export function getUserInfo() {
-  const data = localStorage.getItem(USER_KEY)
-  return data ? JSON.parse(data) : null
+  try {
+    const user = JSON.parse(localStorage.getItem(USER_KEY) || 'null')
+    return user && typeof user.role === 'string' ? user : null
+  } catch { return null }
 }
 
 export function setUserInfo(info) {

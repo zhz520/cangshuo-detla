@@ -3,17 +3,22 @@
     <span class="app-loading__bar" aria-hidden="true" />
     <span class="sr-only">{{ loadingFeedback.destination ? '正在切换页面' : '正在提交' }}</span>
   </div>
-  <div v-if="loadingFeedback.routeError" class="app-route-error" role="alert">
-    <span>页面加载失败，请检查网络后重试。</span>
-    <el-button size="small" type="primary" @click="retryNavigation">重试加载</el-button>
-    <el-button size="small" @click="reloadDestination">刷新应用</el-button>
-    <el-button size="small" text @click="loadingFeedback.routeError = null">关闭</el-button>
-  </div>
-  <router-view v-slot="{ Component, route: pageRoute }">
+  <main v-if="loadingFeedback.routeError" class="app-route-error" role="alert">
+    <section>
+      <h1>页面暂时无法加载</h1>
+      <p>可以重试当前页面，或返回工作台。</p>
+      <div class="app-recovery-actions">
+        <el-button type="primary" @click="reloadDestination">立即刷新</el-button>
+        <el-button @click="retryNavigation">重试加载</el-button>
+        <a :href="recoveryHome">返回工作台</a>
+      </div>
+    </section>
+  </main>
+  <router-view v-else v-slot="{ Component, route: pageRoute }">
     <PageViewport v-if="Component" shell :page="pageRoute">
       <component :is="Component" />
     </PageViewport>
-    <ReadSkeleton v-else-if="progressVisible && loadingFeedback.destination" class="entry-placeholder" label="正在打开页面" />
+
   </router-view>
   <div v-if="siteStore.error" class="site-config-error" role="status">
     <span>{{ siteStore.error }}</span>
@@ -23,7 +28,6 @@
 
 <script setup>
 import { useDelayedBusy } from '@/composables/useDelayedBusy'
-import ReadSkeleton from '@/components/ReadSkeleton.vue'
 import PageViewport from '@/components/PageViewport.vue'
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -60,6 +64,7 @@ async function applyTheme() {
     }
   } catch { if (request === themeRequest) await defaultSkin().catch(() => {}) } finally {
     if (request === themeRequest) {
+      try { localStorage.setItem('delta:admin:theme', active === 'dark' ? 'dark' : active === 'neumorphism' ? 'frost' : 'light') } catch { /* 可禁用存储 */ }
       if (active) document.documentElement.setAttribute('data-theme', active)
       else document.documentElement.removeAttribute('data-theme')
     }
@@ -82,9 +87,13 @@ watch(() => isH5Path(route.matched.length ? route.path : location.pathname), mob
 }, { immediate: true, flush: 'sync' })
 onMounted(() => { window.addEventListener('delta:theme-changed', applyTheme) })
 
+const recoveryHome = computed(() => isH5Path(loadingFeedback.routeError?.path || location.pathname) ? '/h5/dashboard' : '/dashboard')
 function retryNavigation() {
   const target = loadingFeedback.routeError?.path
-  if (target) router.replace(target).catch(() => {})
+  if (!target) return
+  // 重试挂载当前路由时导航可能被 Router 去重；清除错误让组件重新挂载。
+  loadingFeedback.routeError = null
+  router.replace(target).catch(() => {})
 }
 function reloadDestination() {
   window.location.assign(router.resolve(loadingFeedback.routeError?.path || route.fullPath).href)

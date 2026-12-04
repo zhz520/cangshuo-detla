@@ -3,6 +3,7 @@ import { getToken, getUserInfo, removeToken } from '@/utils/auth'
 import {loadStaffPermissions,can,permissionFor} from '@/utils/staff-permissions'
 import { beginNavigation, finishNavigation, failNavigation } from '@/utils/loading-feedback'
 import { buildH5Routes, canonicalAdminPath, h5Path, h5RedirectTarget, isH5Path } from '@/utils/h5-route'
+import { clearRecovery, isChunkFailure, recoverChunk } from '@/utils/entry-recovery'
 import { navigationMotion } from '@/utils/navigation-motion'
 import { legacyConfigTabs, legacyMembershipTarget } from '@/utils/config-sections'
 
@@ -514,10 +515,13 @@ router.beforeEach(async (to, from, next) => {
       next(h5 ? '/h5/dashboard' : '/dashboard')
     } else {
       const user = getUserInfo()
+      if (!user) { removeToken(); return next({ path: h5 ? '/h5/login' : '/login', query: { redirect: to.fullPath }, replace: true }) }
       try { await loadStaffPermissions() } catch (error) {
-        if (error.code === 401) { removeToken(); next(h5 ? '/h5/login' : '/login'); return }
+        if (getToken() !== token) return next(to.fullPath)
+        if (Number(error.code) === 401) { removeToken(); return next({ path: h5 ? '/h5/login' : '/login', query: { redirect: to.fullPath }, replace: true }) }
         throw error
       }
+      if (getToken() !== token) return next(to.fullPath)
       const legacyTab = Object.prototype.hasOwnProperty.call(legacyConfigTabs, canonicalAdminPath(to.path)) ? legacyConfigTabs[canonicalAdminPath(to.path)] : null
       if (legacyTab && (user?.role === 'admin' && can('system.manage') && (legacyTab !== 'invitation' || can('player.manage')))) {
         next({ path: h5 ? h5Path('/system/config') : '/system/config', query: { ...to.query, tab: legacyTab }, hash: to.hash, replace: true })
@@ -531,7 +535,10 @@ router.beforeEach(async (to, from, next) => {
         try {
           const { getOfficialWechatBinding } = await import('@/api/official-wechat')
           if ((await getOfficialWechatBinding()).data?.licensed !== true) { next(h5 ? '/h5/403' : '/403'); return }
-        } catch { next(h5 ? '/h5/403' : '/403'); return }
+        } catch (error) {
+          if (Number(error.code) === 403) return next(h5 ? '/h5/403' : '/403')
+          throw error
+        }
       }
       if (to.meta.feature || (to.meta.wechatBinding && user?.role === 'admin')) {
         const { loadPlatformFeatureVisibility, platformFeatureAllowed, platformFeatureError } = await import('@/utils/platform-feature-visibility')
@@ -539,6 +546,7 @@ router.beforeEach(async (to, from, next) => {
         if (platformFeatureError.value) throw new Error(platformFeatureError.value)
         if (!platformFeatureAllowed(to.meta.feature || 'official_wechat_notifications')) { next(h5 ? '/h5/403' : '/403'); return }
       }
+      if (getToken() !== token) return next(to.fullPath)
       const roles = to.meta.roles
       if (roles && !roles.includes(user?.role)) {
         next(h5 ? '/h5/403' : '/403')
@@ -561,9 +569,11 @@ router.beforeEach(async (to, from, next) => {
 router.afterEach((to, from, failure) => {
   navigationMotion.settle(to, from, router.options.history.state.position, Boolean(failure))
   finishNavigation(to)
+  if (!failure) clearRecovery(to.fullPath)
 })
 router.onError((error, to, from) => {
   navigationMotion.settle(to, from, null, true)
+  if (isChunkFailure(error) && recoverChunk(to?.fullPath)) return
   failNavigation(error, to)
 })
 

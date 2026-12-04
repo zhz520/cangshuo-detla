@@ -9,9 +9,9 @@
         <el-button v-if="retryable" size="small" @click="$emit('retry')">重试</el-button>
       </div>
     </slot>
-    <component v-else-if="loading && h5" v-show="visible" :is="h5.skeleton" :type="shape || 'list'" :aria-label="loadingText" />
-    <ReadSkeleton v-else-if="loading && shape" v-show="visible" :shape="shape" :label="loadingText" />
-    <div v-else-if="loading" v-show="visible" class="async-state-skeleton" role="status" aria-live="polite" :aria-label="loadingText">
+    <component v-else-if="loading && h5" :is="h5.skeleton" :type="shape || 'list'" :aria-label="loadingText" />
+    <ReadSkeleton v-else-if="loading && (shape || !rows)" :shape="shape || 'list'" :label="loadingText" />
+    <div v-else-if="loading" class="async-state-skeleton" role="status" aria-live="polite" :aria-label="loadingText">
       <span class="sr-only">{{ loadingText }}</span>
       <div v-for="row in rows" :key="row" class="async-state-skeleton-row" :class="'row-' + ((row - 1) % 4 + 1)"></div>
     </div>
@@ -36,9 +36,8 @@ import { inject } from 'vue'
 import ReadSkeleton from './ReadSkeleton.vue'
 import { Box, WarningFilled } from '@element-plus/icons-vue'
 
-import { useDelayedBusy } from '@/composables/useDelayedBusy'
 const h5 = inject('staffH5States', null)
-const props = defineProps({
+defineProps({
   shape: String,
   loading: { type: Boolean, default: false },
   empty: { type: Boolean, default: false },
@@ -48,13 +47,12 @@ const props = defineProps({
   errorTitle: { type: String, default: '加载失败' },
   loadingText: { type: String, default: '正在加载' },
   retryable: { type: Boolean, default: true },
-  rows: { type: Number, default: 3 },
+  rows: { type: Number, default: 0 },
   minHeight: { type: String, default: '120px' },
   fill: { type: Boolean, default: false }
 })
 
 defineEmits(['retry'])
-const visible = useDelayedBusy(() => props.loading)
 </script>
 
 <style scoped>

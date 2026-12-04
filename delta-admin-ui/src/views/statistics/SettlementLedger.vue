@@ -12,7 +12,7 @@
       <el-date-picker v-model="range" type="daterange" value-format="YYYY-MM-DD" start-placeholder="开始日期" end-placeholder="结束日期"/>
       <el-button @click="load">查询</el-button>
     </div>
-    <AsyncState :empty="!busy && !rows.length" empty-title="暂无结算记录" empty-description="选择日期范围后查询。" @retry="load">
+    <AsyncState shape="table" :loading="busy && !rows.length" :empty="!busy && !rows.length" empty-title="暂无结算记录" empty-description="选择日期范围后查询。" @retry="load">
       <DataTable :loading="busy" :data="rows" row-key="order_no">
         <el-table-column prop="order_no" label="订单号" min-width="220"/>
         <el-table-column v-for="column in columns" :key="column.key" :prop="column.key" :label="column.name" min-width="140"/>

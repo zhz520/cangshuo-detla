@@ -4,9 +4,9 @@
       <h2 class="dashboard-title">{{ isAdmin ? '管理员仪表盘' : '客服工作台' }}</h2>
       <el-button :loading="loading" @click="$emit('refresh')">刷新概览</el-button>
     </div>
-    <LoadFeedback :loading="loading" :error="dashboardError" label="概览" @retry="$emit('retry')" />
+    <LoadFeedback :shape="firstRead ? 'dashboard' : undefined" :loading="loading" :error="dashboardError" label="概览" @retry="$emit('retry')" />
     <!-- ==================== 管理员仪表盘 ==================== -->
-    <template v-if="isAdmin">
+    <template v-if="!firstRead && isAdmin">
 
       <!-- 今日核心数据 -->
       <div class="section-label">今日概览</div>
@@ -82,7 +82,7 @@
     </template>
 
     <!-- ==================== 客服工作台 ==================== -->
-    <template v-else>
+    <template v-else-if="!firstRead">
 
       <!-- 今日统计 -->
       <div class="section-label">今日统计</div>
@@ -145,6 +145,7 @@ import { getStatisticsUser, getStatisticsPlayer } from '@/api/dashboard'
 
 const props = defineProps({ stats: Object, isAdmin: Boolean, loading: Boolean, dashboardError: String })
 defineEmits(['refresh', 'retry'])
+const firstRead = computed(() => props.loading && !Object.keys(props.stats || {}).length)
 const analyticsAllowed = computed(() => can('order.read'))
 const statisticsAllowed = computed(() => props.isAdmin && can('finance.read'))
 

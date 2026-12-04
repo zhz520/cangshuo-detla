@@ -7,12 +7,72 @@
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#f5f6f7" />
     <title>管理后台</title>
-    <script src="/mobile-redirect.js"></script>
-    <script src="/entry-title.js"></script>
-    <script src="/instance-config.js"></script>
+    <style>
+      body{margin:0}
+      #admin-boot{--boot-bg:#f2f5f8;--boot-panel:#fff;--boot-fill:#dce4ed;--boot-ink:#23354a;box-sizing:border-box;position:fixed;inset:0;z-index:3000;overflow:auto;background:var(--boot-bg);color:var(--boot-ink);font:16px system-ui,sans-serif}
+      [data-boot-theme="dark"] #admin-boot{--boot-bg:#101722;--boot-panel:#1c2634;--boot-fill:#354356;--boot-ink:#eef3fa;color-scheme:dark}
+      [data-boot-theme="frost"] #admin-boot{--boot-bg:linear-gradient(140deg,#e4edfb,#f4f7fb 48%,#dbe9fa);--boot-panel:#ffffffb8;--boot-fill:#d0ddec;--boot-ink:#203550}
+      #admin-boot[hidden],#app-root[hidden]{display:none!important}
+      #admin-boot .boot-layout{display:grid;grid-template-columns:clamp(145px,17vw,228px) minmax(0,1fr);min-height:100%}
+      #admin-boot nav,#admin-boot header,#admin-boot footer,#admin-boot .boot-panel{background:var(--boot-panel)}
+      #admin-boot nav{display:grid;align-content:start;gap:18px;padding:24px 16px;border-right:1px solid var(--boot-fill)}
+      #admin-boot header,#admin-boot footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 24px}
+      #admin-boot i{display:block;height:14px;width:100%;border-radius:7px;background:var(--boot-fill)}
+      #admin-boot nav i:first-child{width:66%;height:22px;margin-bottom:14px}
+      #admin-boot header i:first-child{width:min(45%,185px)}
+      #admin-boot header i:last-child{width:34px;height:34px;border-radius:50%}
+      #admin-boot .boot-content{padding:clamp(12px,3vw,30px);display:grid;gap:14px}
+      #admin-boot .boot-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+      #admin-boot .boot-panel{display:grid;gap:13px;padding:16px;border-radius:14px;box-sizing:border-box}
+      #admin-boot .boot-panel i:first-child{width:48%}
+      #admin-boot .boot-panel i:last-child{width:73%;height:23px}
+      #admin-boot .boot-wide{min-height:clamp(160px,30vh,310px);align-content:start}
+      #admin-boot .boot-wide i{height:36px}
+      #admin-boot footer{display:none}
+      [data-boot-shell="h5"] #admin-boot .boot-layout{display:block;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+      [data-boot-shell="h5"] #admin-boot nav{display:none}
+      [data-boot-shell="h5"] #admin-boot header{padding:12px 16px}
+      [data-boot-shell="h5"] #admin-boot .boot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      [data-boot-shell="h5"] #admin-boot footer{display:flex;position:fixed;inset:auto 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+      [data-boot-shell="h5"] #admin-boot footer i{width:26px;height:26px;flex:none;border-radius:9px}
+      #admin-boot .boot-recovery{position:absolute;z-index:1;top:clamp(100px,25vh,230px);left:50%;transform:translateX(-50%);width:min(28rem,calc(100% - 32px));box-sizing:border-box;padding:22px;border:1px solid var(--boot-fill);border-radius:16px;background:var(--boot-panel);box-shadow:0 14px 45px #0002;visibility:hidden;animation:admin-boot-wait 12s step-end forwards}
+      #admin-boot .boot-recovery p{margin:0 0 14px;font-weight:650}
+      #admin-boot .boot-recovery a{display:inline-block;padding:9px 11px;margin:3px 7px 0 0;border:1px solid currentColor;border-radius:8px;color:inherit;text-decoration:none}
+      #admin-boot[data-failed] .boot-recovery{animation:none;visibility:visible}
+      #admin-boot[data-failed] .boot-layout{opacity:.35}
+      @keyframes admin-boot-wait{to{visibility:visible}}
+      @media(max-width:520px){#admin-boot:not([hidden]) .boot-layout{grid-template-columns:64px minmax(0,1fr)}#admin-boot nav{padding-inline:10px}#admin-boot .boot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    </style>
+    <script async src="/admin-boot.js"></script>
+    <script defer src="/mobile-redirect.js"></script>
+    <script defer src="/entry-title.js"></script>
+    <script defer src="/instance-config.js"></script>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app">
+      <div id="admin-boot">
+        <div class="boot-layout" aria-hidden="true">
+          <nav><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></nav>
+          <div>
+            <header><i></i><i></i></header>
+            <div class="boot-content">
+              <div class="boot-grid">
+                <div class="boot-panel"><i></i><i></i></div><div class="boot-panel"><i></i><i></i></div>
+                <div class="boot-panel"><i></i><i></i></div><div class="boot-panel"><i></i><i></i></div>
+              </div>
+              <div class="boot-panel boot-wide"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="boot-panel"><i></i><i></i></div>
+            </div>
+            <footer><i></i><i></i><i></i><i></i><i></i></footer>
+          </div>
+        </div>
+        <div class="boot-recovery" role="alert">
+          <p>页面加载异常，请刷新后重试。</p>
+          <a href="" id="admin-boot-reload">立即刷新</a><a href="/dashboard" id="admin-boot-home">返回工作台</a>
+        </div>
+      </div>
+      <div id="app-root" inert></div>
+    </div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

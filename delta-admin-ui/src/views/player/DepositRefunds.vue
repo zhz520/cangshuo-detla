@@ -16,7 +16,8 @@
         </el-form-item>
         <el-form-item><el-button type="primary" :loading="loading" @click="search">查询</el-button><el-button @click="reset">重置</el-button></el-form-item>
       </el-form>
-      <el-table :data="list" v-loading="loading" stripe>
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="押金退款" />
+      <el-table v-show="!loading || list.length > 0" :data="list" v-loading="loading" stripe>
         <el-table-column prop="createdAt" label="申请时间" width="170" />
         <el-table-column label="打手" min-width="140">
           <template #default="{ row }"><div>{{ row.playerName || '-' }}</div><div class="sub">ID: {{ row.playerId }}</div></template>
@@ -59,6 +60,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import Pagination from '@/components/Pagination.vue'

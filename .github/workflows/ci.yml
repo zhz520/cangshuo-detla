@@ -184,6 +184,7 @@ jobs:
           export QA_PLAYWRIGHT_MODULE="$GITHUB_WORKSPACE/deploy/qa/node_modules/playwright-core/index.mjs"
           export PLAYWRIGHT_CHROMIUM_EXECUTABLE="$(command -v google-chrome)"
           test -x "$PLAYWRIGHT_CHROMIUM_EXECUTABLE"
+          node delta-admin-ui/test/admin-boot-browser.mjs
           ROUTE_THEME=default node delta-admin-ui/test/admin-routes-browser.mjs
           node delta-admin-ui/test/admin-entry-budget-browser.mjs
       - name: Validate static asset references

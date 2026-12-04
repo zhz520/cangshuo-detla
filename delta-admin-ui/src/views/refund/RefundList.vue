@@ -24,7 +24,8 @@
         </el-form-item>
       </el-form>
 
-      <el-table v-loading="loading" :data="rows" stripe empty-text="暂无退款申请">
+      <LoadFeedback shape="list" :loading="loading && !rows.length" label="退款申请" />
+      <el-table v-show="!loading || rows.length > 0" v-loading="loading" :data="rows" stripe empty-text="暂无退款申请">
         <el-table-column prop="refundNo" label="退款单号" min-width="170" show-overflow-tooltip />
         <el-table-column prop="orderNo" label="订单号" min-width="170">
           <template #default="{ row }">

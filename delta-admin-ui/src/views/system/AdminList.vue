@@ -15,7 +15,8 @@
           <el-button type="primary" @click="fetchData">查询</el-button>
         </el-form-item>
       </el-form>
-      <el-table :data="list" v-loading="loading" stripe>
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="员工账号" />
+      <el-table v-show="!loading || list.length > 0" :data="list" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="username" label="用户名" />
         <el-table-column prop="nickname" label="昵称" />
@@ -79,6 +80,7 @@
 </template>
 
 <script setup>
+import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted } from 'vue'
 import { getAdminList, addAdmin, updateAdmin, deleteAdmin } from '@/api/system'

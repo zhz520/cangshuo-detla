@@ -398,7 +398,7 @@ export async function runJourneys(browser) {
 
     let finishList
     const listGate = new Promise(resolve => { finishList = resolve })
-    await visit('slow route chunk rejects → explicit navigation error → full reload recovers target', {
+    await visit('slow route chunk goes missing → one automatic reload recovers target', {
       reduced: true, expectedAssetFailure: (p, status) => /^\/assets\/ProductForm-[^/]+\.js$/.test(p) && status === 503,
       override: async ({ pathname }) => { if (pathname === '/product/list') await listGate }
     }, async page => {
@@ -422,8 +422,6 @@ export async function runJourneys(browser) {
         assert.equal(await bar.evaluate(el => getComputedStyle(el).animationName), 'none', 'static route progress in reduced motion')
       } finally { releaseChunk(); finishList() }
       const error = page.locator('.app-route-error')
-      await error.waitFor()
-      await error.getByRole('button', { name: '刷新应用' }).click()
       await page.waitForURL(at('/product/create'))
       await page.getByPlaceholder('请输入商品名称').waitFor()
       assert.ok(rejected >= 2)

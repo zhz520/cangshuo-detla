@@ -41,7 +41,7 @@
 
       <template v-else>
         <template v-if="!active.editor">
-          <LoadFeedback :loading="loading" :error="loadError" label="系统配置" @retry="fetchData" />
+          <LoadFeedback shape="form" :loading="loading" :error="loadError" label="系统配置" @retry="fetchData" />
           <p v-if="active.id === 'payment'" class="settings-note">
             <InfoFilled aria-hidden="true" />订单、充值和押金使用本站收款配置；功能商城与主题购买由授权中心收款。
           </p>

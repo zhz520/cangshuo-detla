@@ -13,7 +13,7 @@
           </div>
         </div>
       </template>
-      <LoadFeedback :loading="loading" :error="loadError" label="会员等级" @retry="load" />
+      <LoadFeedback shape="list" :loading="loading" :error="loadError" label="会员等级" @retry="load" />
       <template v-if="ready">
         <el-table :data="rows" row-key="id" stripe>
           <el-table-column label="等级图标" min-width="116">

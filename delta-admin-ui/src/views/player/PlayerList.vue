@@ -20,7 +20,8 @@
       <LoadFeedback :error="listError" label="打手列表" @retry="fetchData" />
       <div v-if="isH5 && list.length" class="biz-list-tools"><span>共 {{ total }} 位打手</span>
         <button v-if="isAdmin" type="button" :disabled="batchBusy" @click="tableRef?.toggleAllSelection()">全选本页</button></div>
-      <el-table :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" :aria-busy="loading" ref="tableRef" row-key="id" :data="list" v-loading="refreshVisible && !list.length" :inert="loading || reviewVisible" stripe @selection-change="onSelectionChange">
+      <LoadFeedback shape="list" :loading="loading && !list.length" label="打手列表" />
+      <el-table v-show="!loading || list.length > 0" :class="{ 'biz-core-table': isH5 }" :show-header="!isH5" :aria-busy="loading" ref="tableRef" row-key="id" :data="list" v-loading="refreshVisible && !list.length" :inert="loading || reviewVisible" stripe @selection-change="onSelectionChange">
         <template #empty>{{ listError || loading ? '—' : '暂无数据' }}</template>
         <el-table-column v-if="isAdmin" type="selection" class-name="biz-select" width="48" :selectable="row => !batchBusy && row.id > 0" />
         <el-table-column v-if="isH5" label="打手" class-name="biz-summary">

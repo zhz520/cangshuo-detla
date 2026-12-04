@@ -30,7 +30,7 @@
         </div>
       </el-form>
 
-      <LoadFeedback :error="loadError" :loading="loading" label="服务评价" @retry="load" />
+      <LoadFeedback :error="loadError"  :shape="rows.length ? undefined : 'list'" :loading="loading" label="服务评价" @retry="load" />
       <div v-if="canWrite && selected.length" class="selection-actions">
         <span aria-live="polite">已选 {{ selected.length }} 条</span>
         <el-button type="danger" plain :disabled="loading || deleting" @click="remove(selected, true)">删除所选</el-button>

@@ -1,7 +1,7 @@
 <template>
   <div class="updates-page" :aria-busy="loading">
     <el-card shadow="never"><template #header><div class="heading"><h2>系统更新</h2><el-button :loading="checking" :disabled="loading || running" @click="check">检查正式版</el-button></div></template>
-      <LoadFeedback :loading="loading" :error="error" label="版本信息" @retry="load" />
+      <LoadFeedback shape="detail" :loading="loading" :error="error" label="版本信息" @retry="load" />
       <el-descriptions v-if="remote" :column="isCompact?1:2" border><el-descriptions-item label="当前版本">{{ remote.currentVersion }}</el-descriptions-item><el-descriptions-item label="最新正式版">{{ updates.latestVersion||'尚未获取' }}</el-descriptions-item><el-descriptions-item label="版本来源">授权运营中心正式版本</el-descriptions-item><el-descriptions-item label="上次检查">{{ time(updates.checkedAt) }}</el-descriptions-item><el-descriptions-item label="维护期至">{{ time(remote.project?.maintenanceUntil) }}</el-descriptions-item><el-descriptions-item label="更新状态">{{ hasUpdate?'发现新版本':'暂无更高版本' }}</el-descriptions-item></el-descriptions>
       <el-alert v-if="updates.checkError" class="notice" :title="updates.checkError" type="warning" :closable="false"/>
       <el-descriptions v-if="remote?.componentVersions" class="notice" :column="isCompact?1:3" border><el-descriptions-item v-for="component in componentLabels" :key="component.id" :label="component.label">{{ remote.componentVersions[component.id] || '未上报' }}</el-descriptions-item></el-descriptions>

@@ -1,6 +1,6 @@
 <template>
-  <component v-if="h5 && shape && !error && visible" :is="h5.skeleton" :type="shape === 'stat' ? 'dashboard' : shape" :aria-label="'正在加载' + label" />
-  <ReadSkeleton v-else-if="shape && !error && visible" :shape="shape" :label="'正在加载' + label" />
+  <component v-if="h5 && shape && !error && loading" :is="h5.skeleton" :type="shape" :label="'正在加载' + label" />
+  <ReadSkeleton v-else-if="shape && !error && loading" :shape="shape" :label="'正在加载' + label" />
   <div v-else-if="error || visible" class="load-feedback" :class="{ 'load-feedback--error': error }" :role="error ? 'alert' : 'status'">
     <i v-if="loading && !error" class="load-feedback__pulse" aria-hidden="true" />
     <span>{{ error ? `${label}加载失败：${error}` : `正在加载${label}…` }}</span>
