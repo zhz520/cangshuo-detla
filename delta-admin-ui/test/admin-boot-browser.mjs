@@ -66,8 +66,9 @@ try {
   }
   for (const persistent of [false,true]) {
     const {ctx,page}=await session(browser,{expectedAssetFailure:(p,status)=>status===404 && p.startsWith('/assets/ProductForm-')})
-    let hits=0
-    await page.route('**/assets/ProductForm-*.js',route=>(hits++===0||persistent)?
+    let docs=0, hits=0
+    page.on('request',r=>{if(r.isNavigationRequest())docs++})
+    await page.route('**/assets/ProductForm-*.js',route=>(++hits && (docs===1||persistent))?
       route.fulfill({status:404,contentType:'text/javascript',body:''}):route.fallback())
     await page.goto(origin+'/product/create',{waitUntil:'commit'})
     if (persistent) {
@@ -75,7 +76,8 @@ try {
       assert.equal(await page.getByRole('link',{name:'返回工作台'}).getAttribute('href'),'/dashboard')
       assert.equal(await page.getByRole('button',{name:'立即刷新'}).isVisible(),true)
     } else await page.getByPlaceholder('请输入商品名称').waitFor()
-    assert.equal(hits,2)
+    assert.ok(hits>=2) // Vite can preload and import the same URL in one document.
+    assert.equal(docs,2)
     await ctx.close()
   }
   console.log('PASS: PC + H5 × 3 boot themes; one reload on missing entry/route chunk and useful recovery for persistent 404')
