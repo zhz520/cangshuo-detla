@@ -8,6 +8,8 @@ import com.delta.system.service.PublicSiteSettings;
 import com.delta.system.service.SysConfigService;
 import com.delta.system.service.config.InstanceWebUrls.InvalidUrl;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 
@@ -62,6 +64,13 @@ public class SysConfigController {
         } catch (IllegalArgumentException e) {
             return R.fail(e.getMessage());
         }
+    }
+
+    /** 首页准入只依赖一个开关，完整站点投影及支付就绪状态仍由原接口返回。 */
+    @GetMapping(value = "/site", params = "view=age-confirmation")
+    public ResponseEntity<R<Map<String, String>>> getAgeConfirmation() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(R.ok(PublicSiteSettings.readAgePolicy(sysConfigService)));
     }
 
     @GetMapping("/site")

@@ -3139,6 +3139,12 @@
   },
   {
     "controller": "SysConfigController",
+    "handler": "getAgeConfirmation",
+    "method": "GET",
+    "path": "/system/config/site"
+  },
+  {
+    "controller": "SysConfigController",
     "handler": "getSiteConfig",
     "method": "GET",
     "path": "/system/config/site"

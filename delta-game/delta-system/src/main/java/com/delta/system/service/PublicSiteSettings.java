@@ -17,6 +17,9 @@ import java.util.stream.Stream;
 public final class PublicSiteSettings {
     private PublicSiteSettings() {}
 
+    private static final String AGE_POLICY_KEY = "auth.age_confirmation.enabled";
+    private static final String AGE_POLICY_FIELD = "age_confirmation_enabled";
+
     // A null fallback means this optional branding key was absent from the legacy response.
     private record Field(String source, String output, String fallback) {}
     private static final List<Field> FIELDS = List.of(
@@ -35,7 +38,7 @@ public final class PublicSiteSettings {
             new Field("wx.pay.miniapp-enabled", "wx_pay_miniapp_enabled", "true"),
             new Field("wx.pay.h5-enabled", "wx_pay_h5_enabled", "false"),
             new Field("chat.sms_remind.enabled", "chat_sms_remind_enabled", "true"),
-            new Field("auth.age_confirmation.enabled", "age_confirmation_enabled", "false"),
+            new Field(AGE_POLICY_KEY, AGE_POLICY_FIELD, "false"),
             new Field("notice.popup_every_visit", "notice_popup_every_visit", "true"),
             new Field("site.tech_support_text", "tech_support_text", "KK云网络提供技术支持"),
             new Field("site.tech_support_url", "tech_support_url", ""),
@@ -95,6 +98,14 @@ public final class PublicSiteSettings {
                         .apply("config_value REGEXP {0}", "\\S")) == OFFICIAL_REQUIREMENTS.size();
         site.put("wx_pay_official_enabled", Boolean.toString(officialReady));
         return site;
+    }
+
+    /** 仅查询当前租户的准入开关；不走缓存，改动后下一次导航可立即读到。 */
+    public static Map<String, String> readAgePolicy(SysConfigService configs) {
+        SysConfig row = configs.getOne(new LambdaQueryWrapper<SysConfig>()
+                .select(SysConfig::getConfigValue).eq(SysConfig::getConfigKey, AGE_POLICY_KEY));
+        return Map.of(AGE_POLICY_FIELD, row == null || row.getConfigValue() == null
+                ? "false" : row.getConfigValue());
     }
 
     /** The detail response includes the current tenant default, without a second client request. */

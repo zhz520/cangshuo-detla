@@ -92,7 +92,7 @@ python deploy/qa/check_collaboration_rules.py
 - 功能分支：`codex/<功能简述>`。
 - 紧急修复：`codex/hotfix-<问题简述>`。
 - 正式版本号：`MAJOR.MINOR.PATCH`。
-- 版本文件必须同时更新：后端 `catalog.json`、`delta-admin-ui/package.json`、`delta-admin-ui/package-lock.json`、`delta-h5/package.json`、`delta-h5/package-lock.json`。
+- 版本文件必须同时更新：后端 `catalog.json`、`delta-admin-ui/package.json`、`delta-admin-ui/package-lock.json`、`delta-h5/package.json`、`delta-h5/package-lock.json`。 用 `python scripts/release_version.py` 输出当前版本、完整及短提交号；在干净分支运行 `--set X.Y.Z` 联动提升三端版本，不创建或推送标签。
 - 正式标签不可移动、复用或重打；修复必须发布新 PATCH。
 - 发布说明在 `docs/CHANGELOG.md` 的当前版本区域维护，完整历史在外部归档。
 
@@ -111,6 +111,8 @@ python deploy/updater/package_release.py "$env:DELTA_RELEASE_OUTPUT"
 - `cangshuo-admin.zip`
 - `cangshuo-h5.zip`
 - `release-manifest.json`
+
+三端构建可并行，但必须来自同一固定提交；已有后端镜像按 Boot 分层并复原原始 JAR（镜像内 SHA-256 必须与 ZIP 一致）。独立输出目录默认并行生成三个 ZIP；状态文件 `.package-state.json` 只用于本机，不是 Release 资产。构建内容和提交未变时可执行 `python deploy/updater/package_release.py <输出目录> --resume`；复核输出 SHA-256 后只补打尚未完成的组件，已生成清单绝不覆盖。新提交、版本或构建内容必须使用新目录。不要在同一目录同时启动多个打包进程。
 
 制品上传前核实目标仓库的实际可见性。自托管 SaaS 发行若保留官方 `mysql-connector-j`，含驱动的后端 ZIP 与镜像应通过仅授权运维组件可读取的制品渠道交付；公开 GitHub Release 页面不能作为此类后端资产的存放处。授权中心同步及 worker 读取均须在维护窗口前验证。 本次 1.40.0 由仓库所有者明确签收沿用现有公开 Release 渠道，不作为后续版本的通用许可结论。
 

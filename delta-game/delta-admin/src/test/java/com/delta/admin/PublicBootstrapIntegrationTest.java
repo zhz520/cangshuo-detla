@@ -216,6 +216,27 @@ class PublicBootstrapIntegrationTest {
         assertThat(home(A).at("/site/wx_pay_official_enabled").textValue()).isEqualTo("false");
     }
 
+    @Test void agePolicyReadsOnlyTheSelectedTenantAndRemainsLive() throws Exception {
+        String policy = "/system/config/site";
+        String ageKey = "auth.age_confirmation.enabled";
+        TenantContext.runAs("beta", () -> jdbc.update("UPDATE sys_config SET config_value='false' WHERE config_key=?", ageKey));
+
+        for (String host : List.of(A, B)) {
+            var request = read(host, policy).param("view", "age-confirmation").header("X-Tenant-Id", "beta");
+            var response = mvc.perform(request).andExpect(status().isOk())
+                    .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                    .andReturn().getResponse();
+            assertThat(json.readTree(response.getContentAsByteArray()).required("data"))
+                    .isEqualTo(json.readTree("{\"age_confirmation_enabled\":\"" + host.equals(A) + "\"}"));
+        }
+        TenantContext.runAs("alpha", () -> jdbc.update("DELETE FROM sys_config WHERE config_key=?", ageKey));
+        assertThat(data(read(A, policy).param("view", "age-confirmation")).path("age_confirmation_enabled").textValue())
+                .isEqualTo("false");
+        assertThat(data(read(A, policy).param("view", "other")).path("site_name").textValue()).isEqualTo("alpha");
+        mvc.perform(read("unknown.bootstrap.test", policy).param("view", "age-confirmation"))
+                .andExpect(status().isNotFound());
+    }
+
     @Test void fontsAreTenantScopedAndInvalidStoredValuesFallBack() throws Exception {
         TenantContext.runAs("alpha", () -> jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES ('site_font_family','source-han-sans-heavy'),('banner_image_fit','contain'),('banner_interval_ms','15000')"));
         assertThat(home(A).at("/site/site_font_family").asText()).isEqualTo("source-han-sans-heavy");

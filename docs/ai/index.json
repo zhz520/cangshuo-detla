@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.40.0",
-  "inputDigest": "sha256:eabeb17abf82c59e59ff90554bf158b557e22476afa27ee5945c57aa4c911713",
+  "inputDigest": "sha256:17219351cae98b6458b7926da87b5b10739708bb87cdaf3927b75793c366ea72",
   "counts": {
     "modules": 19,
     "controllers": 128,
@@ -1024,7 +1024,7 @@
         {
           "name": "SysConfigController",
           "file": "delta-game/delta-system/src/main/java/com/delta/system/controller/SysConfigController.java",
-          "endpoints": 6
+          "endpoints": 7
         }
       ],
       "tests": [
@@ -2557,7 +2557,7 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 617,
+    "endpoints": 618,
     "operations": 618,
     "schemas": 402
   }
