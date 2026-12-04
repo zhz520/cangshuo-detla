@@ -109,9 +109,7 @@ const customerQuery = {
   'pages-player/withdraw/detail': { id: '900001' },
   'pages-player/account/edit': { id: '900001' },
 }
-export async function buildInventory() {
-  const require = createRequire(path.join(repoRoot, 'delta-admin-ui/package.json'))
-  const { parse } = require('@babel/parser')
+export async function buildInventory(parse = createRequire(path.join(repoRoot, 'delta-admin-ui/package.json'))('@babel/parser').parse) {
   const h5Source = await readFile(path.join(repoRoot, 'delta-h5/src/app/routes.ts'), 'utf8')
   const h5Ast = parse(h5Source, { sourceType: 'module', plugins: ['typescript'] })
   let customerNode

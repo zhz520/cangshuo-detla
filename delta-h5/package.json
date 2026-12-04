@@ -22,6 +22,7 @@
     "build:ssr-home": "npm run build && vite build --config vite.ssr-home.config.ts"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.15",
     "@playwright/test": "1.65.1",
     "@types/node": "^26.0.0",
     "@types/qrcode": "1.5.6",

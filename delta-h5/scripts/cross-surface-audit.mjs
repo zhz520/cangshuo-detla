@@ -1,5 +1,6 @@
 // Ownership crosswalk, not a claim that an endpoint or a transaction was tested.
 import assert from 'node:assert/strict'
+import { parse } from '@babel/parser'
 import { buildInventory } from '../../deploy/qa/theme-route-inventory.mjs'
 const areas=[
   ['店铺与目录','home catalog product','/system/banner /system/notice /product/list /product/category /product/recommend-category /product/create /product/edit/:id /marketing/flash-sales /system/config','SysConfigController ProductController ProductSkuController'],
@@ -19,7 +20,7 @@ const areas=[
 const operational='/login /wechat-binding /403 /:pathMatch(.*)* /user/spending-rank /statistics/income-daily /platform/features /platform/income-analysis /wechat/tools /wechat/content /system/email-notifications /system/operation-log /grab-risk /ops-analytics/coupons /ops-analytics/customers /ops-analytics/refunds /system/media'.split(' ')
 const staffMobileOnly=new Set(['/h5/tasks','/h5/messages','/h5/notices','/h5/profile','/h5/modules'])
 export async function crossSurface({routes,legacy,legacyKey,rootFiles,read,probes}){
-  const backend=(await buildInventory()).routes.admin,pc=backend.filter(r=>r.variant==='pc'),pcPaths=new Set(pc.map(r=>r.path))
+  const backend=(await buildInventory(parse)).routes.admin,pc=backend.filter(r=>r.variant==='pc'),pcPaths=new Set(pc.map(r=>r.path))
   const map=new Map(),listed=new Set(operational)
   const groups=areas.map(([label,names,admin,server])=>{
     const controls=admin.split(' '),servers=server.split(' ').map(c=>{
