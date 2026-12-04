@@ -1,5 +1,9 @@
 # 版本与发布记录
 
+## 1.41.0 · 候选，未上线
+
+首页准入按租户单查；发布打包支持并行和续跑，修复 CI。无数据库迁移。
+
 ## 1.40.0 · 工程治理与安全加固（五户已上线）
 
 [GitHub 正式 Release](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.40.0)
