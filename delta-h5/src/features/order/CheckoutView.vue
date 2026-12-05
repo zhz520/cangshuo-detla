@@ -340,27 +340,50 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
         <p>建议完成实名认证，保障账号与交易安全。</p>
         <RouterLink class="button" :to="{ name: 'identity' }">去实名认证</RouterLink>
       </section>
-      <fieldset v-if="skuCatalog?.required" class="card stack" :disabled="submitting||uncertain">
+      <LoadFeedback :pending="quoting" :error="quoteError" @retry="refreshQuote" />
+      <section v-if="quote && !flashExpired" class="card stack quote-summary" aria-label="订单报价">
+        <header class="checkout-hero">
+          <div class="checkout-title-row">
+            <h2>{{ quote.productName }}</h2>
+            <span v-if="quote.skuName" class="checkout-chip">{{ quote.skuName }}</span>
+            <span v-else-if="spec" class="checkout-chip">{{ spec }}</span>
+          </div>
+          <p class="checkout-price-row">应付金额 <strong class="price checkout-amount">¥{{ quotedAmount }}</strong></p>
+          <p v-if="quote.unitPrice!=null" class="checkout-unit">当前单价：¥{{ displayPrice(quote.unitPrice) }} · {{ quantity }} 件</p>
+        </header>
+        <div v-if="!flashIntent && validSku" class="checkout-qty-inline">
+          <OrderQuantity v-model="quantity" :bounds="bounds" :disabled="submitting || uncertain" />
+        </div>
+        <div class="checkout-breakdown">
+          <PriceBreakdown :price="quote"/>
+        </div>
+      </section>
+      <section v-else-if="!flashIntent && validSku" class="card"><OrderQuantity v-model="quantity" :bounds="bounds" :disabled="submitting || uncertain" /></section>
+      <fieldset v-if="skuCatalog?.required" class="card stack checkout-card" :disabled="submitting||uncertain">
         <legend>商品规格</legend>
-        <label v-if="skuCatalog.items.length" class="control">选择规格<select v-choice v-model="skuId" required>
+        <div v-if="skuCatalog.items.length" class="tier-pills" role="group" aria-label="快速选择规格档位">
+          <button
+            v-for="row in skuCatalog.items"
+            :key="'tier-' + row.id"
+            type="button"
+            class="tier-pill"
+            :class="{ active: skuId === String(row.id) }"
+            :disabled="Number(row.stock) < bounds.min"
+            :aria-pressed="skuId === String(row.id)"
+            @click="skuId = String(row.id)"
+          >
+            <strong>{{ row.name }}</strong>
+            <span>{{ row.currentPrice != null ? '¥' + row.currentPrice : Number(productRules?.priceHikeEnabled) === 1 ? '以报价为准' : '¥' + row.price }}</span>
+            <small>{{ Number(row.stock) > 0 ? '余 ' + row.stock : '售罄' }}</small>
+          </button>
+        </div>
+        <label v-if="skuCatalog.items.length" class="control sku-native-select">选择规格<select v-choice v-model="skuId" required>
           <option value="">请选择可售规格</option>
           <option v-for="row in skuCatalog.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<bounds.min">{{ row.name }} · {{ row.currentPrice != null ? '¥'+row.currentPrice : Number(productRules?.priceHikeEnabled)===1 ? '以报价为准' : '¥'+row.price }} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}</option>
         </select></label>
         <p v-if="!skuCatalog.items.some(row=>Number(row.stock)>=bounds.min)">当前没有可售规格</p>
         <button v-if="quoteError" type="button" class="button" @click="load">重新读取规格和库存</button>
       </fieldset>
-      <section v-if="!flashIntent && validSku" class="card"><OrderQuantity v-model="quantity" :bounds="bounds" :disabled="submitting || uncertain" /></section>
-      <LoadFeedback :pending="quoting" :error="quoteError" @retry="refreshQuote" />
-      <section v-if="quote && !flashExpired" class="stack quote-summary" aria-label="订单报价">
-        <header class="ord-hero"><h2>{{ quote.productName }}</h2>
-          <p class="ord-hero-line quote-total">应付金额 <strong class="price">¥{{ quotedAmount }}</strong></p>
-        </header>
-        <p v-if="quote.skuName">规格：{{ quote.skuName }}</p>
-        <p v-else-if="spec">{{ spec }}</p>
-        <p v-if="quote.unitPrice!=null">当前单价：¥{{ displayPrice(quote.unitPrice) }} · {{ quantity }} 件</p>
-        <PriceBreakdown :price="quote"/>
-
-      </section>
       <section v-if="booking && picked" class="card stack" aria-label="指定打手"><h2>指定打手</h2>
         <RouterLink :to="{name:'player',params:{id:picked.id}}">{{ picked.nickname || ('打手 '+picked.id) }}<VerifiedPlayerBadge/></RouterLink>
       </section>
@@ -400,8 +423,10 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
           <input v-else v-model="values[String(field.id)]" :required="!!field.required" :placeholder="field.placeholder" maxlength="500">
         </label>
         <template v-if="session.tokens.user && category">
-          <label class="control">资料名称（可选）<input v-model.trim="saveName" maxlength="40"></label>
-          <button type="button" class="button" :disabled="saveBusy || !saveName" @click="saveCurrent">保存下单资料</button>
+          <div class="save-profile-bar">
+            <label class="control save-profile-input">资料名称（可选）<input v-model.trim="saveName" maxlength="40" placeholder="例如：常用大区号"></label>
+            <button type="button" class="button save-profile-btn" :disabled="saveBusy || !saveName" @click="saveCurrent">保存下单资料</button>
+          </div>
           <p v-if="saveFeedback" role="status">{{ saveFeedback }}</p>
         </template>
       </fieldset>
@@ -425,12 +450,143 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
   </template>
 </template>
 <style scoped>
-fieldset{min-inline-size:0;margin:0}
-.quote-summary{gap:var(--ui-space-2)}
-.quote-summary{background:var(--surface);border-radius:var(--ui-radius-lg);overflow:hidden;padding-block-end:var(--ui-space-2)}
-.quote-summary > :not(header){margin-inline:var(--ui-space-4)}
-.quote-summary > header:only-child{margin-block-end:calc(-1 * var(--ui-space-2))}
-.checkout-submit > .button{flex:1 1 7rem}.checkout-submit .price{margin-inline-start:var(--ui-space-1)}
-fieldset legend{font-size:var(--ui-font-section);font-weight:700}
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+}
+fieldset legend {
+  font-size: .95rem;
+  font-weight: 700;
+  color: var(--text);
+  padding: 0;
+  margin-block-end: 4px;
+}
+.quote-summary {
+  gap: 0;
+  padding: 0;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  border-radius: var(--ui-radius-lg);
+  overflow: hidden;
+  box-shadow: var(--theme-elevation, 0 6px 20px rgb(0 0 0 / .04));
+}
+.checkout-hero {
+  display: grid;
+  gap: 10px;
+  padding: 18px 18px 16px;
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent) 7%, var(--surface)) 100%);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.checkout-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.checkout-title-row h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 750;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.checkout-chip {
+  padding: 3px 10px;
+  border-radius: var(--ui-radius-pill);
+  font-size: .75rem;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent);
+}
+.checkout-price-row {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: .8125rem;
+  color: var(--muted);
+  font-weight: 550;
+}
+.checkout-amount {
+  font-size: clamp(1.5rem, 6vw, 1.95rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -.025em;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.checkout-unit {
+  margin: 0;
+  font-size: .8rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.checkout-qty-inline {
+  padding: 12px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+}
+.checkout-breakdown {
+  padding: 10px 18px 14px;
+}
+.checkout-breakdown:empty { display: none; }
+.tier-pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 8px;
+}
+.tier-pill {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-md);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: var(--ui-subtle);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.tier-pill strong { font-size: .85rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.tier-pill span { font-size: .875rem; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
+.tier-pill small { font-size: .72rem; color: var(--muted); }
+.tier-pill.active {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.tier-pill:disabled { opacity: .48; cursor: not-allowed; }
+.sku-native-select { font-size: .8125rem; color: var(--muted); }
+.save-profile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed color-mix(in srgb, var(--line) 80%, transparent);
+}
+.save-profile-input { flex: 1 1 160px; }
+.save-profile-btn {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 14px;
+  border-radius: var(--ui-radius-pill);
+  font-size: .82rem;
+}
+.checkout-submit {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-inline: calc(-1 * var(--ui-gutter));
+  padding: 12px var(--ui-gutter) calc(12px + env(safe-area-inset-bottom));
+  border-radius: 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+}
+.checkout-submit > .button { flex: 1 1 7rem; min-height: 46px; border-radius: var(--ui-radius-pill); font-weight: 650; }
+.checkout-submit .price { margin-inline-start: var(--ui-space-1); font-size: 1.15rem; font-weight: 800; }
 </style>
 <style src="./order-layout.css"></style>

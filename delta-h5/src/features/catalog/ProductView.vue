@@ -176,7 +176,23 @@ async function share(){
       <section v-if="sku.data.value?.required" class="card stack" aria-label="商品规格">
         <h2>商品规格</h2>
         <p v-if="!availableSkus.length" class="muted">当前没有可售规格</p>
-        <label v-if="sku.data.value.items.length" class="control">选择规格
+        <div v-if="sku.data.value.items.length" class="sku-tier-grid" role="group" aria-label="快速选择商品档位">
+          <button
+            v-for="row in sku.data.value.items"
+            :key="'pill-' + row.id"
+            type="button"
+            class="sku-tier-card"
+            :class="{ active: chosenSku === String(row.id) }"
+            :disabled="Number(row.stock) < bounds.min"
+            :aria-pressed="chosenSku === String(row.id)"
+            @click="chosenSku = String(row.id)"
+          >
+            <strong>{{ row.name }}</strong>
+            <span>¥{{ displayPrice(unitSkuPrice(row)) || '以报价为准' }}</span>
+            <small>{{ Number(row.stock) > 0 ? '余 ' + row.stock : '售罄' }}</small>
+          </button>
+        </div>
+        <label v-if="sku.data.value.items.length" class="control sku-select-row">选择规格
           <select v-choice v-model="chosenSku"><option value="">请选择</option>
             <option v-for="row in sku.data.value.items" :key="row.id" :value="String(row.id)" :disabled="Number(row.stock)<bounds.min">
               {{ row.name }} · ¥{{displayPrice(unitSkuPrice(row))||'以报价为准'}} · {{ Number(row.stock)>0?'剩余 '+row.stock:'售罄' }}
@@ -209,7 +225,7 @@ async function share(){
             <a v-if="external" class="button" :href="external" rel="noreferrer"><UiIcon name="header-headset"/>客服</a>
             <CustomerServiceButton v-else :product-id="id" label="客服" with-icon/>
           </template>
-          <ProductCart :line="{product:id,sku:chosenSku,player:flash.active.value?'':player,title:item.name||'服务',spec:selectedSku?.name||''}"
+          <ProductCart :line="{product:id,sku:chosenSku,player:flash.active.value?'':player,title:item.name||'服务',spec:selectedSku?.name||'',qty:quantity,cover:hero||''}"
             :checkout-enabled="policy.data.value?.order_purchase_enabled==='true'"
             :addable="(!player||!!session.tokens.user) && policy.data.value?.order_purchase_enabled==='true' && skuReady && !flash.active.value && !flash.blocked.value"/>
         </div>
@@ -267,6 +283,23 @@ async function share(){
 .review-jump { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ui-space-2); min-height: var(--ui-touch); border: 0; padding: 0; color: var(--text); background: none; font-size: .8125rem; }
 .review-jump span + span { padding-inline-start: var(--ui-space-2); color: var(--muted); }
 .product-detail section > h2 { font-size: var(--ui-font-section); }
+.sku-tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.sku-tier-card {
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--ui-radius-md);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
+  background: var(--ui-subtle); color: var(--text); text-align: start; cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.sku-tier-card strong { font-size: .85rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.sku-tier-card span { font-size: .875rem; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
+.sku-tier-card small { font-size: .72rem; color: var(--muted); }
+.sku-tier-card.active {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.sku-tier-card:disabled { opacity: .48; cursor: not-allowed; }
+.sku-select-row { font-size: .8125rem; color: var(--muted); }
 dl, dd { margin: 0; }
 dl { display: grid; gap: var(--ui-space-1); }
 dl div { display: grid; grid-template-columns: minmax(5.75rem,auto) minmax(0,1fr); align-items: baseline; gap: var(--ui-space-2); padding-block: var(--ui-space-2); font-size: .875rem; }

@@ -74,17 +74,29 @@ onScopeDispose(() => current?.abort())
   </template>
 </template>
 <style scoped>
-.recharge-link { justify-self: end; min-width: 5rem; min-height: 40px; border-radius: var(--ui-radius-pill); background: var(--on-accent); color: var(--accent); border: 0; font-weight: 650; }
+.recharge-link { justify-self: end; min-width: 5rem; min-height: 38px; border-radius: var(--ui-radius-pill); background: var(--accent); color: var(--on-accent); border: 0; font-weight: 650; }
 .ledger-heading { flex-wrap: wrap; gap: var(--ui-space-2); }
 .ledger { display: grid; gap: var(--ui-space-1); padding-block: var(--ui-space-2); }
 .ledger article { display: grid; grid-template-columns: minmax(0,1fr) fit-content(46%); align-items: baseline; gap: var(--ui-space-2); padding-block: var(--ui-space-2); overflow-wrap: anywhere; }
 .ledger-summary { display: grid; gap: var(--ui-space-1); }
 .ledger time { font-size: .8125rem; }
 .ledger .price { text-align: end; font-variant-numeric: tabular-nums; }
-.balance-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ui-space-2) var(--ui-space-3); background:var(--accent); color:var(--on-accent); border-radius:var(--ui-radius-lg); padding:var(--ui-space-5); }
-.balance-summary h2 { grid-column:1; font-size:.875rem; font-weight:500; opacity:.78; }
-.balance-summary .muted { color:color-mix(in srgb, var(--on-accent) 72%, transparent); }
-.balance-summary .recharge-link { grid-column:2; grid-row:1/span 2; }
-.balance-summary .muted:last-of-type:not(:nth-child(2)) { grid-column:1/-1; }
-.balance{font-size:1.875rem;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
+.balance-summary {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent) 8%, var(--surface)) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  color: var(--text);
+  border-radius: var(--ui-radius-lg);
+  padding: var(--ui-space-5);
+}
+.balance-summary h2 { grid-column: 1; font-size: .875rem; font-weight: 550; color: var(--muted); }
+.balance-summary .muted { color: var(--muted); }
+.balance-summary .recharge-link { grid-column: 2; grid-row: 1/span 2; }
+.balance-summary .muted:last-of-type:not(:nth-child(2)) { grid-column: 1/-1; }
+.balance { font-size: 1.875rem; font-weight: 800; line-height: 1.15; letter-spacing: -.02em; overflow-wrap: anywhere; color: var(--text); }
 </style>

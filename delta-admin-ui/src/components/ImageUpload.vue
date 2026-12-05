@@ -16,9 +16,11 @@
     <img decoding="async" v-else-if="modelValue" :src="modelValue" class="upload-image" alt="已上传图片，点击更换" @load="readDimensions" @error="dimensions = null" />
     <div v-else class="upload-icon"><el-icon><Plus /></el-icon><span>{{ uploading ? '上传中…' : '上传图片' }}</span></div>
   </el-upload>
-  <div class="upload-tip">{{ uploading ? '正在上传图片…' : logo ? '建议 1:1 方图（512 × 512），最大 5MB' : '支持横图、竖图和方图，保留原比例，最大 5MB' }}</div>
-  <div v-if="dimensions" class="upload-tip">{{ dimensions.width }} × {{ dimensions.height }} 像素 · {{ ratioLabel }}</div>
-  <el-button v-if="modelValue" link type="primary" @click="previewVisible = true">查看原图</el-button>
+  <div class="upload-meta">
+    <span v-if="dimensions" class="upload-tip">{{ dimensions.width }} × {{ dimensions.height }} · {{ ratioLabel }}</span>
+    <span v-else class="upload-tip">{{ uploading ? '正在上传图片…' : logo ? '建议 1:1 方图（512 × 512），最大 5MB' : '支持横图、竖图和方图，保留原比例，最大 5MB' }}</span>
+    <el-button v-if="modelValue" link type="primary" size="small" @click="previewVisible = true">查看原图</el-button>
+  </div>
   </div>
   <el-image-viewer v-if="previewVisible && modelValue" :url-list="[modelValue]" teleported @close="previewVisible = false" />
   </div>
@@ -112,11 +114,17 @@ async function handleUpload({ file }) {
   cursor: pointer;
 }
 .upload-icon span { font-size: 12px; }
-.upload-tip {
+.upload-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
   margin-top: 6px;
+}
+.upload-tip {
   font-size: 12px;
   color: #73777e;
-  line-height: 1.6;
+  line-height: 1.5;
   overflow-wrap: anywhere;
 }
 .upload-icon:hover {

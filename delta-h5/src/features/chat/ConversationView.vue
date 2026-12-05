@@ -33,6 +33,28 @@ async function readRoom(){
 }
 const conversation=shallowRef<Conversation>(), messages=shallowRef<Message[]>([])
 const ordered=computed(()=>[...messages.value].reverse())
+function parseMsgTime(raw?:string){
+  if(!raw)return NaN
+  return Date.parse(raw.replace(' ','T'))
+}
+function showTimeDivider(index:number){
+  const list=ordered.value, curr=list[index]
+  if(!curr?.createdAt)return false
+  if(index===0)return true
+  const prev=list[index-1]
+  const a=parseMsgTime(curr.createdAt), b=parseMsgTime(prev?.createdAt)
+  if(Number.isNaN(a)||Number.isNaN(b))return curr.createdAt!==prev?.createdAt
+  return Math.abs(a-b)>=300_000
+}
+function formatShortTime(raw?:string){
+  if(!raw)return ''
+  return raw.length>=16 ? raw.slice(5,16) : raw
+}
+function groupedWithPrev(index:number){
+  if(index<=0)return false
+  const list=ordered.value, curr=list[index], prev=list[index-1]
+  return !!curr && !!prev && curr.senderType===prev.senderType && curr.senderType!=='SYSTEM' && !showTimeDivider(index)
+}
 const page=ref(0), hasOlder=ref(false), pending=ref(false), busy=ref(false)
 const error=ref(''), feedback=ref(''), text=ref(''), rating=ref(5), comment=ref('')
 const history=ref<HTMLElement>()
@@ -203,16 +225,20 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
   <template v-else>
     <ConfirmPrompt :open="!!intent" :title="intent?.kind==='close'?'结束这次客服会话？':'确认给对方发送短信提醒？'"
       :action-label="intent?.kind==='close'?'结束会话':'发送提醒'" @confirm="confirmIntent" @dismiss="intent=undefined" />
-    <RouterLink class="back-link" :to="{ name: role==='player'?'player-messages':'messages' }"><UiIcon name="header-back" :size="16"/><span>返回消息</span></RouterLink>
     <LoadFeedback :pending="pending && !conversation" :error="error" @retry="load(failedPage)" />
     <section v-if="conversation" class="thread" aria-label="聊天会话">
-      <header class="card chat-head">
+      <header class="chat-head">
         <div class="chat-peer">
+          <RouterLink class="peer-back" aria-label="返回消息" :to="{ name: role==='player'?'player-messages':'messages' }"><UiIcon name="header-back" :size="17"/></RouterLink>
           <span v-if="target==='CS' && !conversation.avatar" class="peer-badge" aria-hidden="true"><UiIcon name="header-headset" :size="19"/></span>
           <AvatarImage v-else class="peer-badge" :src="conversation.avatar" eager />
-          <div>
+          <div class="peer-info">
             <h2><PublicUserLink :identity="chatPublicUser(conversation)">{{ conversation.targetName || '聊天记录' }}</PublicUserLink></h2>
-            <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" show-name />
+            <div class="peer-sub">
+              <span class="live-dot" :class="{ online: connected }" aria-hidden="true" />
+              <span>{{ connected ? (active ? '在线沟通中' : '会话已结束') : '待重连' }}</span>
+              <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" show-name />
+            </div>
           </div>
         </div>
         <div class="chat-actions">
@@ -225,23 +251,33 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
       <section ref="history" class="history" aria-label="聊天记录">
         <button v-if="hasOlder" class="button history-more" type="button" :disabled="pending" @click="load(page+1)">加载更早消息</button>
         <p v-if="!messages.length" class="empty">暂无消息</p>
-        <article v-for="item in ordered" :key="item.id" class="message" :class="{ outgoing: item.senderType === role.toUpperCase(), system: item.senderType === 'SYSTEM' }">
-          <p class="msg-meta">{{ item.senderType === role.toUpperCase() ? '我' : item.senderType === 'SYSTEM' ? '系统' : conversation.targetName || '对方' }} · {{ item.createdAt }}</p>
-          <MediaImage v-if="item.type==='IMAGE'" class="attachment" :src="item.content" alt="聊天图片" />
-          <template v-else-if="item.type==='PRODUCT'||item.type==='ORDER'">
-            <RouterLink v-if="card(item.content)" class="chat-card" :to="{name:item.type==='PRODUCT'?'product':role==='player'?'player-order':'order',params:{id:card(item.content)?.id}}">
-              <span class="chat-card-icon" aria-hidden="true"><UiIcon :name="item.type==='PRODUCT'?'svc-tag':'menu-order'" :size="20"/></span>
-              <span class="chat-card-text">
-                <span class="chat-card-kind">{{ item.type==='PRODUCT'?'查看商品':'查看订单' }}</span>
-                <strong class="chat-card-name">{{ card(item.content)?.name || card(item.content)?.id }}</strong>
-                <MembershipBadge v-if="role==='player' && item.type==='ORDER'" :tier="item.customerMembership" show-name />
-              </span>
-              <UiIcon class="chat-card-next" name="ui-next" :size="16"/>
-            </RouterLink>
-            <p v-else class="body">{{ item.type==='PRODUCT'?'商品消息不可用':'订单消息不可用' }}</p>
-          </template>
-          <p v-else class="body">{{ item.content }}</p>
-        </article>
+        <template v-for="(item, index) in ordered" :key="item.id">
+          <div v-if="showTimeDivider(index)" class="time-divider"><span>{{ formatShortTime(item.createdAt) }}</span></div>
+          <article class="message" :class="{ outgoing: item.senderType === role.toUpperCase(), system: item.senderType === 'SYSTEM', grouped: groupedWithPrev(index) }">
+            <AvatarImage
+              v-if="item.senderType !== role.toUpperCase() && item.senderType !== 'SYSTEM' && !groupedWithPrev(index)"
+              class="msg-avatar"
+              :src="conversation.avatar"
+            />
+            <span v-else-if="item.senderType !== role.toUpperCase() && item.senderType !== 'SYSTEM'" class="msg-avatar-spacer" aria-hidden="true" />
+            <div class="msg-stack">
+              <MediaImage v-if="item.type==='IMAGE'" class="attachment" :src="item.content" alt="聊天图片" />
+              <template v-else-if="item.type==='PRODUCT'||item.type==='ORDER'">
+                <RouterLink v-if="card(item.content)" class="chat-card" :to="{name:item.type==='PRODUCT'?'product':role==='player'?'player-order':'order',params:{id:card(item.content)?.id}}">
+                  <span class="chat-card-icon" aria-hidden="true"><UiIcon :name="item.type==='PRODUCT'?'svc-tag':'menu-order'" :size="20"/></span>
+                  <span class="chat-card-text">
+                    <span class="chat-card-kind">{{ item.type==='PRODUCT'?'查看商品':'查看订单' }}</span>
+                    <strong class="chat-card-name">{{ card(item.content)?.name || card(item.content)?.id }}</strong>
+                    <MembershipBadge v-if="role==='player' && item.type==='ORDER'" :tier="item.customerMembership" show-name />
+                  </span>
+                  <UiIcon class="chat-card-next" name="ui-next" :size="16"/>
+                </RouterLink>
+                <p v-else class="body">{{ item.type==='PRODUCT'?'商品消息不可用':'订单消息不可用' }}</p>
+              </template>
+              <p v-else class="body">{{ item.content }}</p>
+            </div>
+          </article>
+        </template>
       </section>
 
       <div class="chat-dock">
@@ -287,106 +323,128 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
 </template>
 
 <style scoped>
-.back-link {
-  align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
-  padding-block: 2px; font-size: .8125rem; font-weight: 550; color: var(--muted);
-}
-.thread { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: var(--ui-space-2); }
+.thread { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 0; }
 .chat-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-2);
-  padding: 10px 14px; border-radius: var(--ui-radius-md);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px;
+  padding: 10px 12px; border-radius: var(--ui-radius-lg);
+  background: var(--surface); border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
+  box-shadow: 0 2px 10px rgb(0 0 0 / .03);
 }
-.chat-peer { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.chat-peer h2 { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.chat-peer { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.peer-back {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none;
+  border-radius: 999px; background: var(--ui-subtle); color: var(--text);
+}
+.peer-info { display: grid; gap: 1px; min-width: 0; }
+.chat-peer h2 { font-size: .95rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; margin: 0; }
+.peer-sub { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; color: var(--muted); }
+.live-dot { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.live-dot.online { background: #16a34a; }
 .peer-badge {
-  display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 auto;
+  display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto;
   border-radius: var(--ui-radius-pill); background: var(--ui-subtle); color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
 }
 .chat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
 .chat-pill {
-  min-height: 36px; padding: 6px 12px; gap: 5px; border-radius: var(--ui-radius-pill);
-  font-size: .8125rem; font-weight: 550; white-space: nowrap;
+  min-height: 32px; padding: 4px 11px; gap: 4px; border-radius: var(--ui-radius-pill);
+  font-size: .78rem; font-weight: 600; white-space: nowrap;
+  background: var(--ui-subtle); border: 0; color: var(--text);
 }
 
 .history {
   flex: 1 1 0; min-height: 120px; overflow-y: auto; overscroll-behavior: contain;
-  display: flex; flex-direction: column; gap: var(--ui-space-3); padding: var(--ui-space-2) 2px var(--ui-space-4);
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 4px 18px;
 }
-.history-more { align-self: center; min-height: 36px; border-radius: var(--ui-radius-pill); font-size: .8125rem; }
-.empty { margin: auto; font-size: .875rem; }
+.history-more { align-self: center; min-height: 32px; padding-inline: 14px; border-radius: var(--ui-radius-pill); font-size: .78rem; background: var(--surface); border: 1px solid var(--line); }
+.empty { margin: auto; font-size: .875rem; color: var(--muted); }
+.time-divider {
+  display: flex; justify-content: center; padding-block: 4px 2px;
+}
+.time-divider span {
+  padding: 2px 10px; border-radius: 999px; font-size: .72rem; color: var(--muted);
+  background: color-mix(in srgb, var(--line) 45%, transparent); font-variant-numeric: tabular-nums;
+}
 .message {
-  display: grid; gap: 4px; max-width: 84%; min-width: 0;
-  align-self: flex-start; justify-items: start;
+  display: flex; align-items: flex-end; gap: 8px; max-width: 84%; min-width: 0;
+  align-self: flex-start;
 }
-.message.outgoing { align-self: flex-end; justify-items: end; }
-.message.system { align-self: center; justify-items: center; max-width: 92%; }
-.msg-meta { font-size: .72rem; color: var(--muted); padding-inline: 4px; line-height: 1.3; }
+.message.grouped { margin-top: -5px; }
+.message.outgoing { align-self: flex-end; flex-direction: row-reverse; }
+.message.system { align-self: center; justify-content: center; max-width: 92%; }
+.msg-avatar, .msg-avatar-spacer { width: 30px; height: 30px; flex: none; border-radius: 50%; }
+.msg-stack { display: grid; gap: 4px; min-width: 0; justify-items: start; }
+.message.outgoing .msg-stack { justify-items: end; }
 .body {
   padding: 10px 14px; border-radius: 18px 18px 18px 6px;
-  background: var(--surface); color: var(--text); box-shadow: var(--theme-elevation,var(--ui-shadow));
-  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5;
+  background: var(--surface); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--line) 68%, transparent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / .04);
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; font-size: .9375rem;
 }
 .message.outgoing .body {
-  background: var(--accent); color: var(--on-accent);
-  border-radius: 18px 18px 6px 18px; box-shadow: none;
+  background: var(--accent); color: var(--on-accent); border-color: transparent;
+  border-radius: 18px 18px 6px 18px; box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .message.system .body {
-  background: var(--ui-subtle); color: var(--muted);
-  border-radius: var(--ui-radius-pill); padding: 6px 12px; font-size: .8125rem; box-shadow: none;
+  background: color-mix(in srgb, var(--line) 42%, transparent); color: var(--muted); border-color: transparent;
+  border-radius: var(--ui-radius-pill); padding: 5px 12px; font-size: .78rem; box-shadow: none;
 }
 .attachment {
   width: min(210px,56vw); max-width: 100%; aspect-ratio: 4/3;
-  border-radius: 14px; overflow: hidden; box-shadow: var(--theme-elevation,var(--ui-shadow));
+  border-radius: 16px; overflow: hidden; box-shadow: 0 3px 12px rgb(0 0 0 / .08);
 }
 .chat-card {
   display: inline-grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px;
   min-width: min(230px,72vw); max-width: 100%; padding: 12px 14px; border-radius: 16px;
-  background: var(--surface); color: var(--text); border: 1px solid var(--line);
-  box-shadow: var(--theme-elevation,var(--ui-shadow)); text-align: start;
+  background: var(--surface); color: var(--text); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  box-shadow: 0 2px 8px rgb(0 0 0 / .04); text-align: start;
 }
 .chat-card-icon {
-  display: grid; place-items: center; width: 36px; height: 36px;
-  border-radius: 10px; background: var(--ui-subtle); color: var(--text);
+  display: grid; place-items: center; width: 38px; height: 38px;
+  border-radius: 12px; background: var(--ui-subtle); color: var(--text);
 }
 .chat-card-text { display: grid; gap: 2px; min-width: 0; }
-.chat-card-kind { font-size: .75rem; color: var(--muted); line-height: 1.25; }
-.chat-card-name { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; line-height: 1.35; }
+.chat-card-kind { font-size: .72rem; color: var(--muted); line-height: 1.25; }
+.chat-card-name { font-size: .9rem; font-weight: 650; overflow-wrap: anywhere; line-height: 1.35; }
 .chat-card-next { color: var(--muted); opacity: .75; }
 
 .chat-dock {
   margin-block-start: auto; position: sticky; bottom: 0; z-index: 2;
   margin-inline: calc(-1 * var(--ui-gutter));
   padding: 10px var(--ui-gutter) calc(12px + env(safe-area-inset-bottom));
-  background: var(--surface); border-top: 1px solid var(--line);
-  display: grid; gap: var(--ui-space-2); min-width: 0;
+  background: color-mix(in srgb, var(--surface) 96%, transparent);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  display: grid; gap: 8px; min-width: 0;
 }
-.dock-status { font-size: .8125rem; color: var(--muted); text-align: center; }
+.dock-status { font-size: .78rem; color: var(--muted); text-align: center; }
 .dock-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--ui-space-2); }
 .remind-select { flex: 1 1 160px; }
-.composer { display: grid; gap: 6px; min-width: 0; }
-.compose-line { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--ui-space-2); }
+.composer { display: grid; gap: 8px; min-width: 0; }
+.compose-line { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; }
 .compose-field { gap: 0; }
 .compose-field textarea {
-  width: 100%; min-height: 42px; max-height: 104px; padding: 10px 14px;
+  width: 100%; min-height: 42px; max-height: 104px; padding: 10px 15px;
   border-radius: 21px; background: var(--ui-subtle); color: var(--text);
-  border: 1px solid transparent; resize: none; line-height: 1.4;
+  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); resize: none; line-height: 1.4;
 }
 .compose-field textarea:focus,
 .compose-field textarea:focus-visible {
   outline: none;
-  background: var(--ui-subtle);
-  border-color: color-mix(in srgb, var(--text) 12%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .send-btn {
   min-height: 42px; padding: 0 16px; border-radius: var(--ui-radius-pill);
   font-size: .875rem; white-space: nowrap;
 }
-.attachments { display: flex; flex-wrap: wrap; gap: 4px; }
+.attachments { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
 .attachments .button {
-  flex: 1 1 auto; min-height: 40px; padding: 4px 8px; gap: 6px;
-  background: transparent; border: 0; border-radius: var(--ui-radius-md);
-  font-size: .8125rem; color: var(--text);
+  min-height: 36px; padding: 5px 10px; gap: 5px;
+  background: var(--ui-subtle); border: 0; border-radius: 12px;
+  font-size: .78rem; font-weight: 550; color: var(--text);
 }
 .attachments .button:active { background: var(--tab-active); }
 .upload { position: relative; overflow: hidden; }

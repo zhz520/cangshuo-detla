@@ -150,7 +150,7 @@ usePullRefresh(() => {
       <GridListToggle v-if="licensed && results.length" :model-value="mode" @update:model-value="select" />
       <button v-if="levelsError" class="button" type="button" @click="retryLevels">重试读取等级</button>
     </form>
-    <div ref="container" :data-layout-pending="readingLayout || undefined" class="roster" :data-layout="layout">
+    <div v-if="!readingLayout || display" ref="container" class="roster" :data-layout="layout">
       <template v-for="player in results" :key="player.id">
         <article v-if="player.id" :data-morph-key="'player:'+player.id" class="roster-row">
           <RouterLink class="player-link" :to="{name:'player',params:{id:player.id}}" @click.capture="rememberSharedMedia">

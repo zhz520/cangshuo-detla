@@ -15,10 +15,12 @@ function preferenceOwner(token:string) {
   return ''
 }
 
+let hydrated = false
+
 export function useLayoutView(surface:()=>string, defaultMode:()=>LayoutMode, allowed:()=>boolean=()=>true) {
-  const session=useSession(), mounted=ref(false), container=ref<HTMLElement>()
+  const session=useSession(), mounted=ref(typeof window!=='undefined' && (hydrated || !document.getElementById('delta-home-state'))), container=ref<HTMLElement>()
   const manual=ref<LayoutMode>()
-  onMounted(()=>{mounted.value=true})
+  onMounted(()=>{hydrated=true;mounted.value=true})
   const owner=computed(()=>mounted.value ? preferenceOwner(session.tokens.user) : '')
   const key=computed(()=>owner.value ? JSON.stringify(['delta-h5:layout',location.host,owner.value,surface()]) : '')
   watch([key,()=>owner.value?'':session.tokens.user],()=>{

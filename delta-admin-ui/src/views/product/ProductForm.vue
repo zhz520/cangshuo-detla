@@ -17,32 +17,28 @@
             <span>用户端展示的名称、分类、图片和详情内容</span>
           </div>
           <div class="section-body">
-            <el-row :gutter="18">
-              <el-col :span="12">
-                <el-form-item label="商品名称" prop="name">
-                  <el-input v-model="form.name" placeholder="请输入商品名称" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <el-form-item label="分类" prop="categoryId">
-                  <el-tree-select
-                    v-model="form.categoryId"
-                    :data="categoryTree"
-                    :props="{ label: 'name', value: 'id', children: 'children' }"
-                    :render-after-expand="false"
-                    check-strictly
-                    placeholder="选择子分类"
-                    node-key="id"
-                    class="full-control"
-                  >
-                    <template #default="{ data }">
-                      <span :class="{ 'is-parent-node': !data.parentId }">{{ data.name }}</span>
-                      <el-tag v-if="!data.parentId" size="small" type="info" style="margin-left:6px">父分类</el-tag>
-                    </template>
-                  </el-tree-select>
-                </el-form-item>
-              </el-col>
-            </el-row>
+            <div class="field-grid two-col">
+              <el-form-item label="商品名称" prop="name">
+                <el-input v-model="form.name" placeholder="请输入商品名称" />
+              </el-form-item>
+              <el-form-item label="分类" prop="categoryId">
+                <el-tree-select
+                  v-model="form.categoryId"
+                  :data="categoryTree"
+                  :props="{ label: 'name', value: 'id', children: 'children' }"
+                  :render-after-expand="false"
+                  check-strictly
+                  placeholder="选择子分类"
+                  node-key="id"
+                  class="full-control"
+                >
+                  <template #default="{ data }">
+                    <span :class="{ 'is-parent-node': !data.parentId }">{{ data.name }}</span>
+                    <el-tag v-if="!data.parentId" size="small" type="info" style="margin-left:6px">父分类</el-tag>
+                  </template>
+                </el-tree-select>
+              </el-form-item>
+            </div>
             <el-form-item label="副标题">
               <el-input v-model="form.subtitle" placeholder="简短卖点描述（选填）" maxlength="100" show-word-limit />
             </el-form-item>
@@ -50,7 +46,10 @@
             <el-form-item label="封面图" class="image-form-item">
               <div class="upload-field">
                 <ImageUpload poster v-model="form.coverImage" />
-                <span class="form-tip">商品封面推荐 16:9（建议 1600×900，最低 960×540），主体留在中间安全区。详情图默认 16:9 居中裁切，可单独设置。</span>
+                <div class="upload-guide">
+                  <strong>封面构图建议</strong>
+                  <span class="form-tip">商品封面推荐 16:9（建议 1600×900，最低 960×540），主体留在中间安全区；详情图默认 16:9 居中裁切，可单独设置。</span>
+                </div>
               </div>
             </el-form-item>
             <el-form-item label="商品图片" class="image-form-item">
@@ -76,9 +75,11 @@
               <el-input v-model="form.serviceContent" type="textarea" :rows="2" maxlength="120" show-word-limit placeholder="例如：全程陪玩、指定段位、语音沟通" />
               <span class="form-tip">详情页「服务内容」一栏使用这段短说明，纯文本，最多 120 字。</span>
             </el-form-item>
-            <el-form-item label="预计时长"><el-input v-model="form.serviceDuration" maxlength="80" clearable /></el-form-item>
-            <el-form-item label="服务方式"><el-input v-model="form.serviceMethod" maxlength="160" clearable /></el-form-item>
-            <el-form-item label="注意事项"><el-input v-model="form.serviceNotice" maxlength="300" clearable /></el-form-item>
+            <div class="field-grid two-col">
+              <el-form-item label="预计时长"><el-input v-model="form.serviceDuration" maxlength="80" clearable placeholder="例如：60 分钟 / 3 局" /></el-form-item>
+              <el-form-item label="服务方式"><el-input v-model="form.serviceMethod" maxlength="160" clearable placeholder="例如：游戏内组队 + 语音" /></el-form-item>
+            </div>
+            <el-form-item label="注意事项"><el-input v-model="form.serviceNotice" maxlength="300" clearable placeholder="选填，补充说明下单前需注意的条件" /></el-form-item>
             <el-form-item label="详情与须知">
               <div class="description-editor">
                 <RichTextEditor poster v-model="form.detail" :rows="8" />
@@ -100,35 +101,25 @@
             <span>设置售价、下单数量和展示销量；规格库存见下方规格设置</span>
           </div>
           <div class="section-body">
-            <el-row :gutter="18">
-              <el-col :span="8">
-                <el-form-item label="商品价格" prop="price">
-                  <el-input-number v-model="form.price" :min="0" :precision="2" class="full-control" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item label="抽成比例">
-                  <el-input-number v-model="form.commissionRate" :min="0" :max="1" :precision="2" :step="0.05" placeholder="默认" :controls="true" class="full-control" />
-                </el-form-item>
-              </el-col>
-              <el-col :span="8">
-                <el-form-item label="排序">
-                  <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" class="full-control" />
-                </el-form-item>
-              </el-col>
-            </el-row>
-            <el-row :gutter="18">
-              <el-col :span="12">
-                <el-form-item label="限购周期">
-                  <el-select v-model="form.perUserLimitType" class="full-control">
-                    <el-option v-for="item in limitTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
-                  </el-select>
-                </el-form-item>
-              </el-col>
-              <el-col :span="12">
-                <div class="inline-tip">抽成比例填 0.2 表示 20%，留空则使用系统默认比例。</div>
-              </el-col>
-            </el-row>
+            <div class="field-grid three-col">
+              <el-form-item label="商品价格" prop="price">
+                <el-input-number v-model="form.price" :min="0" :precision="2" class="full-control" />
+              </el-form-item>
+              <el-form-item label="抽成比例">
+                <el-input-number v-model="form.commissionRate" :min="0" :max="1" :precision="2" :step="0.05" placeholder="默认" :controls="true" class="full-control" />
+              </el-form-item>
+              <el-form-item label="排序">
+                <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" class="full-control" />
+              </el-form-item>
+            </div>
+            <div class="field-grid two-col">
+              <el-form-item label="限购周期">
+                <el-select v-model="form.perUserLimitType" class="full-control">
+                  <el-option v-for="item in limitTypeOptions" :key="item.value" :label="item.label" :value="item.value" />
+                </el-select>
+              </el-form-item>
+              <div class="inline-tip tip-aligned">抽成比例填 0.2 表示 20%，留空则使用系统默认比例。</div>
+            </div>
             <div class="rule-grid">
               <el-form-item label="最小下单数量" prop="minOrderQuantity">
                 <el-input-number v-model="form.minOrderQuantity" :min="1" :max="MAX_RULE_INT" :precision="0" :controls="false" class="full-control" />
@@ -377,75 +368,127 @@ onMounted(async () => {
 })
 </script>
 <style scoped>
-.product-form-card {
-  overflow: visible;
+.page-container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
-
+.product-form-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: visible;
+  box-sizing: border-box;
+}
+.product-form-card :deep(.el-card__body) {
+  min-width: 0;
+  overflow-x: clip;
+}
 .product-form-header {
   align-items: flex-start;
 }
-
 .product-form-header p {
   margin-top: 4px;
   color: #73777e;
   font-size: 13px;
   font-weight: 400;
 }
-
 .product-form {
-  max-width: 1180px;
+  width: 100%;
+  max-width: 1060px;
+  min-width: 0;
+  box-sizing: border-box;
 }
-
+.product-form :deep(.el-form-item) {
+  min-width: 0;
+  margin-bottom: 18px;
+}
+.product-form :deep(.el-form-item__content) {
+  min-width: 0;
+  max-width: 100%;
+}
+.product-form :deep(.el-input),
+.product-form :deep(.el-select),
+.product-form :deep(.el-input-number) {
+  max-width: 100%;
+}
+.field-grid {
+  display: grid;
+  gap: 0 20px;
+  width: 100%;
+  min-width: 0;
+}
+.field-grid > * { min-width: 0; }
+.field-grid.two-col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.field-grid.three-col { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tip-aligned { align-self: start; margin-top: 2px; }
 .form-section {
-  border: 1px solid #e6e7e9;
-  border-radius: 8px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #e6e8ec;
+  border-radius: 10px;
   background: #fff;
   overflow: hidden;
+  box-sizing: border-box;
 }
-
 .form-section + .form-section {
   margin-top: 16px;
 }
-
 .section-title {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border-bottom: 1px solid #eeeff1;
-  background: #f7f8f9;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid #eef0f3;
+  background: #f8f9fb;
 }
-
 .section-title strong {
   color: #17191c;
   font-size: 15px;
+  font-weight: 650;
 }
-
 .section-title span {
   color: #73777e;
-  font-size: 13px;
+  font-size: 12.5px;
 }
-
 .section-body {
-  padding: 18px 18px 2px;
+  padding: 18px 18px 4px;
+  min-width: 0;
 }
-
 .section-body.compact {
   padding-bottom: 14px;
 }
-
 .full-control {
   width: 100%;
 }
-
 .image-form-item {
   align-items: flex-start;
 }
-
 .upload-field {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
-  gap: 14px;
+  gap: 16px 20px;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid #eceef2;
+  background: #fafbfc;
+  box-sizing: border-box;
+}
+.upload-guide {
+  flex: 1 1 220px;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  min-width: 0;
+}
+.upload-guide strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2c313a;
 }
 
 .description-editor {
@@ -551,6 +594,10 @@ onMounted(async () => {
 }
 
 @media (max-width: 1100px) {
+  .field-grid.two-col,
+  .field-grid.three-col {
+    grid-template-columns: minmax(0, 1fr);
+  }
   :deep(.el-col-12),
   :deep(.el-col-8) {
     max-width: 100%;

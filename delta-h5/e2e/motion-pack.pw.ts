@@ -116,6 +116,7 @@ test('液态搜索栏、红心点赞与纸飞机发送触发反馈并保持页�
   const searchForm = page.locator('.goo-search-form')
   await expect(searchForm).toBeVisible()
   const searchInput = searchForm.getByRole('textbox', { name: '服务名称' })
+  expect(await searchInput.evaluate(el => getComputedStyle(el).borderTopWidth)).toBe('0px')
   await searchInput.focus()
   await searchInput.fill('双排')
   await expect(searchForm).toHaveClass(/is-expanded/)
@@ -134,4 +135,64 @@ test('液态搜索栏、红心点赞与纸飞机发送触发反馈并保持页�
   await expect(sendBtn).toBeVisible()
   await sendBtn.click()
   await expect.poll(() => sentBodies.length).toBe(1)
+})
+
+test('我的页等级卡、无标题下单提示与购物车数量闭环', async ({ page }) => {
+  await setUserSession(page)
+  await fixtureApi(page, route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/user/profile') return route.fulfill({ json: { code: 200, data: { id: 7, nickname: '测试玩家' } } })
+    if (path === '/api/user/wallet') return route.fulfill({ json: { code: 200, data: { balance: '66.00' } } })
+    if (path === '/api/user/membership') {
+      return route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            enabled: true,
+            tier: { name: '白银会员', minSpend: 0, discountRate: 0.95 },
+            netSpend: 75,
+            nextTier: { name: '金牌会员' },
+            nextThreshold: 100,
+          },
+        },
+      })
+    }
+    if (path === '/api/system/config/site') return route.fulfill({ json: { code: 200, data: { order_purchase_enabled: 'true' } } })
+    if (path === '/api/app/product/9') {
+      return route.fulfill({
+        json: {
+          code: 200,
+          data: {
+            id: 9,
+            name: '战术双排',
+            price: 30,
+            status: 1,
+            preOrderNotice: '<p>请提前准备语音</p>',
+            preOrderNoticeRevision: 'rev-9',
+          },
+        },
+      })
+    }
+    if (path === '/api/app/product/9/skus') return route.fulfill({ json: { code: 200, data: { required: false, items: [] } } })
+    return route.fulfill({ json: { code: 200, data: {} } })
+  })
+
+  await page.goto('/account')
+  const spotlight = page.locator('.member-spotlight')
+  await expect(spotlight).toBeVisible()
+  await expect(spotlight.getByRole('link', { name: /白银会员/ })).toHaveAttribute('href', '/account/membership')
+
+  await page.goto('/products/9')
+  await page.getByRole('button', { name: '购物车', exact: true }).click()
+  const cartDialog = page.getByRole('dialog', { name: '购物车' })
+  await cartDialog.getByRole('button', { name: '加入当前商品' }).click()
+  await cartDialog.getByRole('button', { name: '增加数量' }).click()
+  await expect(cartDialog.getByRole('link', { name: '去结算' })).toHaveAttribute('href', '/checkout/9?qty=2&cart=1')
+  await cartDialog.getByRole('button', { name: '关闭' }).click()
+
+  await page.getByRole('link', { name: '立即购买' }).click()
+  const noticeDialog = page.getByRole('dialog', { name: '下单前提示' })
+  await expect(noticeDialog).toBeVisible()
+  await expect(noticeDialog.locator('h2')).toHaveCount(0)
+  await expect(noticeDialog).toContainText('请提前准备语音')
 })

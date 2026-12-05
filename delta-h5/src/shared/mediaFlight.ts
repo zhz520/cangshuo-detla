@@ -32,7 +32,7 @@ export function animate(run: Run, destination: Frame, reduced: MediaQueryList, f
   const continuous=run.source.url===destination.url && start && end
   const differs=destination.url!==run.source.url||destination.fit!==run.source.fit||destination.position!==run.source.position
   const incoming=differs&&!continuous?addImage(destination):undefined
-  Object.assign(layer.style,frame(run.source.box,run.source.radius))
+  Object.assign(layer.style,frame(run.source.box,run.source.radius),{willChange:'left, top, width, height, transform',contain:'layout style'})
   document.body.append(layer)
   run.node=layer;run.target=target;run.visibility=target.style.visibility
   target.style.visibility='hidden'

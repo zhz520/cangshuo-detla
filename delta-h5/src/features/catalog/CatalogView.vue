@@ -11,6 +11,7 @@ import { usePagedList } from '../../shared/usePagedList'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ProductCards from './ProductCards.vue'
+import ProductCart from './ProductCart.vue'
 import CategoryIcon from './CategoryIcon.vue'
 import {useStorefrontSite} from '../../app/site'
 const site=useStorefrontSite()
@@ -121,7 +122,7 @@ if(Number.isSafeInteger(wanted) && wanted>1){
       <div class="catalog-tools"><select v-choice v-model="sort" aria-label="排序" @change="selectSort">
         <option value="sort">综合排序</option><option value="sales">销量</option><option value="newest">最新</option>
         <option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option>
-      </select><GridListToggle v-if="items.length" :model-value="mode" @update:model-value="select" /></div>
+      </select><div class="catalog-tool-actions"><ProductCart header-action :checkout-enabled="site.data.value?.order_purchase_enabled !== 'false'" /><GridListToggle v-if="items.length" :model-value="mode" @update:model-value="select" /></div></div>
       <div v-if="items.length" ref="container"><ProductCards :items="items" :player="player" :card-media-default="site.data.value?.product_card_media" :layout="mode" /></div>
       <LoadFeedback :pending="pending&&!items.length" :error="error" :empty="!items.length" @retry="load" />
       <button v-if="more" class="button" :disabled="pending" @click="load">加载更多服务</button>
@@ -134,6 +135,7 @@ if(Number.isSafeInteger(wanted) && wanted>1){
 .catalog-body.has-categories { grid-template-columns: minmax(5em,21%) minmax(0,1fr); }
 .catalog-results { min-width: 0; gap: var(--ui-space-3); margin: 0; }
 .catalog-tools { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ui-space-1); }
+.catalog-tool-actions { display: inline-flex; align-items: center; gap: 4px; }
 .catalog-results select { min-width: 0; min-height: 44px; font-size: .875rem; border-radius: var(--ui-radius-md); }
 .category-rail { position: sticky; top: var(--ui-space-2); display: grid; align-content: start; gap: var(--ui-space-1); max-height: calc(100dvh - var(--tab-height) - var(--ui-topbar-height) - env(safe-area-inset-bottom) - var(--ui-space-4)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .category-rail a {

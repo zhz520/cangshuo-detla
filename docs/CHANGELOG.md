@@ -1,5 +1,11 @@
 # 版本与发布记录
 
+## Unreleased · 1.47.0 候选 · 全端界面精修、防闪跳与购物车闭环
+
+- **搜索栏与打手目录修复**：修复 `GooeySearchBar` 内部双边框及「取消」按钮原生灰底样式，强化聚焦/展开/收起液态拉伸与液滴分离动效；修复打手列表从详情返回时短暂闪跳另一布局及动画掉帧问题（同步读取客户端布局偏好、延迟挂载未完成授权查询的列表并启用合成层提示）。
+- **商城核心页面视觉精修**：优化聊天页顶部整合返回、智能时间分组、头像与气泡层次及底部输入栏；移除「下单前提示」弹窗冗余标题行（保留无障碍语义）；「我的」页以浅色微渐变会员等级卡替代纯黑余额框并串联「等级 → 会员中心 → 充值」，同步将钱包与充值页余额卡改为通透浅色卡片；重构「确认下单」页报价主卡、内嵌数量步进、多档位规格胶囊与保存资料条。
+- **全站购物车闭环与后台商品编辑**：购物车支持封面缩略图、件数加减、一键清空与带数量结算并在下单确认后清理，新增分类工具栏与我的页快捷入口；修复管理端 `ProductForm` 窄桌面/表单项右侧溢出裁切并重构响应式双列/三列栅格与封面上传引导区。不迁移数据库。
+
 ## 1.46.0 · 全端 8 项交互动效包（五户已上线）
 
 - [正式制品与摘要](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.46.0) · [固定提交 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47521335643) · [云端冻结](https://github.com/zhz520/cangshuo-detla/actions/runs/47521335672)。520 真实制品浏览器 72/72，正式冷开样本最大 646,626 B；五户版本/构建标识、健康、对账及跨户隔离通过。回退基线推进至 1.45.1。
@@ -193,25 +199,9 @@ V008 补齐邀请索引和管理员生成列，仅兼容指定旧列，新库仍
 
 直连公众号可按允许域名推导回调，绑定页使用后端返回的客户和工作人员域名；管理员、客服通知进入工作人员深链。后台可分别启停全部通知及角色场景，短信发送记录移到短信服务页。H5 修复通知图标、状态文案、三主题及打手入口。520 备份、构建、接口与公网版本已验证；未实测微信内扫码、回跳或消息送达。
 
-## 1.25.3 · 公众号通知统一、自定义文案及移除 uni-app（仅 520 与授权中心已上线）
+## 1.25.3 · 公众号通知统一、配置对接与 KK UI V3（仅 520 已上线）
 
-- 授权中心 `0.9.10`（`8a79a36`）：补齐公众号模板方案的增删改查、批量操作、JSON 导入导出与按实例有效方案视图，放开产品级 `staff_approved`（52838）跨实例继承。
-- 后端通知与一键配置：修复 `WechatNotificationSender` 在 `AUTO` 模式下优先命中 `OPEN_PLATFORM`/`DIRECT` 再回退 `LEGACY` 的路由顺序，`OfficialWechatService.enabled()` 不再被旧版 `wechat.official.enabled=false` 误拦截；支持 `OPEN_PLATFORM` 与已配置凭据的 `DIRECT` 账号一键自动配置模板并补充常见微信错误码中文提示；新增 `wechat.notice.custom_copy` 按角色/场景定制通知摘要与变量渲染，以及 `delta-h5` 深链跳转；开放 `/admin/wechat/custom-copy`、`/admin/wechat/recipients`（脱敏不返回 OpenID/手机号）与 `/admin/wechat/notifications/retry-failed`，并将 `official_wechat_notifications` 入口统一至 `/wechat/accounts`。
-- 管理后台与 H5 端对接：后台侧栏与路由合并为「公众号与通知」（`/wechat/accounts`，含 `模板与场景配置`、`公众号模板库`、`通知发送记录`、`接收人与绑定` 四个标签页，支持变量快捷插入与效果预览及失败批量重发），`/system/config` 登录区移除旧模板配置并改为跳转入口，`/system/wechat-notices` 重定向至 `/wechat/accounts?tab=records`；H5 `WechatNoticeView.vue` 升级为 KK UI V3 卡片，展示发送公众号、角色场景就绪状态及微信外复制链接。
-- 彻底移除 `delta-mp`（uni-app）及旧 QA 脚本引用，并将版本对齐、动效合同、`ai_context.py` 与 CI 切换至 `delta-h5`。
-- 520 独立维护：数据库备份已校验；具体备份位置、部署清单与回退记录保留在受控运维记录中。
-- 验证：Maven 全量 20 模块单测通过（`delta-admin` 469/469 通过），后台单测 131/131 与 Vite 构建通过，`delta-h5` 类型检查、Vitest 与构建通过，`check_endpoint_baseline.py`（551 端点）、`check_openapi_baseline.py`（551 操作/300 模型）、`check_version_alignment.py`、`check_module_boundaries.py`、`check_ui_motion.mjs`、`ai_context.py validate --strict`、`check_static_assets.py`（0 缺失）、`deploy/qa` 28 项单测与 `check_collaboration_rules.py` 全部通过；公网 `/cangshuo-version.json`（admin/H5）、`/api/system/config/runtime-identity`、`https://auth.kk520yy.com/health` 与 520 `wechat_notice_queue` 路由脱敏核查通过（此前卡在 `PENDING` 的 7 条记录已由 `KK云网络` 实际接管并按未关注绑定进入 `RETRY / RECIPIENT_NOT_BOUND`）。真实微信扫码/直连一键模板添加及真实关注后模板送达仍需公众号侧实测。
-
-## 1.25.3 · 520 后台全量功能配置对接与安全加固（仅 520 已上线）
-
-- 后端安全与规则闭环：在 `PlayerDirectoryService`、`PublicPlayerController` 与 `PlayerReviewController` 强制校验 `player.directory.enabled`，开关关闭后所有公开打手列表、详情、私聊和评价接口均返回 403；新增 `TextModerationService` 与按租户缓存热失效的 `SensitiveWordModerationService`，打通 `sensitive_word` 敏感词库到聊天 REST/WebSocket、订单评价与用户昵称修改。
-- 全链路配置对接：暴露 `identity_prompt_mode`（`OFF`/`REMIND`/`REQUIRED`）至 `/system/config/site`，并在 `OrderServiceImpl.createOrder` 强制拦截未实名/游客在 `REQUIRED` 模式下的下单请求；`AccountView` 与 `CheckoutView` 实现实名提示与拦截；在 `InviteService` 强制校验 `marketing.invite.enabled`（关闭禁止绑定且接口返回 `enabled`），`BenefitsView` 隐藏绑定/分享并保留历史记录；暴露并前后端校验 `order_cooperation_enabled`、`coupon_issue_enabled`、`coupon_redeem_enabled`；`legacy.ts` 补充 `/pages/player/detail` 单数路由兼容。
-- 520 独立维护：数据库备份已校验；具体备份位置、部署清单与回退记录保留在受控运维记录中。
-- 本地与线上验证：后端 20 模块 `mvn -pl delta-admin -am test` 469/469 全部通过；`check_module_boundaries.py`（409 跨模块引用）、`check_endpoint_baseline.py`（547 端点）、`check_openapi_baseline.py`（547 操作/300 模型）与 `ai_context.py validate --strict` 均通过；`delta-h5` Vitest 15/15、路由清单 60/60、构建校验及预览模式 Playwright（含 `admin-config-docking.pw.ts` 3/3、`ui-subpages.pw.ts` 29/29、目标组 118/118、全量 407 项中 406 项通过后重生 `docs/ui/*` 清单复测通过）；公网 `https://kk.idcgov.cn` 版本 JSON、`runtime-identity`、`site` 配置、打手列表及 390px Chrome 只读浏览（`/`, `/catalog`, `/players`, `/account`, `/#/pages/player/detail?id=1`）全部通过，0 `pageerror`、0 资源失败、0 5xx 接口。真实已登录账号的实名提交/拦截、邀请/优惠券/敏感词交互及真实微信内支付与通知仍由测试账号在 520 环境复核。
-
-## 1.25.3 · 520 KK UI V3 黑白极简 iOS 规范重构（仅 520 已上线）
-
-详见 [1.45.0 标签中的完整验收记录](https://github.com/zhz520/cangshuo-detla/blob/v1.45.0/docs/CHANGELOG.md)。
+详见 [1.46.0 标签中的完整验收记录](https://github.com/zhz520/cangshuo-detla/blob/v1.46.0/docs/CHANGELOG.md)。
 
 ## 1.25.3 至 1.24.1 · 520 独立线历史
 

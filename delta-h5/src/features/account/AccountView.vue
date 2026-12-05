@@ -11,6 +11,7 @@ import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import TechSupportFooter from './TechSupportFooter.vue'
 import SettingsGroup from './SettingsGroup.vue'
 import SettingsRow from './SettingsRow.vue'
+import ProductCart from '../catalog/ProductCart.vue'
 import { membership,playerApplication } from './accountSummary'
 import { identity as fetchIdentity } from './identity'
 import { profile as readPlayerProfile } from '../workforce/api'
@@ -62,7 +63,10 @@ function accountAmount() {
 </script>
 <template>
   <Teleport defer v-if="route.name==='account'" to="#store-header-actions">
-    <RouterLink class="header-action badge-anchor" aria-label="设置" :aria-description="badges.system?'有未读通知':undefined" to="/account/services"><UiIcon name="header-settings"/><i v-if="badges.system" class="badge-indicator" aria-hidden="true"/></RouterLink>
+    <div class="account-header-tools">
+      <ProductCart header-action :checkout-enabled="site?.order_purchase_enabled !== 'false'" />
+      <RouterLink class="header-action badge-anchor" aria-label="设置" :aria-description="badges.system?'有未读通知':undefined" to="/account/services"><UiIcon name="header-settings"/><i v-if="badges.system" class="badge-indicator" aria-hidden="true"/></RouterLink>
+    </div>
   </Teleport>
   <div class="account-page">
   <section class="card account-head account-tier-tone" :data-tier-tone="details?.tone" aria-label="账号">
@@ -83,9 +87,35 @@ function accountAmount() {
     </div>
     <UiIcon class="chevron" name="ui-next" :size="16"/>
   </section>
-  <section class="balance-panel" aria-label="账户余额">
-    <RouterLink :to="gated('/wallet')"><span>账户余额</span><strong>{{ accountAmount() }}</strong></RouterLink>
-    <RouterLink :to="session.tokens.user?'/wallet/recharge':loginHere" class="button">{{ session.tokens.user ? '充值' : '登录' }}</RouterLink>
+  <section class="member-spotlight account-tier-tone" :data-tier-tone="details?.tone" aria-label="会员等级">
+    <RouterLink class="member-spotlight-main" :to="session.tokens.user ? '/account/membership' : loginHere">
+      <div class="spotlight-top">
+        <span class="spotlight-kicker">会员等级</span>
+        <span v-if="details?.discount" class="spotlight-chip">{{ details.discount }}</span>
+      </div>
+      <div class="spotlight-title">
+        <strong>{{ session.tokens.user ? (details?.tier.name || '普通会员') : '登录查看会员等级' }}</strong>
+        <UiIcon name="ui-next" :size="16" class="spotlight-arrow" />
+      </div>
+      <p class="spotlight-sub">
+        <template v-if="!session.tokens.user">解锁会员折扣、充值加赠与专属权益</template>
+        <template v-else-if="details?.nextTier && details.remaining != null">再消费 ¥{{ details.remaining }} 升级 {{ details.nextTier.name }}</template>
+        <template v-else-if="details?.tier">已享当前等级专属权益 · 点击查看详情与充值</template>
+        <template v-else>查看会员成长权益与余额充值</template>
+      </p>
+      <div v-if="session.tokens.user && details?.progress != null && details.nextTier" class="spotlight-progress" aria-hidden="true">
+        <span :style="{ width: Math.max(6, Math.min(100, details.progress)) + '%' }" />
+      </div>
+    </RouterLink>
+    <div class="spotlight-foot">
+      <RouterLink class="spotlight-balance" :to="gated('/wallet')">
+        <span>可用余额</span>
+        <strong>{{ accountAmount() }}</strong>
+      </RouterLink>
+      <RouterLink class="spotlight-cta" :to="session.tokens.user ? '/account/membership' : loginHere">
+        {{ session.tokens.user ? '等级与充值' : '去登录' }}
+      </RouterLink>
+    </div>
   </section>
   <RouterLink v-if="showIdentityReminder" class="card identity-prompt" to="/account/identity">
     <UiIcon name="svc-identity" :size="20"/>
@@ -113,6 +143,7 @@ function accountAmount() {
   </nav>
   <SettingsGroup title="我的服务" quiet class="account-services">
     <SettingsRow v-if="session.tokens.user" icon="order-pending" label="待办事项" to="/work/tasks" :badge="badges.total"/>
+    <SettingsRow icon="svc-wallet" label="钱包与流水" :to="gated('/wallet')"/>
     <SettingsRow v-for="item in accountLinks" :key="item.to" :icon="item.icon" :label="item.label" :to="gated(item.to)"/>
     <SettingsRow v-if="session.tokens.user" icon="menu-coupon" label="我的中奖记录" to="/account/lucky-wheel-records"/>
     <SettingsRow v-if="!session.tokens.user" icon="svc-guest" label="游客查单" to="/orders/lookup"/>
@@ -125,32 +156,143 @@ function accountAmount() {
 </template>
 
 <style scoped>
-.account-page { display:grid; gap:var(--ui-space-5); min-width:0; }
+.account-header-tools { display: inline-flex; align-items: center; gap: 4px; }
+.account-page { display:grid; gap:var(--ui-space-4); min-width:0; }
 .account-head {
   position:relative; isolation:isolate; display:grid; grid-template-columns:auto minmax(0,1fr) auto;
-  align-items:center; gap:var(--ui-space-3); padding:var(--ui-space-3) var(--ui-space-4);
+  align-items:center; gap:var(--ui-space-3); padding:var(--ui-space-4);
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
-.portrait { width:clamp(44px,13vw,52px); aspect-ratio:1; border-radius:50%; }
+.portrait { width:clamp(48px,13vw,56px); aspect-ratio:1; border-radius:50%; }
 .profile-copy { min-inline-size:0; }
 .profile-name, .profile-meta { display:flex; align-items:center; flex-wrap:wrap; column-gap:var(--ui-space-2); }
 .profile-link { font-size:1.125rem; font-weight:700; line-height:1.3; overflow-wrap:anywhere; min-inline-size:0; }
 .profile-link::after { content:""; position:absolute; inset:0; border-radius:var(--ui-radius-lg); }
 .profile-link:focus-visible::after { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--ui-radius-lg); }
-.profile-meta { color:var(--muted); font-size:var(--ui-font-caption); }
+.profile-meta { color:var(--muted); font-size:var(--ui-font-caption); margin-top: 2px; }
 .profile-meta :deep(.uid-control) { position:relative; }
 .chevron { color:var(--muted); }
 .identity-prompt { display: flex; align-items: center; gap: 10px; padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-lg); font-size: .875rem; font-weight: 550; color: var(--text); }
 .identity-prompt > span { flex: 1; }
 .identity-prompt .prompt-next { color: var(--muted); opacity: .7; }
-.balance-panel {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--ui-space-3);
-  min-height: 108px; padding: var(--ui-space-5); border-radius: var(--ui-radius-lg);
-  background: var(--accent); color: var(--on-accent);
+.member-spotlight {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  gap: 12px;
+  padding: 16px 18px 14px;
+  border-radius: var(--ui-radius-lg);
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent) 7%, var(--surface)) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  box-shadow: var(--theme-elevation, 0 6px 20px rgb(0 0 0 / .04));
+  color: var(--text);
 }
-.balance-panel > a:first-child { min-width: 0; }
-.balance-panel span { font-size: .8125rem; opacity: .78; }
-.balance-panel strong { display: block; margin-block-start: var(--ui-space-1); font-size: clamp(1.625rem,6.5vw,2rem); font-weight: 700; line-height: 1.12; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
-.balance-panel .button { flex: none; border: 0; background: var(--on-accent); color: var(--accent); border-radius: var(--ui-radius-pill); min-width: 72px; min-height: 40px; padding-inline: var(--ui-space-4); font-size: .875rem; font-weight: 650; }
+.member-spotlight::after {
+  content: "";
+  position: absolute;
+  right: -36px;
+  top: -36px;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 14%, transparent), transparent 68%);
+  pointer-events: none;
+}
+.member-spotlight-main {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 5px;
+  color: inherit;
+}
+.spotlight-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.spotlight-kicker {
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .02em;
+}
+.spotlight-chip {
+  padding: 2px 9px;
+  border-radius: var(--ui-radius-pill);
+  font-size: .72rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.spotlight-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.spotlight-title strong {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+}
+.spotlight-arrow { color: var(--muted); flex: none; }
+.spotlight-sub {
+  margin: 0;
+  font-size: .8rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.spotlight-progress {
+  margin-top: 4px;
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 85%, transparent);
+  overflow: hidden;
+}
+.spotlight-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.spotlight-foot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+}
+.spotlight-balance {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text);
+}
+.spotlight-balance span { font-size: .78rem; color: var(--muted); }
+.spotlight-balance strong {
+  font-size: 1.05rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.spotlight-cta {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: var(--ui-radius-pill);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: .8rem;
+  font-weight: 650;
+}
 .order-shortcuts { display: grid; min-width: 0; padding: var(--ui-space-4) var(--ui-space-3) var(--ui-space-3); gap: var(--ui-space-1); }
 .order-shortcuts h2 { grid-column: 1 / -1; font-size: .9375rem; font-weight: 650; line-height: 1.4; margin: 0; }
 .order-shortcuts { grid-template-columns: repeat(4,minmax(0,1fr)); }

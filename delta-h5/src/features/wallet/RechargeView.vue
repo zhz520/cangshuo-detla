@@ -164,10 +164,33 @@ onScopeDispose(() => { current?.abort(); working = false })
 <style scoped>
 :global(.shell[data-view="wallet-recharge"] .screen) { padding-block-end:0; }
 .recharge-page { display:flex;flex-direction:column;min-inline-size:0;gap:var(--ui-space-4);min-height:calc(100dvh - var(--ui-topbar-height) - var(--ui-space-2) - env(safe-area-inset-top)); }
-.balance-panel { position:relative;isolation:isolate;overflow:hidden;display:grid;gap:4px;border-radius:var(--ui-radius-lg);padding:20px;background:var(--accent);color:var(--on-accent); }
-.balance-panel::after { content:"";position:absolute;z-index:-1;inset:-65% -14% -70% 52%;border-radius:50%;border:1px solid currentColor;box-shadow:0 0 0 15px var(--accent),0 0 0 16px currentColor,0 0 0 34px var(--accent),0 0 0 35px currentColor;opacity:.12;transform:rotate(33deg);pointer-events:none; }
-.balance-panel h2,.balance-panel p { font-size:var(--ui-font-caption);font-weight:500; }
-.balance-number { font-size:clamp(1.85rem,8vw,2.75rem);letter-spacing:-.035em;line-height:1.2; }
+.balance-panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 5px;
+  border-radius: var(--ui-radius-lg);
+  padding: 18px 20px;
+  background: linear-gradient(135deg, var(--surface) 0%, color-mix(in srgb, var(--accent) 8%, var(--surface)) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line));
+  box-shadow: var(--theme-elevation, 0 6px 20px rgb(0 0 0 / .04));
+  color: var(--text);
+}
+.balance-panel::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  right: -28px;
+  top: -34px;
+  width: 148px;
+  height: 148px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 68%);
+  pointer-events: none;
+}
+.balance-panel h2, .balance-panel p { font-size: var(--ui-font-caption); font-weight: 500; color: var(--muted); margin: 0; }
+.balance-number { font-size: clamp(1.85rem,8vw,2.5rem); font-weight: 800; letter-spacing: -.03em; line-height: 1.15; color: var(--text); }
 .balance-number,.package-choice,.summary { overflow-wrap:anywhere;font-variant-numeric:tabular-nums; }
 fieldset { border:0;min-inline-size:0;margin:0;padding:0; }
 legend { font-size:var(--ui-font-section);font-weight:700;padding:0;margin-block-end:12px; }
