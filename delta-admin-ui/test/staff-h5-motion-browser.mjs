@@ -103,7 +103,7 @@ try {
       const skeleton = page.locator('.h5-page-skeleton')
       await skeleton.waitFor()
       assert.equal(await skeleton.getAttribute('role'), 'status')
-      assert.equal(await skeleton.innerText(), '正在加载')
+      assert.equal(await skeleton.innerText(), '正在加载订单')
       assert.equal(await skeleton.locator('.h5-sk-card').first().evaluate(el => getComputedStyle(el, '::after').animationName === 'none'), reduced)
       release()
       await skeleton.waitFor({ state: 'detached' })
