@@ -74,6 +74,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             delta-admin-ui/package-lock.json
+            delta-h5/package-lock.json
             deploy/qa/package-lock.json
       - name: Test the H5 cold-start report gate
         run: node --test delta-h5/scripts/test-entry-budget.mjs
@@ -161,6 +162,10 @@ jobs:
       - name: Test and build admin (H5 is built and tested in vue-h5-preview)
         working-directory: delta-admin-ui
         run: npm ci --no-audit --no-fund && npm test && npm run build
+      - name: Type-check admin API with both locked workspaces
+        run: |
+          npm ci --prefix delta-h5 --include=dev --ignore-scripts --no-audit --no-fund
+          npm --prefix delta-admin-ui run check:api
       - name: Check every registered UI route and generated motion tokens
         run: node scripts/check_ui_motion.mjs
       - name: Exercise admin routes, redirects and navigation in Chromium
@@ -198,8 +203,6 @@ jobs:
         working-directory: delta-h5
         run: |
           npm ci --include=dev --no-audit --no-fund
-          # This workspace owns the pinned TypeScript compiler used by the admin API contract.
-          npm --prefix ../delta-admin-ui run check:api
           npm run check:routes
           node scripts/ui-inventory.mjs --check
           npm test
