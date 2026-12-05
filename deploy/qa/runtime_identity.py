@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Probe public build identity and compare deployed code, excluding tenant configuration."""
 
+from concurrent.futures import ThreadPoolExecutor
 import argparse
 import hashlib
 import json
@@ -82,15 +83,20 @@ def backend_identity(payload):
             "buildId": build if isinstance(build, str) and (HEX64.fullmatch(build) or build == "development") else None}
 
 
-def probe(spec):
+def probe(spec, jobs=3):
+    if jobs not in (1, 2, 3):
+        fail("jobs must be 1, 2 or 3")
     stamp = str(int(time.time() * 1000))
-    result = {}
-    for tenant, sites in spec.items():
+
+    def one(item):
+        tenant, sites = item
         admin, h5 = sites
-        result[tenant] = {"schemaVersion": 1, "tenant": tenant, "components": {
+        return tenant, {"schemaVersion": 1, "tenant": tenant, "components": {
             "backend": backend(admin, stamp), "admin": component(admin, "admin", stamp),
             "h5": component(h5, "h5", stamp)}}
-    return result
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        return dict(pool.map(one, spec.items()))
 
 
 def load(path):
@@ -154,12 +160,33 @@ def compare(snapshots):
             "complete": not differences and not unknown, "differences": differences, "unknown": unknown}
 
 
+def require_release(snapshots, expected):
+    """An equal but stale fleet or a missing tenant is not an acceptable release."""
+    if not isinstance(expected, dict) or set(expected) != {"version", "builds", "tenants"}:
+        fail("expected a pinned version, builds and tenant list")
+    tenants, builds, version = expected["tenants"], expected["builds"], expected["version"]
+    if (not isinstance(tenants, list) or not all(isinstance(t, str) for t in tenants)
+            or len(tenants) != len(set(tenants)) or set(tenants) != set(snapshots)
+            or not isinstance(builds, dict) or set(builds) != set(COMPONENTS)
+            or not all(isinstance(b, str) and HEX64.fullmatch(b) for b in builds.values())
+            or not isinstance(version, str) or not VERSION.fullmatch(version)):
+        fail("invalid target or incomplete tenant set")
+    if not compare(snapshots)["complete"]:
+        fail("inconsistent or incomplete fleet")
+    for tenant, snapshot in snapshots.items():
+        for name, component in normalize(snapshot, tenant).items():
+            if component["version"] != version or component["buildId"] != builds[name]:
+                fail("unexpected release identity: " + tenant + "/" + name)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="mode", required=True)
     probe_parser = sub.add_parser("probe")
     probe_parser.add_argument("--site", action="append", required=True,
                               help="tenant=admin-base,h5-base (repeatable)")
+    probe_parser.add_argument("--jobs", type=int, choices=(1, 2, 3), default=3)
+    probe_parser.add_argument("--expect", help="trusted local version/builds/tenants JSON; fail closed on mismatch")
     probe_parser.add_argument("--output")
     compare_parser = sub.add_parser("compare")
     compare_parser.add_argument("snapshots", nargs="+")
@@ -176,8 +203,12 @@ def main(argv=None):
                     parsed = urllib.parse.urlsplit(url)
                     if parsed.scheme != "https" or not parsed.hostname or parsed.query or parsed.fragment:
                         fail("site bases must be plain HTTPS origins")
+                if tenant in spec:
+                    fail("duplicate tenant")
                 spec[tenant] = urls
-            result = probe(spec)
+            result = probe(spec, args.jobs)
+            if args.expect:
+                require_release(result, load(args.expect))
             text = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
             if args.output:
                 Path(args.output).write_text(text, encoding="utf-8")

@@ -58,6 +58,16 @@ class RuntimeIdentityTest(unittest.TestCase):
         value = runtime_identity.backend_identity({"data": {"version": "1.18.5", "buildId": "a" * 64}})
         self.assertEqual(value, {"version": "1.18.5", "buildId": "a" * 64})
 
+    def test_expected_release_fails_for_equal_stale_fleet_or_missing_tenant(self):
+        rows = {"alpha": snapshot(), "beta": snapshot()}
+        target = {"version": "1.18.4", "tenants": list(rows),
+                  "builds": {k: v["buildId"] for k, v in rows["alpha"]["components"].items()}}
+        runtime_identity.require_release(rows, target)
+        with self.assertRaisesRegex(ValueError, "tenant set"):
+            runtime_identity.require_release({"alpha": snapshot()}, target)
+        with self.assertRaisesRegex(ValueError, "unexpected release"):
+            runtime_identity.require_release(rows, dict(target, version="1.18.5"))
+
     @staticmethod
     def _combined_file(value):
         import json, tempfile
