@@ -76,7 +76,7 @@
         <div class="form-grid three">
           <el-form-item label="规则类型"><el-select v-model="ruleForm.ruleType"><el-option v-for="(label,value) in ruleTypes" :key="value" :label="label" :value="value" /></el-select></el-form-item>
           <el-form-item label="匹配方式"><el-select v-model="ruleForm.matchMode" :disabled="ruleForm.ruleType!=='KEYWORD'"><el-option label="包含关键词" value="CONTAINS" /><el-option label="完全匹配" value="EXACT" /></el-select></el-form-item>
-          <el-form-item label="优先级"><el-input-number v-model="ruleForm.priority" :min="-1000" :max="1000" /></el-form-item>
+          <el-form-item label="优先级"><el-input-number v-elastic-count v-model="ruleForm.priority" :min="-1000" :max="1000" /></el-form-item>
         </div>
         <el-form-item v-if="ruleForm.ruleType==='KEYWORD'" label="关键词"><el-input v-model="ruleForm.keyword" maxlength="80" /></el-form-item>
         <div class="form-grid">
@@ -95,7 +95,7 @@
         <el-form-item label="场景值"><el-input v-model="qrForm.scene" maxlength="64" placeholder="例如 douyin-2026" /></el-form-item>
         <div class="form-grid">
           <el-form-item label="类型"><el-select v-model="qrForm.type"><el-option label="临时二维码" value="TEMP" /><el-option label="永久二维码" value="PERMANENT" /></el-select></el-form-item>
-          <el-form-item v-if="qrForm.type==='TEMP'" label="有效期（秒）"><el-input-number v-model="qrForm.expireSeconds" :min="60" :max="2592000" /></el-form-item>
+          <el-form-item v-if="qrForm.type==='TEMP'" label="有效期（秒）"><el-input-number v-elastic-count v-model="qrForm.expireSeconds" :min="60" :max="2592000" /></el-form-item>
         </div>
       </el-form>
       <template #footer><el-button @click="qrDialog=false">取消</el-button><el-button type="primary" :loading="busy" @click="saveQr">创建</el-button></template>
@@ -108,6 +108,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import PageHeader from '@/components/PageHeader.vue'

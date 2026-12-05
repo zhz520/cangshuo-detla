@@ -113,7 +113,7 @@
               </el-col>
               <el-col :span="8">
                 <el-form-item label="排序">
-                  <el-input-number v-model="form.sortOrder" :min="0" class="full-control" />
+                  <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" class="full-control" />
                 </el-form-item>
               </el-col>
             </el-row>
@@ -225,6 +225,7 @@
   </div>
 </template>
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { ref, reactive, onMounted, computed, watch } from 'vue'
 import { h5Path, isH5Path } from '@/utils/h5-route'

@@ -115,7 +115,7 @@
           <el-switch v-model="form.required" :active-value="1" :inactive-value="0" active-text="是" inactive-text="否" />
         </el-form-item>
         <el-form-item label="排序">
-          <el-input-number v-model="form.sortOrder" :min="0" />
+          <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" />
           <div class="form-tip">数字越小越靠前</div>
         </el-form-item>
       </el-form>
@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { getCategoryTree, getCategoryFieldList, addCategoryField, updateCategoryField, deleteCategoryField } from '@/api/product'
 import { ElMessage } from 'element-plus'

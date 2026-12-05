@@ -438,3 +438,5 @@ html[data-client='qq'] .h5-bottom-nav { backdrop-filter: none; background-color:
 .skeleton-preview { display:grid; gap:8px; padding:8px 0; }
 .skeleton-preview i { display:block; height:38px; border:1px solid var(--app-border); border-radius:8px; background:var(--app-surface-soft); box-shadow:inset 0 1px var(--app-border); }
 .skeleton-preview--phone i { height:72px; background:var(--h5-surface,var(--app-surface-soft)); }
+
+.el-input-number .elastic-ink-hidden { color:transparent!important; -webkit-text-fill-color:transparent; }

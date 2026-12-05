@@ -8,7 +8,7 @@ COPY delta-h5/package.json delta-h5/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --include=dev --no-audit --no-fund
 COPY contracts/api-types.d.ts contracts/ui-motion.json contracts/h5-route-migration.json /src/contracts/
 COPY contracts/center-modal.css contracts/center-modal-gesture.ts /src/contracts/
-COPY contracts/spring-sheet.ts contracts/VerifiedPlayerBadge.vue /src/contracts/
+COPY contracts/elastic-quantity.ts contracts/spring-sheet.ts contracts/VerifiedPlayerBadge.vue /src/contracts/
 COPY delta-h5/ ./
 RUN npm run build
 

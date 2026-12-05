@@ -50,9 +50,9 @@
       <el-form v-if="limitSettings" label-position="top" :disabled="limitsLoading || limitSaving || !!limitsError">
         <div class="settings-grid">
           <el-form-item label="启用限制"><el-switch v-model="limitSettings.enabled" :disabled="readOnly || limitSaving" /></el-form-item>
-          <el-form-item label="最大失败次数"><el-input-number v-model="limitSettings.maxAttempts" :min="1" :max="20" :disabled="readOnly || limitSaving" /></el-form-item>
-          <el-form-item label="统计窗口（小时）"><el-input-number v-model="limitSettings.windowHours" :min="1" :max="720" :disabled="readOnly || limitSaving" /></el-form-item>
-          <el-form-item label="锁定时长（小时）"><el-input-number v-model="limitSettings.lockHours" :min="1" :max="720" :disabled="readOnly || limitSaving" /></el-form-item>
+          <el-form-item label="最大失败次数"><el-input-number v-elastic-count v-model="limitSettings.maxAttempts" :min="1" :max="20" :disabled="readOnly || limitSaving" /></el-form-item>
+          <el-form-item label="统计窗口（小时）"><el-input-number v-elastic-count v-model="limitSettings.windowHours" :min="1" :max="720" :disabled="readOnly || limitSaving" /></el-form-item>
+          <el-form-item label="锁定时长（小时）"><el-input-number v-elastic-count v-model="limitSettings.lockHours" :min="1" :max="720" :disabled="readOnly || limitSaving" /></el-form-item>
         </div>
         <el-button type="primary" :loading="limitSaving" @click="saveLimits">保存限制</el-button>
       </el-form>
@@ -138,6 +138,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { isDemoSession } from '@/utils/staff-permissions'

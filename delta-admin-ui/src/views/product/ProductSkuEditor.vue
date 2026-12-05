@@ -1,4 +1,5 @@
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { getProductSkus, saveProductSku } from '@/api/product'
 
@@ -57,7 +58,7 @@ function reload(){editing.value=null;feedback.value='';void load()}
     <el-form v-if="editing" label-position="top" class="sku-form" @submit.prevent="save">
       <el-form-item label="规格名称" required><el-input v-model="editing.name" :disabled="busy" maxlength="80" placeholder="例如：双人 / 60 分钟" aria-label="规格名称"/></el-form-item>
       <el-form-item label="规格价格（元）" required><el-input-number v-model="editing.price" :disabled="busy" :min="0.01" :max="1000000" :precision="2" aria-label="规格价格"/></el-form-item>
-      <el-form-item label="可售库存" required><el-input-number v-model="editing.stock" :disabled="busy" :min="0" :max="100000000" :precision="0" aria-label="可售库存"/></el-form-item>
+      <el-form-item label="可售库存" required><el-input-number v-elastic-count v-model="editing.stock" :disabled="busy" :min="0" :max="100000000" :precision="0" aria-label="可售库存"/></el-form-item>
       <el-form-item label="在售"><el-switch v-model="editing.enabled" :disabled="busy" aria-label="在售"/></el-form-item>
       <div class="sku-heading">
         <el-button type="primary" :loading="busy" native-type="submit" @click.prevent="save">保存规格</el-button>

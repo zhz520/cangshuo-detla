@@ -32,7 +32,7 @@
           <el-input v-model="form.name" placeholder="如 热门推荐、护航专区推荐" maxlength="64" show-word-limit />
         </el-form-item>
         <el-form-item label="排序" prop="sortOrder">
-          <el-input-number v-model="form.sortOrder" :min="0" />
+          <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" />
           <div class="form-tip">数值越小越靠前</div>
         </el-form-item>
       </el-form>
@@ -45,6 +45,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { getRecommendCategoryList, addRecommendCategory, updateRecommendCategory, deleteRecommendCategory } from '@/api/product'
 import { ElMessage } from 'element-plus'

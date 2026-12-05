@@ -43,7 +43,7 @@
         </el-form-item>
         <div class="form-grid">
           <el-form-item label="秒杀价（元）" required><el-input-number v-model="form.price" :min="0.01" :max="1000000" :precision="2" /></el-form-item>
-          <el-form-item label="独立库存" required><el-input-number v-model="form.stock" :min="1" :max="1000000" :precision="0" /></el-form-item>
+          <el-form-item label="独立库存" required><el-input-number v-elastic-count v-model="form.stock" :min="1" :max="1000000" :precision="0" /></el-form-item>
           <el-form-item label="开始时间（北京时间）" required>
             <el-date-picker v-model="form.startsAt" type="datetime" value-format="YYYY-MM-DDTHH:mm:ss" format="YYYY-MM-DD HH:mm:ss" />
           </el-form-item>
@@ -66,6 +66,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import PageHeader from '@/components/PageHeader.vue'

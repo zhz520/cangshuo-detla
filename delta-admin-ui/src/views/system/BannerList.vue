@@ -33,7 +33,7 @@
         <el-form-item label="按钮文字"><el-input v-model="form.buttonText" maxlength="30" placeholder="仅用于无障碍描述，不显示按钮" /></el-form-item>
         <el-form-item label="点击行为"><el-select v-model="form.linkType"><el-option label="放大图片" value="none" /><el-option label="跳转链接" value="url" /><el-option label="跳转商品" value="product" /></el-select></el-form-item>
         <el-form-item v-if="form.linkType !== 'none'" :label="form.linkType === 'product' ? '商品ID' : '链接'" prop="linkValue"><el-input v-model="form.linkValue" :placeholder="form.linkType === 'product' ? '填写商品ID' : 'https://网址 或 /pages/站内页面路径'" /><div class="link-tip">不填写跳转地址时，点击轮播图会放大图片。</div></el-form-item>
-        <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
+        <el-form-item label="排序"><el-input-number v-elastic-count v-model="form.sortOrder" :min="0" /></el-form-item>
         <el-form-item label="状态"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button></template>
@@ -41,6 +41,7 @@
   </div>
 </template>
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { getBannerList, addBanner, updateBanner, deleteBanner } from '@/api/system'
 import { ElMessage } from 'element-plus'

@@ -23,7 +23,7 @@
       <el-form label-width="90px">
         <FormSection title="基础信息" description="名称和排序决定该等级在公开目录中的展示顺序。">
           <el-form-item label="名称"><el-input v-model="form.name" maxlength="30" placeholder="如金牌打手、魔王护、高级打手" /></el-form-item>
-          <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" :max="99999" :precision="0" /></el-form-item>
+          <el-form-item label="排序"><el-input-number v-elastic-count v-model="form.sortOrder" :min="0" :max="99999" :precision="0" /></el-form-item>
           <el-form-item label="启用"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
         </FormSection>
         <FormSection title="计价与规则" description="涨价、提现押金和抢单验证仅作用于该等级打手。">
@@ -49,6 +49,7 @@
   </div>
 </template>
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { toast, confirmAction } from '@/utils/feedback'
 import { playerLevelList, playerLevelCreate, playerLevelUpdate, playerLevelDelete } from '@/api/business'

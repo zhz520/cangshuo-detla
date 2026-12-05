@@ -101,7 +101,7 @@
           </div>
         </el-form-item>
         <el-form-item label="排序">
-          <el-input-number v-model="form.sortOrder" :min="0" />
+          <el-input-number v-elastic-count v-model="form.sortOrder" :min="0" />
         </el-form-item>
         <el-form-item label="状态">
           <el-switch v-model="form.status" :active-value="1" :inactive-value="0" />
@@ -129,6 +129,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { getAllCategories, addCategory, updateCategory, deleteCategory } from '@/api/product'
 import { ElMessage } from 'element-plus'

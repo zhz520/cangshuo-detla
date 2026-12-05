@@ -21,7 +21,7 @@
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="分类"><el-input v-model="form.category" placeholder="如：问候、售后" /></el-form-item>
         <el-form-item label="内容" prop="content"><el-input v-model="form.content" type="textarea" :rows="4" /></el-form-item>
-        <el-form-item label="排序"><el-input-number v-model="form.sortOrder" :min="0" /></el-form-item>
+        <el-form-item label="排序"><el-input-number v-elastic-count v-model="form.sortOrder" :min="0" /></el-form-item>
         <el-form-item label="状态"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="submitting" @click="handleSubmit">确定</el-button></template>
@@ -29,6 +29,7 @@
   </div>
 </template>
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { getQuickReplyList, addQuickReply, updateQuickReply, deleteQuickReply } from '@/api/system'
 import { ElMessage } from 'element-plus'

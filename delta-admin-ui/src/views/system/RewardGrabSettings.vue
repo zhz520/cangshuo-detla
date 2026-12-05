@@ -6,18 +6,19 @@
       <el-form-item label="开启打赏"><el-switch v-model="form.rewardEnabled" /></el-form-item>
       <el-form-item label="最低打赏金额（元）"><el-input-number v-model="form.minAmount" :min="0.01" :max="10000" :precision="2" /></el-form-item>
       <el-form-item label="最高打赏金额（元）"><el-input-number v-model="form.maxAmount" :min="0.01" :max="10000" :precision="2" /></el-form-item>
-      <el-form-item v-for="field in limits" :key="field.key" :label="field.label"><el-input-number v-model="form[field.key]" :min="1" :max="field.max" :precision="0" /></el-form-item>
+      <el-form-item v-for="field in limits" :key="field.key" :label="field.label"><el-input-number v-elastic-count v-model="form[field.key]" :min="1" :max="field.max" :precision="0" /></el-form-item>
       <el-form-item label="平台打赏服务费（%）"><el-input-number v-model="form.feePercent" :min="0" :max="100" :precision="2" /><span class="tip">0 表示全额归打手</span></el-form-item>
       <h3>抢单图形验证码</h3>
-      <el-form-item label="验证码有效期（秒）"><el-input-number v-model="form.captchaSeconds" :min="30" :max="600" :precision="0" /></el-form-item>
-      <el-form-item label="单个验证码最多错误次数"><el-input-number v-model="form.captchaAttempts" :min="1" :max="10" :precision="0" /></el-form-item>
-      <el-form-item label="刷新间隔（秒）"><el-input-number v-model="form.captchaRefreshSeconds" :min="3" :max="120" :precision="0" /></el-form-item>
+      <el-form-item label="验证码有效期（秒）"><el-input-number v-elastic-count v-model="form.captchaSeconds" :min="30" :max="600" :precision="0" /></el-form-item>
+      <el-form-item label="单个验证码最多错误次数"><el-input-number v-elastic-count v-model="form.captchaAttempts" :min="1" :max="10" :precision="0" /></el-form-item>
+      <el-form-item label="刷新间隔（秒）"><el-input-number v-elastic-count v-model="form.captchaRefreshSeconds" :min="3" :max="120" :precision="0" /></el-form-item>
       <el-alert title="在打手等级分类中设置是否验证；在打手管理中设置个人例外。保存后对新请求生效。" type="info" :closable="false" />
     </el-form>
     <el-button v-else-if="!loading" @click="read">重新读取设置</el-button>
   </el-card></div>
 </template>
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import {ref,onMounted,computed} from 'vue'
 import {useResponsive} from '@/utils/responsive'
 import {can,isDemoSession} from '@/utils/staff-permissions'

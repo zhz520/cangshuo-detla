@@ -58,9 +58,9 @@
           <el-input-number v-model="form.value" :disabled="termsLocked" :min="0.01" :max="form.type === 'DISCOUNT' ? 0.99 : 100000" :precision="2" :step="form.type === 'DISCOUNT' ? 0.01 : 1" style="width:100%" />
         </el-form-item>
         <el-form-item label="最低消费（元）" prop="minSpend"><el-input-number v-model="form.minSpend" :disabled="termsLocked" :min="0" :max="1000000" :precision="2" style="width:100%" /></el-form-item>
-        <el-form-item label="领取后有效天数" prop="validDays"><el-input-number v-model="form.validDays" :min="1" :max="3650" style="width:100%" /></el-form-item>
-        <el-form-item label="发放总量（0 为不限）" prop="total"><el-input-number v-model="form.total" :min="0" :max="1000000" style="width:100%" /></el-form-item>
-        <el-form-item label="每人限领" prop="perUserLimit"><el-input-number v-model="form.perUserLimit" :min="1" :max="100" style="width:100%" /></el-form-item>
+        <el-form-item label="领取后有效天数" prop="validDays"><el-input-number v-elastic-count v-model="form.validDays" :min="1" :max="3650" style="width:100%" /></el-form-item>
+        <el-form-item label="发放总量（0 为不限）" prop="total"><el-input-number v-elastic-count v-model="form.total" :min="0" :max="1000000" style="width:100%" /></el-form-item>
+        <el-form-item label="每人限领" prop="perUserLimit"><el-input-number v-elastic-count v-model="form.perUserLimit" :min="1" :max="100" style="width:100%" /></el-form-item>
         <el-form-item label="状态"><el-switch v-model="form.enabled" active-text="启用" inactive-text="停用" /></el-form-item>
       </el-form>
       <template #footer><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" :loading="saving" @click="save">保存</el-button></template>
@@ -69,6 +69,7 @@
 </template>
 
 <script setup>
+import { vElasticCount } from '@/utils/elastic-count.js'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createCouponTemplate, getCouponRecords, getCouponTemplates, updateCouponTemplate } from '@/api/marketing'
