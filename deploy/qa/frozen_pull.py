@@ -130,9 +130,10 @@ def restore_assets(stream, stage, outer, files):
 
 
 # Fixed, separately accepted 520 baseline. Never inspect a tag or scan customer directories.
-BASE_HEAD = "5137bc1ec556d811be89254a4c3a0c4af94785a9"
-BASE_PINS = "31dd6fafc0f643175c7b8bfc124a9f411dfcb561ecd4d10c4489e371916ef479"
-BASE_TAR = "32e5ce47b731dd781c906858f2abfec310c726e792db41dfc2c5b3ccc2245710"
+BASE_VERSION = "1.46.0"
+BASE_HEAD = "8338189394046c5dca2fe5dad21a602d12ef4e85"
+BASE_PINS = "cae6fd384d23e08d45bd65cc43f969005ddcfdd1068c42b55e7c8f47238aa5ba"
+BASE_TAR = "b56d3a1d92c3121ffc1f55aaaec585344f33e8471ceacff4224705a7e2e97d58"
 
 
 def digest(src, size):
@@ -196,7 +197,7 @@ def private_directory(path):
 
 
 def baseline(pins):
-    d = PARENT / ("retry-stage-1.45.1-" + BASE_HEAD[:8])
+    d = PARENT / ("retry-stage-%s-%s" % (BASE_VERSION, BASE_HEAD[:8]))
     private_directory(d)
     for n in ("pins.json", "cloud-images.tar"):
         s = (d / n).lstat()
@@ -205,7 +206,7 @@ def baseline(pins):
     old = (d / "pins.json").read_bytes()
     need(hashlib.sha256(old).hexdigest() == BASE_PINS and pins["oldHead"] == BASE_HEAD, "baseline identity")
     p = json.loads(old.decode("utf-8"))
-    need(p["head"] == BASE_HEAD and p["inputs"]["cloud-images.tar"] == BASE_TAR
+    need(p["version"] == BASE_VERSION and p["head"] == BASE_HEAD and p["inputs"]["cloud-images.tar"] == BASE_TAR
          and p["newIds"] == pins["oldIds"], "baseline image IDs")
     return d / "cloud-images.tar"
 
@@ -362,8 +363,8 @@ def receive(req):
     need(os.geteuid() == 0, "root required")
     os.umask(0o077)
     head = req["commit"]
-    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.46.0", "release identity")
-    stage = PARENT / ("retry-stage-1.46.0-" + head[:8])
+    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.47.0", "release identity")
+    stage = PARENT / ("retry-stage-1.47.0-" + head[:8])
     need(req["stage"] == str(stage) and stage.resolve() == stage, "stage path")
     private_directory(stage)
     fd = os.open(str(stage), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

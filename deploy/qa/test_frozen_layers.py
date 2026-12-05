@@ -188,11 +188,11 @@ class Layers(unittest.TestCase):
 
     def test_baseline_path_old_pins_and_config_ids_not_tags(self):
         from types import SimpleNamespace
-        old_dir = self.root / ("retry-stage-1.45.1-" + fp.BASE_HEAD[:8])
+        old_dir = self.root / ("retry-stage-%s-%s" % (fp.BASE_VERSION, fp.BASE_HEAD[:8]))
         old_dir.mkdir()
         (old_dir/"cloud-images.tar").write_bytes(self.old.read_bytes())
         old_ids = {"backend": "sha256:" + "a"*64}
-        fc.dump(old_dir/"pins.json", {"head": fp.BASE_HEAD, "inputs": {"cloud-images.tar": self.base_sha},
+        fc.dump(old_dir/"pins.json", {"head": fp.BASE_HEAD, "version": fp.BASE_VERSION, "inputs": {"cloud-images.tar": self.base_sha},
                                      "newIds": old_ids})
         pins = dict(oldHead=fp.BASE_HEAD, oldIds=old_ids)
         # Simulate root-owned POSIX metadata only; both files and digests are real.

@@ -250,7 +250,7 @@ async function submit() {
   }
   submitting.value = true; submitFeedback.value = ''
   let sent = false
-  const run=boot,requestRevision=acceptedNotice.value?.revision
+  const run=boot,requestRevision=acceptedNotice.value?.revision,checkoutPath=route.fullPath
   try {
     const chosenCoupon=couponId.value, selected=selection.value, key=quoteKey.value, signal=boot!.signal,chosenSku=skuId.value,requestedQty=quantity.value
     if(booking.value && (!selected.designatedPlayerId||selected.designatedPlayerId!==route.query.player))return
@@ -262,7 +262,7 @@ async function submit() {
       setQuote();submitFeedback.value='购买数量规则已变化，请核对后重试。';await refreshQuote();return
     }
     const current=await getQuote(productId,chosenCoupon,token,signal,selected,chosenSku,requestedQty)
-    if(signal.aborted || token!==session.tokens.user || key!==quoteKey.value)return
+    if(signal.aborted || token!==session.tokens.user || key!==quoteKey.value || route.fullPath!==checkoutPath)return
     try{verifyQuote(current,productId,selected,chosenSku,requestedQty)}
     catch(err){setQuote();throw err}
     const freshAmount=money(current.amount)
@@ -270,6 +270,13 @@ async function submit() {
     if (freshAmount !== amount || flashIntent.value !== acceptedFlash) {
       submitFeedback.value = '价格已变化，请核对新金额后重新提交'; return
     }
+    // Capture the cart owner and line before the write; never resolve them from the next route/session.
+    const owner=token?String(cartOwner.data.value?.id??''):'guest'
+    const source={product:productId,sku:route.query.sku??'',player:route.query.player??''}
+    const removeCart=route.query.cart==='1' && (owner==='guest'||/^[1-9]\d{0,18}$/.test(owner))
+      && source.sku===chosenSku && source.player===(selected.designatedPlayerId||'')
+      ? cart.removeOnConfirmation(owner,cartKey({product:productId,sku:chosenSku,player:selected.designatedPlayerId||''}),requestedQty)
+      : undefined
     sent = true
     const body = { productId, amount, extraFields, quantity:requestedQty, noticeRevision:notice.value?requestRevision:undefined, ...selected, flashActivityId:flashIntent.value||undefined, couponId: chosenCoupon || undefined, skuId:chosenSku||undefined,specInfo:chosenSku?undefined:spec.value||undefined }
     let createdId:string
@@ -280,14 +287,8 @@ async function submit() {
       if(!result.token)throw new Error('未取得游客支付凭据')
       if(!session.tokens.user && id.value===productId){session.setToken('guest',result.token);guest.value={phone:'',lookupCode:''};consent.value=false}
     }
-    if (token !== session.tokens.user || id.value !== productId) return
-    // Only a confirmed order can remove the exact local cart intention. No mutation on a failed quote/POST.
-    const owner=token?String(cartOwner.data.value?.id??''):'guest'
-    if(route.query.cart==='1' && (owner==='guest'||/^[1-9]\d{0,18}$/.test(owner))){
-      cart.activate(owner)
-      const source={product:productId,sku:String(route.query.sku||''),player:String(route.query.player||'')}
-      if(source.sku===(chosenSku||'')&&source.player===(selected.designatedPlayerId||''))cart.remove(cartKey(source))
-    }
+    if (run!==boot || run?.signal.aborted || token!==session.tokens.user || route.fullPath!==checkoutPath) return
+    removeCart?.()
     await router.replace({ name: 'order-payment', params: { id: createdId } })
   } catch (err) {
     if(run!==boot || run?.signal.aborted)return

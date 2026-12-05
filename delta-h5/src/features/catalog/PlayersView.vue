@@ -14,6 +14,7 @@ import { playerLabels } from './player-labels'
 import { useStorefrontSite } from '../../app/site'
 import { useScopedResource } from '../../shared/useScopedResource'
 import { request } from '../../integrations/http'
+import { useSession } from '../../integrations/session'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import { contactURL } from '../order/checkout'
 import { getPlayerCategories } from './api'
@@ -33,25 +34,30 @@ async function toggleSearch(){searchOpen.value=!searchOpen.value;if(searchOpen.v
 const {data:site}=useStorefrontSite()
 // Do not put an entitlement in the public TTL cache. Drop it while the tab is
 // backgrounded and obtain a fresh projection before restoring a paid preset.
-const foreground=ref(!document.hidden)
-const {data:display,pending:readingLayout}=useScopedResource(()=>foreground.value?'directory':'',
+const session=useSession()
+const foreground=ref(!document.hidden && navigator.onLine)
+const {data:display,pending:readingLayout}=useScopedResource(()=>foreground.value?'directory:'+session.tokens.user:'',
   signal=>request<{layout?:string;licensed?:boolean}>('/app/players/layout',{signal}))
 const licensed=computed(()=>display.value?.licensed===true)
 const preset=computed(()=>display.value?.layout)
 const {container,mode,select}=useLayoutView(()=>'players',
   ()=>preset.value==='list'||preset.value==='compact'?'list':'grid',()=>licensed.value)
 const layout=computed(()=>mode.value==='list' && preset.value==='compact'?'compact':mode.value)
-function visibility(){foreground.value=!document.hidden}
+function visibility(){foreground.value=!document.hidden && navigator.onLine}
 function suspend(){foreground.value=false}
 onMounted(()=>{
   document.addEventListener('visibilitychange',visibility)
   window.addEventListener('pagehide',suspend)
   window.addEventListener('pageshow',visibility)
+  window.addEventListener('online',visibility)
+  window.addEventListener('offline',visibility)
 })
 onUnmounted(()=>{
   document.removeEventListener('visibilitychange',visibility)
   window.removeEventListener('pagehide',suspend)
   window.removeEventListener('pageshow',visibility)
+  window.removeEventListener('online',visibility)
+  window.removeEventListener('offline',visibility)
 })
 // These only reorder/filter already loaded public rows. Keep them on this
 // history entry so returning from a profile restores the same directory.

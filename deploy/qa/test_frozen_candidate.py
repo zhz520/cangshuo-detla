@@ -80,7 +80,7 @@ class Frozen(unittest.TestCase):
         self.packet = zipped({p.name: p.read_bytes() for p in ev.iterdir()})
         self.images = zipped({self.gz.name: self.gz.read_bytes()})
         self.args = NS(out=r / "local", sha=HEAD, run=12, ci=13, ssh_host="pilot",
-                       stage="/opt/apps/520/releases/retry-stage-1.46.0-aaaaaaaa", command="pull")
+                       stage=f"/opt/apps/520/releases/retry-stage-{fc.V}-aaaaaaaa", command="pull")
         self.receipt = dict(commit=HEAD, version=fc.V, runId=12, ciId=13, runAttempt=2, ciAttempt=1,
                             artifacts={k: dict(id=i, size=len(b), sha256=hashlib.sha256(b).hexdigest())
                                        for i, (k, b) in enumerate((("evidence", self.packet), ("images", self.images),
@@ -173,7 +173,7 @@ class Frozen(unittest.TestCase):
     def test_budget_missing_duplicate_or_over_limit(self):
         b = fc.read(self.ev / "budget.json")
         for rows in (b["samples"][:-1], b["samples"][:-1]+[b["samples"][0]],
-                     [dict(b["samples"][0], raw=650001)]+b["samples"][1:]):
+                     [dict(b["samples"][0], raw=650000)]+b["samples"][1:]):
             with self.assertRaises(ValueError):
                 fc.matrix(dict(b, samples=rows))
 

@@ -21,8 +21,8 @@ from frozen_pull import BLOCK, check_segments, digest, download, layer_spans, ne
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "zhz520/cangshuo-detla"
-BRANCH = "codex/motion-pack-1460"
-V = "1.46.0"
+BRANCH = "codex/release-candidate"
+V = "1.47.0"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
 PARTS = ("backend", "admin", "h5")
 ZIP = {k: "cangshuo-" + k + ".zip" for k in PARTS}
@@ -48,7 +48,7 @@ def pin(p):
 def matrix(b):
     keys = set()
     for row in b["samples"]:
-        need(type(row["raw"]) is int and 0 < row["raw"] <= 650000, "budget exceeded")
+        need(type(row["raw"]) is int and 0 < row["raw"] < 650000, "budget exceeded")
         keys.add(tuple(row[k] for k in ("destination", "auth", "theme", "encoding")))
     expected = {(p + ("/login" if a == "anonymous" else "/dashboard"), a, t, e)
                 for p, a, t, e in itertools.product(("", "/h5"), ("anonymous", "admin", "cs", "demo"),

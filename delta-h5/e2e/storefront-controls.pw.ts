@@ -3,7 +3,7 @@ import { expect,type Page,type Route } from '@playwright/test'
 import { fixtureApi,test } from './apiFixture'
 const ok=(r:Route,data:unknown)=>r.fulfill({json:{code:200,data}})
 async function start(page:Page){
-  const state={enabled:true,stock:1,layout:'list',price:'30.00',ordered:[] as unknown[]}
+  const state={enabled:true,stock:1,licensed:true,layout:'list',price:'30.00',ordered:[] as unknown[]}
   await page.addInitScript(()=>{const k='delta-h5:session:'+location.host+':user';if(!localStorage.getItem(k))localStorage.setItem(k,'fixture-a')})
   await fixtureApi(page,r=>{
     const url=new URL(r.request().url()),p=url.pathname
@@ -14,7 +14,7 @@ async function start(page:Page){
     if(p.endsWith('/app/product/11')||p.endsWith('/product/11'))return ok(r,{id:11,name:'验收商品',serviceDuration:'30–60 分钟',serviceMethod:'游戏内组队',serviceNotice:'按时上线',coverImage:'/static/images/home-hero-operator.jpg',images:'/file/gallery-1.jpg'})
     if(p.endsWith('/app/players/9'))return ok(r,{id:9,nickname:'可预约打手',canOrder:true})
     if(p.endsWith('/app/players'))return ok(r,{records:[{id:9,nickname:'可预约打手',gameLevel:'金牌',levelName:'护航',canOrder:true,isOnline:1}],pages:1})
-    if(p.endsWith('/app/players/layout'))return ok(r,{layout:state.layout,licensed:true})
+    if(p.endsWith('/app/players/layout'))return ok(r,{layout:state.layout,licensed:state.licensed})
     if(p.endsWith('/app/players/categories'))return ok(r,[{id:5,name:'护航组'}])
     if(p.endsWith('/product/11/skus'))return ok(r,{required:true,items:[{id:3,price:state.price,name:'双人',stock:state.stock}]})
     if(p.endsWith('/order/quote')){expect(url.searchParams.get('skuId')).toBe('3');return ok(r,{amount:state.price,productId:11,skuId:3})}
@@ -37,6 +37,12 @@ test('购物车只保存购买意向：当前账号与规格隔离，重新报�
   await drawer.getByRole('button',{name:'加入当前商品'}).click()
   await expect(drawer.getByRole('button',{name:'已加入购物车'})).toBeDisabled()
   expect(state.ordered).toHaveLength(0)
+  const cartStorage='delta-h5:cart:u:5'
+  await page.evaluate(key=>{
+    const rows=JSON.parse(sessionStorage.getItem(key)!)
+    Object.assign(rows[0],{price:'0.01',token:'fixture-secret',cover:'https://example.invalid/image?token=fixture-secret'})
+    sessionStorage.setItem(key,JSON.stringify(rows))
+  },cartStorage)
   await page.evaluate(()=>localStorage.setItem('delta-h5:session:'+location.host+':user','fixture-b'));await page.reload()
   await page.getByRole('button',{name:'购物车',exact:true}).click()
   await expect(drawer.getByText('购物车还是空的')).toBeVisible()
@@ -45,10 +51,14 @@ test('购物车只保存购买意向：当前账号与规格隔离，重新报�
   state.enabled=false;await page.reload();await page.getByRole('button',{name:'购物车',exact:true}).click()
   await expect(drawer.getByRole('button',{name:'购买已暂停'})).toBeDisabled();await expect(drawer.getByRole('link',{name:'去结算'})).toHaveCount(0)
   state.enabled=true;await page.reload();await page.getByRole('button',{name:'购物车',exact:true}).click()
+  expect(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)!),cartStorage)).toEqual([
+    {product:'11',sku:'3',player:'',title:'验收商品',spec:'双人',qty:1,cover:''},
+  ])
   await drawer.getByRole('link',{name:'去结算'}).click()
   await expect(page.getByText('应付金额 ¥30.00')).toBeVisible()
   state.price='32.00';await page.getByRole('button',{name:'提交订单'}).click()
   await expect(page.getByRole('alert')).toContainText('价格已变化');expect(state.ordered).toHaveLength(0)
+  expect(await page.evaluate(key=>JSON.parse(sessionStorage.getItem(key)!).length,cartStorage)).toBe(1)
   await page.getByRole('button',{name:'提交订单'}).click()
   await expect(page).toHaveURL(/\/orders\/18\/pay$/)
   expect(state.ordered).toEqual([{productId:'11',skuId:'3',amount:'32.00',quantity:1,extraFields:{}}])
@@ -71,12 +81,16 @@ test('列表遵从租户版式和购买策略；搜索与预约不互串',async(
   const state=await start(page)
   await page.goto('/players');await expect(page.locator('.roster')).toHaveAttribute('data-layout','list')
   await expect(page.getByRole('link',{name:'预约',exact:true})).toHaveAttribute('href','/players/9?book=1')
+  await page.context().setOffline(true)
+  await expect(page.locator('.roster')).toHaveAttribute('data-layout','grid')
+  await page.context().setOffline(false)
+  await expect(page.locator('.roster')).toHaveAttribute('data-layout','list')
   await page.getByRole('button',{name:'护航组'}).click();await expect(page).toHaveURL(/level=5/)
   state.enabled=false;state.layout='compact';await page.reload()
   await expect(page.locator('.roster')).toHaveAttribute('data-layout','compact')
   await expect(page.getByRole('button',{name:'咨询'})).toBeVisible();await expect(page.getByRole('link',{name:'预约',exact:true})).toHaveCount(0)
   await page.goto('/players/9');await expect(page.getByRole('heading',{name:'可预约打手'})).toBeVisible();await expect(page.getByRole('link',{name:'指定此打手购买'})).toHaveCount(0)
-  await page.goto('/players');state.layout='grid';await page.reload();await expect(page.locator('.roster')).toHaveAttribute('data-layout','grid')
+  await page.goto('/players');state.licensed=false;await page.reload();await expect(page.locator('.roster')).toHaveAttribute('data-layout','grid')
 })
 
 
