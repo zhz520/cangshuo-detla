@@ -203,7 +203,9 @@ test('聊天与订单共用回退：实际头像保留，坏头像用站标，�
   }
   await page.route('**'+siteLogo, route=>route.fulfill({status:404,body:''}))
   await page.goto('/orders')
-  const avatar=page.getByRole('link',{name:/测试订单/}).locator('.small-avatar')
+  const order=page.getByRole('link',{name:/测试订单/})
+  await expect(order.getByRole('img',{name:'认证打手'})).toHaveCount(0) // 仅有历史接单人昵称，不证明当前资格。
+  const avatar=order.locator('.small-avatar')
   await expect(avatar.locator('img')).toHaveAttribute('src',defaultAvatar)
   await expect(avatar).toHaveAttribute('data-media-state','ready')
   expect(problems).toEqual([])
@@ -260,6 +262,7 @@ test('公开用户主页支持无凭证冷开和刷新，只展示公开等级�
   for (let i=0;i<2;i++) {
     await expect(identity.getByRole('heading',{name:'公开会员昵称'})).toBeVisible()
     await expect(identity.getByText('公开等级')).toBeVisible()
+    await expect(identity.getByRole('img',{name:'认证打手'})).toBeVisible()
     await expect(identity.locator('.membership-badge')).toHaveAttribute('width','28')
     await expect(page.getByRole('region',{name:'打手名片'}).getByRole('link',{name:/认证打手/})).toHaveAttribute('href','/players/117')
     await expect(identity.locator('.avatar img')).toHaveAttribute('src',siteLogo)

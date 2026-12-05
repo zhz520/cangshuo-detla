@@ -1,4 +1,5 @@
 /* Ordered layers; preserve component-scoped overrides and tenant theme aliases. */
+@import "../../contracts/center-modal.css";
 @import "./styles/tokens.css";
 @import "./styles/components.css";
 @import "./styles/shell.css";

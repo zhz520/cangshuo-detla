@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { onMounted,onScopeDispose,ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useNoticeCounts } from '../chat/useNoticeCounts'
@@ -72,7 +73,7 @@ async function quit() {
           <AvatarImage :src="data.avatar" class="portrait" />
           <div class="player-meta">
             <div class="name-line">
-              <h2>{{ data.nickname || '打手工作台' }}</h2>
+              <h2>{{ data.nickname || '打手工作台' }}<VerifiedPlayerBadge v-if="data.status === 'ACTIVE'"/></h2>
               <span class="level-chip">{{ data.levelName || '未设置等级' }}</span>
             </div>
             <p class="duty-sub">编号 #{{ data.id }}</p>

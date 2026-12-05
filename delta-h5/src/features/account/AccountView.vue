@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import UiIcon from "../../shared/UiIcon.vue"
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
@@ -71,12 +72,12 @@ function accountAmount() {
         <RouterLink class="profile-link" :to="session.tokens.user?'/account/home':loginHere">
           {{ session.tokens.user ? profile.data.value?.nickname || '个人主页' : '登录账号' }}
         </RouterLink>
+        <VerifiedPlayerBadge v-if="allowedPlayer && session.tokens.user"/>
         <MembershipBadge v-if="details" class="account-tier-name" :tier="details.tier" show-name/>
       </div>
-      <div v-if="profile.data.value?.id != null || allowedPlayer" class="profile-meta">
+      <div v-if="profile.data.value?.id != null || (allowedPlayer && playerOnly())" class="profile-meta">
         <AccountUid v-if="profile.data.value?.id != null" :id="profile.data.value.uid ?? profile.data.value.id"/>
-        <span v-if="allowedPlayer" class="verified">
-          <UiIcon name="ui-badge-check" :size="16"/>{{ playerOnly() && playerProfile.data.value?.nickname ? playerProfile.data.value.nickname+' · 认证打手' : '认证打手' }}
+        <span v-if="allowedPlayer && playerOnly()">{{ playerProfile.data.value?.nickname || '打手' }}<VerifiedPlayerBadge/>
         </span>
       </div>
     </div>
@@ -95,7 +96,7 @@ function accountAmount() {
     <RouterLink class="studio-link" to="/work/player">
       <span class="studio-icon" aria-hidden="true"><UiIcon name="svc-gamepad" :size="26"/></span>
       <span class="studio-copy">
-        <strong>打手工作台<small class="studio-tag">已认证</small></strong>
+        <strong>打手工作台</strong>
         <span>接单大厅 · 收益 · 订单进度</span>
       </span>
       <span class="studio-go">进入<UiIcon name="ui-next" :size="15"/></span>
@@ -137,8 +138,6 @@ function accountAmount() {
 .profile-link:focus-visible::after { outline:2px solid var(--focus); outline-offset:2px; border-radius:var(--ui-radius-lg); }
 .profile-meta { color:var(--muted); font-size:var(--ui-font-caption); }
 .profile-meta :deep(.uid-control) { position:relative; }
-.verified { display:inline-flex; align-items:center; gap:var(--ui-space-1); min-inline-size:0; overflow-wrap:anywhere; }
-.verified .ui-icon { flex:none; }
 .chevron { color:var(--muted); }
 .identity-prompt { display: flex; align-items: center; gap: 10px; padding: var(--ui-space-3) var(--ui-space-4); border-radius: var(--ui-radius-lg); font-size: .875rem; font-weight: 550; color: var(--text); }
 .identity-prompt > span { flex: 1; }
@@ -162,7 +161,6 @@ function accountAmount() {
 .studio-icon { display: grid; place-items: center; width: 44px; height: 44px; background: transparent; color: var(--text); }
 .studio-copy { display: grid; gap: 2px; min-width: 0; }
 .studio-copy strong { display: inline-flex; align-items: center; gap: 6px; font-size: 1rem; font-weight: 650; }
-.studio-tag { padding: 1px 7px; border-radius: var(--ui-radius-pill); background: transparent; border: 1px solid var(--line); color: var(--text); font-size: .6875rem; font-weight: 600; }
 .studio-copy span { font-size: .78rem; color: var(--muted); }
 .studio-go { display: inline-flex; align-items: center; gap: 2px; padding: 6px 12px; border-radius: var(--ui-radius-pill); background: var(--ui-subtle); color: var(--text); font-size: .8125rem; font-weight: 600; }
 .studio-todo { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-radius: 12px; background: var(--ui-subtle); color: var(--text); font-size: .875rem; font-weight: 550; }

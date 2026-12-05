@@ -6,6 +6,8 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import { bindElementApp } from './utils/element-app'
 import router from './router'
 import App from './App.vue'
+import '../../contracts/center-modal.css'
+import { installCenterDrag } from '../../contracts/center-modal-gesture'
 import './style.css'
 import './styles/viewport-base.css'
 import './styles/motion-tokens.css'
@@ -57,6 +59,10 @@ app.use(createPinia())
 app.use(router)
 try {
   app.mount('#app-root')
+  const offDrag = installCenterDrag('.el-dialog__header,.el-message-box__header',
+    '.el-overlay .el-dialog:not(.is-fullscreen,.is-draggable,[data-presentation=media]),.el-overlay .el-message-box:not(.is-draggable)',
+    '.el-dialog__headerbtn,.el-message-box__headerbtn')
+  if (import.meta.hot) import.meta.hot.dispose(offDrag)
   router.isReady().then(async () => {
     await nextTick()
     revealApp()

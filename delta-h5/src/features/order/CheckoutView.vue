@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { choice as vChoice } from "../../shared/choice"
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -361,7 +362,7 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
 
       </section>
       <section v-if="booking && picked" class="card stack" aria-label="指定打手"><h2>指定打手</h2>
-        <RouterLink :to="{name:'player',params:{id:picked.id}}">{{ picked.nickname || ('打手 '+picked.id) }}</RouterLink>
+        <RouterLink :to="{name:'player',params:{id:picked.id}}">{{ picked.nickname || ('打手 '+picked.id) }}<VerifiedPlayerBadge/></RouterLink>
       </section>
       <fieldset v-else-if="session.tokens.user && !flashIntent" class="card stack" :disabled="submitting || uncertain">
         <legend>打手</legend>

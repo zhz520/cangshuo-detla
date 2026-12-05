@@ -86,7 +86,7 @@ async function submit(){
       </div>
     </article>
     <dialog ref="decision" class="ui-overlay-frame" data-presentation="center"
-      aria-labelledby="invite-question" aria-describedby="invite-object">
+      :aria-busy="busy || undefined" aria-labelledby="invite-question" aria-describedby="invite-object">
       <template v-if="confirm">
         <header class="ui-overlay-head">
           <h2 id="invite-question" class="ui-overlay-title">{{ confirm.action==='accept-invite'?'接受邀请':'拒绝邀请' }}？</h2>

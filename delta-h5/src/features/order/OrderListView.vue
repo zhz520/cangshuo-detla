@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -69,7 +70,7 @@ onUnmounted(() => job?.abort())
         <RouterLink class="stack" :to="{ name:'order', params:{ id:item.id } }">
           <span class="order-main"><strong class="title">{{ item.productName }}</strong><strong v-if="amount(item.amount)" class="price">{{ amount(item.amount) }}</strong></span>
           <span class="ord-pair"><span class="ord-metadata">{{ item.orderNo }}</span><span class="order-state">{{ orderStatusLabel(item.status) }}</span></span>
-          <span v-if="item.playerName" class="player-summary"><AvatarImage :src="item.playerAvatar" class="small-avatar" />{{ item.playerName }}</span>
+          <span v-if="item.playerName" class="player-summary"><AvatarImage :src="item.playerAvatar" class="small-avatar" />{{ item.playerName }}<VerifiedPlayerBadge v-if="role==='user' && publicUserHome({userId:item.playerUserId})"/></span>
         </RouterLink>
         <footer class="order-foot">
           <span class="order-total"><time v-if="item.createdAt" class="muted">{{ item.createdAt.replace('T',' ').slice(0,16) }}</time></span>

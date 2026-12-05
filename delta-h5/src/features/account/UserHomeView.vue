@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { safeReturn } from '../../app/legacy'
@@ -63,6 +64,7 @@ const tone=computed(()=>tier.value?.name ? membershipTone(tier.value.rank) : und
         </div>
         <div class="name-line">
           <h2>{{ identity.nickname || (managing ? '我的账号' : '用户') }}</h2>
+          <VerifiedPlayerBadge v-if="home?.verifiedPlayer === true"/>
           <MembershipBadge v-if="tier?.name" :tier="tier" class="account-tier-name" show-name/>
         </div>
         <p v-if="identity.bio" class="bio">{{ identity.bio }}</p>

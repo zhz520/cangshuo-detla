@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { computed } from 'vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import UiIcon from '../../shared/UiIcon.vue'
@@ -11,7 +12,7 @@ const rating=computed(()=>Number(props.player.avgRating))
   <RouterLink class="player-row" :to="{name:'player',params:{id:player.playerId}}">
     <AvatarImage class="player-avatar" :src="player.avatar || undefined"/>
     <span class="player-info">
-      <strong>{{ player.nickname || '打手主页' }}</strong>
+      <strong>{{ player.nickname || '打手主页' }}<VerifiedPlayerBadge/></strong>
       <small>
         <span v-if="player.levelName">{{ player.levelName }}</span>
         <span v-if="player.onlineStatus != null">{{ player.onlineStatus ? '在线' : '离线' }}</span>

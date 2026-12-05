@@ -76,6 +76,7 @@ async function players({ p, f, prefix, role, name }) {
   const list = '/' + role + '/player/list', admin = role === 'admin'
   await p.goto(origin + prefix + '/player?taskId=37')
   await row(p, '申请甲').waitFor()
+  assert.equal(await row(p, '申请甲').getByRole('img', { name: '认证打手' }).count(), 0)
   const bar = p.getByRole('search', { name: '打手筛选' })
   console.log('  toolbar', await bounds(p, bar))
   const keyword = bar.getByRole('textbox', { name: '关键词' })
@@ -166,11 +167,13 @@ async function players({ p, f, prefix, role, name }) {
   assert.ok(await approval.isVisible())
   await mutate(p, f, approve, list, () => click(btn(approval, '确认通过')))
   await hidden(approval); await row(p, '回读37').getByText('正常', { exact: true }).waitFor()
+  await row(p, '回读37').getByRole('img', { name: '认证打手' }).waitFor()
   await menu(p, '申请乙', '驳回'); await focused(reason); await reason.fill('资料待补充')
   const reject = admin ? { method: 'PUT', p: '/admin/player/38/reject', query: { reason: '资料待补充' } }
     : { method: 'PUT', p: '/cs/player/38/audit', body: { status: 'REJECTED', rejectReason: '资料待补充' } }
   await mutate(p, f, reject, list, () => click(btn(rejection, '确定驳回')))
   await hidden(rejection); await row(p, '回读38').getByText('已驳回', { exact: true }).waitFor()
+  assert.equal(await row(p, '回读38').getByRole('img', { name: '认证打手' }).count(), 0)
   if (!admin) assert.ok(!f.calls.some(c => c.p.startsWith('/admin/')))
 }
 

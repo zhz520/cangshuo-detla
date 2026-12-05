@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.42.1",
-  "inputDigest": "sha256:2834845678591414e15e79166725bc0fd5275e2b4e12f8e8889f514aad60c679",
+  "catalogVersion": "1.43.0",
+  "inputDigest": "sha256:f181567e59bc6b41f072581491e19b200c8c29e9edfffc1f4499cf905e348b4b",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -11,8 +11,8 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 197,
-    "adminTests": 102,
-    "h5Tests": 86
+    "adminTests": 103,
+    "h5Tests": 87
   },
   "modules": [
     {
@@ -2079,6 +2079,7 @@
       "delta-admin-ui/test/category-icon-browser.mjs",
       "delta-admin-ui/test/category-icon-public-roundtrip.mjs",
       "delta-admin-ui/test/category-icons.test.mjs",
+      "delta-admin-ui/test/center-modal-browser.mjs",
       "delta-admin-ui/test/chat-sms-reminder-browser.mjs",
       "delta-admin-ui/test/complaint-attachment.test.mjs",
       "delta-admin-ui/test/content-admin.test.mjs",
@@ -2245,6 +2246,7 @@
       "delta-h5/e2e/audit-workforce.pw.ts",
       "delta-h5/e2e/badge-sync.pw.ts",
       "delta-h5/e2e/category-icon-size.pw.ts",
+      "delta-h5/e2e/center-modal.pw.ts",
       "delta-h5/e2e/choice-sheet-viewport.pw.ts",
       "delta-h5/e2e/commerce-rules-1380.pw.ts",
       "delta-h5/e2e/deep-account-chat.pw.ts",

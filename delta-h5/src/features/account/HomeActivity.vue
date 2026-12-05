@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { computed, nextTick, ref } from 'vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import GalleryPreview from '../../shared/GalleryPreview.vue'
@@ -48,7 +49,7 @@ async function preview(row:HomeReview, i:number, trigger:EventTarget|null){
           </div>
           <footer>
             <RouterLink v-if="row.productId" :to="{ name:'product', params:{id:row.productId} }">{{ row.productName || '服务详情' }} ›</RouterLink>
-            <RouterLink v-if="row.playerId" :to="{ name:'player', params:{id:row.playerId} }">{{ row.playerNickname || '打手详情' }} ›</RouterLink>
+            <RouterLink v-if="row.playerId" :to="{ name:'player', params:{id:row.playerId} }">{{ row.playerNickname || '打手详情' }}<VerifiedPlayerBadge/> ›</RouterLink>
           </footer>
         </article>
       </template>

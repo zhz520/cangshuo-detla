@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed,onScopeDispose,ref,shallowRef,watch } from 'vue'
 import { useRoute } from 'vue-router'
@@ -18,6 +19,7 @@ import { displayPrice } from '../../shared/displayPrice'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import OrderAfterSales from './OrderAfterSales.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import { publicUserHome } from '../../shared/publicUser'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 const route = useRoute(),{role,token}=useOrderActor(),id=String(route.params.id)
 onScopeDispose(useSession().observeAccount('user'))
@@ -82,7 +84,7 @@ async function designate(){
       <p v-if="orderQuantity > 1">购买数量：{{ orderQuantity }} 件</p>
       <PriceBreakdown :price="order"/>
       <p v-if="order.playerName"><PublicUserLink class="order-player" :identity="role==='user' ? {userId:order.playerUserId} : undefined">
-        <AvatarImage :src="order.playerAvatar" class="player-avatar" />接单员：{{ order.playerName }}
+        <AvatarImage :src="order.playerAvatar" class="player-avatar" />接单员：{{ order.playerName }}<VerifiedPlayerBadge v-if="role==='user' && publicUserHome({userId:order.playerUserId})"/>
       </PublicUserLink></p>
       <p v-if="order.createdAt" class="muted">创建时间：{{ order.createdAt }}</p>
       <p v-if="order.completeTime" class="muted">完成时间：{{ order.completeTime }}</p>

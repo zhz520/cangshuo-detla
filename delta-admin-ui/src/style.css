@@ -105,6 +105,45 @@ button, a, [role='button'], .el-menu-item, .el-sub-menu__title { touch-action: m
     animation: none !important; transition: none !important; transform: none !important;
   }
 }
+/* Animate the card, not Element's viewport-sized positioning/scroll wrapper.
+   Exclude fullscreen details, drawers, lightboxes and non-modal surfaces. */
+@media (prefers-reduced-motion: no-preference) {
+  .el-overlay :is(.el-dialog,.el-message-box):not(.is-draggable,.is-fullscreen,[data-presentation=media]) > :is(.el-dialog__header,.el-message-box__header) {
+    touch-action:pan-x pinch-zoom; user-select:none;
+  }
+  .el-overlay :is(.el-dialog,.el-message-box):not(.is-draggable,.is-fullscreen,[data-presentation=media]) {
+    translate:var(--center-x,0px) var(--center-y,0px);scale:var(--center-drag-scale,1);
+    transition:translate var(--center-settle) var(--center-settle-ease),scale var(--center-settle) var(--center-settle-ease);
+  }
+  .el-overlay :is(.el-dialog,.el-message-box)[data-center-dragging] { transition:none }
+  .el-overlay:has(> .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media])),
+  .el-overlay:has(> .el-overlay-message-box) {
+    backdrop-filter: var(--center-frost);
+  }
+  /* A teleported card can safely recede the page. Never transform its ancestor. */
+  html:not([data-center-lite]) body:has(> .el-overlay:not([style*="display: none"]):is(:has(> .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media])),:has(> .el-overlay-message-box))) .layout-page-frame {
+    scale:.94;transform-origin:50% 32vh;transition:scale var(--center-depth) var(--center-depth-ease)
+  }
+  .layout-page-frame:not(.viewport-enter-active,.viewport-leave-active,.viewport-departing) { transition:scale var(--center-dismiss) var(--center-dismiss-ease) }
+  .el-overlay:is(.dialog-fade-enter-active,.dialog-fade-leave-active):has(.el-dialog:not(.is-fullscreen,[data-presentation=media])) > .el-overlay-dialog,
+  .el-overlay:is(.fade-in-linear-enter-active,.fade-in-linear-leave-active) > .el-overlay-message-box { animation:none }
+  .el-overlay.dialog-fade-enter-active:has(.el-dialog:not(.is-fullscreen,[data-presentation=media])),
+  .el-overlay.fade-in-linear-enter-active:has(.el-message-box) { --el-transition-duration:var(--center-present) }
+  .el-overlay.dialog-fade-leave-active:has(.el-dialog:not(.is-fullscreen,[data-presentation=media])),
+  .el-overlay.fade-in-linear-leave-active:has(.el-message-box) { --el-transition-duration:var(--center-dismiss) }
+  .el-overlay.dialog-fade-enter-active > .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media]),
+  .el-overlay.fade-in-linear-enter-active > .el-overlay-message-box > .el-message-box {
+    animation:center-present var(--center-present) var(--center-present-ease) both;
+  }
+  .el-overlay.dialog-fade-leave-active > .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media]),
+  .el-overlay.fade-in-linear-leave-active > .el-overlay-message-box > .el-message-box {
+    animation:center-dismiss var(--center-dismiss) var(--center-dismiss-ease) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .el-overlay:has(> .el-overlay-message-box),
+  .el-overlay > .el-overlay-message-box { animation:none!important;transition:none!important }
+}
 /* A pending departure never hides the current page or delays the route commit. */
 .page-viewport { --view-time: var(--delta-motion-enter); --view-offset: var(--delta-motion-distance); }
 .page-viewport[data-nav-kind="back"] { --view-time: var(--delta-motion-back, 240ms); --view-offset: calc(-0.5 * var(--delta-motion-distance)); }

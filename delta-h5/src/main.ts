@@ -13,6 +13,7 @@ import { createAppRouter } from './app/routes'
 import { getNoticeAttempt } from './features/account/wechat'
 import { rememberReferral } from './features/account/referral'
 import './styles.css'
+import { installCenterDrag } from '../../contracts/center-modal-gesture'
 import { closeChoice } from './shared/choiceLifecycle'
 
 const redirect = legacyDestination(location.pathname, location.search, location.hash)
@@ -56,6 +57,9 @@ void router.isReady().then(async() => {
   }
   window.removeEventListener(maintenanceEvent,rememberMaintenance)
   app.mount('#app')
+  const offDrag = installCenterDrag('header','dialog[data-presentation=center]:modal:not(.entry-panel)',
+    '.notice-close,.ui-overlay-foot button[type=button]:first-child:not(.primary)')
+  if (import.meta.hot) import.meta.hot.dispose(offDrag)
   entry?.mounted()
   finishEntryPolicy(true)
 }).catch((error: unknown) => {

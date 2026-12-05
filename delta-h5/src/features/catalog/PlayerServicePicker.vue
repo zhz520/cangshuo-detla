@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import UiIcon from '../../shared/UiIcon.vue'
 import { nextTick,onScopeDispose,ref,shallowRef,watch } from 'vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
@@ -71,7 +72,7 @@ onScopeDispose(()=>{++epoch;job?.abort()})
   <section class="booking" aria-label="选择预约服务">
     <header class="profile-summary">
       <AvatarImage class="avatar" :src="player.avatar" eager/>
-      <div><small>指定打手</small><h2>{{player.nickname || ('打手 '+id)}}</h2>
+      <div><small>指定打手</small><h2>{{player.nickname || ('打手 '+id)}}<VerifiedPlayerBadge/></h2>
         <p>{{[player.levelName,'可预约'].filter(Boolean).join(' · ')}}</p></div>
       <RouterLink replace @click.capture="returnToProfile" :to="{name:'player',params:{id}}" aria-label="查看打手主页">主页<UiIcon name="ui-next" :size="14"/></RouterLink>
     </header>

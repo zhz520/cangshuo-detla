@@ -121,7 +121,7 @@
 
     <el-dialog v-model="dialogOpen" :title="dialogTitle" width="min(580px, calc(100% - 28px))"
       align-center append-to-body destroy-on-close :close-on-click-modal="false" :close-on-press-escape="!busy"
-      :show-close="!busy" class="media-dialog" @closed="resetDialog">
+      :show-close="!busy" class="media-dialog" :data-presentation="action === 'preview' ? 'media' : undefined" @closed="resetDialog">
       <div class="media-dialog-content">
         <template v-if="action === 'preview' && target">
           <img v-if="preview(target) && !failedPreviews.has(preview(target))" :src="preview(target)" :alt="target.name"

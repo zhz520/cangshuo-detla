@@ -28,7 +28,7 @@
           <template #default="{ row }">
             <article class="biz-person">
               <el-avatar :src="thumbnailUrl(row.avatar,160)" :size="44">{{ (row.nickname || '打')[0] }}</el-avatar>
-              <div class="biz-record"><div class="biz-line"><strong>{{ row.nickname || ('ID: ' + row.id) }}</strong>
+              <div class="biz-record"><div class="biz-line"><strong>{{ row.nickname || ('ID: ' + row.id) }}<VerifiedPlayerBadge v-if="row.status === 'ACTIVE'"/></strong>
                 <span class="biz-status" :data-tone="statusTagType(row.status)">{{ statusText(row.status) }}</span></div>
                 <p>{{ levelLabel(row.level) }}<template v-if="row.isOnline != null"> · {{ row.isOnline === 1 ? '在线' : '离线' }}</template></p>
                 <p>已完成 {{ row.completedOrders ?? '—' }} 单</p></div>
@@ -47,7 +47,7 @@
               <el-avatar :src="thumbnailUrl(row.avatar,160)" :size="32">{{ (row.nickname || '')[0] || '打' }}</el-avatar>
             </template>
           </el-table-column>
-          <el-table-column prop="nickname" label="昵称" min-width="120" />
+          <el-table-column prop="nickname" label="昵称" min-width="120"><template #default="{ row }">{{ row.nickname }}<VerifiedPlayerBadge v-if="row.status === 'ACTIVE'"/></template></el-table-column>
           <el-table-column prop="phone" label="手机号" width="120" />
           <el-table-column prop="level" label="等级" width="80"><template #default="{ row }"><el-tag type="info" size="small">{{ levelLabel(row.level) }}</el-tag></template></el-table-column>
           <el-table-column prop="completedOrders" label="完成订单" width="90" />
@@ -108,7 +108,7 @@
         <div class="player-detail-header">
           <el-avatar :src="thumbnailUrl(detailData.avatar,320)" :size="56">{{ (detailData.nickname || '')[0] || '打' }}</el-avatar>
           <div class="player-detail-main">
-            <div class="player-detail-name">{{ detailData.nickname || ('ID: ' + detailData.id) }}</div>
+            <div class="player-detail-name">{{ detailData.nickname || ('ID: ' + detailData.id) }}<VerifiedPlayerBadge v-if="detailData.status === 'ACTIVE'"/></div>
             <div class="player-detail-sub">
               <span class="player-detail-id">ID: {{ detailData.id }}</span>
               <el-tag :type="statusTagType(detailData.status)" size="small" style="margin-left:8px">
@@ -276,6 +276,7 @@
   </div>
 </template>
 <script setup>
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
 import { isH5Path } from '@/utils/h5-route'
 import LoadFeedback from '@/components/LoadFeedback.vue'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { computed,nextTick,onScopeDispose,ref,watch } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
 import { positiveId,request } from '../../integrations/http'
@@ -76,7 +77,7 @@ async function chat(){
           <AvatarImage class="hero-avatar" :src="data.avatar" eager :data-shared-media="'player:'+id" data-shared-end="hero"/>
           <div class="identity">
             <div class="name-row">
-              <h2>{{data.nickname}}</h2>
+              <h2>{{data.nickname}}<VerifiedPlayerBadge/></h2>
               <PlayerFollow :id="id" :count="data.followerCount"/>
             </div>
             <p v-if="services.length" class="service-line">{{services.join(' · ')}}</p>

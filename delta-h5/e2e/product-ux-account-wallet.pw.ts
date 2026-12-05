@@ -44,13 +44,14 @@ for(const status of ['NONE','PENDING','FROZEN','REJECTED','ACTIVE']){
     const active=status==='ACTIVE'
     const {calls,errors}=await isolate(page,baseURL!,['user'],{
       ...customerReads,'GET /player/apply/status':read('user',{registered:status!=='NONE',status}),
-      'GET /user/membership':read('user',{enabled:active,tier:{name:'铂金会员'}}),
+      'GET /user/membership':read('user',{enabled:true,tier:{name:'铂金会员'}}),
     })
     await page.goto('/account')
     await expect(page.getByText('¥28.20')).toBeVisible()
     await expect.poll(()=>calls).toContain('GET /player/apply/status')
     await expect(page.getByRole('link',{name:/打手工作台/})).toHaveCount(active?1:0)
-    await expect(page.getByText('铂金会员',{exact:true})).toHaveCount(active?1:0)
+    await expect(page.getByRole('img',{name:'认证打手'})).toHaveCount(active?1:0)
+    await expect(page.getByText('铂金会员',{exact:true})).toBeVisible()
     await expect(page.getByRole('link',{name:/工作人员/})).toHaveCount(0)
     await page.getByRole('link',{name:'设置',exact:true}).click()
     await expect(page.getByRole('link',{name:'入驻申请与进度'})).toHaveAttribute('href','/work/player/apply')
@@ -67,6 +68,7 @@ test('独立打手会话不读取客户资产或冒充客户会员',async({page,
   await expect(page.getByRole('link',{name:/打手工作台/})).toHaveAttribute('href','/work/player')
   await expect(page.getByRole('link',{name:'待办事项'})).toHaveAttribute('href','/work/tasks?role=player')
   await expect(page.getByRole('link',{name:'登录账号'})).toBeVisible()
+  await expect(page.getByRole('img',{name:'认证打手'})).toBeVisible()
   await page.getByRole('link',{name:'设置',exact:true}).click()
   await expect(page.getByRole('heading',{name:'账号与安全'})).toBeVisible()
   await expect(page.getByRole('button',{name:/退出/})).toHaveCount(0)

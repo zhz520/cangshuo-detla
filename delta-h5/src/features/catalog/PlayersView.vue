@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { choice as vChoice } from "../../shared/choice"
 import UiIcon from "../../shared/UiIcon.vue"
 import { computed, nextTick, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
@@ -114,7 +115,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
         <article v-if="player.id" class="roster-row">
           <RouterLink class="player-link" :to="{name:'player',params:{id:player.id}}" @click.capture="rememberSharedMedia">
             <AvatarImage class="directory-avatar" :src="player.avatar" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
-            <div class="player-copy"><strong>{{player.nickname}}</strong>
+            <div class="player-copy"><strong>{{player.nickname}}<VerifiedPlayerBadge/></strong>
               <small v-if="player.avgRating!=null || player.orderCount!=null || player.gameLevel"><span v-if="player.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{player.avgRating}}</span><span v-if="player.orderCount!=null">{{player.orderCount}} 单</span><span v-if="player.gameLevel">{{player.gameLevel}}</span></small>
               <div v-if="player.levelName||player.skillTags||player.serviceTypes||player.voiceUrl" class="tags"><span v-if="player.levelName">{{player.levelName}}</span><span v-for="tag in [...new Set([...playerLabels(player.skillTags),...playerLabels(player.serviceTypes),...(player.voiceUrl?['语音介绍']:[])])].filter(tag=>tag!==player.levelName)" :key="tag">{{tag}}</span></div>
             </div>
