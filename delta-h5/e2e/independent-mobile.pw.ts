@@ -75,6 +75,6 @@ for(const fromProfile of [true,false]){
 }
 test('打手资料未明确在线时，不允许预约深链跳过名单的状态判断',async({page})=>{
   await content(page,undefined,{...person,isOnline:2});await page.goto('/players/37?book=1')
-  await expect(page.getByRole('heading',{name:person.nickname,exact:true})).toBeVisible()
+  await expect(page.getByRole('heading',{name:person.nickname+' 认证打手',exact:true})).toBeVisible()
   await expect(page.getByRole('region',{name:'选择预约服务'})).toHaveCount(0)
 })

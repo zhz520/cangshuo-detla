@@ -5,7 +5,7 @@ import { beginNavigation, finishNavigation, failNavigation } from '@/utils/loadi
 import { buildH5Routes, canonicalAdminPath, h5Path, h5RedirectTarget, isH5Path } from '@/utils/h5-route'
 import { isChunkFailure, recoverChunk } from '@/utils/entry-recovery'
 import { navigationMotion } from '@/utils/navigation-motion'
-import { legacyConfigTabs, legacyMembershipTarget } from '@/utils/config-sections'
+import { legacyConfigTabs, legacyMembershipTarget } from '@/utils/config-redirects'
 
 const Layout = () => import('@/layout/index.vue')
 const H5Layout = () => import('@/layout/H5Layout.vue')

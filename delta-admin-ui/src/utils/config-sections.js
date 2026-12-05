@@ -1,5 +1,3 @@
-import { canonicalAdminPath, h5Path, isH5Path } from './h5-route.js'
-
 import { bannerFields, bannerKeys, purchaseFeedLabel } from './banner-settings.js'
 
 const panel = (id, title, fields = []) => ({ id, title, fields })
@@ -36,17 +34,6 @@ export const configGroups = [
 
 export const configTabs = configGroups.flatMap(g => g.tabs.map(tab => ({ ...tab, group: g.id })))
 export const defaultConfigTab = 'site'
-export const legacyConfigTabs = Object.freeze({
-  '/system/email-notifications': 'email',
-  '/invitations': 'invitation',
-})
-
-export function legacyMembershipTarget(to) {
-  if (canonicalAdminPath(to.path).replace(/\/$/, '') !== '/system/config' || to.query.tab !== 'membership') return null
-  const { tab, ...query } = to.query
-  const path = '/marketing/membership'
-  return { path: isH5Path(to.path) ? h5Path(path) : path, query, hash: to.hash, replace: true }
-}
 
 export function configSection(key) {
   if (/^site\.(staff|customer)_web_url$/.test(key)) return 'origin'

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath,pathToFileURL } from 'node:url'
 import { buildInventory,repoRoot } from '../../deploy/qa/theme-route-inventory.mjs'
-import { legacyConfigTabs } from '../src/utils/config-sections.js'
+import { legacyConfigTabs } from '../src/utils/config-redirects.js'
 import { origin,serveDist,session,expectShellTheme,assertResolvedComponents } from './admin-routes-browser-fixture.mjs'
 import { dashboardRead } from './dashboard-entry-fixture.mjs'
 

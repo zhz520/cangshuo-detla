@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { legacyMembershipTarget, configTabs } from '../src/utils/config-sections.js'
+import { legacyMembershipTarget } from '../src/utils/config-redirects.js'
+import { configTabs } from '../src/utils/config-sections.js'
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8')
 

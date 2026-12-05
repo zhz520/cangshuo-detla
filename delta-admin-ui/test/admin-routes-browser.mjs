@@ -7,7 +7,7 @@ import path from 'node:path'
 import { access } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { buildInventory } from '../../deploy/qa/theme-route-inventory.mjs'
-import { legacyConfigTabs } from '../src/utils/config-sections.js'
+import { legacyConfigTabs } from '../src/utils/config-redirects.js'
 import { expectShellTheme, assertResolvedComponents, origin, serveDist, session } from './admin-routes-browser-fixture.mjs'
 
 const dist = path.resolve(process.argv[2] || fileURLToPath(new URL('../dist', import.meta.url)))

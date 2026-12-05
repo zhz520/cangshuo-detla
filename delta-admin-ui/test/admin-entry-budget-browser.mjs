@@ -34,6 +34,7 @@ async function measure(h5, auth, theme, encoding) {
     const prefix = h5 ? '/h5' : ''
     await page.goto(origin + (prefix || '/'), { waitUntil: 'networkidle' })
     const destination = prefix + (auth === 'anonymous' ? '/login' : '/dashboard')
+    await page.waitForURL(url => url.origin === origin && url.pathname === destination)
     assert.equal(new URL(page.url()).pathname, destination)
     await entryReady(page, { h5, auth, theme })
     await page.waitForLoadState('networkidle')

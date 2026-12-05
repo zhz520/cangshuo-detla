@@ -24,7 +24,7 @@ async function journey(h5, theme, encoding) {
     if (method !== 'GET') writes.push(method + ' ' + pathname)
     if (pathname === '/cs/analytics/players' || pathname === '/admin/player/list') calls.push(Object.fromEntries(query))
     if (pathname === '/admin/player/list') {
-      await gate // Only the post-navigation read is held, to exercise v-loading.
+      await gate // Only the post-navigation read is held, to exercise the visible first-read skeleton.
       const rows = partners.filter(r => (!query.get('status') || query.get('status') === r.status) &&
         r.nickname.includes(query.get('keyword') || ''))
       return ok({ records: rows, total: rows.length })
@@ -101,9 +101,15 @@ async function journey(h5, theme, encoding) {
       await nav.getByRole('menuitem', { name: '打手管理', exact: true }).click()
     }
     await page.waitForURL(origin + prefix + '/player')
-    await page.locator('.el-table .el-loading-mask').first().waitFor()
+    const players = page.locator('.page-container').filter({ has: page.getByRole('search', { name: '打手筛选' }) })
+    const skeleton = players.getByRole('status', { name: '正在加载打手列表', exact: true })
+    const table = players.locator('.el-table').first()
+    await skeleton.waitFor({ state: 'visible' })
+    await table.waitFor({ state: 'attached' })
+    assert.equal(await table.isVisible(), false, 'first read keeps the mounted player table hidden')
     release()
-    const table = page.locator('.el-table').first()
+    await table.waitFor({ state: 'visible' })
+    await skeleton.waitFor({ state: 'hidden' })
     await table.getByText('筛选伙伴甲', { exact: true }).waitFor()
     const form = page.locator('.search-form')
     await form.locator('.el-select__wrapper').click()

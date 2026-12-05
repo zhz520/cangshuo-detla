@@ -1,5 +1,5 @@
 import { permissionFor } from './permission-policy.js'
-import { legacyConfigTabs } from './config-sections.js'
+import { legacyConfigTabs } from './config-redirects.js'
 
 // Navigation order is independent of route registration; URLs and bookmarks stay intact.
 const sections = [
