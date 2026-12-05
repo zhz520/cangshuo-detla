@@ -139,11 +139,12 @@ test('Sheet 手势：滚动内容不起拖，短拉回弹，长拉关闭并归�
   const point=async(loc:typeof header)=>{
     const rect=(await loc.boundingBox())!;return {x:rect.x+rect.width/2,y:rect.y+rect.height/2}
   }
-  await expect.poll(()=>dlg.evaluate(el=>el.getAnimations().every(a=>a.playState!=='running'))).toBe(true)
+  await expect(dlg).toHaveAttribute('data-detent', /^\d+$/)
   let p=await point(dlg.getByText('购物车还是空的'));await drag(p.x,p.y,36,'body')
   p=await point(header);await drag(p.x,p.y,38,'heading')
   await expect(dlg).toBeVisible();await expect(dlg).not.toHaveAttribute('data-dragging','true')
-  await expect.poll(()=>dlg.evaluate(el=>el.getAnimations().every(a=>a.playState!=='running'))).toBe(true)
+  // The spring is driven by requestAnimationFrame, not the Web Animations API.
+  await expect(dlg).toHaveAttribute('data-detent', /^\d+$/)
   p=await point(header);await drag(p.x,p.y,76,'heading')
   await expect(page.locator('dialog:modal')).toHaveCount(0)
   await expect(open).toBeFocused()
