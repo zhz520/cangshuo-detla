@@ -164,7 +164,7 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
 
 ### 云端直拉与配置数据修补
 
-同提交云端并行冻结三端，正式 ZIP、镜像与预算/摘要分包保留一天。Windows 只取轻量证据；宿主绑定 Actions run、提交和摘要，优先复用已钉上一版镜像归档中的同摘要层，只取缺段；重建须匹配完整 TAR SHA。缺层传输不可用才回退全包并验外包、gzip 与 TAR 摘要。短效 URL 仅走 SSH stdin，不传 Token、不写日志。
+同提交云端并行冻结三端，正式 ZIP、镜像与预算/摘要分包保留一天。常规候选固定使用 codex/release-candidate 引用和三个独立 BuildKit scope；不同分支的缓存不可借用，首次使用固定引用仍可能冷构建。Windows 只取轻量证据；宿主绑定 Actions run、提交和摘要，优先复用已钉上一版镜像归档中的同摘要层，只取缺段；重建须匹配完整 TAR SHA。缺层传输不可用才回退全包并验外包、gzip 与 TAR 摘要。短效 URL 仅走 SSH stdin，不传 Token、不写日志。
 
 520 验收后，发布操作方才创建绑定 CI、冻结运行、清单及先行回执摘要的不可变注释标签。云端从同次冻结包发布，先逐项比对草稿资产摘要再转正式。在现有标签、草稿或结果未知时先对账，不重打标签。签发、逐租户备份、财务及文件隔离门禁不变。
 
