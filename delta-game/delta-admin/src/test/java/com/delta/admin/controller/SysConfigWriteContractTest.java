@@ -20,6 +20,14 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class SysConfigWriteContractTest {
+    @org.junit.jupiter.api.BeforeAll
+    static void registerIsolatedMapperMetadata() {
+        // Mockito does not start a SqlSessionFactory. Do not depend on another test initializing the lambda cache.
+        com.baomidou.mybatisplus.core.metadata.TableInfoHelper.initTableInfo(
+                new org.apache.ibatis.builder.MapperBuilderAssistant(new com.baomidou.mybatisplus.core.MybatisConfiguration(),
+                        "sysConfigWriteContract"), SysConfig.class);
+    }
+
     private final SysConfigServiceImpl store = spy(new SysConfigServiceImpl(mock(RedisService.class), new ObjectMapper(),
             java.util.Optional.of(() -> new InstanceWebUrls(List.of("staff.invalid")))));
     private final org.springframework.mock.web.MockHttpServletResponse response = new org.springframework.mock.web.MockHttpServletResponse();
