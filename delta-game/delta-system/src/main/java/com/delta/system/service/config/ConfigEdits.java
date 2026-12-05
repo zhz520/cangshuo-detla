@@ -33,14 +33,14 @@ public final class ConfigEdits {
         String key = old == null ? submitted.getConfigKey() : old.getConfigKey();
         var field = BuiltinConfigCatalog.field(key);
         if (field == null || !field.editable()) throw new BusinessException(409, "此项不由通用配置维护");
-        if (old != null && submitted.getConfigKey() != null && !key.equals(submitted.getConfigKey()))
-            throw new BusinessException(409, "配置项已变化，请重新读取");
+        boolean staleKey = old != null && submitted.getConfigKey() != null && !key.equals(submitted.getConfigKey());
         if (old == null && sysConfigService.exists(new LambdaQueryWrapper<SysConfig>().eq(SysConfig::getConfigKey,key)))
             throw new BusinessException(409, "配置项已变化，请重新读取");
         if (old == null && "settlement.commission_rate".equals(key))
             throw new BusinessException(409, "请先完成未结订单费率快照检查和独立配置迁移");
         String value = submitted.getConfigValue();
         if (value == null || (field.secret() && (ConfigValueRules.MASK.equals(value) || value.isBlank()))) {
+            if (staleKey) throw new BusinessException(409, "配置项已变化，请重新读取");
             return;
         }
         if ("boolean".equals(field.type()) && !java.util.Set.of("true","false").contains(value))
@@ -48,6 +48,8 @@ public final class ConfigEdits {
         var update = old == null ? field.metadata() : new SysConfig();
         update.setConfigValue(InstanceWebUrls.protectedKey(key) ? sysConfigService.currentWebUrls().forSave(key, value)
                 : ConfigValueRules.normalize(key, value));
+        // Validate against the persisted field first; never apply a mismatched key.
+        if (staleKey) throw new BusinessException(409, "配置项已变化，请重新读取");
         if (old == null) {
             update.setCreatedAt(LocalDateTime.now()); update.setUpdatedAt(update.getCreatedAt());
             if (!sysConfigService.save(update)) throw new BusinessException(409, "配置未保存，请重新读取");
