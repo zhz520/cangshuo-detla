@@ -217,6 +217,8 @@ jobs:
           npm test
           npm run build
           npm run check:bundle
+          ./node_modules/.bin/vite build --config vite.ssr-home.config.ts
+          node --input-type=module -e "const r=await import('./dist-ssr/entry-server.mjs'); await r.prepareRenderer(); if(typeof r.renderHome!=='function')process.exit(1)"
           export DELTA_CHROMIUM_PATH="$(command -v google-chrome)"
           test -x "$DELTA_CHROMIUM_PATH"
           DELTA_E2E_DIST=1 npm run test:browser
