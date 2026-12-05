@@ -42,6 +42,7 @@ const count = computed(() => props.items.length)
 
 function syncFromValue() {
   const idx = props.items.findIndex(x => x.id === props.modelValue)
+  if (idx >= 0 && reduced()) { pos.value = target.value = idx; vel.value = 0; return }
   if (idx >= 0 && Math.abs(wrapCarouselDist(idx, pos.value, count.value)) > 0.25) {
     target.value = idx
     mode.value = 1
@@ -49,7 +50,7 @@ function syncFromValue() {
   }
 }
 
-watch(() => props.modelValue, syncFromValue)
+watch(() => props.modelValue, syncFromValue, { immediate: true })
 watch(() => props.items.length, () => {
   pos.value = 0; target.value = 0; autoBase = 0
 })
@@ -264,6 +265,6 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 }
 .dot-pill.active { width: 22px; background: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
-  .neon-card { transition: none; }
+  .neon-card, .dot-pill { transition: none; }
 }
 </style>

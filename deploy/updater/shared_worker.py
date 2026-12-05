@@ -767,10 +767,10 @@ def run_daemon(config, operations=None, inbox=None, interval=5):
         time.sleep(max(1.0, float(interval)))
 
 
-def cleanup_after_acceptance(config, release_id, group):
+def cleanup_after_acceptance(config, release_id, group, scope, expected=None):
     """An operator signs off the public checks before removing the older rollback sets."""
     from shared_retention import cleanup
-    return cleanup(config, release_id, group)
+    return cleanup(config, release_id, group, scope=scope, expected=expected)
 
 
 def main():
@@ -784,7 +784,11 @@ def main():
     parser.add_argument("--inbox", help="private JSON release-plan inbox for daemon mode")
     parser.add_argument("--interval", type=float, default=5, help="daemon polling interval in seconds")
     parser.add_argument("--accept-release", help="current release ID whose on-site checks have passed")
+    parser.add_argument("--scope", help="frozen release lineage for cleanup preview")
+    parser.add_argument("--plan-sha256", help="apply exactly this reviewed cleanup preview")
     args = parser.parse_args()
+    if args.command != "cleanup" and (args.scope is not None or args.plan_sha256 is not None):
+        parser.error("--scope and --plan-sha256 are only for cleanup")
     config = shared_release.load_config(args.config)
     now = shared_release.instant(args.now, "--now") if args.now else None
     if args.command == "daemon":
@@ -794,9 +798,11 @@ def main():
         print(json.dumps(recover(config, now=now), ensure_ascii=False, sort_keys=True))
         return 0
     if args.command == "cleanup":
-        if args.envelope or not args.accept_release or args.now:
-            parser.error("cleanup requires --accept-release and does not accept an envelope or --now")
-        print(json.dumps(cleanup_after_acceptance(config, args.accept_release, args.confirm), sort_keys=True))
+        if args.envelope or not args.accept_release or not args.scope or args.now:
+            parser.error("cleanup requires --scope and --accept-release; no envelope or --now")
+        scope = shared_release.load_json(args.scope)
+        print(json.dumps(cleanup_after_acceptance(config, args.accept_release, args.confirm,
+                                                  scope, args.plan_sha256), sort_keys=True))
         return 0
     if not args.envelope:
         raise ValueError("envelope is required")

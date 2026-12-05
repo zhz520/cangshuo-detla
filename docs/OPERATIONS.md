@@ -164,7 +164,7 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
 
 ### 云端直拉与配置数据修补
 
-冻结工作流在同一提交并行构建三端；独立的一日制品分别存放压缩镜像、正式 ZIP 和预算/摘要。Windows 只读取轻量证据。受控宿主机按运行 ID、完整 SHA、外层 Actions 摘要、压缩及解压后摘要校验；临时下载地址只经 SSH 标准输入传入，不写日志或公仓，不转发 GitHub Token。禁止以自行计算的本地摘要替代云端绑定。直拉失败不降级到未校验的手工传包。
+同提交云端并行冻结三端，正式 ZIP、镜像与预算/摘要分包保留一天。Windows 只取轻量证据；宿主绑定 Actions run、提交和摘要，优先复用已钉上一版镜像归档中的同摘要层，只取缺段；重建须匹配完整 TAR SHA。缺层传输不可用才回退全包并验外包、gzip 与 TAR 摘要。短效 URL 仅走 SSH stdin，不传 Token、不写日志。
 
 520 验收后，发布操作方才创建绑定 CI、冻结运行、清单及先行回执摘要的不可变注释标签。云端从同次冻结包发布，先逐项比对草稿资产摘要再转正式。在现有标签、草稿或结果未知时先对账，不重打标签。签发、逐租户备份、财务及文件隔离门禁不变。
 
@@ -174,7 +174,7 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
 
 ### 验收后保留一套回退
 
-520、共享组和授权中心分别保留当前版本和唯一上一版；逐租户一致性快照、回退制品及镜像以本次备份回执为准。切换或验收失败不裁剪。共享组在公网/源站、浏览器、财务与回退制品均签收后，使用受控运维入口运行 `shared_worker.py cleanup --config <config> --accept-release <id> --confirm <group>`。仅在当前备份的大小和 SHA-256 与切换前回执一致，且存在已核对的回退制品时，才裁剪有归属的旧快照、旧制品和重复下载包。
+各环境只留当前版及紧邻上一版。公网/源站、浏览器、财务、备份和回退验证后，用固定版本的 `shared_retention.py preview` 审核确切 scope，再以同一 scope、release ID 和 `--plan-sha256` 执行 apply。保留两版全部 ZIP 与解包制品，禁止用旧 worker 的无摘要 cleanup 替代；锁、引用、清单或摘要异常时不删。
 
 独立线、授权中心和本机按各自受控清单清理已核验的旧回退、未引用镜像和无用缓存。不等待 7 天，不执行整机清扫；凭据、卷、押金/财务审计、worker journal 不在范围内。验后核对磁盘、容器与 buildId，临时构建、下载和镜像归档移出工作区并及时清除。
 

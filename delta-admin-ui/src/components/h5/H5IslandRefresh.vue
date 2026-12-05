@@ -66,21 +66,28 @@ function tick() {
   if (mode.value !== 'idle' && mode.value !== 'drag') raf = requestAnimationFrame(tick)
 }
 
+function cancelDrag() {
+  if (!tracking) return
+  tracking = false
+  mode.value = 'idle'; pull.value = 0; label.value = ''
+  pillScaleX.value = 1; pillScaleY.value = 1
+}
 function start(e) {
-  if (e.touches.length !== 1 || mode.value === 'released' || mode.value === 'merging') return
+  if (e.touches.length !== 1) { cancelDrag(); return }
+  if (mode.value !== 'idle') return
   const host = props.scrollEl
-  if (!host || host.scrollTop > 1 || document.querySelector('.el-overlay')) return
+  if (!host || !host.contains(e.target) || host.scrollTop > 1 || e.target.closest?.('input,textarea,select,[contenteditable=true]') || [...document.querySelectorAll('.el-overlay')].some(el => el.getClientRects().length)) return
   tracking = true; startY = e.touches[0].clientY; startX = e.touches[0].clientX
 }
 function move(e) {
-  if (!tracking || e.touches.length !== 1) return
+  if (!tracking) return
+  if (e.touches.length !== 1) { cancelDrag(); return }
   const dy = e.touches[0].clientY - startY
   const dx = e.touches[0].clientX - startX
-  if (dy <= 6 || Math.abs(dx) > Math.abs(dy) * 1.15) {
-    if (dy <= 0) { mode.value = 'idle'; pull.value = 0 }
-    return
-  }
-  if ((props.scrollEl?.scrollTop ?? 1) > 1) { tracking = false; mode.value = 'idle'; pull.value = 0; return }
+  if (Math.abs(dx) > Math.max(6, Math.abs(dy) * 1.15) || dy < 0) { cancelDrag(); return }
+  if (dy <= 6) { pull.value = 0; return }
+  if ((props.scrollEl?.scrollTop ?? 1) > 1) { cancelDrag(); return }
+  if (e.cancelable) e.preventDefault()
   mode.value = 'drag'
   const p = Math.min(1.2, Math.pow(dy / 140, 0.86))
   pull.value = p
@@ -112,16 +119,16 @@ async function end() {
 
 onMounted(() => {
   window.addEventListener('touchstart', start, { passive: true })
-  window.addEventListener('touchmove', move, { passive: true })
+  window.addEventListener('touchmove', move, { passive: false })
   window.addEventListener('touchend', end, { passive: true })
-  window.addEventListener('touchcancel', end, { passive: true })
+  window.addEventListener('touchcancel', cancelDrag, { passive: true })
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   window.removeEventListener('touchstart', start)
   window.removeEventListener('touchmove', move)
   window.removeEventListener('touchend', end)
-  window.removeEventListener('touchcancel', end)
+  window.removeEventListener('touchcancel', cancelDrag)
 })
 
 const neckD = computed(() => mode.value === 'drag' || mode.value === 'retract'
@@ -156,5 +163,8 @@ const neckD = computed(() => mode.value === 'drag' || mode.value === 'retract'
 .h5-drip-label {
   margin-top: -10px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
   color: #fff; background: var(--h5-accent, #1677ff);
+}
+@media (prefers-reduced-motion: reduce) {
+  .h5-island-refresh svg { visibility: hidden; }
 }
 </style>
