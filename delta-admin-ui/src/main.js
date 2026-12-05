@@ -7,7 +7,7 @@ import { bindElementApp } from './utils/element-app'
 import router from './router'
 import App from './App.vue'
 import './style.css'
-import './styles/responsive.css'
+import './styles/viewport-base.css'
 import './styles/motion-tokens.css'
 import { installViewport } from './utils/responsive'
 import { installClientPlatform } from './utils/client-platform'
@@ -33,6 +33,16 @@ window.addEventListener('unhandledrejection', event => {
     event.preventDefault()
   }
 })
+
+// Desktop does not need mobile table, picker or keyboard styles. Also handle
+// resizing an already mounted desktop window without changing its route.
+const compactViewport = window.matchMedia('(max-width: 1024px)')
+function loadCompactStyles() {
+  if (compactViewport.matches) import('./styles/responsive.css').catch(renderFailure)
+}
+loadCompactStyles()
+compactViewport.addEventListener('change', loadCompactStyles)
+if (import.meta.hot) import.meta.hot.dispose(() => compactViewport.removeEventListener('change', loadCompactStyles))
 
 installClientPlatform()
 const stopViewport = installViewport()
