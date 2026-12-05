@@ -2,6 +2,10 @@ name: Frozen release candidate
 on:
   push:
     branches: ['codex/grid-list-morph-1450']
+    paths-ignore:
+      - 'docs/**'
+      - '.github/workflows/frozen-release.yml'
+      - 'deploy/qa/*closeout*.py'
   workflow_dispatch:
 permissions:
   contents: read

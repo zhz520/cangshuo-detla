@@ -152,21 +152,20 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
 
 ### 常规发布快速路径（无迁移）
 
-本机不安装 Docker。Node/Maven/浏览器本机验证；隔离 MySQL/Redis 以同提交 CI 双绿为准。正式镜像优先用云端固定提交构建，同一候选只晋级，不重复编译。宿主机仅允许对已编译 JAR/静态产物轻量限额封包，不运行 Maven/npm 全量编译。
+本机无 Docker：本机验证 Node/Maven/浏览器，同提交 CI 覆盖隔离 MySQL/Redis。正式镜像优先云端构建；宿主仅限额封装既有产物，不运行 Maven/npm 全量编译。
 
-1. 开发期按改动范围补测；正式晋级仍要求同一固定提交的 CI 双绿、全套必需证据。已经验证的三端同批制品只晋级，不重复编译；打包中断用上文的 `--resume`。版本、提交或输入变更不沿用。不得为了赶时间省略退款、租户或资金门禁。
-2. **同宿主复用传输**：520 签收且正式目录同步后，若共享包与 520 私有冻结暂存中的两个 JAR、三个 ZIP 完全相同，只传小配方。完整 TAR 摘要来自切换前独立冻结的交接单；接收端必须通过可信通道取得配方摘要。两个目录均须是操作者控制的非共享私有目录，非客户数据目录。命令只处理候选发布制品，不解包、不部署、不触碰 worker 或数据库：
+1. 按改动范围开发验证；正式晋级仍须固定提交双绿和完整安全门禁。未改输入可用 `--resume`，不重复编译。
+2. **同机传输**：520 已签收且正式目录已同步时，可用已验证的两个 JAR、三个 ZIP 重建共享 TAR。独立冻结原 TAR SHA、可信通道传配方 SHA；只用操作者独占的私有制品目录，不读客户目录。
 
    ```text
    python deploy/qa/release_transfer.py pack --archive SHARED.tar --archive-sha FROZEN_SHA --recipe NEW.recipe
    python deploy/qa/release_transfer.py restore --recipe NEW.recipe --recipe-sha VERIFIED_RECIPE_SHA --seed VERIFIED_PILOT_STAGE --archive NEW_SHARED.tar --archive-sha FROZEN_SHA
    ```
 
-   接收机预留完整重建空间及原有预检余量。只将退出为零、重建后摘要与冻结原包完全相同的新 TAR 交给原有接收器，再核对逐件摘要。缺种子、跨宿主、空间不足、配方不适配等不能跳过校验；按原手册全量传输或暂停。目录含凭据、业务数据、备份或签发密钥时禁止作为种子。
-   **先行线镜像也可按内容复用。** 从冻结提交的三端镜像和紧邻基线分别执行 Docker save；以可信 config SHA-256（不是 Docker Desktop manifest 的 .Id）固定 tag→config 映射。受控宿主先核对运行版、锁和余量，从相同旧标签导出只读基线。用 `deploy/qa/image_layer_transfer.py pack --current NEW.tar --baseline OLD.tar --pins image-pins.json --out delta.tar` 仅打包新增层；接收端使用 `restore --patch delta.tar --patch-sha APPROVED_SHA --baseline LOCAL_OLD.tar --pins image-pins.json --out NEW.tar`（同一脚本）逐层按 config 内未压缩 diff ID 校验并重建供 docker load 的归档。两端 baseline 导出字节可以不同，config ID 必须一致。仅在私有空目录使用，另留完整重建和临时层空间；加载后逐镜像再核对生产引擎 config ID、revision、JAR 和静态树。失败不切换、不复用残缺物，不能跳过备份与定时回退。
-
-3. 五户公网只读身份探针支持 `runtime_identity.py probe --jobs 3 --expect <受信目标.json>`（目标 JSON 含 version、按 backend/admin/h5 的 builds 映射与完整 tenants 列表）（弱宿主用 1），每租户内部顺序读，不并发生产写入。必须核对预期租户集合、固定版本和三个预期 buildId，不以各户“彼此相同”替代候选身份验证。未知、失败或响应不一致不是通过；保留首轮结果再只读复核。源站、浏览器、财务 12 项、回退及跨户文件仍是独立门禁，备份与滚动保持原有顺序。
-4. 耗时口径分开发/CI、可晋级制品就绪、520、共享、终检与裁剪。5–15 分钟为**常规热缓存发布目标**，不是超时豁免条件。1.42.1 用已上线实物做同宿主演练，346,234,880 B 的第二批归档只需 93,197 B 配方，可逐字节还原；并非使用新脚本重发了生产。
+   预留完整重建空间及预检余量，仅将退出零且与冻结原包逐字节相同的新 TAR 交接，再核验成员。跨宿主、种子/空间不足或摘要不符则全量传输或停；含凭据、备份或客户数据的目录不得作种子。
+   先行镜像可用 `deploy/qa/image_layer_transfer.py pack/restore`（见 `--help`）传增量层。在私有空目录导出冻结新旧镜像，绑定标签与可信 config ID，不用 manifest ID。同基线、运行版本、锁、水位正确才重建；逐层核对未压缩 diff ID，再以生产引擎核对 config ID、revision、JAR、静态树。备份和定时回退不变，失败不切换。
+3. `runtime_identity.py probe --jobs 3 --expect <目标.json>` 验证五户公网身份，弱宿主用 1。绑定完整租户集合、版本和三端 buildId，不以彼此相同代替候选身份。保留初测失败记录。源站、浏览器、财务 12 项、文件隔离与回退独立验收，备份和切换顺序不变。
+4. 分别计时构建/CI、制品、520、共享、终验和裁剪。5–15 分钟是热缓存目标，不是超时豁免条件。
 
 ## 4. 发布与回退检查
 
@@ -175,6 +174,12 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
 520、共享组和授权中心分别保留当前版本和唯一上一版；逐租户一致性快照、回退制品及镜像以本次备份回执为准。切换或验收失败不裁剪。共享组在公网/源站、浏览器、财务与回退制品均签收后，使用受控运维入口运行 `shared_worker.py cleanup --config <config> --accept-release <id> --confirm <group>`。仅在当前备份的大小和 SHA-256 与切换前回执一致，且存在已核对的回退制品时，才裁剪有归属的旧快照、旧制品和重复下载包。
 
 独立线、授权中心和本机按各自受控清单清理已核验的旧回退、未引用镜像和无用缓存。不等待 7 天，不执行整机清扫；凭据、卷、押金/财务审计、worker journal 不在范围内。验后核对磁盘、容器与 buildId，临时构建、下载和镜像归档移出工作区并及时清除。
+
+#### 历史 stage 与 preflight 的收尾
+
+五户、备份、原生裁剪和回退复验通过后，发布编排调用 `deploy/qa/release_closeout.py`，在宿主同机核对独立冻结的授权清单，由 `shared_stage_closeout.py` 预览、比对并应用同一摘要。清理范围为共享组超出当前版及紧邻上一版的 `ops-stage-*`、`ops-retry-stage-*` 与 `updater/release-preflight-backups/<版本>-<提交>`。520 旧 stage 走独立清单。保留签名与审计回执，不遍历清扫客户数据；只豁免空闲 worker 两个已核实名义祖先挂载，直接挂载、打开文件、锁、未知归属或摘要漂移均保留。无放行记录、部分成功或结果未知，不自动重试。参数与凭据边界见这两个脚本；收尾失败不重发版本。
+
+将审定 SHA-256 对应的两脚本以 root 私有模式安装为 `/usr/local/sbin/delta-shared-stage-closeout`、`/usr/local/sbin/delta-release-closeout`。通过受控 SSH 分两步调用后者（`python3 -IB`；参数见 `--help`）：`deposit` 在 preview 前投送绑定本批授权记录摘要的独立冻结文件清单，按 releaseId 排他落盘；`closeout` 提供同一批次身份、freeze 和 release-gate 摘要，并从 stdin 读终验 evidence。仅完整匹配逐文件范围时自动 apply。失败或已有 intent 无 receipt 必须对账；不从 preview 生成授权，也不重新签发。
 
 ### 宝塔兼容与宿主机变更
 
