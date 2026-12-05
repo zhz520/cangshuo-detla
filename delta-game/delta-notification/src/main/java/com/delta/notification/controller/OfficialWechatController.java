@@ -88,18 +88,4 @@ public class OfficialWechatController {
         platform.requireFeature(OfficialWechatService.FEATURE_ID, request.getServerName());
         return R.ok(service.recipients());
     }
-
-    @GetMapping("/admin/sms/notifications")
-    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
-    public R<List<Map<String, Object>>> smsNotices() {
-        return R.ok(service.smsQueue());
-    }
-
-    @PostMapping("/admin/sms/notifications/{id}/retry")
-    @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('system.manage')")
-    @OpLog(module = "sms", operation = "重试业务短信通知")
-    public R<Void> retrySms(@PathVariable String id) {
-        service.retrySms(id);
-        return R.ok();
-    }
 }

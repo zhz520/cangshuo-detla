@@ -125,7 +125,14 @@
     </template>
     <template v-else>
       <el-empty v-if="readOnly" description="演示账号不读取真实短信发送记录" />
-      <WechatNotices v-else embedded channel="sms" />
+      <template v-else>
+        <el-radio-group v-model="recordSource" aria-label="短信记录来源">
+          <el-radio-button value="local">本地业务通知</el-radio-button>
+          <el-radio-button value="authority">授权中心回执</el-radio-button>
+        </el-radio-group>
+        <WechatNotices v-if="recordSource === 'local'" embedded channel="sms" />
+        <SmsGatewayRecords v-else />
+      </template>
     </template>
   </div>
 </template>
@@ -137,12 +144,14 @@ import { isDemoSession } from '@/utils/staff-permissions'
 import { ElMessage } from 'element-plus'
 import { checkoutIdentityPackage, checkoutSmsPackage, getAuthoritySettings, getIdentityGatewayAccount, getIdentityLimits, getSmsGatewayAccount, saveAuthoritySettings, saveIdentityLimits } from '@/api/system'
 import LoadFeedback from '@/components/LoadFeedback.vue'
+import SmsGatewayRecords from './SmsGatewayRecords.vue'
 import WechatNotices from '@/views/system/WechatNotices.vue'
 import { serviceAccountState } from '@/utils/service-account-state.mjs'
 
 const route = useRoute()
 const router = useRouter()
 const identity = computed(() => route.meta.feature === 'identity_verification')
+const recordSource = ref('local')
 const activeTab = ref(route.query.tab === 'records' ? 'records' : 'service')
 watch(() => route.query.tab, value => {
   if (!identity.value && (value === 'records' || value === 'service')) activeTab.value = value

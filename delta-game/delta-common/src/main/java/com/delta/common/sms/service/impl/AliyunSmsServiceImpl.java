@@ -8,6 +8,7 @@ import com.aliyun.dysmsapi20170525.models.SendSmsResponse;
 import com.aliyun.teaopenapi.models.Config;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.sms.service.AliyunSmsService;
+import com.delta.common.sms.service.SmsGatewayClient;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -43,15 +44,16 @@ public class AliyunSmsServiceImpl implements AliyunSmsService {
 
             SendSmsResponse response = client.sendSms(request);
             String code = response.getBody() != null ? response.getBody().getCode() : null;
+            if (code == null || code.isBlank()) throw new SmsGatewayClient.SmsGatewayUnknownException("短信发送结果待确认");
             if (!"OK".equalsIgnoreCase(code)) {
                 log.warn("aliyun sms provider rejected the send");
-                throw new BusinessException(503,"短信发送失败，请稍后重试");
+                throw new SmsGatewayClient.SmsGatewayRejectedException("短信供应商拒绝受理");
             }
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
             log.error("aliyun sms send error, type={}",e.getClass().getSimpleName());
-            throw new BusinessException(500, "短信发送失败，请稍后重试");
+            throw new SmsGatewayClient.SmsGatewayUnknownException("短信发送结果待确认");
         }
     }
 }

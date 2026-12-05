@@ -164,13 +164,6 @@ public class OfficialWechatService {
  public Map<String,Object> customCopySettings(){ return directory.customCopySettings(); }
  public Map<String,Object> saveCustomCopySettings(Map<String,Object> body){ return directory.saveCustomCopySettings(body); }
  public Map<String,Object> recipients(){ return directory.recipients(renderer::customerOrigin,renderer::staffOrigin); }
- public List<Map<String,Object>> smsQueue(){
-  return jdbc.queryForList("SELECT id,event_type,event_group,user_type,user_id,order_id,CONCAT(LEFT(phone,3),'****',RIGHT(phone,4)) AS phone,status,attempts,last_error,created_at,sent_at FROM sms_notice_queue ORDER BY created_at DESC LIMIT 300");
- }
- public void retrySms(String id){
-  if(smsGateway==null||!smsGateway.enabled())throw new BusinessException(403,"授权中心短信服务未启用");
-  jdbc.update("UPDATE sms_notice_queue SET status='PENDING',attempts=0,delivery_key=UUID(),next_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND status IN ('FAILED','RETRY')",id);
- }
  public String startBinding(String rawType,Long id,String requestDomain){
   String type=canonicalUserType(rawType);
   platform.requireFeature(FEATURE_ID,requestDomain);

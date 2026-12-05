@@ -178,6 +178,9 @@ export function getWechatNotifications() {
 export function getSmsNotifications() {
   return request({ url: '/admin/sms/notifications', method: 'get' })
 }
+export function getSmsGatewayRecords(limit = 50) {
+  return request({ url: '/admin/sms/records', method: 'get', params: { limit } })
+}
 export function retryNotification(channel, id) {
   return request({ url: '/admin/' + channel + '/notifications/' + id + '/retry', method: 'post' })
 }

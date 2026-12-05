@@ -31,5 +31,12 @@ public class StaffPermissions {
         return !grants.contains("demo.read") && (grants.contains("*") || grants.contains("user.manage"));
     }
 
+    /** SMS records contain real recipient and receipt data, including on read-only routes. */
+    public boolean canAccessSmsRecords() {
+        if (!"ADMIN".equals(SecurityUtils.getUserType())) return false;
+        var grants = forStaff(SecurityUtils.getUserId(), "ADMIN");
+        return !grants.contains("demo.read") && (grants.contains("*") || grants.contains("system.manage"));
+    }
+
     public void require(String permission) {if(!allowed(permission))throw new BusinessException(403,"当前角色没有此操作权限");}
 }

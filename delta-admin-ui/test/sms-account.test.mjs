@@ -40,3 +40,14 @@ test('failed limit reads cannot turn displayed defaults into stored settings', (
   assert.match(source, /\|\| limitsError.value \|\| readOnly.value \|\| !limitSettings.value\) return/)
   assert.match(source, /@retry="loadLimits"/)
 })
+
+test('受理、待处理、结果未知和明确失败分别统计，未知不推定为失败或送达', async () => {
+  const {statusCounts, eventName, receiptStates, failureReason, mayRetrySms} = await import('../src/utils/sms-delivery.mjs')
+  const rows = ['SENT','PENDING','RETRY','SENDING','DELIVERY_UNKNOWN','FAILED','EXPIRED'].map(status => ({status}))
+  assert.deepEqual(statusCounts(rows), {sent:1,pending:3,unknown:1,failed:2})
+  assert.equal(eventName('REFUND_SUCCEEDED'),'退款成功')
+  assert.match(failureReason('SMS_TEMPLATE_NOT_CONFIGURED'),/业务模板/)
+  assert.notEqual(receiptStates.ACCEPTED,receiptStates.DELIVERED)
+  assert.equal(mayRetrySms({status:'FAILED',event_type:'REFUND_SUCCEEDED'}),false)
+  assert.equal(mayRetrySms({status:'RETRY',last_error:'SMS_SEND_FAILED'}),false)
+})

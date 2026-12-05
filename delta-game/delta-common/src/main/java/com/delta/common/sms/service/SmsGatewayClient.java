@@ -32,7 +32,13 @@ public class SmsGatewayClient {
                                  String csMessageTemplateCode, String teammateInvitedTemplateCode) {}
 
     public static class SmsGatewayRejectedException extends BusinessException {
-        public SmsGatewayRejectedException(String message) { super(503, message); }
+        private final String reason;
+        public SmsGatewayRejectedException(String message) { this(503, "SMS_PROVIDER_REJECTED", message); }
+        public SmsGatewayRejectedException(int code, String reason, String message) {
+            super(code, message);
+            this.reason = reason;
+        }
+        public String reason() { return reason; }
     }
     public static class SmsGatewayUnknownException extends BusinessException {
         public SmsGatewayUnknownException(String message) { super(503, message); }
@@ -160,9 +166,9 @@ public class SmsGatewayClient {
      * Callers must provide a stable idempotency key for a logical message.
      */
     public void send(String templateKey, String phone, Map<String, String> variables, String idempotencyKey) {
-        if (!enabled()) throw new BusinessException(503, "短信网关未启用");
-        if (templateKey == null || templateKey.isBlank()) throw new BusinessException(400, "短信模板未配置");
-        if (phone == null || !phone.matches("1[3-9][0-9]{9}")) throw new BusinessException(400, "手机号格式不正确");
+        if (!enabled()) throw new SmsGatewayRejectedException(503, "SMS_GATEWAY_DISABLED", "短信网关未启用");
+        if (templateKey == null || templateKey.isBlank()) throw new SmsGatewayRejectedException(400, "SMS_TEMPLATE_NOT_CONFIGURED", "短信模板未配置");
+        if (phone == null || !phone.matches("1[3-9][0-9]{9}")) throw new SmsGatewayRejectedException(400, "SMS_PHONE_INVALID", "手机号格式不正确");
         if (legacyEnabled()) {
             sendLegacy(templateKey, phone, variables);
             return;
@@ -170,10 +176,10 @@ public class SmsGatewayClient {
         String baseUrl = gatewayOrigin();
         String secret = gatewaySecret();
         String instanceId = resolveInstanceId();
-        if (baseUrl.isBlank() || secret.isBlank()) throw new BusinessException(503, "短信网关配置不完整");
+        if (baseUrl.isBlank() || secret.isBlank()) throw new SmsGatewayRejectedException(503, "SMS_GATEWAY_NOT_CONFIGURED", "短信网关配置不完整");
         String requestKey = idempotencyKey == null || idempotencyKey.isBlank()
                 ? UUID.randomUUID().toString() : idempotencyKey;
-        if (!requestKey.matches("[A-Za-z0-9:_-]{8,128}")) throw new BusinessException(400, "短信幂等键格式不正确");
+        if (!requestKey.matches("[A-Za-z0-9:_-]{8,128}")) throw new SmsGatewayRejectedException(400, "SMS_REQUEST_KEY_INVALID", "短信幂等键格式不正确");
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("instanceId", instanceId);
         payload.put("templateKey", templateKey);
@@ -201,37 +207,18 @@ public class SmsGatewayClient {
         }
         HttpResponse<String> response;
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = execute(request);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new SmsGatewayUnknownException("短信发送被中断，请稍后确认");
         } catch (Exception e) {
             throw new SmsGatewayUnknownException("短信发送结果待确认，请稍后查询");
         }
-        JSONObject result = null;
-        try {
-            result = JSON.parseObject(response.body());
-        } catch (Exception ignored) {
-        }
-        if (response.statusCode() < 200 || response.statusCode() >= 300) {
-            if (response.statusCode() >= 500 && (result == null || response.statusCode() == 502 || response.statusCode() == 504))
-                throw new SmsGatewayUnknownException("短信发送结果待确认，请稍后查询");
-            String message = result == null ? "短信网关暂不可用" : result.getString("message");
-            throw new BusinessException(response.statusCode() == 429 ? 429 : 503,
-                    message == null || message.isBlank() ? "短信网关暂不可用" : message);
-        }
-        String status = result == null ? "" : result.getString("status");
-        if ("ACCEPTED".equalsIgnoreCase(status) || "DELIVERED".equalsIgnoreCase(status)) {
-            log.info("authority sms accepted");
-            return;
-        }
-        if ("UNKNOWN".equalsIgnoreCase(status) || "RESERVED".equalsIgnoreCase(status)) {
-            throw new SmsGatewayUnknownException("短信发送结果待确认，请稍后查询");
-        }
-        if ("FAILED".equalsIgnoreCase(status)) {
-            throw new SmsGatewayRejectedException("短信发送失败，请稍后重试");
-        }
-        throw new SmsGatewayUnknownException("短信发送结果待确认，请稍后查询");
+        SmsSendResponse.requireAccepted(response);
+    }
+
+    HttpResponse<String> execute(HttpRequest request) throws InterruptedException, java.io.IOException {
+        return httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
     /** Creates a signed checkout URL for one package product. */
@@ -258,7 +245,7 @@ public class SmsGatewayClient {
                 .build();
         HttpResponse<String> response;
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = execute(request);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(503, "套餐购买请求被中断");
@@ -296,7 +283,7 @@ public class SmsGatewayClient {
                 .build();
         HttpResponse<String> response;
         try {
-            response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = execute(request);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new BusinessException(503, "短信账户查询被中断");
@@ -320,7 +307,7 @@ public class SmsGatewayClient {
         throw new BusinessException(503, "短信实例编号未配置或平台实例尚未初始化");
     }
 
-    private long timeoutMillis() {
+    long timeoutMillis() {
         try {
             return Math.max(1000, Math.min(30000, Long.parseLong(value("sms.gateway.timeout-ms", "8000"))));
         } catch (Exception ignored) {
@@ -338,7 +325,7 @@ public class SmsGatewayClient {
         } catch (RuntimeException error) { return false; }
     }
 
-    private String gatewayOrigin() {
+    String gatewayOrigin() {
         String raw = instanceIdentity == null ? "" : java.util.Objects.toString(instanceIdentity.authorityOrigin(), "").trim();
         raw = raw.replaceAll("/+$", "");
         if (raw.isBlank()) return "";

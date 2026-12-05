@@ -960,13 +960,13 @@
     "path": "/admin/sms/account"
   },
   {
-    "controller": "OfficialWechatController",
+    "controller": "SmsNoticeAdminController",
     "handler": "smsNotices",
     "method": "GET",
     "path": "/admin/sms/notifications"
   },
   {
-    "controller": "OfficialWechatController",
+    "controller": "SmsNoticeAdminController",
     "handler": "retrySms",
     "method": "POST",
     "path": "/admin/sms/notifications/{id}/retry"
@@ -976,6 +976,12 @@
     "handler": "checkoutPackage",
     "method": "POST",
     "path": "/admin/sms/packages/{packageId}/checkout"
+  },
+  {
+    "controller": "SmsGatewayAdminController",
+    "handler": "records",
+    "method": "GET",
+    "path": "/admin/sms/records"
   },
   {
     "controller": "SmsGatewayAdminController",

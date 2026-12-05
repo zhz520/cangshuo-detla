@@ -184,6 +184,52 @@ class RefundChannelWorkflowTest {
                     .containsExactlyInAnyOrder(RefundChannelPolicy.key(true,91,"REFUND_SUCCEEDED","PLAYER",10),RefundChannelPolicy.key(true,92,"REFUND_SUCCEEDED","PLAYER",10));
     }
 
+    @Test void oldSentRefundKeepsReplayEvidenceNotPhoneOrContent(){
+        long ref=apply("retention");
+        db.update("UPDATE sms_notice_queue SET status='SENT',created_at=? WHERE refund_request_id=?",
+                java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().minusDays(40)),ref);
+        sms.deliver(); replay(); sms.deliver();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sms_notice_queue WHERE refund_request_id=? AND status='SENT' AND phone='' AND message=''",Integer.class,ref)).isEqualTo(2);
+        verify(gateway,never()).send(any(),any(),any(),any());
+    }
+
+    @Test void oldUnknownWithNoReliableReferenceBlocksReplayWithoutChangingHistory(){
+        long ref=apply("historic");
+        db.update("DELETE FROM sms_notice_queue");
+        db.update("INSERT INTO sms_notice_queue(id,dedupe_key,event_type,user_type,user_id,order_id,status,last_error,attempts)"
+                +" VALUES('historic','old-key','ORDER_REFUNDED','USER',7,100,'DELIVERY_UNKNOWN','SMS_SEND_FAILED',2)");
+        sms.enqueueRefund("REFUND_SUCCEEDED","refund_status","USER",7L,100L,"fixture","fixture",ref);
+        sms.deliver(); sms.deliver();
+        assertThatThrownBy(()->sms.retrySms("historic")).isInstanceOf(com.delta.common.exception.BusinessException.class);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sms_notice_queue WHERE id='historic' AND status='DELIVERY_UNKNOWN'"
+                +" AND last_error='SMS_SEND_FAILED' AND attempts=2 AND refund_request_id IS NULL",Integer.class)).isOne();
+        assertThat(db.queryForObject("SELECT last_error FROM sms_notice_queue WHERE refund_request_id=?",String.class,ref)).isEqualTo("REFUND_DUPLICATE");
+        verify(gateway,never()).send(any(),any(),any(),any());
+    }
+
+    @Test void genericHistoricalErrorsAreNotProofOfRejectionEvenOnLegacyRetryRows(){
+        db.update("INSERT INTO sms_notice_queue(id,dedupe_key,event_type,user_type,user_id,status,last_error,attempts)"
+                +" VALUES('old','old','NEW_ORDER','ADMIN',1,'RETRY','SMS_SEND_FAILED',2)");
+        assertThatThrownBy(()->sms.retrySms("old")).isInstanceOf(com.delta.common.exception.BusinessException.class);
+        sms.deliver();
+        verify(gateway,never()).send(any(),any(),any(),any());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM sms_notice_queue WHERE id='old' AND status='RETRY' AND attempts=2 AND last_error='SMS_SEND_FAILED'",Integer.class)).isOne();
+    }
+
+    @Test void rejectedAndAmbiguousSendsHaveDifferentTerminalOutcomes(){
+        apply("delivery");
+        doThrow(new SmsGatewayClient.SmsGatewayRejectedException(409,"SMS_TEMPLATE_NOT_CONFIGURED","fixture"))
+                .when(gateway).send(startsWith("notice_cs_"),any(),any(),any());
+        doThrow(new SmsGatewayClient.SmsGatewayUnknownException("fixture"))
+                .when(gateway).send(startsWith("notice_admin_"),any(),any(),any());
+        sms.deliver(); sms.deliver(); replay();
+        assertThat(db.queryForObject("SELECT last_error FROM sms_notice_queue WHERE user_type='CS' AND status='FAILED' AND attempts=1",String.class))
+                .isEqualTo("SMS_TEMPLATE_NOT_CONFIGURED");
+        String unknown=db.queryForObject("SELECT id FROM sms_notice_queue WHERE user_type='ADMIN' AND status='DELIVERY_UNKNOWN' AND attempts=1",String.class);
+        assertThatThrownBy(()->sms.retrySms(unknown)).isInstanceOf(com.delta.common.exception.BusinessException.class);
+        verify(gateway,times(2)).send(any(),any(),any(),any());
+    }
+
     @Test void manualRetryCannotRearmSameSentSendingOrUnknownRefundRow(){
         long ref=apply("manual");
         var protectedStates=Map.of("sent","SENT","sending","SENDING","unknown","DELIVERY_UNKNOWN","legacy","DELIVERY_UNKNOWN");
@@ -195,7 +241,7 @@ class RefundChannelWorkflowTest {
                     ref,state,java.sql.Timestamp.valueOf(java.time.LocalDateTime.now().plusHours(2))));
         }
         for(String id:protectedStates.keySet()){
-            official.retryNotification(id);official.retrySms(id);
+            official.retryNotification(id);assertThatThrownBy(()->sms.retrySms(id)).isInstanceOf(com.delta.common.exception.BusinessException.class);
         }
         assertThat(official.retryFailedNotifications()).isZero();
         new OfficialWechatQueue(db,mock(WechatNotificationSender.class)).deliver(()->true,s->true,(r,s)->fail("unsafe resend"));
@@ -206,7 +252,7 @@ class RefundChannelWorkflowTest {
             db.update("INSERT INTO "+table+"(id,dedupe_key,event_type,user_type,user_id,order_id,refund_request_id,status,attempts,last_error)"
                     +" VALUES('config','config','REFUND_REQUESTED','CS',2,100,?,'FAILED',0,'TEMPLATE_NOT_CONFIGURED')",ref);
         }
-        official.retryNotification("config");official.retrySms("config");
+        official.retryNotification("config");sms.retrySms("config");
         for(String table:List.of("wechat_notice_queue","sms_notice_queue"))
             assertThat(db.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE id='config' AND status='PENDING' AND attempts=0 AND last_error IS NULL",Integer.class)).isOne();
     }

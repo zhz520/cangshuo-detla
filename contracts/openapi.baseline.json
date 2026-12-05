@@ -8996,7 +8996,7 @@
     },
     "/admin/sms/notifications/{id}/retry" : {
       "post" : {
-        "tags" : [ "official-wechat-controller" ],
+        "tags" : [ "sms-notice-admin-controller" ],
         "operationId" : "retrySms",
         "parameters" : [ {
           "name" : "id",
@@ -15960,9 +15960,37 @@
         }
       }
     },
+    "/admin/sms/records" : {
+      "get" : {
+        "tags" : [ "sms-gateway-admin-controller" ],
+        "operationId" : "records_1",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RSmsRecords"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/sms/notifications" : {
       "get" : {
-        "tags" : [ "official-wechat-controller" ],
+        "tags" : [ "sms-notice-admin-controller" ],
         "operationId" : "smsNotices",
         "responses" : {
           "200" : {
@@ -17573,7 +17601,7 @@
     "/admin/lucky-wheel/records" : {
       "get" : {
         "tags" : [ "lucky-wheel-admin-controller" ],
-        "operationId" : "records_1",
+        "operationId" : "records_2",
         "parameters" : [ {
           "name" : "activityId",
           "in" : "query",
@@ -17802,7 +17830,7 @@
     "/admin/email-notifications/records" : {
       "get" : {
         "tags" : [ "email-notification-controller" ],
-        "operationId" : "records_2",
+        "operationId" : "records_3",
         "parameters" : [ {
           "name" : "limit",
           "in" : "query",
@@ -17884,7 +17912,7 @@
     "/admin/coupons/records" : {
       "get" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "records_3",
+        "operationId" : "records_4",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29434,6 +29462,59 @@
             "items" : {
               "type" : "integer",
               "format" : "int64"
+            }
+          }
+        }
+      },
+      "RSmsRecords" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SmsRecords"
+          }
+        }
+      },
+      "SmsDeliveryRecord" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string"
+          },
+          "completedAt" : {
+            "type" : "string"
+          },
+          "scene" : {
+            "type" : "string"
+          },
+          "phoneMasked" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "billingStatus" : {
+            "type" : "string"
+          },
+          "chargedCents" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "SmsRecords" : {
+        "type" : "object",
+        "properties" : {
+          "records" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SmsDeliveryRecord"
             }
           }
         }

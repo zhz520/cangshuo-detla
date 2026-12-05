@@ -20,6 +20,10 @@ final class RefundChannelPolicy {
 
     static boolean hasAudience(String event) { return AUDIENCE.containsKey(event); }
 
+    // Keep refund idempotency evidence beyond the transient notification retention window.
+    static final String SMS_REFUND_SQL = "(LEFT(event_type,7)='REFUND_' OR LEFT(event_type,12)='ORDER_REFUND'"
+            + " OR event_type IN ('ORDER_CANCEL_REFUND','COMPLAINT_REFUND_PENDING'))";
+
     static boolean refund(String event) {
         return event != null && (event.startsWith("REFUND_") || event.startsWith("ORDER_REFUND")
                 || event.equals("ORDER_CANCEL_REFUND") || event.equals("COMPLAINT_REFUND_PENDING"));
@@ -51,6 +55,24 @@ final class RefundChannelPolicy {
         if (!refund(event)) return true;
         Object id = row.get("id");
         if (!allows(event, role)) return expire(db, channel, id, "REFUND_ROLE_SUPPRESSED");
+        // A legacy SMS with no reliable refund reference may already have reached this
+        // recipient. Suppress the new candidate, never rewrite the historical evidence.
+        if (channel == Channel.SMS) {
+            String legacyEvent = switch (event) {
+                case "REFUND_SUCCEEDED" -> "ORDER_REFUNDED";
+                case "REFUND_FAILED" -> "ORDER_REFUND_FAILED";
+                default -> event;
+            };
+            boolean deposit = row.get("order_id") == null;
+            String scope = deposit ? "order_id IS NULL AND LEFT(dedupe_key,3)<>'dp:'" : "order_id=?";
+            var args = new java.util.ArrayList<Object>(java.util.List.of(id, event, legacyEvent, role, row.get("user_id")));
+            args.add(row.get("refund_request_id"));
+            if (!deposit) args.add(row.get("order_id"));
+            if (Boolean.TRUE.equals(db.queryForObject("SELECT EXISTS (SELECT 1 FROM sms_notice_queue WHERE id<>?"
+                    + " AND event_type IN (?,?) AND user_type=? AND user_id=? AND (refund_request_id IS NULL OR refund_request_id=?) AND " + scope
+                    + " AND (status IN ('SENT','SENDING','DELIVERY_UNKNOWN') OR last_error IN ('SMS_SEND_FAILED','SMS_DELIVERY_UNKNOWN')))", Boolean.class, args.toArray())))
+                return expire(db, channel, id, "REFUND_DUPLICATE");
+        }
         if (row.get("order_id") == null) return String.valueOf(row.get("dedupe_key")).startsWith("dp:")
                 || expire(db, channel, id, "REFUND_REFERENCE_UNRESOLVED");
         long order = ((Number)row.get("order_id")).longValue();

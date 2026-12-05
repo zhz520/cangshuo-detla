@@ -2700,6 +2700,12 @@ export interface RSettings {
   data?: Settings
 }
 
+export interface RSmsRecords {
+  code?: number
+  msg?: string
+  data?: SmsRecords
+}
+
 export interface RSmsSettings {
   code?: number
   msg?: string
@@ -3144,6 +3150,20 @@ export interface Sku {
   stock?: number
   enabled?: boolean
   revision?: number
+}
+
+export interface SmsDeliveryRecord {
+  createdAt?: string
+  completedAt?: string
+  scene?: string
+  phoneMasked?: string
+  status?: string
+  billingStatus?: string
+  chargedCents?: number
+}
+
+export interface SmsRecords {
+  records?: SmsDeliveryRecord[]
 }
 
 export interface SmsReminderRequest {

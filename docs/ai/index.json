@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.42.0",
-  "inputDigest": "sha256:422f1f6311ebd5ea534aa0081c04b518c8d1eb7f860915892fe7fd0200a0f852",
+  "inputDigest": "sha256:2834845678591414e15e79166725bc0fd5275e2b4e12f8e8889f514aad60c679",
   "counts": {
     "modules": 19,
-    "controllers": 128,
-    "adminViews": 105,
+    "controllers": 129,
+    "adminViews": 106,
     "adminRoutes": 83,
     "h5Pages": 67,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 196,
+    "backendTests": 197,
     "adminTests": 102,
     "h5Tests": 86
   },
@@ -169,6 +169,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementPendingFlowTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementRecoveryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SettlementRelayTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/SmsRecordsPermissionsTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/TokenRoleCaseTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserAccountIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserAuthPolicyGateTest.java",
@@ -274,7 +275,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 140,
+      "mainJavaCount": 142,
       "controllers": [
         {
           "name": "ChatController",
@@ -513,7 +514,7 @@
         {
           "name": "SmsGatewayAdminController",
           "file": "delta-game/delta-identity/src/main/java/com/delta/identity/controller/SmsGatewayAdminController.java",
-          "endpoints": 4
+          "endpoints": 5
         }
       ],
       "tests": [
@@ -640,7 +641,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 49,
+      "mainJavaCount": 50,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -655,7 +656,12 @@
         {
           "name": "OfficialWechatController",
           "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/OfficialWechatController.java",
-          "endpoints": 12
+          "endpoints": 10
+        },
+        {
+          "name": "SmsNoticeAdminController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/SmsNoticeAdminController.java",
+          "endpoints": 2
         },
         {
           "name": "WechatCallbackController",
@@ -1261,6 +1267,7 @@
       "delta-admin-ui/src/views/system/RewardGrabSettings.vue",
       "delta-admin-ui/src/views/system/SensitiveWordList.vue",
       "delta-admin-ui/src/views/system/SmsAccount.vue",
+      "delta-admin-ui/src/views/system/SmsGatewayRecords.vue",
       "delta-admin-ui/src/views/system/StaffRoles.vue",
       "delta-admin-ui/src/views/system/SysConfig.vue",
       "delta-admin-ui/src/views/system/WechatNotices.vue",
@@ -1910,6 +1917,7 @@
           "getRechargePackages",
           "getSensitiveWordList",
           "getSmsGatewayAccount",
+          "getSmsGatewayRecords",
           "getSmsNotifications",
           "getStaffRoles",
           "getSysConfigList",
@@ -1934,6 +1942,7 @@
           "/admin/identity-service/limits",
           "/admin/sms/account",
           "/admin/sms/notifications",
+          "/admin/sms/records",
           "/admin/wechat/notifications",
           "/admin/wechat/notifications/retry-failed",
           "/pay/config/upload",
@@ -2559,8 +2568,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 618,
-    "operations": 618,
-    "schemas": 402
+    "endpoints": 619,
+    "operations": 619,
+    "schemas": 405
   }
 }

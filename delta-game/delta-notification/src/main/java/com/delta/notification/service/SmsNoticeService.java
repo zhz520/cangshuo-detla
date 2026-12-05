@@ -1,6 +1,7 @@
 package com.delta.notification.service;
 
 import com.delta.common.tenant.LeasedTenantJobs;
+import com.delta.common.exception.BusinessException;
 
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
@@ -28,6 +29,9 @@ public class SmsNoticeService {
     private final SmsGatewayClient smsGateway;
     private final NotificationTemplateDataService templateData;
     @Autowired private SysConfigService configs;
+
+    // Old generic failure labels contain no evidence that the provider rejected a send.
+    static final String NO_UNKNOWN_REASON = "(last_error IS NULL OR last_error NOT IN ('SMS_SEND_FAILED','SMS_DELIVERY_UNKNOWN'))";
 
     public String phoneFor(String userType,Long userId){
         if(userId==null)return "";
@@ -79,11 +83,29 @@ public class SmsNoticeService {
         }
     }
 
+    public List<Map<String,Object>> smsQueue() {
+        return jdbc.queryForList("SELECT id,event_type,event_group,user_type,user_id,order_id,"
+                + "CONCAT(LEFT(phone,3),'****',RIGHT(phone,4)) AS phone,status,attempts,last_error,created_at,sent_at "
+                + "FROM sms_notice_queue ORDER BY created_at DESC LIMIT 300");
+    }
+
+    public void retrySms(String id) {
+        if (!smsGateway.enabled()) throw new BusinessException(403,"短信服务未启用");
+        if (jdbc.update("UPDATE sms_notice_queue SET status='PENDING',attempts=0,delivery_key=UUID(),"
+                + "next_at=CURRENT_TIMESTAMP,last_error=NULL WHERE id=? AND status IN ('FAILED','RETRY') AND "
+                + NO_UNKNOWN_REASON,id) == 0) throw new BusinessException(409,"此记录不可重发");
+    }
+
     synchronized boolean deliver(){
         try{
-            jdbc.update("UPDATE sms_notice_queue SET status='EXPIRED',last_error='SMS_EXPIRED' WHERE status IN ('PENDING','RETRY') AND created_at<?",
+            jdbc.update("UPDATE sms_notice_queue SET status='EXPIRED',last_error='SMS_EXPIRED' WHERE status IN ('PENDING','RETRY') AND " + NO_UNKNOWN_REASON + " AND created_at<?",
                     LocalDateTime.now().minusDays(1));
-            jdbc.update("DELETE FROM sms_notice_queue WHERE status IN ('SENT','FAILED','EXPIRED') AND created_at<?",
+            // Keep only the refund replay evidence; don't extend phone/text retention.
+            jdbc.update("UPDATE sms_notice_queue SET phone='',message='' WHERE status IN ('SENT','FAILED','EXPIRED') AND "
+                    + RefundChannelPolicy.SMS_REFUND_SQL + " AND " + NO_UNKNOWN_REASON
+                    + " AND created_at<? AND (phone<>'' OR message<>'')", LocalDateTime.now().minusDays(30));
+            jdbc.update("DELETE FROM sms_notice_queue WHERE status IN ('SENT','FAILED','EXPIRED') AND NOT "
+                    + RefundChannelPolicy.SMS_REFUND_SQL + " AND " + NO_UNKNOWN_REASON + " AND created_at<?",
                     LocalDateTime.now().minusDays(30));
         }catch(Exception error){
             LeasedTenantJobs.itemFailed();
@@ -92,7 +114,7 @@ public class SmsNoticeService {
         if(smsGateway==null||!smsGateway.enabled())return false;
         jdbc.update("UPDATE sms_notice_queue SET status='DELIVERY_UNKNOWN',last_error='SMS_DELIVERY_UNKNOWN' WHERE status='SENDING' AND next_at<CURRENT_TIMESTAMP");
         for(Map<String,Object> row:jdbc.queryForList(
-                "SELECT * FROM sms_notice_queue WHERE status IN ('PENDING','RETRY') AND next_at<=CURRENT_TIMESTAMP ORDER BY created_at LIMIT 20")){
+                "SELECT * FROM sms_notice_queue WHERE status IN ('PENDING','RETRY') AND " + NO_UNKNOWN_REASON + " AND next_at<=CURRENT_TIMESTAMP ORDER BY created_at LIMIT 20")){
             LeasedTenantJobs.checkpoint();
             deliverOne(row);
         }
@@ -104,7 +126,7 @@ public class SmsNoticeService {
         if(!RefundChannelPolicy.prepare(jdbc,RefundChannelPolicy.Channel.SMS,row))return;
         String id=String.valueOf(row.get("id"));
         int attempts=((Number)row.get("attempts")).intValue()+1;
-        if(jdbc.update("UPDATE sms_notice_queue SET status='SENDING',attempts=?,next_at=? WHERE id=? AND status IN ('PENDING','RETRY')",
+        if(jdbc.update("UPDATE sms_notice_queue SET status='SENDING',attempts=?,next_at=? WHERE id=? AND status IN ('PENDING','RETRY') AND " + NO_UNKNOWN_REASON,
                 attempts,LocalDateTime.now().plusMinutes(5),id)==0)return;
         try{
             String userType=String.valueOf(row.get("user_type"));
@@ -141,11 +163,9 @@ public class SmsNoticeService {
         }catch(Exception error){
             LeasedTenantJobs.itemFailed();
             boolean definitive=error instanceof DeliveryError||error instanceof SmsGatewayClient.SmsGatewayRejectedException;
-            String code=error instanceof DeliveryError?error.getMessage():definitive?"SMS_PROVIDER_REJECTED":"SMS_SEND_FAILED";
-            String status=!definitive?"DELIVERY_UNKNOWN":attempts>=5?"FAILED":"RETRY";
-            jdbc.update("UPDATE sms_notice_queue SET status=?,last_error=?,next_at=? WHERE id=?",
-                    status,code,
-                    LocalDateTime.now().plusSeconds(Math.min(3600,30L*(1<<attempts))),id);
+            String code=error instanceof DeliveryError?error.getMessage():error instanceof SmsGatewayClient.SmsGatewayRejectedException rejection?rejection.reason():"SMS_DELIVERY_UNKNOWN";
+            String status=!definitive?"DELIVERY_UNKNOWN":"FAILED";
+            jdbc.update("UPDATE sms_notice_queue SET status=?,last_error=? WHERE id=? AND status='SENDING'",status,code,id);
             log.warn("业务短信发送失败 id={} code={}",id,code);
         }
     }
