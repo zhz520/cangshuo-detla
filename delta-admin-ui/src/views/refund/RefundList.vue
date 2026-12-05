@@ -111,7 +111,7 @@
       </template>
     </el-dialog>
 
-    <el-drawer v-model="detailVisible" title="退款申请详情" :size="isCompact ? '94%' : '560px'">
+    <component :is="drawerComponent" v-model="detailVisible" title="退款申请详情" :size="isCompact ? '94%' : '560px'">
       <LoadFeedback shape="detail" :loading="detailLoading" :error="detailError" label="退款详情" @retry="retryDetail" />
       <template v-if="detail && !detailLoading">
         <div class="amount-panel">
@@ -151,7 +151,7 @@
         </el-timeline>
         <el-empty v-else description="暂无审计记录" :image-size="60" />
       </template>
-    </el-drawer>
+    </component>
   </div>
 </template>
 
@@ -179,7 +179,13 @@ import {
 } from '@/api/finance'
 
 const { isCompact } = useResponsive()
+import { defineAsyncComponent } from 'vue'
+import { ElDrawer } from 'element-plus'
+import 'element-plus/es/components/drawer/style/css'
+import { isH5Path } from '@/utils/h5-route'
+const MobileSheet = defineAsyncComponent(() => import('@/components/h5/H5BottomSheet.vue'))
 const route = useRoute()
+const drawerComponent = computed(() => isH5Path(route.path) ? MobileSheet : ElDrawer)
 const userStore = useUserStore()
 const isAdmin = computed(() => String(userStore.role).toLowerCase() === 'admin')
 

@@ -1,6 +1,19 @@
 <script setup>
+import { nextTick, onBeforeUnmount, useId } from 'vue'
+import { bindSpringSheet } from '../../../../contracts/spring-sheet'
+const uid = useId()
+let release
+async function attach() {
+  await nextTick()
+  const el = document.getElementById(uid)
+  if (!open.value || !el || release) return
+  release = bindSpringSheet(el, () => { open.value = false })
+}
+function detach() { release?.(); release = undefined }
+onBeforeUnmount(detach)
 const open = defineModel({ type: Boolean, required: true })
-defineProps({ title: { type: String, required: true } })
+// Desktop callers may supply a width; never apply it as the mobile drawer height.
+defineProps({ size: String, title: { type: String, required: true } })
 
 // Element's pointer focus policy can let the first Tab after a tap escape at
 // either edge. Only handle that boundary; nested poppers keep their own scope.
@@ -22,7 +35,7 @@ function keepTabInside(event) {
 
 <template>
   <!-- Reuse the app's overlay stack, Escape, focus restoration and scroll lock. -->
-  <el-drawer v-model="open" class="h5-bottom-sheet" modal-class="h5-sheet-overlay" :title="title"
+  <el-drawer :id="uid" @open="attach" @close="detach" v-model="open" class="h5-bottom-sheet" modal-class="h5-sheet-overlay" :title="title"
     destroy-on-close direction="btt" size="auto" append-to-body @keydown.tab.capture="keepTabInside">
     <slot />
     <template v-if="$slots.footer" #footer><slot name="footer" /></template>

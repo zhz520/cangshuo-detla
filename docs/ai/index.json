@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.41.1",
-  "inputDigest": "sha256:b3c78166b6617b21dd1c1f181f431950a1145dd6f38c7eab3c478507834e5336",
+  "inputDigest": "sha256:422f1f6311ebd5ea534aa0081c04b518c8d1eb7f860915892fe7fd0200a0f852",
   "counts": {
     "modules": 19,
     "controllers": 128,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 196,
     "adminTests": 102,
-    "h5Tests": 85
+    "h5Tests": 86
   },
   "modules": [
     {
@@ -2283,6 +2283,7 @@
       "delta-h5/e2e/reward-flow.pw.ts",
       "delta-h5/e2e/site-font.pw.ts",
       "delta-h5/e2e/sku.pw.ts",
+      "delta-h5/e2e/spring-sheet.pw.ts",
       "delta-h5/e2e/storefront-controls.pw.ts",
       "delta-h5/e2e/storefront-entries.pw.ts",
       "delta-h5/e2e/tenant-entry-loading.pw.ts",

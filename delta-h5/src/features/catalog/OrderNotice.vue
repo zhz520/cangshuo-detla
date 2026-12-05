@@ -17,7 +17,7 @@ watchEffect(() => {
 </script>
 
 <template>
-  <ConfirmPrompt :open="open" title="下单前提示" action-label="我已知晓，继续下单"
+  <ConfirmPrompt sheet :open="open" title="下单前提示" action-label="我已知晓，继续下单"
     :action-disabled="blocked || !readable" :error="open && (blocked || !readable) ? '暂时无法完整读取下单提示，请稍后重试或联系客服。' : undefined"
     @dismiss="emit('dismiss')" @confirm="emit('confirm')">
     <div ref="container" class="order-notice-content legal" />

@@ -119,6 +119,7 @@ try {
       await themeButton.focus(); await page.keyboard.press('Enter')
       const dialog = page.getByRole('dialog', { name: '主题外观' })
       await dialog.waitFor()
+      await page.waitForFunction(() => document.querySelector('.h5-bottom-sheet[data-detent]'))
       if (!reduced) await page.waitForFunction(() => window.entryInk.some(part => part.leading && part.name.startsWith('h5-')))
       else assert.deepEqual(await page.evaluate(() => window.entryInk), [])
       assert.ok(await page.evaluate(() => window.entryInk.every(part => part.leading)), 'decorative trailing glyph stays still')

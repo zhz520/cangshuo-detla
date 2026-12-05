@@ -2,7 +2,7 @@
   <slot v-if="inline" :rows="rows" :page="page" :has-more="hasMore" :loading="loading" :saving="saving" :error="error"
     :kind="kind" :filter="filter" :categories="categories" :unread="unread" :load="load" :set-kind="setKind"
     :set-filter="setFilter" :change-page="changePage" :mark="mark" :read-all="readAll" :go="go" />
-  <el-drawer v-else v-model="open" :title="mode === 'notices' ? '系统通知' : '待办中心'" size="min(100%, 540px)" append-to-body>
+  <component :is="drawerComponent" v-else v-model="open" :title="mode === 'notices' ? '系统通知' : '待办中心'" size="min(100%, 540px)" append-to-body>
     <div class="drawer-tools">
       <template v-if="mode === 'tasks'">
         <el-select v-model="kind" aria-label="待办分类" class="kind-select" @change="reset">
@@ -43,7 +43,7 @@
       <span>第 {{ page }} 页</span>
       <el-button :disabled="!hasMore || loading" @click="page++; load()">下一页</el-button>
     </div>
-  </el-drawer>
+  </component>
 </template>
 
 <script setup>
@@ -55,7 +55,13 @@ import { taskLocation } from '@/utils/workbench-links'
 
 const props = defineProps({ mode: { type: String, default: 'tasks' }, initialKind: String, inline: Boolean })
 const open = defineModel({ type: Boolean, default: false })
+import { defineAsyncComponent } from 'vue'
+import { ElDrawer } from 'element-plus'
+import 'element-plus/es/components/drawer/style/css'
+import { isH5Path } from '@/utils/h5-route'
+const MobileSheet = defineAsyncComponent(() => import('@/components/h5/H5BottomSheet.vue'))
 const router = useRouter()
+const drawerComponent = computed(() => isH5Path(router.currentRoute.value.path) ? MobileSheet : ElDrawer)
 const store = useWorkbenchStore()
 const kind = ref('')
 const filter = ref('ALL')

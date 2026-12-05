@@ -1,5 +1,5 @@
 <template>
-    <el-drawer v-model="drawerOpen" :size="drawerSize" :title="scopeTitle + '打手'">
+    <component :is="drawerComponent" v-model="drawerOpen" :size="drawerSize" :title="scopeTitle + '打手'">
       <div class="drawer-toolbar">
         <el-input v-model="keyword" clearable placeholder="搜索昵称或打手 ID" @keyup.enter="searchPlayers" @clear="searchPlayers" />
         <el-button type="primary" @click="searchPlayers">查询</el-button>
@@ -29,7 +29,7 @@
         :current-page="playerPage"
         @current-change="changePage"
       />
-    </el-drawer>
+    </component>
 </template>
 
 <script setup>
@@ -38,6 +38,14 @@ import { getDashboardPlayers } from '@/api/dashboard'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import { useResponsive } from '@/utils/responsive'
 
+import { defineAsyncComponent } from 'vue'
+import { ElDrawer } from 'element-plus'
+import 'element-plus/es/components/drawer/style/css'
+import { isH5Path } from '@/utils/h5-route'
+const MobileSheet = defineAsyncComponent(() => import('@/components/h5/H5BottomSheet.vue'))
+import { useRoute } from 'vue-router'
+const route = useRoute()
+const drawerComponent = computed(() => isH5Path(route.path) ? MobileSheet : ElDrawer)
 const drawerOpen = defineModel({ type: Boolean })
 const props = defineProps({ scope: String })
 const { isNarrow } = useResponsive()

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount,ref,useId,watch,watchEffect } from 'vue'
-const props=defineProps<{open:boolean;title:string;actionLabel:string;description?:string;notice?:string;error?:string;busy?:boolean;actionDisabled?:boolean;returnFocus?:HTMLElement|null}>()
+const props=defineProps<{open:boolean;sheet?:boolean;title:string;actionLabel:string;description?:string;notice?:string;error?:string;busy?:boolean;actionDisabled?:boolean;returnFocus?:HTMLElement|null}>()
 const emit=defineEmits<{confirm:[];dismiss:[]}>()
 const panel=ref<HTMLDialogElement>(), heading=useId(), detail=useId()
 const snapshot=()=>({title:props.title,action:props.actionLabel,description:props.description,notice:props.notice,error:props.error})
@@ -27,7 +27,7 @@ function closed(){
 onBeforeUnmount(()=>{if(panel.value?.open)panel.value.close()})
 </script>
 <template>
-  <dialog ref="panel" class="confirm-prompt ui-overlay-frame" data-presentation="center" :aria-labelledby="heading"
+  <dialog ref="panel" class="confirm-prompt ui-overlay-frame" :data-presentation="sheet?'sheet':'center'" :aria-labelledby="heading"
     :aria-describedby="copy.description?detail:undefined" :aria-busy="busy || undefined" @cancel.prevent="dismiss" @close="closed">
     <header class="ui-overlay-head"><h2 :id="heading" class="ui-overlay-title">{{ copy.title }}</h2></header>
     <div v-if="copy.description || copy.notice || copy.error || $slots.default" class="ui-overlay-body stack">

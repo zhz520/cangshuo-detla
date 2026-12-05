@@ -236,6 +236,14 @@ html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__footer button { min-hei
   html[data-admin-shell="h5"] :is(.h5-sheet-overlay, .h5-sheet-overlay .h5-bottom-sheet, .h5-page-frame) { transition: none !important; transform: none; }
 }
 
+html[data-admin-shell="h5"] .h5-bottom-sheet[data-spring-sheet] { transition:none!important; }
+html[data-admin-shell="h5"] .h5-bottom-sheet .el-drawer__header { touch-action:pan-x pinch-zoom; }
+html[data-admin-shell="h5"] .h5-sheet-overlay:has([data-spring-sheet]) { background:transparent; }
+html[data-admin-shell="h5"] .h5-sheet-overlay:has([data-spring-sheet])::before {
+  content:""; position:absolute; inset:0; background:var(--el-overlay-color-lighter);
+  pointer-events:none; opacity:var(--sheet-alpha,1);
+}
+
 /* Opaque by default, including browsers without a compositor filter. Avoid
    filtering main/the route itself: that would capture fixed business actions. */
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

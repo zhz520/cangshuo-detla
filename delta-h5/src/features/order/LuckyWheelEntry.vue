@@ -103,7 +103,7 @@ async function recheck() {
     </template>
     <button v-else type="button" class="button" :disabled="pending" @click="reload">重试读取抽奖资格</button>
   </section>
-  <dialog ref="panel" :aria-labelledby="heading" :aria-busy="busy || spinning || undefined" class="ui-overlay-frame wheel-dialog" data-presentation="center" @cancel.prevent="dismiss">
+  <dialog ref="panel" :aria-labelledby="heading" :aria-busy="busy || spinning || undefined" class="ui-overlay-frame wheel-dialog" data-presentation="sheet" @cancel.prevent="dismiss">
     <header class="ui-overlay-head">
       <h2 :id="heading" class="ui-overlay-title">{{ data?.activityName || '幸运大转盘' }}</h2>
       <button type="button" autofocus class="button ui-overlay-close" aria-label="关闭转盘" :disabled="busy || spinning" @click="dismiss"><UiIcon name="ui-close"/></button>

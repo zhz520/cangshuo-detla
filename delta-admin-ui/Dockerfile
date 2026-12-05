@@ -5,6 +5,7 @@ FROM node:26.13.1-bookworm-slim AS build
 WORKDIR /src/delta-admin-ui
 COPY delta-admin-ui/package.json delta-admin-ui/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+COPY contracts/spring-sheet.ts /src/contracts/
 COPY delta-admin-ui/ ./
 RUN npm run build
 

@@ -8,6 +8,7 @@
 !delta-admin-ui/public/**
 !delta-admin-ui/nginx.conf
 !delta-admin-ui/docker-healthcheck.js
+!contracts/spring-sheet.ts
 !deploy/qa/build_identity.py
 !deploy/configure-nginx-runtime.sh
 !delta-game/delta-admin/src/main/resources/platform/catalog.json

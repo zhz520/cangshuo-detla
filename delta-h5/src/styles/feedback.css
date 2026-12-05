@@ -78,9 +78,6 @@ html:has(dialog:modal) { overflow-y: hidden; }
     }
   }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .shell dialog[data-presentation=sheet][open][data-dragging] {transform:translateY(var(--sheet-pull));transition:none;animation:none}
-}
 
 @keyframes ui-dialog-in { from { opacity: 0; transform:scale(.975); } }
 @keyframes ui-sheet-in { from { opacity: .55; transform: translateY(12px); } }
@@ -89,6 +86,12 @@ html:has(dialog:modal) { overflow-y: hidden; }
   *,*::before,*::after { transition: none!important; animation: none!important; scroll-behavior: auto!important; }
   :where(button,a.button):active { transform: none !important; }
 }
+
+/* The browser owns top-layer lifetime; the spring owns only the open pose. */
+dialog[data-spring-sheet][open] { transition:none!important;animation:none!important; }
+dialog[data-spring-sheet][open]::backdrop { opacity:var(--sheet-alpha,1)!important;transition:none!important;animation:none!important; }
+dialog[data-spring-sheet] > header { touch-action:pan-x pinch-zoom; }
+dialog[data-spring-sheet][data-moving],dialog[data-spring-sheet][data-dragging] { will-change:transform; }
 
 .boot-frame { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: var(--ui-gutter); }
 .boot-frame > * { width: min(392px,100%); }
