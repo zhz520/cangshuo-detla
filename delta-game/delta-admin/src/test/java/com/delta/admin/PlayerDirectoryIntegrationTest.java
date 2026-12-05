@@ -150,6 +150,30 @@ class PlayerDirectoryIntegrationTest {
                 .content("{\"layout\":\"unknown\"}")).andExpect(jsonPath("$.code").value(400));
     }
 
+    @Test void layoutSettingsRequireAdminGrantAndDomainEntitlementForReadsAndWrites() throws Exception {
+        String path = "/admin/player-layout";
+        String body = "{\"layout\":\"list\"}";
+        when(permissions.allowed("system.manage")).thenReturn(true);
+        for (String role : List.of("CS", "USER", "PLAYER")) {
+            mvc.perform(get(path).with(role(role, 1))).andExpect(jsonPath("$.code").value(403));
+            mvc.perform(put(path).with(role(role, 1)).contentType("application/json").content(body))
+                    .andExpect(jsonPath("$.code").value(403));
+        }
+        when(permissions.allowed("system.manage")).thenReturn(false);
+        mvc.perform(get(path).with(role("ADMIN", 1))).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(put(path).with(role("ADMIN", 1)).contentType("application/json").content(body))
+                .andExpect(jsonPath("$.code").value(403));
+
+        when(permissions.allowed("system.manage")).thenReturn(true);
+        org.mockito.Mockito.doThrow(new com.delta.common.exception.BusinessException(403, "未授权"))
+                .when(platform).requireFeature("player_directory_layouts", "unlicensed.test");
+        RequestPostProcessor deniedDomain = request -> { request.setServerName("unlicensed.test"); return request; };
+        mvc.perform(get(path).with(deniedDomain).with(role("ADMIN", 1))).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(put(path).with(deniedDomain).with(role("ADMIN", 1)).contentType("application/json").content(body))
+                .andExpect(jsonPath("$.code").value(403));
+        mvc.perform(get(path).with(role("ADMIN", 1))).andExpect(jsonPath("$.data.layout").value("grid"));
+    }
+
     @Test
     void userCanReadOnlyCheckTheirPlayerApplicationWithoutPlayerToken() throws Exception {
         com.delta.user.entity.User user = new com.delta.user.entity.User();

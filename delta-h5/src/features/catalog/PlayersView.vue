@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import { useLayoutView } from '../../shared/useLayoutView'
 import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { choice as vChoice } from "../../shared/choice"
 import UiIcon from "../../shared/UiIcon.vue"
@@ -8,6 +10,7 @@ import { advance, preserve, snapshot } from './player-pager'
 import { canBookPlayer } from './player-booking'
 import { playerLabels } from './player-labels'
 import { useStorefrontSite } from '../../app/site'
+import { useScopedResource } from '../../shared/useScopedResource'
 import { request } from '../../integrations/http'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import { contactURL } from '../order/checkout'
@@ -26,8 +29,28 @@ const keyword=ref(filter.value.keyword),level=ref(filter.value.level)
 const searchOpen=ref(!!filter.value.keyword),searchInput=ref<HTMLInputElement>()
 async function toggleSearch(){searchOpen.value=!searchOpen.value;if(searchOpen.value){await nextTick();searchInput.value?.focus()}}
 const {data:site}=useStorefrontSite()
-const {data:display}=usePublicResource(()=> 'public:player-directory-layout',()=>request<{layout?:string}>('/app/players/layout'))
-const layout=computed(()=>display.value?.layout==='list'||display.value?.layout==='compact'?display.value.layout:'grid')
+// Do not put an entitlement in the public TTL cache. Drop it while the tab is
+// backgrounded and obtain a fresh projection before restoring a paid preset.
+const foreground=ref(!document.hidden)
+const {data:display,pending:readingLayout}=useScopedResource(()=>foreground.value?'directory':'',
+  signal=>request<{layout?:string;licensed?:boolean}>('/app/players/layout',{signal}))
+const licensed=computed(()=>display.value?.licensed===true)
+const preset=computed(()=>display.value?.layout)
+const {container,mode,select}=useLayoutView(()=>'players',
+  ()=>preset.value==='list'||preset.value==='compact'?'list':'grid',()=>licensed.value)
+const layout=computed(()=>mode.value==='list' && preset.value==='compact'?'compact':mode.value)
+function visibility(){foreground.value=!document.hidden}
+function suspend(){foreground.value=false}
+onMounted(()=>{
+  document.addEventListener('visibilitychange',visibility)
+  window.addEventListener('pagehide',suspend)
+  window.addEventListener('pageshow',visibility)
+})
+onUnmounted(()=>{
+  document.removeEventListener('visibilitychange',visibility)
+  window.removeEventListener('pagehide',suspend)
+  window.removeEventListener('pageshow',visibility)
+})
 // These only reorder/filter already loaded public rows. Keep them on this
 // history entry so returning from a profile restores the same directory.
 const sort=computed({
@@ -91,7 +114,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
 </script>
 <template>
   <section class="stack" aria-label="打手目录">
-    <Teleport defer v-if="route.name==='players'" to="#store-header-actions"><button type="button" class="header-action" @click="toggleSearch" aria-label="搜索打手" :aria-expanded="searchOpen"><UiIcon name="header-search"/></button></Teleport>
+    <Teleport defer v-if="route.name==='players'" to="#store-header-actions"><GridListToggle v-if="licensed && results.length" :model-value="mode" @update:model-value="select" /><button type="button" class="header-action" @click="toggleSearch" aria-label="搜索打手" :aria-expanded="searchOpen"><UiIcon name="header-search"/></button></Teleport>
     <nav v-if="levels?.length" aria-label="打手分组" class="level-strip">
       <button :aria-pressed="!level" @click="level='';submit()">全部打手</button>
       <button v-for="lvl in levels" :key="lvl.id" :aria-pressed="String(lvl.id)===level" @click="level=String(lvl.id);submit()">{{lvl.name}}</button>
@@ -110,11 +133,11 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
       <label class="check"><input v-model="onlineOnly" type="checkbox">仅在线</label>
       <button v-if="levelsError" class="button" type="button" @click="retryLevels">重试读取等级</button>
     </form>
-    <div class="roster" :data-layout="layout">
+    <div ref="container" :data-layout-pending="readingLayout || undefined" class="roster" :data-layout="layout">
       <template v-for="player in results" :key="player.id">
-        <article v-if="player.id" class="roster-row">
+        <article v-if="player.id" :data-morph-key="'player:'+player.id" class="roster-row">
           <RouterLink class="player-link" :to="{name:'player',params:{id:player.id}}" @click.capture="rememberSharedMedia">
-            <AvatarImage class="directory-avatar" :src="player.avatar" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
+            <AvatarImage data-morph-cover class="directory-avatar" :src="player.avatar" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
             <div class="player-copy"><strong>{{player.nickname}}<VerifiedPlayerBadge/></strong>
               <small v-if="player.avgRating!=null || player.orderCount!=null || player.gameLevel"><span v-if="player.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{player.avgRating}}</span><span v-if="player.orderCount!=null">{{player.orderCount}} 单</span><span v-if="player.gameLevel">{{player.gameLevel}}</span></small>
               <div v-if="player.levelName||player.skillTags||player.serviceTypes||player.voiceUrl" class="tags"><span v-if="player.levelName">{{player.levelName}}</span><span v-for="tag in [...new Set([...playerLabels(player.skillTags),...playerLabels(player.serviceTypes),...(player.voiceUrl?['语音介绍']:[])])].filter(tag=>tag!==player.levelName)" :key="tag">{{tag}}</span></div>

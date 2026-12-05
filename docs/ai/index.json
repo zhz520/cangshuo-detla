@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.44.0",
-  "inputDigest": "sha256:f181567e59bc6b41f072581491e19b200c8c29e9edfffc1f4499cf905e348b4b",
+  "catalogVersion": "1.45.0",
+  "inputDigest": "sha256:62a87a2d78ebd016230bad1b3833a51b14095dfa7fa6700363df370874fe22f1",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -11,8 +11,8 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 197,
-    "adminTests": 103,
-    "h5Tests": 87
+    "adminTests": 104,
+    "h5Tests": 89
   },
   "modules": [
     {
@@ -2087,6 +2087,7 @@
       "delta-admin-ui/test/dashboard-analytics.test.mjs",
       "delta-admin-ui/test/dashboard-entry-fixture.mjs",
       "delta-admin-ui/test/design-system.test.mjs",
+      "delta-admin-ui/test/directory-layout-browser.mjs",
       "delta-admin-ui/test/element-on-demand.test.mjs",
       "delta-admin-ui/test/email-notifications-browser.mjs",
       "delta-admin-ui/test/feature-market-browser.mjs",
@@ -2258,6 +2259,7 @@
       "delta-h5/e2e/deep-recovery.pw.ts",
       "delta-h5/e2e/deep-workforce.pw.ts",
       "delta-h5/e2e/flash-window.pw.ts",
+      "delta-h5/e2e/grid-list-pages.pw.ts",
       "delta-h5/e2e/home-commerce-1330.pw.ts",
       "delta-h5/e2e/home-entry-hint.pw.ts",
       "delta-h5/e2e/home-width.pw.ts",
@@ -2268,6 +2270,7 @@
       "delta-h5/e2e/lucky-wheel-1380.pw.ts",
       "delta-h5/e2e/media-overlay-interactions.pw.ts",
       "delta-h5/e2e/migration.pw.ts",
+      "delta-h5/e2e/morph-engine.pw.ts",
       "delta-h5/e2e/navigation-state.pw.ts",
       "delta-h5/e2e/notice-binding-confirm.pw.ts",
       "delta-h5/e2e/notice-reader-parity.pw.ts",

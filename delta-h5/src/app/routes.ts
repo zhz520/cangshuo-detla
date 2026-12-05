@@ -99,8 +99,9 @@ export function createAppRouter(history=createWebHistory()) {
       // History owns the exact entry, including its filters. Returning a coordinate
       // while the list is still a short skeleton would permanently clamp it to zero.
       const stack=document.getElementById('content')
-      const fits=()=>document.documentElement.scrollHeight-innerHeight>=saved.top
-      if(!stack || !saved.top || !['home','catalog','players'].includes(String(to.name)) || fits())return saved
+      const fits=()=>document.documentElement.scrollHeight-innerHeight>=saved.top &&
+        (to.name!=='players'||!!stack?.querySelector('.roster:not([data-layout-pending])'))
+      if(!stack || !saved.top || !['home','catalog','players','library'].includes(String(to.name)) || fits())return saved
       const position=saved
       return new Promise<typeof position|false>(resolve=>{
         const inputs=['wheel','touchstart','pointerdown','keydown']

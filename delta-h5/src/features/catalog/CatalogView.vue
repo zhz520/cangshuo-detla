@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import { useLayoutView } from '../../shared/useLayoutView'
 import { choice as vChoice } from "../../shared/choice"
 import { computed,nextTick,ref,watch } from 'vue'
-import { useRoute,useRouter } from 'vue-router'
+import { onBeforeRouteLeave,useRoute,useRouter } from 'vue-router'
 import { getCategories,getProducts } from './api'
 import { usePagedList } from '../../shared/usePagedList'
 import { usePublicResource } from '../../shared/useResource'
@@ -10,6 +12,7 @@ import ProductCards from './ProductCards.vue'
 import CategoryIcon from './CategoryIcon.vue'
 import {useStorefrontSite} from '../../app/site'
 const site=useStorefrontSite()
+const {container,mode,select}=useLayoutView(()=>'catalog',()=>'list')
 const route=useRoute(),router=useRouter()
 const cleanId=(value:unknown)=>typeof value==='string' && /^[1-9]\d{0,18}$/.test(value)?value:''
 const parent=computed(()=>cleanId(route.query.parent))
@@ -49,10 +52,31 @@ watch([roots,activeParent,category], async()=>{
 },{immediate:true})
 const rootLink=(id:number,hasChildren:boolean)=>filter(hasChildren?{parent:String(id)}:{category:String(id)})
 const selectChild=(id:number)=>filter({parent:activeParent.value,category:String(id)})
+const loadedPages=ref(0)
 const {rows:items,pending,error,more,load}=usePagedList(
   ()=>JSON.stringify([category.value,parent.value,currentKeyword.value,currentSort.value]),
-  (page,signal)=>getProducts({categoryId:category.value||undefined,parentCategoryId:parent.value||undefined,
-    keyword:currentKeyword.value,orderBy:currentSort.value},page,signal),24)
+  async(page,signal)=>{
+    if(page===1)loadedPages.value=0
+    const result=await getProducts({categoryId:category.value||undefined,parentCategoryId:parent.value||undefined,
+      keyword:currentKeyword.value,orderBy:currentSort.value},page,signal)
+    if(!signal.aborted)loadedPages.value=page
+    return result
+  },24)
+// Retain only the depth on the outgoing entry. Re-read catalog pages and
+// prices, never restore a snapshot of a personalized result or replay a click.
+onBeforeRouteLeave(to=>{
+  if(to.name==='product' && loadedPages.value>1)
+    history.replaceState({...history.state,catalogDepth:loadedPages.value},'')
+})
+const wanted=history.state?.catalogDepth
+if(Number.isSafeInteger(wanted) && wanted>1){
+  const state={...history.state};delete state.catalogDepth;history.replaceState(state,'')
+  const entry=route.fullPath
+  const stop=watch([pending,()=>route.fullPath],()=>{
+    if(route.fullPath!==entry || error.value || loadedPages.value>=wanted){stop();return}
+    if(!pending.value){if(more.value)void load();else stop()}
+  },{flush:'post'})
+}
 </script>
 <template>
   <section v-if="showSearch||categoryError||categoryPending" class="search-section" aria-label="商品分类">
@@ -83,11 +107,11 @@ const {rows:items,pending,error,more,load}=usePagedList(
           </RouterLink>
         </template>
       </nav>
-      <select v-choice v-model="sort" aria-label="排序" @change="selectSort">
+      <div class="catalog-tools"><select v-choice v-model="sort" aria-label="排序" @change="selectSort">
         <option value="sort">综合排序</option><option value="sales">销量</option><option value="newest">最新</option>
         <option value="price_asc">价格从低到高</option><option value="price_desc">价格从高到低</option>
-      </select>
-      <ProductCards v-if="items.length" :items="items" :player="player" :card-media-default="site.data.value?.product_card_media" layout="list" />
+      </select><GridListToggle v-if="items.length" :model-value="mode" @update:model-value="select" /></div>
+      <div v-if="items.length" ref="container"><ProductCards :items="items" :player="player" :card-media-default="site.data.value?.product_card_media" :layout="mode" /></div>
       <LoadFeedback :pending="pending&&!items.length" :error="error" :empty="!items.length" @retry="load" />
       <button v-if="more" class="button" :disabled="pending" @click="load">加载更多服务</button>
     </section>
@@ -99,6 +123,7 @@ const {rows:items,pending,error,more,load}=usePagedList(
 .catalog-body { display: grid; align-items: start; gap: var(--ui-space-3); min-width: 0; }
 .catalog-body.has-categories { grid-template-columns: minmax(5em,21%) minmax(0,1fr); }
 .catalog-results { min-width: 0; gap: var(--ui-space-3); margin: 0; }
+.catalog-tools { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--ui-space-1); }
 .catalog-results select { min-width: 0; min-height: 44px; font-size: .875rem; border-radius: var(--ui-radius-md); }
 .category-rail { position: sticky; top: var(--ui-space-2); display: grid; align-content: start; gap: var(--ui-space-1); max-height: calc(100dvh - var(--tab-height) - var(--ui-topbar-height) - env(safe-area-inset-bottom) - var(--ui-space-4)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .category-rail a {

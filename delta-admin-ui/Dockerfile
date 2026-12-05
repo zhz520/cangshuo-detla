@@ -6,7 +6,7 @@ WORKDIR /src/delta-admin-ui
 COPY delta-admin-ui/package.json delta-admin-ui/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
 COPY contracts/center-modal.css contracts/center-modal-gesture.ts /src/contracts/
-COPY contracts/elastic-quantity.ts contracts/spring-sheet.ts contracts/VerifiedPlayerBadge.vue /src/contracts/
+COPY contracts/grid-list-morph.ts contracts/GridListToggle.vue contracts/elastic-quantity.ts contracts/spring-sheet.ts contracts/VerifiedPlayerBadge.vue /src/contracts/
 COPY delta-admin-ui/ ./
 RUN npm run build
 

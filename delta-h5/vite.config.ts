@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     ? { '/api': { target: DELTA_DEV_API, rewrite: (path: string) => path.replace(/^\/api(?=\/|$)/, ''), changeOrigin: false }, '/ws/chat': { target: DELTA_DEV_API, ws: true, changeOrigin: false } }
     : undefined
   return {
+    resolve: { dedupe: ['vue'] },
     define: { __VUE_PROD_DEVTOOLS__: false },
     plugins: [vue(), bundledAvatars(), inlineStoreIcons(), {
       name:'home-entry-hint',apply:'build',

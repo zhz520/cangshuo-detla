@@ -1,22 +1,30 @@
 <template>
   <div class="page-container">
     <el-card>
-      <template #header><div class="card-header"><span>轮播图管理</span><el-button type="primary" @click="openDialog()">新增</el-button></div></template>
-      <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column label="图片" width="130"><template #default="{ row }"><el-image lazy :src="thumbnailUrl(row.imageUrl,320)" style="width:96px;height:48px;border-radius:6px" fit="contain" :preview-src-list="[row.imageUrl]" preview-teleported /></template></el-table-column>
-        <el-table-column prop="title" label="主标题" min-width="130" show-overflow-tooltip />
-        <el-table-column label="点击行为"><template #default="{ row }">{{ !row.linkValue || row.linkType === 'none' ? '放大图片' : row.linkType === 'product' ? '跳转商品' : '跳转链接' }}</template></el-table-column>
-        <el-table-column prop="linkValue" label="跳转地址 / 商品ID" show-overflow-tooltip />
-        <el-table-column prop="sortOrder" label="排序" width="80" />
-        <el-table-column prop="status" label="状态" width="100"><template #default="{ row }"><el-tag :type="row.status === 1 ? 'success' : 'info'" size="small">{{ row.status === 1 ? '显示' : '隐藏' }}</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="180">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
-            <el-popconfirm title="确认删除？" @confirm="handleDelete(row.id)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
-          </template>
-        </el-table-column>
-      </el-table>
+      <template #header>
+        <div class="card-header"><span>轮播图管理</span>
+          <div class="banner-actions"><GridListToggle v-if="list.length" v-model="view" /><el-button type="primary" @click="openDialog()">新增</el-button></div>
+        </div>
+      </template>
+      <div v-loading="loading" :aria-busy="loading">
+        <ul v-if="list.length" ref="container" class="banner-items" :data-view="view" aria-label="轮播图列表">
+          <li v-for="row in list" :key="row.id" :data-morph-key="row.id" class="banner-item">
+            <div class="banner-cover" data-morph-cover>
+              <el-image lazy :src="thumbnailUrl(row.imageUrl,320)" :alt="row.title || '轮播图'" fit="contain" :preview-src-list="[row.imageUrl]" preview-teleported />
+            </div>
+            <div class="banner-details">
+              <strong>{{ row.title || '未命名轮播图' }}</strong>
+              <span>ID {{ row.id }} · 排序 {{ row.sortOrder }} · {{ row.status === 1 ? '显示' : '隐藏' }}</span>
+              <span>{{ !row.linkValue || row.linkType === 'none' ? '放大图片' : row.linkType === 'product' ? '跳转商品' : '跳转链接' }}<template v-if="row.linkValue && row.linkType !== 'none'">：{{ row.linkValue }}</template></span>
+            </div>
+            <div class="banner-actions">
+              <el-button link type="primary" @click="openDialog(row)">编辑</el-button>
+              <el-popconfirm title="确认删除？" @confirm="handleDelete(row.id)"><template #reference><el-button link type="danger">删除</el-button></template></el-popconfirm>
+            </div>
+          </li>
+        </ul>
+        <el-empty v-else-if="!loading" description="暂无轮播图" />
+      </div>
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
     <BannerPlaybackSettings :images="previewImages" />
@@ -41,6 +49,8 @@
   </div>
 </template>
 <script setup>
+import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import { useGridListView } from '@/composables/useGridListView'
 import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { getBannerList, addBanner, updateBanner, deleteBanner } from '@/api/system'
@@ -49,6 +59,7 @@ import Pagination from '@/components/Pagination.vue'
 import BannerPlaybackSettings from '@/components/BannerPlaybackSettings.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 import {thumbnailUrl} from '@/utils/image'
+const { container, view } = useGridListView('list')
 const loading = ref(false), list = ref([]), total = ref(0)
 const previewImages = computed(() => list.value.filter(row => row.status === 1 && row.imageUrl).map(row => row.imageUrl))
 const query = reactive({ pageNum: 1, pageSize: 10 })
@@ -69,4 +80,20 @@ async function handleSubmit() { const valid = await formRef.value.validate().cat
 async function handleDelete(id) { await deleteBanner(id); ElMessage.success('删除成功'); fetchData() }
 onMounted(fetchData)
 </script>
-<style scoped>.banner-settings { margin-top:16px }.card-header { display: flex; justify-content: space-between; align-items: center; }.link-tip { font-size: 12px; color: #73777e; line-height: 1.6; margin-top: 6px; }</style>
+<style scoped>
+.banner-items { display:grid;gap:12px;list-style:none;margin:0;padding:0; }
+.banner-item { display:grid;grid-template-columns:clamp(68px,16%,150px) minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px;border:1px solid var(--app-border);border-radius:12px;background:var(--app-surface); }
+.banner-cover { aspect-ratio:2;min-width:0;overflow:hidden;border-radius:8px;background:var(--app-surface-soft); }
+.banner-cover :deep(.el-image) { width:100%;height:100%; }
+.banner-details { display:grid;gap:4px;min-width:0;overflow-wrap:anywhere;color:var(--el-text-color-secondary);font-size:.875rem; }
+.banner-details strong { color:var(--app-text);font-size:1rem; }
+.banner-actions { display:flex;align-items:center;gap:8px;flex-wrap:wrap; }
+.banner-actions :deep(.el-button) { margin:0; }
+.banner-items[data-view=grid] { grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); }
+.banner-items[data-view=grid] .banner-item { grid-template-columns:minmax(0,1fr);align-content:start; }
+@media(max-width:650px){
+  .banner-items[data-view=list] .banner-item { grid-template-columns:76px minmax(0,1fr); }
+  .banner-items[data-view=list] .banner-actions { grid-column:2; }
+  .banner-actions :deep(button) { min-height:44px;min-width:44px; }
+}
+.banner-settings { margin-top:16px }.card-header { display: flex; justify-content: space-between; align-items: center; }.link-tip { font-size: 12px; color: #73777e; line-height: 1.6; margin-top: 6px; }</style>

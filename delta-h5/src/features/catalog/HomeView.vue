@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import { useLayoutView } from '../../shared/useLayoutView'
 import UiIcon from "../../shared/UiIcon.vue"
 import { computed,nextTick,onScopeDispose,ref,watch } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
@@ -26,6 +28,7 @@ import { useHomeFlashSales } from './useFlashSale'
 import { useShellUnread } from '../chat/shellUnread'
 const {system}=useShellUnread('user')
 const home=useHomeResource()
+const {container,mode,select}=useLayoutView(()=>'home',()=>'grid')
 const categories=computed(()=>home.data.value?.categories)
 const brand=computed(()=>home.data.value?.site)
 const router=useRouter(),route=useRoute(), search=ref('')
@@ -164,6 +167,7 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
       <button class="button" :aria-pressed="!chosen" @click="chosen=''">全部</button>
       <button v-for="group in groups" :key="group.id" class="button" :aria-pressed="String(group.id)===chosen" @click="chosen=String(group.id)">{{ group.name }}</button>
       </div>
+      <GridListToggle v-if="featured.length" :model-value="mode" @update:model-value="select" />
       <button type="button" class="button" aria-haspopup="dialog" @click="openSort">更多</button>
     </div>
     <dialog ref="sortDialog" class="sort-sheet ui-overlay-frame" data-presentation="sheet" aria-labelledby="sort-title">
@@ -178,7 +182,7 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
       <footer class="ui-overlay-foot"><RouterLink class="button" to="/catalog" @click="sortDialog?.close()">查看全部商品</RouterLink></footer>
     </dialog>
 
-    <ProductCards v-if="featured.length" :items="featured" :card-media-default="brand?.product_card_media" />
+    <div v-if="featured.length" ref="container"><ProductCards :layout="mode" :items="featured" :card-media-default="brand?.product_card_media" /></div>
     <LoadFeedback :pending="pending && !featured.length" :error="error" :empty="!featured.length" @retry="refresh" />
   </section>
 </template>

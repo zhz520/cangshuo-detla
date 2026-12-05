@@ -10,6 +10,8 @@
 !delta-admin-ui/docker-healthcheck.js
 !contracts/center-modal.css
 !contracts/center-modal-gesture.ts
+!contracts/GridListToggle.vue
+!contracts/grid-list-morph.ts
 !contracts/elastic-quantity.ts
 !contracts/spring-sheet.ts
 !contracts/VerifiedPlayerBadge.vue

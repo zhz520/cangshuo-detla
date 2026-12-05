@@ -10,7 +10,7 @@ import { modules } from './ui-module-checks.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const app = 'delta-h5/', src = app + 'src/', router = src + 'app/routes.ts', shell = src + 'App.vue'
 const read = file => readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
-const sharedViews = ['contracts/VerifiedPlayerBadge.vue']
+const sharedViews = ['contracts/VerifiedPlayerBadge.vue','contracts/GridListToggle.vue']
 const local = (caller, spec) => {
   assert(spec.startsWith('.'), caller + ': unsupported Vue import ' + spec)
   const file = path.posix.join(path.posix.dirname(caller), spec)

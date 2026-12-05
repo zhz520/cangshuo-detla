@@ -10,7 +10,7 @@ import type { CatalogItem } from './api'
 import { purchaseNotice,salesToShow,stageNotice } from './purchaseRules'
 import { rememberSharedMedia } from '../../shared/sharedMedia'
 import MediaImage from '../../shared/MediaImage.vue'
-const props=defineProps<{ items: CatalogItem[];cardMediaDefault?:string;player?:string;bookingPlayer?:string;layout?:'list' }>()
+const props=defineProps<{ items: CatalogItem[];cardMediaDefault?:string;player?:string;bookingPlayer?:string;layout?:'grid'|'list' }>()
 const OrderNotice=defineAsyncComponent(()=>import('./OrderNotice.vue'))
 const router=useRouter(),session=useSession()
 const pending=ref(false),noticeOpen=ref(false),bookingIssue=ref('')
@@ -59,8 +59,8 @@ function amount(value?: number | string) {
 <template>
   <div :class="layout==='list'?'result-list':'cards'">
     <template v-for="{item,media,sales} in cards" :key="item.id">
-      <RouterLink v-if="item.id" :to="bookingPlayer ? {name:'checkout',params:{id:item.id},query:{player:bookingPlayer}} : { name: 'product', params: { id: item.id },query:player?{player}:{} }" :class="layout==='list'?'result-row':'card'" data-product-presentation @click.capture="bookingPlayer ? beforeBooking($event,String(item.id)) : rememberSharedMedia($event,item)">
-        <MediaImage class="card-media" :src="item.coverImage" :style="media.style" :data-card-media-mode="media.mode" :data-shared-media="'product:'+item.id" data-shared-end="card" />
+      <RouterLink v-if="item.id" :to="bookingPlayer ? {name:'checkout',params:{id:item.id},query:{player:bookingPlayer}} : { name: 'product', params: { id: item.id },query:player?{player}:{} }" :class="layout==='list'?'result-row':'card'" :data-morph-key="'product:'+item.id" data-product-presentation @click.capture="bookingPlayer ? beforeBooking($event,String(item.id)) : rememberSharedMedia($event,item)">
+        <MediaImage data-morph-cover class="card-media" :src="item.coverImage" :style="media.style" :data-card-media-mode="media.mode" :data-shared-media="'product:'+item.id" data-shared-end="card" />
         <div class="product-copy">
           <p data-product-text="title" class="title card-title">{{ item.name }}</p>
           <p v-if="item.subtitle" data-product-text="subtitle" class="muted">{{ item.subtitle }}</p>

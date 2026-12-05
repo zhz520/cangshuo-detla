@@ -22,6 +22,7 @@ export default defineConfig({
     cssTarget: ['chrome79', 'safari13']
   },
   resolve: {
+    dedupe: ['vue'],
     alias: { '@': path.resolve(__dirname, 'src') }
   },
   server: {

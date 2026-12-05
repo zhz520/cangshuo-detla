@@ -57,9 +57,10 @@
         </label>
       </details>
       <el-button native-type="submit" :disabled="busy || invalidDateRange">搜索</el-button>
+      <GridListToggle v-if="records.length" v-model="view" />
     </form>
 
-    <LoadFeedback :shape="records.length ? undefined : 'grid'" :loading="loading" :error="readError" label="媒体库" @retry="load" />
+    <LoadFeedback :shape="records.length ? undefined : view" :loading="loading" :error="readError" label="媒体库" @retry="load" />
     <div v-if="canWrite && selectableRows.length" class="media-selection">
       <label class="media-check">
         <input type="checkbox" :checked="allSelected" :indeterminate="selectedOnPage > 0 && !allSelected"
@@ -73,9 +74,9 @@
           @click="start('deleteBatch', selectedRows)">批量删除</el-button>
       </div>
     </div>
-    <ul v-if="records.length" class="media-grid" aria-label="图片列表" :aria-busy="loading">
-      <li v-for="row in records" :key="row.id" class="media-card">
-        <button type="button" class="media-thumbnail" :aria-label="'预览 ' + row.name" @click="start('preview', [row])">
+    <ul v-if="records.length" ref="container" class="media-grid" :data-view="view" aria-label="图片列表" :aria-busy="loading">
+      <li v-for="row in records" :key="row.id" :data-morph-key="row.id" class="media-card">
+        <button type="button" class="media-thumbnail" data-morph-cover :aria-label="'预览 ' + row.name" @click="start('preview', [row])">
           <img v-if="tilePreview(row)" :src="tilePreview(row)" alt="" loading="lazy" decoding="async"
             @error="failedPreviews.add($event.target.getAttribute('src'))" />
           <span v-else>无可用预览</span>
@@ -217,6 +218,8 @@
 
 <script setup>
 import { computed, nextTick, onMounted, onScopeDispose, ref } from 'vue'
+import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import { useGridListView } from '@/composables/useGridListView'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { compressMedia, deleteMedia, deleteMediaBatch, getMediaReferences, getMediaMaintenance, listMedia, maintainMedia, stopMediaMaintenance, pinMedia, renameMedia, replaceMedia, uploadMedia } from '@/api/media-library'
@@ -226,6 +229,7 @@ import { canonicalMediaPath, mediaPreviewUrl } from '@/utils/media-preview'
 import { isDemoSession } from '@/utils/staff-permissions'
 
 const props = defineProps({ readOnly: Boolean })
+const { container, view } = useGridListView()
 const route = useRoute()
 const h5 = computed(() => route.meta.h5Alias)
 const keyword = ref(''), pinFilter = ref(''), page = ref(1), pageSize = ref(24)
@@ -712,6 +716,9 @@ onMounted(async () => {
   display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,276px),1fr));
   gap: 12px; list-style: none; margin: 0; padding: 0;
 }
+.media-grid[data-view=list] { grid-template-columns: minmax(0,1fr); }
+.media-grid[data-view=list] .media-card { display: grid; grid-template-columns: clamp(64px,18%,148px) minmax(0,1fr); align-items: center; }
+.media-grid[data-view=list] .media-thumbnail { aspect-ratio: 1; border-radius: inherit; }
 .media-card {
   min-width: 0; border: 1px solid var(--app-border); border-radius: var(--h5-radius, 12px);
   background: var(--app-surface);

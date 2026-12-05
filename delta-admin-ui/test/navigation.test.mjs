@@ -35,7 +35,7 @@ test('a limited administrator cannot see finance, chat or configuration entries 
 })
 
 test('paid feature routes are hidden until the platform reports them enabled',()=>{
-  const routes=[screen('/dashboard','仪表盘'),screen('/wechat/accounts','公众号与通知',['admin'],{permission:'system.manage',feature:'official_wechat_notifications'}),screen('/system/email-notifications','邮件通知',['admin'],{permission:'system.manage',feature:'email_notifications'}),screen('/system/player-layout','打手列表布局',['admin'],{permission:'system.manage',feature:'player_directory_layouts'})]
+  const routes=[screen('/dashboard','仪表盘'),screen('/wechat/accounts','公众号与通知',['admin'],{permission:'system.manage',feature:'official_wechat_notifications'}),screen('/system/email-notifications','邮件通知',['admin'],{permission:'system.manage',feature:'email_notifications'}),screen('/system/player-layout','打手目录默认布局',['admin'],{permission:'system.manage',feature:'player_directory_layouts'})]
   assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>false)),['/dashboard'])
   assert.deepEqual(paths(buildNavigation(routes,'admin',()=>true,()=>true)),['/dashboard','/wechat/accounts','/system/player-layout','/system/email-notifications'])
 })

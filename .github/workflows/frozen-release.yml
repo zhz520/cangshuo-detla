@@ -1,7 +1,7 @@
 name: Frozen release candidate
 on:
   push:
-    branches: ['codex/elastic-quantity-1440']
+    branches: ['codex/grid-list-morph-1450']
   workflow_dispatch:
 permissions:
   contents: read
