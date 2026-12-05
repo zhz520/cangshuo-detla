@@ -15,7 +15,7 @@ export function precompress() {
         // Brotli allocates native memory outside the V8 heap. Bound live encoders,
         // not just libuv threads, on small build hosts.
         const assets = Object.values(bundle).filter(a => /\.(?:js|css)$/.test(a.fileName))[Symbol.iterator]()
-        async function compress() {
+        const compress = async () => {
           for (const asset of assets) {
             const data = asset.type === 'chunk' ? asset.code : asset.source
             const [gzipBytes, brotliBytes] = await Promise.all([
