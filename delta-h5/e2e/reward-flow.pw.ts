@@ -47,7 +47,7 @@ for(const width of [320,390]){
     await fits(page);await confirm.click()
     const retry=page.getByRole('button',{name:'按原请求重试 ¥6.00'})
     await expect(retry).toBeEnabled();expect(posts).toHaveLength(1);await retry.click()
-    expect(posts).toHaveLength(2);expect(posts[1]).toEqual(posts[0]);expect(posts[0]).toMatchObject({amount:'6.00',remark:'配合默契'})
+    await expect.poll(()=>posts.length).toBe(2);expect(posts[1]).toEqual(posts[0]);expect(posts[0]).toMatchObject({amount:'6.00',remark:'配合默契'})
     await expect(page.getByText('留言：配合默契')).toBeVisible();await expect(page.getByText('打赏单号：RWD-7')).toBeVisible()
     await expect(confirm).toHaveCount(0);await fits(page)
     paid=false;denied=true;await page.reload();await expect(page.getByText('今日打赏次数已达上限')).toBeVisible()

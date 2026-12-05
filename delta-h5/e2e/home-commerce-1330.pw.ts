@@ -124,12 +124,18 @@ for(const effect of ['slide','fade','card']) {
     await current(2)
     await page.emulateMedia({reducedMotion:'reduce'})
     await region.press('Home');await current(1)
+    if(effect==='slide') await expect.poll(()=>region.evaluate(el=>Math.abs(el.scrollLeft))).toBeLessThan(1)
     const box=(await region.boundingBox())!
     const x=box.x+box.width*.87,y=box.y+48
     const cdp=await page.context().newCDPSession(page)
     try {
       await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]})
-      for(let i=1;i<=8;i++) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-i*box.width*.085,y}]})
+      // Exercise a one-slide drag, not an unpaced runner-speed-dependent fling.
+      for(let i=1;i<=10;i++) {
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-i*box.width*.074,y}]})
+        await new Promise(resolve=>setTimeout(resolve,32))
+      }
+      await new Promise(resolve=>setTimeout(resolve,140))
       await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
     } finally {await cdp.detach()}
     await current(2)
