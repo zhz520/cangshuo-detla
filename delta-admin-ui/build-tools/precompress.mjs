@@ -12,15 +12,21 @@ export function precompress() {
     generateBundle: {
       order: 'post',
       async handler(_, bundle) {
-        await Promise.all(Object.values(bundle).filter(a => /\.(?:js|css)$/.test(a.fileName)).map(async asset => {
-          const data = asset.type === 'chunk' ? asset.code : asset.source
-          const [gzipBytes, brotliBytes] = await Promise.all([
-            gz(data, { level: 9 }),
-            br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } })
-          ])
-          this.emitFile({ type: 'asset', fileName: asset.fileName + '.gz', source: gzipBytes })
-          this.emitFile({ type: 'asset', fileName: asset.fileName + '.br', source: brotliBytes })
-        }))
+        // Brotli allocates native memory outside the V8 heap. Bound live encoders,
+        // not just libuv threads, on small build hosts.
+        const assets = Object.values(bundle).filter(a => /\.(?:js|css)$/.test(a.fileName))[Symbol.iterator]()
+        async function compress() {
+          for (const asset of assets) {
+            const data = asset.type === 'chunk' ? asset.code : asset.source
+            const [gzipBytes, brotliBytes] = await Promise.all([
+              gz(data, { level: 9 }),
+              br(data, { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } })
+            ])
+            this.emitFile({ type: 'asset', fileName: asset.fileName + '.gz', source: gzipBytes })
+            this.emitFile({ type: 'asset', fileName: asset.fileName + '.br', source: brotliBytes })
+          }
+        }
+        await Promise.all([compress(), compress()])
       }
     }
   }
