@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import GooeySearchBar from '../../shared/GooeySearchBar.vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useLayoutView } from '../../shared/useLayoutView'
 import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import { choice as vChoice } from "../../shared/choice"
@@ -26,7 +28,7 @@ const filter=computed(()=>({
   level:typeof route.query.level==='string'&&/^[1-9]\d{0,8}$/.test(route.query.level)?route.query.level:'',
 }))
 const keyword=ref(filter.value.keyword),level=ref(filter.value.level)
-const searchOpen=ref(!!filter.value.keyword),searchInput=ref<HTMLInputElement>()
+const searchOpen=ref(!!filter.value.keyword),searchInput=ref<InstanceType<typeof GooeySearchBar>>()
 async function toggleSearch(){searchOpen.value=!searchOpen.value;if(searchOpen.value){await nextTick();searchInput.value?.focus()}}
 const {data:site}=useStorefrontSite()
 // Do not put an entitlement in the public TTL cache. Drop it while the tab is
@@ -111,6 +113,12 @@ onMounted(() => {
   }
 })
 onUnmounted(() => { observer?.disconnect(); active?.abort() })
+usePullRefresh(() => {
+  active?.abort()
+  pending.value = false
+  state.value = { items: [], next: 1, at: 0, done: false }
+  return more()
+})
 </script>
 <template>
   <section class="stack" aria-label="打手目录">
@@ -120,9 +128,17 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
       <button v-for="lvl in levels" :key="lvl.id" :aria-pressed="String(lvl.id)===level" @click="level=String(lvl.id);submit()">{{lvl.name}}</button>
     </nav>
     <form class="card player-filter" aria-label="打手筛选" @submit.prevent="submit">
-      <div v-if="searchOpen" class="player-search"><input ref="searchInput" v-model="keyword" type="search" aria-label="搜索打手昵称" placeholder="搜索打手昵称" maxlength="50">
-        <button class="icon-button" type="submit" aria-label="搜索"><UiIcon name="header-search" :size="18"/></button>
-      </div>
+      <GooeySearchBar
+        v-if="searchOpen"
+        ref="searchInput"
+        v-model="keyword"
+        tag="div"
+        class-name="player-search"
+        placeholder="搜索打手昵称"
+        aria-label="搜索打手"
+        input-aria-label="搜索打手昵称"
+        @submit="submit"
+      />
       <select v-choice v-model="sort" aria-label="已加载打手排序">
         <option value="default">综合排序</option><option value="rating">评分优先</option><option value="orders">接单最多</option>
       </select>
@@ -184,8 +200,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
 @media(forced-colors:active){.player-filter select,.player-filter .check input{appearance:auto}}
 .player-filter .check { justify-content: center; gap: var(--ui-space-1); padding-inline: var(--ui-space-2); white-space: nowrap; }
 .player-filter .check input { margin: 0; accent-color: var(--accent); }
-.player-search { grid-column: 1/-1; display: grid; align-items: center; grid-template-columns: minmax(0,1fr) auto; padding-inline: var(--ui-space-2); }
-.player-search input { background: none; border: 0; }
+.player-search { grid-column: 1/-1; }
 .player-filter > .button { grid-column: 1/-1; }
 .roster { display: grid; gap: var(--ui-space-2); min-width: 0; border-radius: var(--ui-radius-lg); background: var(--surface); box-shadow: var(--theme-elevation,var(--store-shadow)); padding: var(--ui-space-2) var(--ui-space-3); }
 .roster:empty { display: none; }

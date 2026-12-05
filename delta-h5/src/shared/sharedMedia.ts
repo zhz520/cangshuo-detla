@@ -1,3 +1,4 @@
+import { attachCardPressFeedback } from '../../../contracts/card-expand'
 import { picture,type End,type Pair,type Run } from './mediaFrame'
 import { readProductText, type ProductTeaser } from './productFlight'
 import { nextTick } from 'vue'
@@ -107,8 +108,10 @@ export function installSharedMedia(router:Router) {
   addEventListener('scroll',stopForViewport,{passive:true,capture:true})
   document.addEventListener('visibilitychange',motionPreference)
   reduced.addEventListener?.('change',motionPreference)
+  const stopPress=attachCardPressFeedback(document.body)
   return ()=>{
     stopBefore();stopAfter();finish();clicked=undefined;teaser=undefined
+    stopPress()
     removeEventListener('resize',stopForViewport)
     removeEventListener('scroll',stopForViewport,true)
     document.removeEventListener('visibilitychange',motionPreference)

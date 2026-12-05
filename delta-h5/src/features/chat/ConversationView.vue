@@ -3,6 +3,8 @@ import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 import UiIcon from '../../shared/UiIcon.vue'
+import SpringStarRating from '../../shared/SpringStarRating.vue'
+import SendPlaneButton from '../../shared/SendPlaneButton.vue'
 import { choice as vChoice } from "../../shared/choice"
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
@@ -257,7 +259,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
         <form v-if="active" class="composer" @submit.prevent="send()">
           <div class="compose-line">
             <label class="control compose-field"><span class="visually-hidden">消息</span><textarea v-model="text" rows="1" placeholder="输入消息…" maxlength="4000" :disabled="busy || uncertain" /></label>
-            <button class="button primary send-btn" :disabled="busy || uncertain || !text.trim()"><UiIcon name="ui-send" :size="17"/>发送</button>
+            <SendPlaneButton :disabled="busy || uncertain || !text.trim()" :busy="busy" :ready="Boolean(text.trim())" />
           </div>
           <div class="attachments" role="group" aria-label="消息附件">
             <label class="button upload"><UiIcon name="ui-image" :size="18"/><span>发图片</span><input type="file" aria-label="发图片" accept="image/jpeg,image/png,image/webp" :disabled="busy || uncertain" @change="send($event)"></label>
@@ -275,7 +277,7 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
         <p v-if="conversation.status==='CLOSED' && target==='CS' && role==='user' && conversation.rating" class="closed-note">本次客服评分：{{ conversation.rating }} 星</p>
         <form v-if="conversation.status==='CLOSED' && target==='CS' && role==='user' && !conversation.rating" class="stack closed-rate"
           @submit.prevent="action((r,t,s)=>rateConversation(r,rating,comment,t,s),'评价已提交',true)">
-          <label class="control">客服评分<select v-choice v-model.number="rating"><option v-for="score in 5" :key="score" :value="score">{{ score }} 星</option></select></label>
+          <div class="control"><span>客服评分</span><SpringStarRating v-model="rating" label="客服评分" :disabled="busy" /></div>
           <label class="control">留言（选填）<textarea v-model.trim="comment" rows="2" maxlength="500" /></label>
           <button class="button primary" :disabled="busy">提交评价</button>
         </form>

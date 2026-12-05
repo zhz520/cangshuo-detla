@@ -1,5 +1,11 @@
 # 版本与发布记录
 
+## Unreleased · 1.46.0 候选 · 全端 8 项交互动效包
+
+- 新增 8 个纯 TypeScript 物理/时序契约模块（`contracts/*.ts`），保留参考弹簧、时序与缓动参数，零新增第三方依赖并适配主题色与 `prefers-reduced-motion`。
+- 商城端与管理端 `/h5` 接入：五星评分微弹跳与星屑（`SpringStarRating`）、会员前弧光海报引导流（`LivingPostersCarousel`）、3D 霓虹优惠与充值套餐轮播（`NeonCardCarousel`）、卡片按压与共享元素原地展开（`mediaFlight`/`sharedMedia`）、发送按钮纸飞机起飞（`SendPlaneButton`/客服发送）、红心粒子喷射点赞（`HeartBurstButton`）、液态融合搜索栏（`GooeySearchBar`）以及灵动岛液态水滴下拉刷新（`IslandDripRefresh`/`H5IslandRefresh`）。
+- 同步更新 `delta-h5` 与 `delta-admin-ui` Docker 构建上下文白名单；不改变价格、库存、订单校验及数据库结构，无数据库迁移。
+
 ## 1.45.1 · 配置补齐与列表布局修正（五户已上线）
 
 - 配置清单统一后台读取、保存和新租户种子。逐库保留原值，751 补 24 键、JAX 补 10 键、747 补 1 键；520、742 无缺键。配置数据修复不改变 schema 版本。

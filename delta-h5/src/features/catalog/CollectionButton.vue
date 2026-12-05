@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import UiIcon from "../../shared/UiIcon.vue"
+import HeartBurstButton from "../../shared/HeartBurstButton.vue"
 import { computed,ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { request,positiveId } from '../../integrations/http'
@@ -21,7 +22,7 @@ async function toggle(){
 }
 </script>
 <template>
-  <button v-if="data && session.tokens.user" class="button" :disabled="busy||pending" :aria-pressed="selected" @click="toggle"><UiIcon v-if="compact" :name="selected?'menu-heart':'svc-heart'"/><span :class="{'visually-hidden':compact}">{{ label }}</span></button>
+  <HeartBurstButton v-if="data && session.tokens.user" :active="selected" :label="label" :compact="compact" :disabled="busy||pending" @click="toggle" />
   <button v-else-if="error && session.tokens.user" class="button" @click="reload">重试读取{{ collection==='favorites'?'收藏':'关注' }}</button>
   <RouterLink v-else-if="!session.tokens.user" class="button" :to="{name:'login',query:{redirect:route.fullPath}}">
     <UiIcon v-if="compact" name="svc-heart"/><span :class="{'visually-hidden':compact}">{{ collection==='favorites'?'收藏商品':'关注打手' }}</span>

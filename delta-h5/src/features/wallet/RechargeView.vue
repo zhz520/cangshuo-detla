@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
+import type { CarouselCardItem } from '../../../../contracts/neon-card-carousel'
 import { useRoute } from 'vue-router'
 import QRCode from 'qrcode'
 import { getSitePayment, type SitePayment } from '../order/api'
@@ -19,6 +21,15 @@ const selectedId = ref(''), pending = ref(false), busy = ref(false), qr = ref(''
 const error = ref(''), actionError = ref(''), resultUnknown = ref(false)
 let current: AbortController | undefined
 let working = true
+const NeonCardCarousel = defineAsyncComponent(() => import('./NeonCardCarousel.vue'))
+const carouselItems = computed<CarouselCardItem[]>(() => choices.value.map(item => ({
+  id: item.id,
+  label: item.name || '余额充值',
+  valueText: '¥' + item.priceText,
+  extraText: Number(item.bonusText) > 0 ? '赠 ¥' + item.bonusText : '到账 ¥' + item.creditText,
+  tier: tiers.value.get(Number(item.priceText)),
+})))
+usePullRefresh(load)
 const selected = computed(() => choices.value.find(packageItem => packageItem.id === selectedId.value))
 // Styling follows the amount, not the API position; equal prices always share a tier.
 const tiers = computed(() => {
@@ -119,6 +130,7 @@ onScopeDispose(() => { current?.abort(); working = false })
     </section>
     <LoadFeedback :pending="pending" :error="error" @retry="load" />
     <p v-if="!pending && !error && !choices.length" class="empty">暂无可用充值套餐</p>
+    <NeonCardCarousel v-if="carouselItems.length > 1" v-model="selectedId" :items="carouselItems" />
     <fieldset v-if="choices.length" :disabled="busy || !!qr || resultUnknown">
       <legend>充值套餐</legend>
       <div class="package-grid">

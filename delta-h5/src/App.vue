@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {initialHomeKey} from './ssr/initialHome'
-import { inject,computed,onMounted,onUnmounted,provide,ref,watch } from 'vue'
+import { inject,computed,defineAsyncComponent,onMounted,onUnmounted,provide,ref,watch } from 'vue'
 import { provideShellUnread } from './features/chat/shellUnread'
 import CatalogScreen from './app/CatalogScreen.vue'
 import { useCatalogRetention } from './app/catalogRetention'
@@ -21,6 +21,8 @@ import { installSharedMedia } from './shared/sharedMedia'
 import { maintenanceEvent } from './integrations/http'
 
 const router = useRouter(), session=useSession()
+const IslandDripRefresh = defineAsyncComponent(() => import('./shared/IslandDripRefresh.vue'))
+const clientReady = ref(false)
 const currentRoute=router.currentRoute
 const initial=inject(initialHomeKey,undefined)
 const stopSharedMedia=import.meta.env.SSR?()=>{}:installSharedMedia(router)
@@ -116,6 +118,7 @@ function maintenance(){
   void router.replace({name:'maintenance'}).finally(()=>{maintenanceNavigation=false})
 }
 onMounted(()=>{
+  clientReady.value=true
   stopAccounts=[session.observeAccount('user'),session.observeAccount('player')]
   iconMotion=installIconMotion()
   window.addEventListener(maintenanceEvent,maintenance)
@@ -134,6 +137,7 @@ onUnmounted(()=>{
 
 <template>
   <AgeConfirmation @stage="gate=$event">
+  <IslandDripRefresh v-if="clientReady && gate==='open'" />
   <div class="shell" ref="shellElement" :data-view="currentRoute.name" :class="{ 'has-tabs': hasTabbar }" :style="navigationStyle">
     <a class="skip-link" href="#content">跳到内容</a>
     <header class="topbar">

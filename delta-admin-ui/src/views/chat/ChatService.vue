@@ -65,7 +65,7 @@
             @keydown.enter="handleComposerEnter"
             :disabled="sending || currentSession?.status === 'CLOSED'"
           />
-          <el-button type="primary" @click="sendText" :loading="sending" :disabled="currentSession?.status === 'CLOSED'">发送</el-button>
+          <el-button ref="sendBtnRef" type="primary" @click="sendText" :loading="sending" :disabled="currentSession?.status === 'CLOSED'">发送</el-button>
           </div>
           <input ref="fileInput" type="file" accept="image/*" style="display:none" @change="onFileChange" />
         </div>
@@ -215,6 +215,7 @@ const workbench = useWorkbenchStore()
 const route = useRoute()
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, computed, nextTick, watch, onMounted } from 'vue'
+import { PLANE_EASE_FLIGHT, PLANE_FLIGHT_MS, planeFlightKeyframes } from '../../../../contracts/paper-plane-flight'
 import { csChatSessionList, adminOrderDetail, adminOrderConfirm, csOrderDetail, csOrderConfirm, csOrderProgress, getActiveQuickReplies, uploadFile, csComplaintCreate, csOrderList } from '@/api/business'
 import { getProductDetail, getProductList } from '@/api/product'
 import { useUserStore } from '@/stores/user'
@@ -275,6 +276,29 @@ const mobileChatOpen = ref(false)
 const inputText = ref('')
 const drafts = new Map() // memory only; discarded on leaving the workbench
 const sending = ref(false)
+const sendBtnRef = ref(null)
+function launchAdminPlane() {
+  if (typeof window === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const host = sendBtnRef.value?.$el
+  if (!host || typeof host.animate !== 'function') return
+  host.animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(0.93)', offset: 0.25 },
+    { transform: 'scale(1.03)', offset: 0.6 },
+    { transform: 'scale(1)' },
+  ], { duration: 380, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' })
+  const icon = document.createElement('span')
+  icon.setAttribute('aria-hidden', 'true')
+  icon.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.7 2.3 2.6 9.5l7 2.9Zm0 0-10.1 12.1 2.9 7Z"/></svg>'
+  const rect = host.getBoundingClientRect()
+  Object.assign(icon.style, {
+    position: 'fixed', left: `${rect.left + rect.width / 2 - 8}px`, top: `${rect.top + rect.height / 2 - 8}px`,
+    pointerEvents: 'none', zIndex: '3000', color: 'var(--el-color-primary, #409eff)',
+  })
+  document.body.append(icon)
+  const anim = icon.animate(planeFlightKeyframes(24), { duration: PLANE_FLIGHT_MS, easing: PLANE_EASE_FLIGHT, fill: 'both' })
+  anim.onfinish = anim.oncancel = () => icon.remove()
+}
 const transferId=ref(null), handoff=ref({orderIds:[],note:''}), handoffError=ref(false)
 let contextRequest=0, refreshRequest=0
 const isStaffChat = s => s?.status==='ACTIVE' && Number(s.id2)>=3000000000 && Number(s.id2)<4000000000 && Number(s.id1)<3000000000
@@ -356,7 +380,10 @@ async function sendText() {
   if (!inputText.value.trim() || !currentSession.value) return
   sending.value = true
   try {
-    if (sendViaWs('TEXT', inputText.value.trim())) inputText.value = ''
+    if (sendViaWs('TEXT', inputText.value.trim())) {
+      launchAdminPlane()
+      inputText.value = ''
+    }
   } finally {
     sending.value = false
   }

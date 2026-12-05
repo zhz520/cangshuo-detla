@@ -2,6 +2,7 @@
 import VerifiedPlayerBadge from '../../../../contracts/VerifiedPlayerBadge.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useRoute } from 'vue-router'
 import { orderTab,orderTabs,orderStatusLabel,canRepeatOrder,canContactPlayer } from './order-tabs'
 import type { Order } from '../../../../contracts/api-types'
@@ -55,6 +56,7 @@ function reload() {
   void load()
 }
 watch([role,actorToken,directStatus], reload, { immediate: true,flush:'sync' })
+usePullRefresh(reload)
 onUnmounted(() => job?.abort())
 </script>
 <template>

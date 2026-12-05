@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { choice as vChoice } from "../../shared/choice"
+import SpringStarRating from '../../shared/SpringStarRating.vue'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { onScopeDispose,ref,watch } from 'vue'
 import { useRoute,useRouter } from 'vue-router'
@@ -68,7 +68,7 @@ async function save(){
   <LoadFeedback v-else :pending="pending" :error="error" :empty="data?.page?.records.length===0" @retry="reload" />
   <form v-if="data?.order?.status==='CONFIRMED'" class="card ord-sheet ord-fields" @submit.prevent="save">
     <header class="review-grade"><h2>{{ data.order.productName }}</h2>
-    <label class="control">评分<select v-choice v-model="rating" :disabled="busy"><option v-for="n in 5" :key="n" :value="n">{{ n }} 分</option></select></label></header>
+    <div class="control"><span>评分</span><SpringStarRating v-model="rating" label="评分" :disabled="busy" /></div></header>
     <label class="control">评价内容<textarea v-model="content" maxlength="500" rows="4" required :disabled="busy||unknown"></textarea></label>
     <div class="review-identity">
       <label class="check"><input v-model="anonymous" type="checkbox" aria-describedby="review-anonymous-hint" :disabled="busy||unknown">匿名发布</label>

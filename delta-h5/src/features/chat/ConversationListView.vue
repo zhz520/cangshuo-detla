@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UiIcon from "../../shared/UiIcon.vue"
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
@@ -56,6 +57,7 @@ useChatLive(role,()=>session.tokens[role],(hint)=>{
   debounce=setTimeout(()=>void load(true),220)
 })
 onScopeDispose(() => {current?.abort();markingJob?.abort();clearTimeout(debounce)})
+usePullRefresh(() => load(true))
 async function readAll() {
   const token=session.tokens[role], ids=(data.value??[]).filter(x=>Number(x.unreadCount)>0).map(x=>String(x.id))
   if(!token || !ids.length || marking.value)return

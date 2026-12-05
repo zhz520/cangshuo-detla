@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.45.1",
-  "inputDigest": "sha256:19a2048301cf27f8930e24a31c1ea4ae87d8d8f11696fe2ef002c4579792619c",
+  "inputDigest": "sha256:f31b1f99555112efaa8d9a3d7392cf5de6b88eb97088614f6a352590498b301d",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 197,
     "adminTests": 106,
-    "h5Tests": 89
+    "h5Tests": 90
   },
   "modules": [
     {
@@ -2273,6 +2273,7 @@
       "delta-h5/e2e/media-overlay-interactions.pw.ts",
       "delta-h5/e2e/migration.pw.ts",
       "delta-h5/e2e/morph-engine.pw.ts",
+      "delta-h5/e2e/motion-pack.pw.ts",
       "delta-h5/e2e/navigation-state.pw.ts",
       "delta-h5/e2e/notice-binding-confirm.pw.ts",
       "delta-h5/e2e/notice-reader-parity.pw.ts",

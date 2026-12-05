@@ -95,7 +95,7 @@ test('同页查询不换壳；私有消息离开即卸载，返回重新读，�
   await expect(page.getByText('本轮内容 2')).toBeVisible()
 })
 
-test('380ms 商品共享航迹中途切换减少动态时立即还原彩色图片和端点',async({page})=>{
+test('460ms 商品共享航迹中途切换减少动态时立即还原彩色图片和端点',async({page})=>{
   const product={id:1,name:'彩色测试图',coverImage:'/file/navigation-color.svg',price:1}
   await page.route('**/file/navigation-color.svg',r=>r.fulfill({contentType:'image/svg+xml',
     body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><path fill="red" d="M0 0h40v30H0z"/></svg>'}))
@@ -108,7 +108,7 @@ test('380ms 商品共享航迹中途切换减少动态时立即还原彩色图�
   await expect(card).toHaveClass(/loaded/)
   await page.getByRole('link',{name:/彩色测试图/}).click()
   const flight=page.locator('[data-shared-flight="product:1"]')
-  expect(await flight.evaluate(el=>el.getAnimations()[0]?.effect?.getTiming().duration)).toBe(380)
+  expect(await flight.evaluate(el=>el.getAnimations()[0]?.effect?.getTiming().duration)).toBe(460)
   await expect(flight.locator('img').first()).toHaveCSS('filter','none')
   await page.emulateMedia({reducedMotion:'reduce'})
   await expect(flight).toHaveCount(0)

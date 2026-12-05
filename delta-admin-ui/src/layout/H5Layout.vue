@@ -6,6 +6,7 @@
       <RouterLink v-if="isRootPage && !demoMode && currentPath !== '/profile'" class="h5-directory" to="/h5/modules" aria-label="全部功能"><H5Icon name="grid" /></RouterLink>
     </header>
     <main ref="main" class="layout-main h5-main" tabindex="-1" :aria-busy="Boolean(loadingFeedback.destination) || loadingFeedback.requests > 0" aria-label="页面内容">
+      <H5IslandRefresh :scroll-el="main" :on-refresh="reloadPage" />
       <LoadFeedback :error="platformFeatureError" label="功能菜单" @retry="loadPlatformFeatureVisibility(true)" />
       <LoadFeedback v-if="loadingFeedback.readError?.path === route.fullPath" :error="loadingFeedback.readError.message" label="页面数据" retry-label="重新加载页面" @retry="reloadPage" />
       <div class="h5-route-stack">
@@ -46,6 +47,7 @@ import '@/styles/h5-v4-tokens.css'
 import '@/styles/h5-business.css'
 import '@/styles/h5-local-motion.css'
 const DemoReadOnlyPage = defineAsyncComponent(() => import('@/components/DemoReadOnlyPage.vue'))
+const H5IslandRefresh = defineAsyncComponent(() => import('@/components/h5/H5IslandRefresh.vue'))
 
 // Only mobile descendants inherit these presenters; PC loads no H5 component for shared pages.
 provide('staffH5States', { empty: H5EmptyState, skeleton: H5PageSkeleton })

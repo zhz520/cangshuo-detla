@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import GooeySearchBar from '../../shared/GooeySearchBar.vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useLayoutView } from '../../shared/useLayoutView'
 import UiIcon from "../../shared/UiIcon.vue"
 import { computed,nextTick,onScopeDispose,ref,watch } from 'vue'
@@ -37,7 +39,7 @@ const {items:flashSales,now:flashNow}=useHomeFlashSales(()=>route.name==='home')
 // Do not retain the search field, a response or a component instance.
 const previous=router.options.history.state
 const chosen=ref(typeof previous.homeGroup==='string' && /^[1-9]\d{0,18}$/.test(previous.homeGroup)?previous.homeGroup:'')
-const searching=ref(false),field=ref<HTMLInputElement>(),lens=ref<HTMLButtonElement>(),submitting=ref(false)
+const searching=ref(false),field=ref<InstanceType<typeof GooeySearchBar>>(),submitting=ref(false)
 const {view:SearchSuggestions,load:loadSuggestions}=lazyPanel(()=>import('./HomeSearchSuggestions.vue'))
 const suggestionsFailed=ref(false)
 async function openSearch(){
@@ -45,7 +47,7 @@ async function openSearch(){
   try { await loadSuggestions() } catch { suggestionsFailed.value=true }
 }
 function pickTerm(term:string){search.value=term;field.value?.focus({preventScroll:true})}
-function cancelSearch(){search.value='';searching.value=false;lens.value?.focus({preventScroll:true})}
+function cancelSearch(){search.value='';searching.value=false;field.value?.button?.focus({preventScroll:true})}
 async function searchCatalog(){
   const q=search.value.trim().slice(0,50)
   if(!q){field.value?.focus();return}
@@ -87,6 +89,7 @@ const filtered=useScopedResource(()=>initialWindow.value?'':JSON.stringify([chos
 const pending=computed(()=>initialWindow.value?home.pending.value:filtered.pending.value)
 const error=computed(()=>initialWindow.value?home.error.value:filtered.error.value)
 function refresh(){return initialWindow.value?home.reload():filtered.reload()}
+usePullRefresh(refresh)
 type Banner=NonNullable<typeof home.data.value>['banners'][number]
 const bannersPending=home.pending
 type PublicNotice={id:number|string;title:string;content?:string;popupDisplay?:number;updatedAt?:string;createdAt?:string}
@@ -135,13 +138,18 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
   <section class="section home-categories" aria-labelledby="browse-heading">
     <h2 id="browse-heading" class="sr-title">按分类找服务</h2>
     <div class="browse-tools" @focusout="leaveSearch">
-      <form class="home-search" role="search" aria-label="搜索服务" @submit.prevent="searchCatalog"
-        @keydown.esc="!$event.isComposing && cancelSearch()">
-        <button ref="lens" class="icon-button" type="submit" aria-label="搜索"><UiIcon name="header-search" :size="18"/></button>
-        <input ref="field" v-model="search" type="search" enterkeyhint="search" maxlength="50" aria-label="搜索你需要的服务" placeholder="搜索你需要的服务" @focus="openSearch">
-        <button v-if="search" type="button" aria-label="清空搜索" @click="search='';field?.focus()"><UiIcon name="ui-close" :size="16"/></button>
-        <button v-if="searching" class="cancel-search" type="button" @click="cancelSearch">取消</button>
-      </form>
+      <GooeySearchBar
+        ref="field"
+        v-model="search"
+        class-name="home-search"
+        placeholder="搜索你需要的服务"
+        aria-label="搜索服务"
+        input-aria-label="搜索你需要的服务"
+        :show-cancel="searching"
+        @submit="searchCatalog"
+        @focus="openSearch"
+        @cancel="cancelSearch"
+      />
       <template v-if="searching">
         <SearchSuggestions v-if="SearchSuggestions" :search="search" :categories="categories" @pick="pickTerm" @submit="searchCatalog"/>
         <div v-else-if="suggestionsFailed" role="status">快速推荐暂不可用。<button class="button" type="button" @click="openSearch">重试</button></div>

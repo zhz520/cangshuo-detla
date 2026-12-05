@@ -25,6 +25,14 @@
 !contracts/elastic-quantity.ts
 !contracts/spring-sheet.ts
 !contracts/VerifiedPlayerBadge.vue
+!contracts/star-rating-pop.ts
+!contracts/living-posters.ts
+!contracts/neon-card-carousel.ts
+!contracts/card-expand.ts
+!contracts/paper-plane-flight.ts
+!contracts/heart-burst.ts
+!contracts/gooey-search.ts
+!contracts/island-drip-refresh.ts
 !deploy/qa/build_identity.py
 !deploy/configure-nginx-runtime.sh
 !delta-game/delta-admin/src/main/resources/platform/catalog.json

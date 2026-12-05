@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { computed,ref } from 'vue'
+import { computed,defineAsyncComponent,ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { usePullRefresh } from '../../shared/usePullRefresh'
+import type { CarouselCardItem } from '../../../../contracts/neon-card-carousel'
 import { useSession } from '../../integrations/session'
 import { useStorefrontSite } from '../../app/site'
 import { positiveId,request } from '../../integrations/http'
@@ -20,7 +22,20 @@ const {data,pending,error,reload}=useScopedResource(()=>route.name===name?sessio
   const [available,mine]=await Promise.all([request<Coupon[]>('/user/coupons/available',args),request<Coupon[]>('/user/coupons/mine',args)])
   return {available,mine}
 })
+const LivingPostersCarousel = defineAsyncComponent(() => import('./LivingPostersCarousel.vue'))
+const NeonCardCarousel = defineAsyncComponent(() => import('../wallet/NeonCardCarousel.vue'))
 const tab=ref<'available'|'mine'>('available'),code=ref(''),busy=ref(false),issue=ref(''),notice=ref('')
+const highlightedCoupon=ref('')
+usePullRefresh(reload)
+const couponCards = computed<CarouselCardItem[]>(() => (data.value?.[tab.value] ?? []).slice(0, 6).map(item => ({
+  id: String(item.id),
+  label: item.name || '优惠券',
+  valueText: item.type === 'DISCOUNT'
+    ? (Number(item.coupon_value ?? item.couponValue ?? 1) * 10).toFixed(1) + ' 折'
+    : '¥' + (item.coupon_value ?? item.couponValue ?? '0'),
+  extraText: item.min_spend != null ? `满 ¥${money(item.min_spend)} 可用` : undefined,
+  tier: item.type === 'DISCOUNT' ? 'premium' : 'plus',
+})))
 const inviteLink=computed(()=>data.value?.invite?.code ? new URL('/?invite='+encodeURIComponent(data.value.invite.code),location.origin).href : '')
 function money(value:unknown){return Number.isFinite(Number(value))&&value!=null?Number(value).toFixed(2):'—'}
 const membershipProgress=computed(()=>{
@@ -49,22 +64,32 @@ async function mutate(path:string,body:object={},message:string){
 <template>
   <AccessEntry v-if="!session.tokens.user" :to="{name:'login',query:{redirect:route.path}}">登录后查看</AccessEntry>
   <LoadFeedback v-else :pending="pending&&!data" :error="error" @retry="reload" />
-  <section v-if="data?.member" class="card stack">
-    <p v-if="!data.member.enabled">会员等级未启用</p>
-    <template v-else>
-      <div class="member-banner">
-        <h2>{{ data.member.tier?.name || '普通会员' }}</h2><p>有效净消费 ¥{{ money(data.member.netSpend) }}</p>
-      </div>
-      <div class="heading"><span>当前折扣</span><strong>{{ discount < 1 ? (discount*10).toFixed(1)+' 折' : '无折扣' }}</strong></div>
-      <template v-if="data.member.nextTier">
-        <div class="heading"><span>下一等级</span><strong>{{ data.member.nextTier.name }}</strong></div>
-        <progress v-if="membershipProgress!=null" :value="membershipProgress" max="100" aria-label="会员升级进度" />
-        <p>再消费 ¥{{ remaining }} 升级</p>
+  <template v-if="data?.member">
+    <LivingPostersCarousel
+      v-if="data.member.enabled"
+      :tier-name="data.member.tier?.name || '普通会员'"
+      :next-tier-name="data.member.nextTier?.name"
+      :discount-text="discount < 1 ? (discount*10).toFixed(1)+' 折' : '专属折扣'"
+      cta-to="/wallet/recharge"
+    />
+    <section class="card stack">
+      <p v-if="!data.member.enabled">会员等级未启用</p>
+      <template v-else>
+        <div class="member-banner">
+          <h2>{{ data.member.tier?.name || '普通会员' }}</h2><p>有效净消费 ¥{{ money(data.member.netSpend) }}</p>
+        </div>
+        <div class="heading"><span>当前折扣</span><strong>{{ discount < 1 ? (discount*10).toFixed(1)+' 折' : '无折扣' }}</strong></div>
+        <template v-if="data.member.nextTier">
+          <div class="heading"><span>下一等级</span><strong>{{ data.member.nextTier.name }}</strong></div>
+          <progress v-if="membershipProgress!=null" :value="membershipProgress" max="100" aria-label="会员升级进度" />
+          <p>再消费 ¥{{ remaining }} 升级</p>
+        </template>
+        <p v-else>已达最高等级</p>
       </template>
-      <p v-else>已达最高等级</p>
-    </template>
-  </section>
+    </section>
+  </template>
   <template v-if="data?.available">
+    <NeonCardCarousel v-if="couponCards.length > 1" v-model="highlightedCoupon" :items="couponCards" />
     <nav class="choice-tabs" aria-label="优惠券"><button class="button" :aria-pressed="tab==='available'" :class="{primary:tab==='available'}" @click="tab='available'">可领取</button><button class="button" :aria-pressed="tab==='mine'" :class="{primary:tab==='mine'}" @click="tab='mine'">我的优惠券</button></nav>
     <p v-if="!data[tab]?.length" class="empty">{{ tab==='available' && site?.coupon_issue_enabled==='false' ? '优惠券领取暂未开启' : '暂无优惠券' }}</p>
     <article v-for="item in data[tab]" :key="item.id" class="card stack coupon">

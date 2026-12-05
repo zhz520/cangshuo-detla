@@ -5,6 +5,7 @@ import {useSession} from '../../integrations/session'
 import {positiveId,request} from '../../integrations/http'
 import {useScopedResource} from '../../shared/useScopedResource'
 import UiIcon from '../../shared/UiIcon.vue'
+import HeartBurstButton from '../../shared/HeartBurstButton.vue'
 const props=defineProps<{id:string;count?:number}>()
 const route=useRoute(),session=useSession(),busy=ref(false),issue=ref(''),updated=ref<number>()
 const scope=()=>session.tokens.user&&props.id?JSON.stringify([props.id,session.tokens.user]):''
@@ -29,7 +30,7 @@ async function toggle(){
     <span v-if="(updated??count)!=null" class="follow-count"><UiIcon name="svc-heart" :size="15"/>{{updated??count}} 人关注</span>
     <RouterLink v-if="!session.tokens.user" class="follow-action" :to="{name:'login',query:{redirect:route.fullPath}}"><UiIcon name="svc-heart" :size="18"/><span>关注打手</span></RouterLink>
     <button v-else-if="error" class="button" @click="reload">重试读取关注</button>
-    <button v-else class="follow-action" :class="{active:data?.following===true}" :disabled="busy||pending||!data" :aria-pressed="data?.following===true" @click="toggle"><UiIcon name="svc-heart" :size="18"/><span>{{data?.following?'取消关注':'关注打手'}}</span></button>
+    <HeartBurstButton v-else class-name="follow-action" :active="data?.following===true" label="关注打手" active-text="取消关注" inactive-text="关注打手" :disabled="busy||pending||!data" @click="toggle" />
     <p v-if="issue" role="alert">{{issue}}</p>
   </div>
 </template>

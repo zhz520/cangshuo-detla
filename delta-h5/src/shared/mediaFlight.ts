@@ -1,3 +1,4 @@
+import { CARD_COLLAPSE_DURATION_MS, CARD_EXPAND_DURATION_MS, cardExpandFrames } from '../../../contracts/card-expand'
 import { flyProductText,readProductText } from './productFlight'
 import { shown,picture,type Frame,type Run } from './mediaFrame'
 
@@ -39,10 +40,12 @@ export function animate(run: Run, destination: Frame, reduced: MediaQueryList, f
     run.sourceVisibility=run.source.node.style.visibility
     run.source.node.style.visibility='hidden'
   }
+  const direction = run.pair.to === 'hero' ? 'open' : 'close'
+  const duration = direction === 'open' ? CARD_EXPAND_DURATION_MS : CARD_COLLAPSE_DURATION_MS
   try {
     if(run.text){
       const textTarget=readProductText(target,true)
-      run.stopText=flyProductText(run.pair.key,run.text,textTarget,380)
+      run.stopText=flyProductText(run.pair.key,run.text,textTarget,duration)
       // If a newer editorial response replaces the cover, text or layout during flight,
       // reveal the real page immediately rather than handing off to a stale position.
       const check=()=>{
@@ -55,17 +58,19 @@ export function animate(run: Run, destination: Frame, reduced: MediaQueryList, f
       observer.observe(target.closest('[data-product-presentation]')??target,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['src']})
       run.stopTracking=()=>observer.disconnect()
     }
-    run.animation=layer.animate([
-      frame(run.source.box,run.source.radius),
-      frame(box,destination.radius),
-    ],{duration:380,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'})
+    const springFrames = cardExpandFrames(
+      { left: run.source.box.left, top: run.source.box.top, width: run.source.box.width, height: run.source.box.height, radius: run.source.radius },
+      { left: box.left, top: box.top, width: box.width, height: box.height, radius: destination.radius },
+      direction,
+    )
+    run.animation=layer.animate(springFrames,{duration,easing:'linear',fill:'both'})
     // Blend different crops instead of snapping from a cropped card to a contained hero.
     if(continuous && start && end){
       Object.assign(sourceImage.style,{inset:'auto',left:'0',top:'0',width:end.w+'px',height:end.h+'px',maxWidth:'none',maxHeight:'none',objectFit:'fill',transformOrigin:'0 0'})
       const pose=(v:typeof start)=>'translate('+v.x+'px,'+v.y+'px) scale('+v.w/end.w+')'
-      run.fade=sourceImage.animate([{transform:pose(start)},{transform:pose(end)}],{duration:380,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'})
-    }else if(incoming)run.fade=incoming.animate([{opacity:0,offset:0},{opacity:0,offset:.28},{opacity:1}],{duration:380,fill:'both'})
+      run.fade=sourceImage.animate([{transform:pose(start)},{transform:pose(end)}],{duration,easing:'cubic-bezier(.22,.8,.24,1)',fill:'both'})
+    }else if(incoming)run.fade=incoming.animate([{opacity:0,offset:0},{opacity:0,offset:.28},{opacity:1}],{duration,fill:'both'})
     run.animation.finished.then(()=>finish(run),()=>{finish(run)})
-    run.timer=window.setTimeout(()=>finish(run),500)
+    run.timer=window.setTimeout(()=>finish(run),duration + 140)
   } catch {finish(run)}
 }

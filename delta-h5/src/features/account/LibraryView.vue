@@ -4,6 +4,7 @@ import { useLayoutView } from '../../shared/useLayoutView'
 import AccessEntry from '../../shared/AccessEntry.vue'
 import { useRouter } from 'vue-router'
 import { ref,watch } from 'vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useSession } from '../../integrations/session'
 import { positiveId,request } from '../../integrations/http'
 import { useScopedResource } from '../../shared/useScopedResource'
@@ -21,6 +22,7 @@ const {container,mode,select}=useLayoutView(()=> 'library:'+tab.value,()=>'list'
 const remove=ref<Row>(),busy=ref(false),issue=ref('')
 const {data,pending,error,reload}=useScopedResource(()=>session.tokens.user?JSON.stringify([session.tokens.user,tab.value,page.value]):'',
   signal=>request<{records:Row[];pages:number|string}>('/user/'+tab.value,{role:'user',token:session.tokens.user,signal,query:{pageNum:page.value,pageSize:20}}))
+usePullRefresh(reload)
 watch(()=>session.tokens.user,()=>{remove.value=undefined;issue.value='';tab.value='favorites';page.value=1},{flush:'sync'})
 function pick(value:'favorites'|'follows'){tab.value=value;page.value=1;remove.value=undefined;issue.value=''}
 async function unfollow(){

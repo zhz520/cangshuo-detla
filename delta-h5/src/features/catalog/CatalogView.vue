@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import GridListToggle from '../../../../contracts/GridListToggle.vue'
+import GooeySearchBar from '../../shared/GooeySearchBar.vue'
+import { usePullRefresh } from '../../shared/usePullRefresh'
 import { useLayoutView } from '../../shared/useLayoutView'
 import { choice as vChoice } from "../../shared/choice"
 import { computed,nextTick,ref,watch } from 'vue'
@@ -19,7 +21,7 @@ const parent=computed(()=>cleanId(route.query.parent))
 const player=computed(()=>cleanId(route.query.player))
 const keyword=ref(''), sort=ref('sort')
 const currentKeyword=computed(()=>typeof route.query.q==='string'?route.query.q.trim().slice(0,50):'')
-const searchField=ref<HTMLInputElement>()
+const searchField=ref<InstanceType<typeof GooeySearchBar>>()
 const showSearch=computed(()=>!!currentKeyword.value||route.query.search==='1'||route.query.focus==='1')
 watch(()=>[route.query.search,route.query.focus],async()=>{
   if(route.query.search==='1'||route.query.focus==='1'){await nextTick();searchField.value?.focus()}
@@ -53,7 +55,7 @@ watch([roots,activeParent,category], async()=>{
 const rootLink=(id:number,hasChildren:boolean)=>filter(hasChildren?{parent:String(id)}:{category:String(id)})
 const selectChild=(id:number)=>filter({parent:activeParent.value,category:String(id)})
 const loadedPages=ref(0)
-const {rows:items,pending,error,more,load}=usePagedList(
+const {rows:items,pending,error,more,load,refresh:refreshCatalog}=usePagedList(
   ()=>JSON.stringify([category.value,parent.value,currentKeyword.value,currentSort.value]),
   async(page,signal)=>{
     if(page===1)loadedPages.value=0
@@ -62,6 +64,7 @@ const {rows:items,pending,error,more,load}=usePagedList(
     if(!signal.aborted)loadedPages.value=page
     return result
   },24)
+usePullRefresh(() => refreshCatalog())
 // Retain only the depth on the outgoing entry. Re-read catalog pages and
 // prices, never restore a snapshot of a personalized result or replay a click.
 onBeforeRouteLeave(to=>{
@@ -80,10 +83,18 @@ if(Number.isSafeInteger(wanted) && wanted>1){
 </script>
 <template>
   <section v-if="showSearch||categoryError||categoryPending" class="search-section" aria-label="商品分类">
-    <form v-if="showSearch" class="catalog-search" role="search" aria-label="搜索商品" @submit.prevent="apply">
-      <input ref="searchField" v-model="keyword" aria-label="服务名称" placeholder="搜索服务" maxlength="50">
-      <button class="button primary" type="submit">搜索</button>
-    </form>
+    <GooeySearchBar
+      v-if="showSearch"
+      ref="searchField"
+      v-model="keyword"
+      class-name="catalog-search"
+      placeholder="搜索服务"
+      aria-label="搜索商品"
+      input-aria-label="服务名称"
+      input-type="text"
+      submit-button
+      @submit="apply"
+    />
     <LoadFeedback v-if="categoryError || categoryPending" :pending="categoryPending" :error="categoryError" @retry="refreshCategories" />
   </section>
   <div class="catalog-body" :class="{'has-categories':roots.length,'with-icons':roots.some(root=>root.icon)}">
@@ -119,7 +130,6 @@ if(Number.isSafeInteger(wanted) && wanted>1){
 </template>
 
 <style scoped>
-.catalog-search { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: var(--ui-space-2); }
 .catalog-body { display: grid; align-items: start; gap: var(--ui-space-3); min-width: 0; }
 .catalog-body.has-categories { grid-template-columns: minmax(5em,21%) minmax(0,1fr); }
 .catalog-results { min-width: 0; gap: var(--ui-space-3); margin: 0; }
