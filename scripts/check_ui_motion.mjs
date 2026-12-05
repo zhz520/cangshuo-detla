@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { buildInventory, repoRoot } from '../deploy/qa/theme-route-inventory.mjs'
-import { legacyConfigTabs } from '../delta-admin-ui/src/utils/config-sections.js'
+import { legacyConfigTabs } from '../delta-admin-ui/src/utils/config-redirects.js'
 
 const write = process.argv.includes('--write')
 const file = relative => path.join(repoRoot, relative)
