@@ -100,12 +100,7 @@ public class SmsGatewayClient {
             case "business_player_teammate_invited" -> "player_teammate_invited";
             default -> key != null && key.startsWith("otp_") ? "verification" : "";
         };
-        String code = suffix.isEmpty() ? "" : value("sms.aliyun.template_code." + suffix, switch(suffix) {
-            case "player_finish_order" -> "SMS_504575043";
-            case "cs_message_reminder" -> "SMS_504365043";
-            case "player_teammate_invited" -> "SMS_504775096";
-            default -> "";
-        });
+        String code = suffix.isEmpty() ? "" : value("sms.aliyun.template_code." + suffix);
         if (code.isBlank()) throw new SmsGatewayRejectedException("原短信模板未配置");
         sendLegacyTemplate(code, phone, variables);
     }

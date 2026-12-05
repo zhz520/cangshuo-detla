@@ -96,5 +96,5 @@
 
 /* The storefront has two emphasis levels. Reuse the same native faces for the
    heading, action labels and cards; weight is not the only active-tab cue. */
-.shell[data-view=home] :is(.home-categories h2,.featured-head h2,.card-title,.featured-head>.button,.tabbar a.router-link-exact-active){font-weight:700}
+.shell[data-view=home] :is(.home-categories h2,.featured-head h2,.card-title,.featured-tools>.button,.tabbar a.router-link-exact-active){font-weight:700}
 .shell[data-view=home] :is(.tabbar a:not(.router-link-exact-active),.home-categories .cards .button){font-weight:400}

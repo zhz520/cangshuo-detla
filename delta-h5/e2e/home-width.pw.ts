@@ -20,7 +20,7 @@ async function geometry(page:Page){
     const title=document.querySelector<HTMLElement>('a.notice-entry > span')!
     return {track,start,end,titleClipped:title.scrollWidth>title.clientWidth,viewport:innerWidth,document:document.documentElement.scrollWidth,screen:rect('.screen'),
       header:rect('.topbar'),banner:rect('.banner-strip'),categories:rect('.home-categories'),search:rect('.home-search'),
-      notice:rect('.notice-entry'),topics:rect('.head-topics'),more:rect('.featured-head > button'),nav:rect('.tabbar'),
+      notice:rect('.notice-entry'),topics:rect('.head-topics'),more:rect('.featured-tools > .button'),nav:rect('.tabbar'),
       leftCard:rect('[data-product-presentation]'),rightCard:rect('[data-product-presentation]',1),
       cover:rect('[data-product-presentation] img',1)}
   })

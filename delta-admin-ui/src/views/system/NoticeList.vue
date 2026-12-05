@@ -103,7 +103,7 @@ async function syncPopupSetting(value) {
     const { data } = await getSysConfigList({ silent: true, dedupe: false })
     if (disposed) return
     const current = Array.isArray(data) && data.find(item => item?.configKey === 'notice.popup_every_visit')
-    if (current?.id == null || !['true', 'false'].includes(current.configValue)) {
+    if (!current || !['true', 'false'].includes(current.configValue)) {
       configState.value = 'error'
       configMessage.value = current ? '弹窗设置无效' : '未找到弹窗设置'
       return

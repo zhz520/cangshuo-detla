@@ -1,3 +1,4 @@
+import { inspectToggle } from './layout-toggle-proof.mjs'
 // Local built app only. Every API response is synthetic and off-origin requests are blocked.
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -205,6 +206,7 @@ try {
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1), label)
       if (h5) assert.ok((await button(root, '上传图片').boundingBox()).height >= 44, label)
       await assertResolvedComponents(page)
+      if(theme==='default')await inspectToggle(page,'.media-filters','media',h5)
       const gallery = root.getByRole('list', { name: '图片列表' })
       const cards = gallery.locator(':scope > li')
       const keys = await cards.evaluateAll(items => items.map(item => item.dataset.morphKey))
@@ -213,14 +215,14 @@ try {
       const selected = root.getByRole('checkbox', { name: '选择 可处理的图片', exact: true })
       await selected.check()
       const beforeWidth = (await gallery.locator('[data-morph-cover]').first().boundingBox()).width
-      await button(root, '列表视图').click()
+      await button(root, '切换到列表视图').click()
       assert.equal(await gallery.getAttribute('data-view'), 'list')
-      assert.equal(await button(root, '列表视图').getAttribute('aria-pressed'), 'true')
+      assert.equal(await button(root, '切换到网格视图').getAttribute('data-mode'), 'list')
       assert.ok((await gallery.locator('[data-morph-cover]').first().boundingBox()).width < beforeWidth)
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
       assert.ok(await selected.isChecked())
       assert.deepEqual(await cards.evaluateAll(items => items.map(item => item.dataset.morphKey)), keys)
-      await button(root, '网格视图').focus()
+      await button(root, '切换到网格视图').focus()
       await page.keyboard.press('Space')
       assert.equal(await gallery.getAttribute('data-view'), 'grid')
       assert.ok(await selected.isChecked())
@@ -449,7 +451,7 @@ try {
       await page.goto(origin + (h5 ? mobile : pc))
       const root = page.getByRole('region', { name: '媒体库' })
       await root.getByText('演示账号仅可查看').waitFor()
-      await button(root, '列表视图').click()
+      await button(root, '切换到列表视图').click()
       await root.getByRole('list', { name: '图片列表' }).locator('[data-morph-cover]').first().scrollIntoViewIfNeeded()
       await root.getByRole('button', { name: '预览 引用中的图片' }).click()
       await page.getByRole('dialog', { name: '图片预览' }).waitFor()

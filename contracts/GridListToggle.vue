@@ -1,43 +1,47 @@
 <script setup lang="ts">
-import { ref,watch,onBeforeUnmount } from 'vue'
-import { sampled,type LayoutMode } from './grid-list-morph'
-const props=defineProps<{modelValue:LayoutMode}>()
-const emit=defineEmits<{(e:'update:modelValue',v:LayoutMode):void}>()
-const bar=ref<HTMLElement>()
-let movement:Animation|undefined, pressure:Animation|undefined
-function motionAllowed(el:HTMLElement){return !!el.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches}
-watch(()=>props.modelValue,(next,old)=>{
-  const el=bar.value
-  if(!el || !motionAllowed(el) || !el.offsetWidth){movement?.cancel();return}
-  const transform=getComputedStyle(el).transform
-  const from=movement && transform!=='none'?new DOMMatrix(transform).m41/el.offsetWidth:Number(old==='list')
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { sampled, type LayoutMode } from './grid-list-morph'
+
+const props = defineProps<{ modelValue: LayoutMode; admin?: boolean }>()
+const emit = defineEmits<{ (e:'update:modelValue', value:LayoutMode):void }>()
+const next = computed<LayoutMode>(() => props.modelValue === 'grid' ? 'list' : 'grid')
+const label = computed(() => next.value === 'grid' ? '切换到网格视图' : '切换到列表视图')
+const icon = ref<SVGSVGElement>()
+let movement: Animation | undefined
+function toggle() {
+  const value = next.value
+  emit('update:modelValue',value)
   movement?.cancel()
-  const end=Number(next==='list')
-  movement=el.animate(sampled('control',p=>({transform:`translateX(${100*(from+(end-from)*p)}%)` })),600)
-})
-function press(e:PointerEvent,down:boolean){
-  const el=e.currentTarget as HTMLElement
-  if(!motionAllowed(el))return
-  const scale=parseFloat(getComputedStyle(el).scale) || 1
-  pressure?.cancel()
-  pressure=el.animate(sampled('press',p=>({scale:String(scale+((down ? .94 : 1)-scale)*p)})),
-    {duration:600,fill:down?'forwards':'none'})
+  if (icon.value?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const angle = value === 'grid' ? -12 : 12
+    movement = icon.value.animate(sampled('control', p => ({
+      transform:`rotate(${angle*(1-p)}deg) scale(${.84+.16*p})`,
+    })),600)
+  }
 }
-onBeforeUnmount(()=>{movement?.cancel();pressure?.cancel()})
+onBeforeUnmount(() => movement?.cancel())
 </script>
-<template><span class="layout-switch" role="group" aria-label="列表显示方式" :data-mode="modelValue">
-  <i ref="bar" aria-hidden="true"></i>
-  <button v-for="m in (['grid','list'] as const)" :key="m" type="button" :aria-label="m==='grid'?'网格视图':'列表视图'" :aria-pressed="modelValue===m" @pointerdown="press($event,true)" @pointerup="press($event,false)" @pointerleave="press($event,false)" @pointercancel="press($event,false)" @click="modelValue!==m && emit('update:modelValue',m)">
-    <svg v-if="m==='grid'" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3z M12 3h5v5h-5z M3 12h5v5H3z M12 12h5v5h-5z"/></svg>
-    <svg v-else viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h2m3 0h9M3 10h2m3 0h9M3 15h2m3 0h9"/></svg>
+<template>
+  <button class="layout-switch" :class="{'staff-switch':admin}" type="button"
+    :data-mode="modelValue" :aria-label="label" :title="label" @click="toggle">
+    <span class="layout-face">
+      <svg ref="icon" viewBox="0 0 20 20" aria-hidden="true">
+        <g v-if="next==='grid'">
+          <rect v-for="[x,y] in [[3,3],[11,3],[3,11],[11,11]]" :key="x+':'+y" :x="x" :y="y" width="6" height="6" rx="1.5"/>
+        </g>
+        <path v-else d="M3.5 5h1m3.5 0h8.5m-13 5h1m3.5 0h8.5m-13 5h1m3.5 0h8.5"/>
+      </svg>
+    </span>
   </button>
-</span></template>
+</template>
 <style scoped>
-.layout-switch{position:relative;display:inline-flex;isolation:isolate;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:12px;vertical-align:middle;color:inherit}
-.layout-switch i{position:absolute;inset:0 auto 0 0;width:50%;border-radius:11px;background:color-mix(in srgb,currentColor 13%,transparent);pointer-events:none}
-.layout-switch[data-mode=list] i{transform:translateX(100%)}
-.layout-switch button{position:relative;display:grid;place-items:center;min-width:42px;min-height:40px;color:inherit;background:none;border:0;border-radius:11px;cursor:pointer}
-.layout-switch button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
-.layout-switch svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
-@media(pointer:coarse){.layout-switch button{min-width:44px;min-height:44px}}
+.layout-switch { --hit:44px; --face:34px; flex:none; align-self:center; display:inline-grid; place-items:center; width:var(--hit); height:var(--hit); padding:0; border:0; background:transparent; color:inherit; border-radius:10px; cursor:pointer; }
+.layout-face { box-sizing:border-box; display:grid; place-items:center; width:var(--face); height:var(--face); border-radius:9px; background:var(--ui-subtle,transparent); }
+.layout-switch svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.layout-switch:focus-visible { outline:2px solid currentColor; outline-offset:-2px; }
+.layout-switch:active .layout-face { background:color-mix(in srgb,currentColor 12%,transparent); }
+.staff-switch { --hit:32px; --face:32px; border-radius:var(--el-border-radius-base); color:var(--el-text-color-regular); }
+.staff-switch .layout-face { border-radius:inherit; border:1px solid var(--el-border-color); background:var(--el-fill-color-blank); }
+:global(html[data-admin-shell=h5] .staff-switch) { --hit:44px; }
+@media(hover:hover){.layout-switch:hover .layout-face {color:var(--el-color-primary,currentColor);background:color-mix(in srgb,currentColor 8%,transparent);}}
 </style>

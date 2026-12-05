@@ -1,0 +1,23 @@
+name: Publish accepted candidate
+on:
+  push:
+    tags: ['v*.*.*']
+permissions: {}
+jobs:
+  promote:
+    if: github.event.created && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Verify pilot receipt, matching runs and immutable asset digests before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -B deploy/qa/promote_release.py

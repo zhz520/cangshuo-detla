@@ -54,14 +54,14 @@ class SysConfigWriteContractTest {
     })
     void validatesStoredKeyRatherThanSubmittedKey(String key, String value, int code) {
         stored(7, key, "");
-        assertThatThrownBy(() -> store.updateAdminSetting(row(7, "display.fixture.unrestricted", value)))
+        assertThatThrownBy(() -> store.updateAdminSetting(row(7, key, value)))
                 .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(code));
         verify(store, never()).updateById(any(SysConfig.class));
     }
 
     @Test void writesOnlyNormalizedValueAndCanonicalId() {
         stored(7, "site.staff_web_url", "");
-        var submitted = row(7, "other", "  https://staff.invalid/  ");
+        var submitted = row(7, "site.staff_web_url", "  https://staff.invalid/  ");
         submitted.setConfigName("not writable");
         assertThat(api.update(submitted, response).getCode()).isEqualTo(200);
         var patch = ArgumentCaptor.forClass(SysConfig.class);
@@ -92,30 +92,28 @@ class SysConfigWriteContractTest {
                 BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(404));
         stored(7, "wechat.official.app_secret", "fixture-internal");
         for (String v : new String[] {null, "", "   ", "********"}) {
-            assertThat(api.update(row(7, "other", v), response).getCode()).isEqualTo(200);
+            assertThat(api.update(row(7, "wechat.official.app_secret", v), response).getCode()).isEqualTo(200);
         }
         stored(7, RewardGrabRulesService.KEY, "");
-        assertThat(api.update(row(7, "other", "opaque"), response).getCode()).isEqualTo(200);
+        assertThatThrownBy(() -> api.update(row(7, RewardGrabRulesService.KEY, "opaque"), response)).isInstanceOf(BusinessException.class);
         verify(store, never()).updateById(any(SysConfig.class));
     }
 
-    @Test void templateObjectGroupsAndFieldSourcesKeepTheirOriginalRules() {
-        stored(7, "wechat.official.templates.user", "");
-        String valid = "{\"new_order\":{\"templateId\":\"fixture\",\"fields\":{\"thing1\":\"message\"}}}";
-        assertThat(api.update(row(7, "ignored", valid), response).getCode()).isEqualTo(200);
-        for (String invalid : List.of(valid.replace("message", "not-a-source"), valid.replace("new_order", "unknown"),
-                "{\"new_order\":[]}")) {
-            assertThatThrownBy(() -> api.update(row(7, "ignored", invalid), response)).isInstanceOfSatisfying(
-                    BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(400));
+    @Test void mismatchedKeysAndDedicatedOrUnknownSettingsCannotBeWritten() {
+        for (String key : List.of("wechat.official.templates.user","player.directory.layout","opaque.credential","email.notifications.password","theme.active_id")) {
+            stored(7, key, "");
+            assertThatThrownBy(() -> api.update(row(7, key, "changed"), response)).isInstanceOf(BusinessException.class);
         }
-        verify(store, times(1)).updateById(any(SysConfig.class));
+        stored(7, "wechat.official.app_secret", "");
+        assertThatThrownBy(() -> api.update(row(7, "site_name", "new brand"), response)).isInstanceOf(BusinessException.class);
+        verify(store, never()).updateById(any(SysConfig.class));
     }
 
     @Test void batchLimitsAndCombinedLoginValidationPrecedeAnyUpdate() {
         assertThat(api.batchUpdate(null, response).getCode()).isEqualTo(400);
         assertThat(api.batchUpdate(Collections.nCopies(201, row(7, "x", "a")), response).getCode()).isEqualTo(400);
         stored(7, "auth.phone.enabled", "true");
-        doReturn(List.of(row(7, "auth.phone.enabled", "true"), row(8, "auth.password.enabled", "false"))).when(store).list();
+        doReturn(List.of(row(7, "auth.phone.enabled", "true"), row(8, "auth.password.enabled", "false"))).when(store).list(org.mockito.ArgumentMatchers.<com.baomidou.mybatisplus.core.conditions.Wrapper<SysConfig>>any());
         assertThatThrownBy(() -> api.batchUpdate(List.of(row(7, "ignored", "false")), response)).isInstanceOfSatisfying(
                 BusinessException.class, e -> assertThat(e.getMessage()).contains("至少保留一种"));
         verify(store, never()).updateById(any(SysConfig.class));
@@ -125,8 +123,8 @@ class SysConfigWriteContractTest {
         stored(9, "wechat.official.app_secret", "fixture-internal");
         doReturn("fixture-internal").when(store).getConfigValue("wechat.official.app_secret", "");
         doReturn(List.of(row(7, "auth.phone.enabled", "false"), row(8, "auth.password.enabled", "false"),
-                row(10, "auth.wechat.enabled", "true"), row(11, "wechat.official.app_id", "fixture-app"))).when(store).list();
-        assertThat(api.batchUpdate(List.of(row(9, "ignored", "********")), response).getCode()).isEqualTo(200);
+                row(10, "auth.wechat.enabled", "true"), row(11, "wechat.official.app_id", "fixture-app"))).when(store).list(org.mockito.ArgumentMatchers.<com.baomidou.mybatisplus.core.conditions.Wrapper<SysConfig>>any());
+        assertThat(api.batchUpdate(List.of(row(9, "wechat.official.app_secret", "********")), response).getCode()).isEqualTo(200);
         verify(store, never()).updateById(any(SysConfig.class));
     }
 }

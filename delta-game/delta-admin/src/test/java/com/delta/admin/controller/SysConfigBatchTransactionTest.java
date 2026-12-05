@@ -86,7 +86,7 @@ class SysConfigBatchTransactionTest {
 
     @Test void invalidLaterValueRollsBackEarlierWriteAndValidBatchCommits() throws Exception {
         long entry = seed("order.purchase_enabled", "true"), amount = seed("withdraw.min_amount", "5");
-        var first = Map.of("id", entry, "configKey", "ignored.fixture", "configValue", "false");
+        var first = Map.of("id", entry, "configKey", "order.purchase_enabled", "configValue", "false");
         for (String second : List.of("-1", "7.50")) {
             boolean invalid = second.startsWith("-");
             mvc.perform(put(BASE + "/batch").contextPath("/api").with(user("fixture").roles("ADMIN"))
@@ -103,7 +103,7 @@ class SysConfigBatchTransactionTest {
         for (String key : List.of(InstanceWebUrls.CUSTOMER, InstanceWebUrls.STAFF,
                 InstanceWebUrls.CUSTOMER_CALLBACK, InstanceWebUrls.STAFF_CALLBACK)) {
             long id = seed(key, "");
-            var bad = Map.of("id", id, "configKey", "site_name", "configValue", "https://other-tenant.test");
+            var bad = Map.of("id", id, "configKey", key, "configValue", "https://other-tenant.test");
             for (boolean batch : List.of(false, true)) {
                 mvc.perform(put(BASE + (batch ? "/batch" : "")).contextPath("/api").with(user("fixture").roles("ADMIN"))
                         .header("Host", "other-tenant.test").header("X-Forwarded-Host", "other-tenant.test")
@@ -122,11 +122,11 @@ class SysConfigBatchTransactionTest {
         }
     }
 
-    @Test void adminListStillMigratesRegisteredLegacyStaffRoutesButDoesNotRewriteForeignUrls() throws Exception {
+    @Test void adminReadDoesNotChangeStoredCallbackUrls() throws Exception {
         long id = seed(InstanceWebUrls.STAFF_CALLBACK, "https://staff.test/mobile/wechat-binding");
         mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(200));
-        assertThat(value(InstanceWebUrls.STAFF_CALLBACK)).isEqualTo("https://staff.test/h5/wechat-binding");
+        assertThat(value(InstanceWebUrls.STAFF_CALLBACK)).isEqualTo("https://staff.test/mobile/wechat-binding");
         String foreign = "https://foreign.test/mobile/wechat-binding";
         jdbc.update("UPDATE sys_config SET config_value=? WHERE id=?", foreign, id);
         mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
@@ -142,13 +142,15 @@ class SysConfigBatchTransactionTest {
         String savedRow = "$.data[?(@.configKey == 'chat.sms_remind.enabled')].configValue";
         mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
                 .andExpect(jsonPath(savedRow, org.hamcrest.Matchers.contains("true")));
-        var id = jdbc.queryForObject("SELECT id FROM sys_config WHERE config_key=?", Long.class, key);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_config", Integer.class)).isZero();
+        Long id = null;
         for (String value : List.of("false", "invalid", "true")) {
             boolean invalid = value.equals("invalid");
             mvc.perform(put(BASE + "/batch").contextPath("/api").with(user("fixture").roles("ADMIN"))
                             .contentType(MediaType.APPLICATION_JSON)
-                            .content(json.writeValueAsBytes(List.of(Map.of("id", id, "configValue", value)))))
+                            .content(json.writeValueAsBytes(List.of(id == null ? Map.of("configKey",key,"configValue",value) : Map.of("id",id,"configKey",key,"configValue",value)))))
                     .andExpect(jsonPath("$.code").value(invalid ? 400 : 200));
+            id = jdbc.queryForObject("SELECT id FROM sys_config WHERE config_key=?", Long.class,key);
             String expected = invalid ? "false" : value;
             mvc.perform(get(BASE + "/list").contextPath("/api").with(user("fixture").roles("ADMIN")))
                     .andExpect(jsonPath(savedRow, org.hamcrest.Matchers.contains(expected)));
@@ -178,7 +180,7 @@ class SysConfigBatchTransactionTest {
                 .findFirst().orElseThrow();
         assertThat(secretRow.path("configValue").asText()).isEqualTo("********");
         assertThat(value("wechat.official.app_secret")).isEqualTo("fixture-private-value");
-        assertThat(value("wx.pay.enabled")).isEqualTo("true"); // deployment fallback applies only on initialization
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM sys_config", Integer.class)).isEqualTo(2); // GET is read-only
     }
 
     @Test void rechargeRoutesKeepEnvelopeForInvalidAndValidLists() throws Exception {

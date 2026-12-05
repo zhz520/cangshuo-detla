@@ -1,3 +1,4 @@
+import { inspectToggle } from './layout-toggle-proof.mjs'
 // Isolated loopback bundle and synthetic API responses; no live credentials or services.
 import assert from 'node:assert/strict'
 import path from 'node:path'
@@ -53,11 +54,12 @@ try {
       await page.waitForFunction(() => document.querySelectorAll('[data-morph-key]').length === 3)
       assert.equal(await list.getAttribute('data-view'), 'list')
       const cover = first.locator('[data-morph-cover]')
+      await inspectToggle(page,'.card-header:has(.layout-switch)','banner',h5)
       const width = (await cover.boundingBox()).width
-      await page.getByRole('button', { name: '网格视图' }).click()
+      await page.getByRole('button', { name: '切换到网格视图' }).click()
       await page.waitForFunction(() => document.querySelector('[data-morph-cover]').getAnimations().length > 0)
-      await page.getByRole('button', { name: '列表视图' }).click()
-      await page.getByRole('button', { name: '网格视图' }).click()
+      await page.getByRole('button', { name: '切换到列表视图' }).click()
+      await page.getByRole('button', { name: '切换到网格视图' }).click()
       await page.waitForFunction(() => {
         const el = document.querySelector('[data-view="grid"]')
         return el && !el.getAnimations({ subtree: true }).length

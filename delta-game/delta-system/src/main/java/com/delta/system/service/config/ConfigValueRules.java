@@ -8,22 +8,7 @@ import java.util.Set;
 /** Visibility, write permissions and value rules for the generic admin settings editor. */
 final class ConfigValueRules {
     static final String MASK = "********";
-    private static final Set<String> SECRETS = Set.of("wx.pay.api-v3-key", "wx.pay.official-appsecret",
-            "sms.aliyun.access_key_secret", "sms.gateway.secret", "risk.media.token",
-            "wechat.official.app_secret", "email.notifications.password");
-
     private ConfigValueRules() {}
-
-    static boolean secret(String key) { return key != null && SECRETS.contains(key); }
-
-    static boolean dedicated(String key) {
-        return key != null && (key.startsWith("sms.gateway.") || key.startsWith("sms.notification.templates.")
-                || key.startsWith("sms.aliyun.template_code.") || key.startsWith("sms.aliyun.access_key_")
-                || Set.of("sms.aliyun.enabled", "sms.aliyun.endpoint", "sms.aliyun.sign_name",
-                "sms.aliyun.otp_enabled", "sms.provider.mode", "identity.auto.enabled",
-                "identity.auto.attempt_limit_enabled", "identity.auto.max_failed_attempts",
-                "identity.auto.failed_window_hours", "identity.auto.lock_hours").contains(key));
-    }
 
     static String normalize(String key, String value) {
         for (var banner : BannerSetting.values()) if (banner.key().equals(key)) return banner.validate(value);

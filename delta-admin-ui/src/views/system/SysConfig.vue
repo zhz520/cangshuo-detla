@@ -63,10 +63,10 @@
                 <InfoFilled aria-hidden="true" />微信支付公钥文件和公钥 ID 必须从同一商户账户成对下载。公众号支付还需配置网页授权域名与 JSAPI 支付授权目录。
               </p>
               <BannerPlaybackFields v-if="panel.id === 'banner-playback'" class="banner-fields" :rows="panel.fields" :images="bannerImages"
-                :disabled="submitting || !!unconfirmed.length" @change="(row, value) => { row.configValue = value }" />
+                :disabled="submitting || pendingCurrent" @change="(row, value) => { row.configValue = value }" />
               <div v-else class="settings-grid">
                 <SystemConfigField v-for="item in panel.fields" :key="item.configKey" :item="item" :saved-value="previousValues[item.configKey]"
-                  :busy="submitting || uploading.has(item.configKey) || (active.id === 'display' && !!unconfirmed.length)" :upload="options => handleCertificateUpload(item, options)"
+                  :busy="submitting || uploading.has(item.configKey) || pendingCurrent" :upload="options => handleCertificateUpload(item, options)"
                   @change="item.configValue = $event" @validity="notificationValidity[item.configKey] = $event"
                   @busy="setUploading(item.configKey, $event)" />
               </div>
@@ -103,11 +103,11 @@
       </div>
     </div>
     <footer v-if="!readOnly && showSaveBar" class="settings-footer">
-      <span v-if="active.id === 'display' && unconfirmed.length" role="alert">已提交，尚未确认服务端配置。</span>
+      <span v-if="pendingCurrent" role="alert">已提交，尚未确认服务端配置。</span>
       <span v-else-if="unsaved(active.id)" class="settings-footer-status" role="status">本页有未保存更改</span>
       <span v-else-if="lastSaved" class="settings-footer-status" role="status"><InfoFilled aria-hidden="true" />上次保存：{{ lastSaved }}</span>
       <div class="settings-footer-actions">
-        <el-button v-if="active.id === 'display' && unconfirmed.length" :loading="savingCurrent" @click="retryReadback">重新读取</el-button>
+        <el-button v-if="pendingCurrent" :loading="savingCurrent" @click="retryReadback">重新读取</el-button>
         <template v-else>
         <el-button :disabled="!unsaved(active.id) || savingCurrent || uploading.size > 0" @click="discardCurrent">取消修改</el-button>
         <el-button type="primary" :icon="Check" @click="saveCurrent"
@@ -149,7 +149,8 @@ const panelIcons = { brand: InfoFilled, origin: Link }
 const loading = ref(false), submitting = ref(false), loadError = ref('')
 const picked = ref(defaultConfigTab)
 const bannerImages = ref([])
-const unconfirmed = ref([])
+const unconfirmed = reactive(new Map())
+const pendingCurrent = computed(() => unconfirmed.has(active.value.id))
 const canEdit = () => !props.readOnly && !isDemoSession() && can('system.manage')
 const uploading = reactive(new Set()), visited = reactive(new Set())
 const editorDirty = reactive({}), editorBusy = reactive({}), editorRefs = new Map()
@@ -288,55 +289,46 @@ async function fetchData() {
 
 const secretKeys = new Set(['wx.pay.api-v3-key', 'wx.pay.official-appsecret', 'sms.aliyun.access_key_secret', 'wechat.official.app_secret', 'risk.media.token', 'email.notifications.password'])
 // Read only the submitted fields back into this draft. Edits on other tabs must survive.
-async function confirmDisplaySave() {
-  const { data } = await getSysConfigList({ silent:true })
-  const confirmed = unconfirmed.value.map(item => {
-    const row = data.find(entry => entry.id === item.id && entry.configKey === item.configKey)
-    if (!row) throw new Error('missing configuration row')
-    return row
+async function confirmSave(tab) {
+  const { data } = await getSysConfigList({ silent:true, dedupe:false })
+  const confirmed = unconfirmed.get(tab.id).map(({ id, configKey, expected }) => {
+    const row = data.find(entry => entry.configKey === configKey && entry.id != null && (id == null || entry.id === id))
+    if (!row) throw new Error('未读到已保存的配置')
+    return { row, expected }
   })
   let same = true
-  for (const row of confirmed) {
+  for (const { row, expected } of confirmed) {
     const current = configList.value.find(entry => entry.configKey === row.configKey)
     const value = displayValue(row.configValue)
-    if (current.configValue !== value) same = false
-    current.configValue = value
+    if (value !== expected) same = false
+    Object.assign(current, row, { configValue:value })
     previousValues.value[row.configKey] = value
   }
-  unconfirmed.value = []
-  if (same) { markSaved('display'); ElMessage.success('前台展示已保存') }
+  unconfirmed.delete(tab.id)
+  if (same) { markSaved(tab.id); ElMessage.success(tab.title + '已保存') }
   else ElMessage.warning('服务端配置与提交值不同，已显示实际配置。')
 }
 async function retryReadback() {
-  if (!canEdit() || submitting.value || !unconfirmed.value.length) return
+  if (!canEdit() || submitting.value || !pendingCurrent.value) return
   submitting.value = true
-  try { await confirmDisplaySave() } catch { ElMessage.warning('读取失败，请重试。') }
+  try { await confirmSave(active.value) } catch { ElMessage.warning('读取失败，请重试。') }
   finally { submitting.value = false }
 }
-// 只提交当前配置页发生变化的字段；展示配置写入后必须回读，未确认前不重复提交。
 async function handleSave() {
   const tab = active.value
   const changes = dirtyFields(tab.id)
-  if (!canEdit() || submitting.value || uploading.size || !changes.length || (tab.id === 'display' && unconfirmed.value.length)) return
+  if (!canEdit() || submitting.value || uploading.size || !changes.length || unconfirmed.has(tab.id)) return
   if (changes.some(item => notificationValidity[item.configKey] === false)) return ElMessage.warning('请先修正通知模板中的错误')
   submitting.value = true
   const items = changes.map(({ id, configKey, configValue }) => ({ id, configKey, configValue: displayValue(configValue) }))
   try {
     await batchUpdateSysConfig(items)
-    if (tab.id === 'display') {
-      unconfirmed.value = items
-      await confirmDisplaySave()
-      return
-    }
-    for (const item of items) {
-      const stored = secretKeys.has(item.configKey) && item.configValue ? '********' : item.configValue
-      previousValues.value[item.configKey] = stored
-      const current = configList.value.find(entry => entry.id === item.id)
-      if (current && displayValue(current.configValue) === item.configValue) current.configValue = stored
-    }
-    markSaved(tab.id)
-    ElMessage.success(tab.title + '已保存')
-  } catch { /* Managed by the request layer; keep the unsaved values. */ }
+    unconfirmed.set(tab.id, items.map(({ id, configKey, configValue }) => ({
+      id, configKey, expected:secretKeys.has(configKey) && configValue ? '********' : configValue
+    })))
+    for (const row of changes) if (secretKeys.has(row.configKey)) row.configValue = '********'
+    await confirmSave(tab)
+  } catch { /* Preserve drafts on rejection; after a successful PUT, retry only the read. */ }
   finally { submitting.value = false }
 }
 function setUploading(key, busy) {

@@ -57,7 +57,7 @@
         </label>
       </details>
       <el-button native-type="submit" :disabled="busy || invalidDateRange">搜索</el-button>
-      <GridListToggle v-if="records.length" v-model="view" />
+      <GridListToggle admin v-if="records.length" v-model="view" />
     </form>
 
     <LoadFeedback :shape="records.length ? undefined : view" :loading="loading" :error="readError" label="媒体库" @retry="load" />
@@ -700,6 +700,7 @@ onMounted(async () => {
 .media-summary dt { font-size: .875rem; color: var(--el-text-color-secondary); }
 .media-summary dd { margin: 4px 0 0; font-weight: 650; overflow-wrap: anywhere; }
 .media-filters, .media-selection { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.media-filters .layout-switch { align-self:flex-end; }
 .media-date-filter { min-width: 0; }
 .media-date-filter summary { cursor: pointer; line-height: 32px; }
 .media-date-filter .media-field { margin-top: 6px; }

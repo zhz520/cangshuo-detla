@@ -406,6 +406,9 @@ def render(root=ROOT, *, adopt=False, fresh_catalog="", latest_only=False, step_
         sql.append("INSERT INTO schema_migrations(id,checksum,source) "
                    f"SELECT '{step['id']}','{step['sha256']}','CANONICAL' "
                    f"WHERE NOT EXISTS(SELECT 1 FROM schema_migrations WHERE id='{step['id']}');")
+    if not adopt and not latest_only and step_id is None:
+        from sys_config_standard import render_apply
+        sql.append(render_apply(fresh_only=True))
     return "\n".join([*sql, "DO RELEASE_LOCK(@delta_lock);"]) + "\n"
 
 

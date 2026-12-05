@@ -114,7 +114,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
 </script>
 <template>
   <section class="stack" aria-label="打手目录">
-    <Teleport defer v-if="route.name==='players'" to="#store-header-actions"><GridListToggle v-if="licensed && results.length" :model-value="mode" @update:model-value="select" /><button type="button" class="header-action" @click="toggleSearch" aria-label="搜索打手" :aria-expanded="searchOpen"><UiIcon name="header-search"/></button></Teleport>
+    <Teleport defer v-if="route.name==='players'" to="#store-header-actions"><button type="button" class="header-action" @click="toggleSearch" aria-label="搜索打手" :aria-expanded="searchOpen"><UiIcon name="header-search"/></button></Teleport>
     <nav v-if="levels?.length" aria-label="打手分组" class="level-strip">
       <button :aria-pressed="!level" @click="level='';submit()">全部打手</button>
       <button v-for="lvl in levels" :key="lvl.id" :aria-pressed="String(lvl.id)===level" @click="level=String(lvl.id);submit()">{{lvl.name}}</button>
@@ -131,6 +131,7 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
         <option v-for="item in levels" :key="item.id" :value="String(item.id)">{{ item.name }}</option>
       </select>
       <label class="check"><input v-model="onlineOnly" type="checkbox">仅在线</label>
+      <GridListToggle v-if="licensed && results.length" :model-value="mode" @update:model-value="select" />
       <button v-if="levelsError" class="button" type="button" @click="retryLevels">重试读取等级</button>
     </form>
     <div ref="container" :data-layout-pending="readingLayout || undefined" class="roster" :data-layout="layout">
@@ -169,6 +170,12 @@ onUnmounted(() => { observer?.disconnect(); active?.abort() })
 .level-strip button { flex: 1 0 auto; min-height: var(--ui-touch); border: 0; border-radius: var(--ui-radius-pill); background: transparent; color: var(--text); padding-inline: var(--ui-space-3); font-size: .875rem; }
 .level-strip [aria-pressed=true] { background: var(--accent); color: var(--on-accent); font-weight: 650; }
 .player-filter.card { display: grid; grid-template-columns: minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr); align-items: start; gap: var(--ui-space-2); padding: 0; box-shadow: none; background: transparent; }
+.player-filter:has(.layout-switch) { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto 44px; column-gap:4px; }
+@media(max-width:360px){
+  .player-filter:has(.layout-switch){ grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .player-filter .check { justify-self:start; }
+  .player-filter .layout-switch { justify-self:end; }
+}
 .player-filter select, .player-filter .check, .player-search { min-width: 0; min-height: 44px; border: 0; border-radius: var(--ui-radius-pill); background: var(--surface); box-shadow: var(--theme-elevation,var(--ui-shadow)); font-size: .8125rem; }
 .player-filter select { appearance:none;padding-inline:var(--ui-space-3) 1.35rem;border-radius:var(--ui-radius-pill);color:var(--text);background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 13px) center,calc(100% - 9px) center;background-repeat:no-repeat;background-size:4px 4px; }
 .player-filter .check {border-radius:var(--ui-radius-pill)}

@@ -31,10 +31,6 @@ public enum BannerSetting {
 
     public String key() { return key; }
 
-    void ensure(MissingConfigDefaults defaults) {
-        defaults.ensure(key, label, fallback, type, "站点配置", "");
-    }
-
     private boolean accepts(String value) {
         if (value == null) return false;
         if (this != INTERVAL) return allowed.contains(value);

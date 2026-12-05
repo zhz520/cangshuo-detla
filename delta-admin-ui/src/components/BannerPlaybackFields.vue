@@ -36,8 +36,8 @@ const emit = defineEmits(['change'])
 const rowsByKey = computed(() => new Map(props.rows.map(row => [row.configKey,row])))
 const values = computed(() => Object.fromEntries(bannerFields.map(field =>
   [field.key,bannerValue(field, rowsByKey.value.get(field.key)?.configValue)])))
-const missing = computed(() => bannerFields.some(field => !rowsByKey.value.get(field.key)?.id))
-const locked = field => props.disabled || !rowsByKey.value.get(field.key)?.id
+const missing = computed(() => bannerFields.some(field => !rowsByKey.value.has(field.key)))
+const locked = field => props.disabled || !rowsByKey.value.has(field.key)
 function change(field, value) {
   if (!locked(field) && value != null) emit('change', rowsByKey.value.get(field.key), value)
 }

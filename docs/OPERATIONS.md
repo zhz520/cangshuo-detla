@@ -1,8 +1,6 @@
 # 构建、发布与运维
 
-新版本的微信模板和收件人功能依赖授权中心的对应接口。先验证授权中心版本，再备份目标实例，并独立执行 `20261123-wechat-notice-sender.sql` 和 `20261123-wechat-template-setup.sql`。数据库升级不由更新执行器代办。切换三端必须使用同一批已验摘要的制品。
-
-520 的入驻审批通过模板升级须先备份，单独执行 `20261125-wechat-staff-approval.sql`，确认两个可空快照列后切换三端。授权中心只向 520 实例配置管理员、客服、打手的 `staff_approved`，绝不能配置到 `staff_review`。验收对照实际公众号目录的标题、关键词和模板 ID，不用真实业务审批制造测试消息。程序回退保留新增可空列；回退 520 专属方案时只移除这三个覆盖，保留其余覆盖。
+微信模板及 520 审批通知的历史迁移和回退边界见 [1.45.0 运维手册](https://github.com/zhz520/cangshuo-detla/blob/v1.45.0/docs/OPERATIONS.md)。仅使用各环境受控模板，禁止真实业务审批代替测试。
 
 ## 1. 本地构建
 
@@ -81,11 +79,8 @@ python scripts/check_openapi_types.py
 python deploy/qa/check_collaboration_rules.py
 ```
 
-### 本地 QA 路径与公开入口探针
-
-将 `QA_OUTPUT`、`QA_TEMP` 设为本次任务的证据和临时目录（Windows 指定 D 盘）；不要指向源码、密钥目录或生产数据。主题审计仍接受 `--output`；路由盘点可直接传输出文件：`node deploy/qa/theme-route-inventory.mjs "$env:QA_OUTPUT/theme-route-inventory.json"`。后台批量操作、邮件通知和功能商城的浏览器测试在 `delta-admin-ui` 下运行，默认复用 `delta-h5` 已安装的 `@playwright/test`，也可用 `QA_PLAYWRIGHT_TEST_MODULE` 指定具有 `chromium/devices/expect` 导出的本地模块。
-
-公开登录探针 `public-entry-motion.mjs` 只读取显式指定的 `QA_CUSTOMER_LOGIN_URL`、`QA_AUTHORITY_LOGIN_URL`；第一个位置参数仍为输出目录。页面审计 `browser-page-audit.mjs` 需显式提供 `AUDIT_BASE`，`AUDIT_OUTPUT` 优先于 `QA_OUTPUT`；仅对应的认证模式读取调用方显式提供的 `AUDIT_ADMIN_TOKEN_FILE` 或 `AUDIT_USER_TOKEN_FILE`。不要把凭据放入 URL。
+### 本地 QA 与公开入口
+使用显式 D 盘 QA_OUTPUT、QA_TEMP。公开入口探针只读指定地址；Token 文件仅用于对应认证模式，勿把凭据放入 URL。具体环境变量见 [1.45.0 运维手册](https://github.com/zhz520/cangshuo-detla/blob/v1.45.0/docs/OPERATIONS.md)。
 
 ## 2. 分支与版本
 
@@ -166,6 +161,14 @@ sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version 
    先行镜像可用 `deploy/qa/image_layer_transfer.py pack/restore`（见 `--help`）传增量层。在私有空目录导出冻结新旧镜像，绑定标签与可信 config ID，不用 manifest ID。同基线、运行版本、锁、水位正确才重建；逐层核对未压缩 diff ID，再以生产引擎核对 config ID、revision、JAR、静态树。备份和定时回退不变，失败不切换。
 3. `runtime_identity.py probe --jobs 3 --expect <目标.json>` 验证五户公网身份，弱宿主用 1。绑定完整租户集合、版本和三端 buildId，不以彼此相同代替候选身份。保留初测失败记录。源站、浏览器、财务 12 项、文件隔离与回退独立验收，备份和切换顺序不变。
 4. 分别计时构建/CI、制品、520、共享、终验和裁剪。5–15 分钟是热缓存目标，不是超时豁免条件。
+
+### 云端直拉与配置数据修补
+
+冻结工作流在同一提交并行构建三端；独立的一日制品分别存放压缩镜像、正式 ZIP 和预算/摘要。Windows 只读取轻量证据。受控宿主机按运行 ID、完整 SHA、外层 Actions 摘要、压缩及解压后摘要校验；临时下载地址只经 SSH 标准输入传入，不写日志或公仓，不转发 GitHub Token。禁止以自行计算的本地摘要替代云端绑定。直拉失败不降级到未校验的手工传包。
+
+520 验收后，发布操作方才创建绑定 CI、冻结运行、清单及先行回执摘要的不可变注释标签。云端从同次冻结包发布，先逐项比对草稿资产摘要再转正式。在现有标签、草稿或结果未知时先对账，不重打标签。签发、逐租户备份、财务及文件隔离门禁不变。
+
+配置数据补丁独立于 worker 和 schema 版本。先以 `sys_config_standard.py audit` 渲染只读差异，按租户分别备份并核验，再用 `apply --database <确切库名>` 渲染脚本，用同一专用连接执行，不带 `--force`。只补缺键和标准元数据，不覆盖已有值；结束再审计。若旧未结订单没有抽佣快照且租户缺少既定费率，立即停止，不推断历史费率。新户不复制任何真实品牌素材、密钥、短信模板或支付配置。
 
 ## 4. 发布与回退检查
 

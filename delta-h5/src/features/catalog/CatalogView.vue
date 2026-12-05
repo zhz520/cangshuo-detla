@@ -123,7 +123,7 @@ if(Number.isSafeInteger(wanted) && wanted>1){
 .catalog-body { display: grid; align-items: start; gap: var(--ui-space-3); min-width: 0; }
 .catalog-body.has-categories { grid-template-columns: minmax(5em,21%) minmax(0,1fr); }
 .catalog-results { min-width: 0; gap: var(--ui-space-3); margin: 0; }
-.catalog-tools { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:var(--ui-space-1); }
+.catalog-tools { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--ui-space-1); }
 .catalog-results select { min-width: 0; min-height: 44px; font-size: .875rem; border-radius: var(--ui-radius-md); }
 .category-rail { position: sticky; top: var(--ui-space-2); display: grid; align-content: start; gap: var(--ui-space-1); max-height: calc(100dvh - var(--tab-height) - var(--ui-topbar-height) - env(safe-area-inset-bottom) - var(--ui-space-4)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .category-rail a {

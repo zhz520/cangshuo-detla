@@ -5,16 +5,6 @@ from pathlib import Path
 from canonical_schema import check_history, digest
 
 PUBLIC = {"banner", "category", "category_form_field", "notice", "product", "quick_reply", "recommend_category", "sys_config"}
-# Never copy a gateway credential, payment setting or private account from a dump.
-PUBLIC_SETTINGS = {
-    "settlement.commission_rate", "withdraw.min_amount", "withdraw.max_daily_count",
-    # The canonical V005 migration supplies the current capacity, not the archived demo row.
-    "order.auto_confirm_hours", "order.pay_deadline_minutes",
-    "site_name", "site_subtitle", "site_logo", "site_admin_title", "player.deposit_required", "player.deposit_amount",
-    "sms.aliyun.enabled", "sms.aliyun.cooldown_seconds", "sms.aliyun.user_player_cooldown_seconds", "sms.aliyun.player_fee",
-}
-
-
 def tuples(sql):
     # A comma, closing parenthesis or semicolon inside a quoted literal is not a row boundary.
     depth = start = i = 0
@@ -64,12 +54,8 @@ def public_catalog(root: Path):
             # These three nullable fields postdate the public fixture's positional INSERT.
             cols = [c for c in cols if c not in ("service_duration", "service_method", "service_notice")]
         if table == "sys_config":
-            rows = []
-            for row in tuples(values):
-                key = re.match(r"\(\d+,'([\w.]+)',", row)
-                if key and key[1] in PUBLIC_SETTINGS:
-                    rows.append(row)
-            values = ",".join(rows)
+            # Configuration now comes from the shared safe standard after schema installation.
+            continue
         result.append(f"INSERT INTO \x60{table}\x60 (" + ",".join(f"\x60{c}\x60" for c in cols) + ") VALUES " + values + ";")
     if seen != PUBLIC:
         raise ValueError("public first-install fixture incomplete")

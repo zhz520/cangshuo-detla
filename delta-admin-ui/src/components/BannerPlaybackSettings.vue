@@ -24,7 +24,7 @@ import LoadFeedback from './LoadFeedback.vue'
 defineProps({ images:Array })
 const allowed = computed(() => can('system.manage') && !isDemoSession())
 const rows = ref([]), saved = ref({}), loading = ref(false), saving = ref(false), error = ref('')
-const changes = computed(() => rows.value.filter(row => row.id && row.configValue !== saved.value[row.configKey]))
+const changes = computed(() => rows.value.filter(row => row.configValue !== saved.value[row.configKey]))
 function edit(row, value) { if (allowed.value && !saving.value) row.configValue = value }
 function reset() { rows.value.forEach(row => { row.configValue = saved.value[row.configKey] }) }
 async function load() {

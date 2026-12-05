@@ -9,7 +9,6 @@ import com.delta.system.entity.SysConfig;
 import com.delta.system.mapper.SysConfigMapper;
 import com.delta.system.service.SysConfigService;
 import com.delta.system.service.config.AdminConfigProjection;
-import com.delta.system.service.config.BuiltinConfigCatalog;
 import com.delta.system.service.config.ConfigEdits;
 import com.delta.system.service.config.InstanceWebUrls;
 import lombok.RequiredArgsConstructor;
@@ -57,13 +56,11 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
 
     @Override
     public List<SysConfig> listAdminSettings() {
-        new BuiltinConfigCatalog(this).ensure(wxPayEnabledFallback);
-        return AdminConfigProjection.read(this);
+        return AdminConfigProjection.read(this, wxPayEnabledFallback);
     }
 
     @Override
     public List<RechargePackage> listAdminRechargePackages() {
-        new BuiltinConfigCatalog(this).ensure(wxPayEnabledFallback);
         return getRechargePackages(false);
     }
 

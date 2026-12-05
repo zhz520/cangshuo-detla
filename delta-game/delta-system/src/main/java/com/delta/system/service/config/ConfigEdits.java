@@ -2,7 +2,8 @@ package com.delta.system.service.config;
 
 import com.delta.common.exception.BusinessException;
 import com.delta.system.entity.SysConfig;
-import com.delta.system.service.RewardGrabRulesService;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import java.time.LocalDateTime;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 
@@ -25,33 +26,52 @@ public final class ConfigEdits {
 
     /** 通用编辑器不接受专用配置；密钥占位符或空值不覆盖已保存的密钥。 */
     public void apply(SysConfig submitted) {
+        if (submitted == null) throw new BusinessException(400, "配置项不能为空");
         SysConfig old = submitted.getId() == null ? null : sysConfigService.getById(submitted.getId());
-        if (old == null) throw new BusinessException(404, "配置项不存在");
+        if (submitted.getId() != null && old == null) throw new BusinessException(404, "配置项不存在");
 
-        String key = old.getConfigKey();
-        if (ConfigValueRules.dedicated(key)) throw new BusinessException(409, "该配置已迁移至专用服务页面");
-        if (key != null && key.startsWith("email.notifications.")) {
-            throw new BusinessException(409, "邮件通知配置请使用专用设置页面保存");
-        }
-        if (RewardGrabRulesService.KEY.equals(key)) return; // Edited only through its dedicated service.
-
+        String key = old == null ? submitted.getConfigKey() : old.getConfigKey();
+        var field = BuiltinConfigCatalog.field(key);
+        if (field == null || !field.editable()) throw new BusinessException(409, "此项不由通用配置维护");
+        if (old != null && submitted.getConfigKey() != null && !key.equals(submitted.getConfigKey()))
+            throw new BusinessException(409, "配置项已变化，请重新读取");
+        if (old == null && sysConfigService.exists(new LambdaQueryWrapper<SysConfig>().eq(SysConfig::getConfigKey,key)))
+            throw new BusinessException(409, "配置项已变化，请重新读取");
+        if (old == null && "settlement.commission_rate".equals(key))
+            throw new BusinessException(409, "请先完成未结订单费率快照检查和独立配置迁移");
         String value = submitted.getConfigValue();
-        if (value == null || (ConfigValueRules.secret(key) && (ConfigValueRules.MASK.equals(value) || value.isBlank()))) {
+        if (value == null || (field.secret() && (ConfigValueRules.MASK.equals(value) || value.isBlank()))) {
             return;
         }
-        var update = new SysConfig();
-        update.setId(old.getId());
+        if ("boolean".equals(field.type()) && !java.util.Set.of("true","false").contains(value))
+            throw new BusinessException(400, "配置开关无效");
+        var update = old == null ? field.metadata() : new SysConfig();
         update.setConfigValue(InstanceWebUrls.protectedKey(key) ? sysConfigService.currentWebUrls().forSave(key, value)
                 : ConfigValueRules.normalize(key, value));
-        sysConfigService.updateById(update);
+        if (old == null) {
+            update.setCreatedAt(LocalDateTime.now()); update.setUpdatedAt(update.getCreatedAt());
+            if (!sysConfigService.save(update)) throw new BusinessException(409, "配置未保存，请重新读取");
+            sysConfigService.evictCache(key);
+        } else {
+            update.setId(old.getId());
+            if (!sysConfigService.updateById(update)) throw new BusinessException(409, "配置未保存，请重新读取");
+        }
     }
 
     /** Prevent save operations that would leave every web login entry unreachable. */
     private void validateCombined(List<SysConfig> submitted) {
         Map<String, String> values = new HashMap<>();
-        for (SysConfig row : sysConfigService.list()) values.put(row.getConfigKey(), row.getConfigValue());
+        var loginKeys = List.of("auth.phone.enabled","auth.password.enabled","auth.primary_method",
+                "auth.wechat.enabled","wechat.official.app_id","wechat.official.app_secret");
+        for (SysConfig row : sysConfigService.list(new LambdaQueryWrapper<SysConfig>()
+                .select(SysConfig::getConfigKey,SysConfig::getConfigValue).in(SysConfig::getConfigKey,loginKeys)))
+            values.put(row.getConfigKey(), row.getConfigValue());
         for (SysConfig row : submitted) {
-            if (row == null || row.getId() == null || row.getConfigValue() == null) continue;
+            if (row == null || row.getConfigValue() == null) continue;
+            if (row.getId() == null) {
+                if (row.getConfigKey() != null) values.put(row.getConfigKey(), row.getConfigValue());
+                continue;
+            }
             SysConfig old = sysConfigService.getById(row.getId());
             if (old != null) values.put(old.getConfigKey(), row.getConfigValue());
         }

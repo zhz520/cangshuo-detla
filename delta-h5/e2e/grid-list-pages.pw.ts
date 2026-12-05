@@ -1,8 +1,10 @@
+import path from 'node:path'
+import { mkdir } from 'node:fs/promises'
 import { expect, type Page } from '@playwright/test'
 import { test, fixtureApi } from './apiFixture'
 import { homeBootstrap } from './fixtures/homeBootstrap'
 
-const rows=Array.from({length:20},(_,i)=>({id:i+1,name:'服务 '+(i+1),nickname:'队员 '+(i+1),price:9,status:1,isOnline:1,canOrder:true}))
+const rows=Array.from({length:20},(_,i)=>({id:i+1,name:'服务 '+(i+1),nickname:'队员 '+(i+1),coverImage:'/static/images/home-hero-operator.jpg',avatar:'/static/images/demo-player-yeyu.webp',price:9,status:1,isOnline:1,canOrder:true}))
 const account=(tenant:string,userId:number)=>'fixture.'+Buffer.from(JSON.stringify({tenantId:tenant,userId})).toString('base64url')+'.fixture'
 async function setup(page:Page) {
   const config={licensed:true,layout:'compact',fail:false,layoutReads:0}
@@ -15,6 +17,8 @@ async function setup(page:Page) {
     const site={player_directory_enabled:'true',order_purchase_enabled:'true'}
     const data=p==='/public/bootstrap'?homeBootstrap({site,products:rows}):
       p==='/system/config/site'?site:
+      p==='/product/recommend/categories'?['双排训练','进阶技术陪练','团队战术复盘','赛季专项'].map((name,i)=>({id:i+1,name})):
+      p==='/app/players/categories'?[{id:1,name:'训练组'}]:
       p==='/product/category/tree'?[{id:1,name:'训练'}]:
       ['/app/players','/product/list','/user/follows','/user/favorites'].includes(p)?{records:rows,pages:1}:
       /^\/app\/players\/\d+$/.test(p)?rows[0]:
@@ -23,8 +27,8 @@ async function setup(page:Page) {
   })
   return config
 }
-const switcher=(page:Page)=>page.getByRole('group',{name:'列表显示方式'})
-const select=(page:Page,mode:'grid'|'list')=>switcher(page).getByRole('button',{name:mode==='grid'?'网格视图':'列表视图'}).click()
+const switcher=(page:Page)=>page.getByRole('button',{name:/^切换到(网格|列表)视图$/})
+const select=(page:Page,mode:'grid'|'list')=>page.getByRole('button',{name:mode==='grid'?'切换到网格视图':'切换到列表视图'}).click()
 const mode=(page:Page,value:string)=>expect(switcher(page)).toHaveAttribute('data-mode',value)
 async function login(page:Page,token:string){
   await page.evaluate(t=>localStorage.setItem('delta-h5:session:'+location.host+':user',t),token)
@@ -106,4 +110,61 @@ test('分类第二页切为网格后进入详情，返回时重读第二页并�
   await page.goBack();await mode(page,'grid');await expect(link).toBeInViewport()
   expect(reads).toEqual([1,2,1,2])
   await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(top)
+})
+
+for(const width of [320,375,390])test('单图标工具区、触控与分类轨道 · '+width,async({page})=>{
+  await setup(page)
+  await page.setViewportSize({width,height:width===320?700:844})
+  const errors:string[]=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  for(const [name,url,bar] of [
+    ['home','/','.featured-tools'],['catalog','/catalog','.catalog-tools'],
+    ['players','/players','.player-filter'],['booking','/players/1?book=1','.service-heading .heading'],
+    ['library','/account/library','.library-tools'],
+  ]){
+    await page.goto(url)
+    if(name==='library')await login(page,account('a',14))
+    const control=switcher(page),toolbar=page.locator(bar)
+    await expect(toolbar.getByRole('button',{name:/^切换到/})).toHaveCount(1)
+    await control.scrollIntoViewIfNeeded()
+    await page.evaluate(()=>document.fonts.ready)
+    const hit=(await control.boundingBox())!,face=(await control.locator('.layout-face').boundingBox())!
+    expect([hit.width,hit.height,face.width,face.height]).toEqual([44,44,34,34])
+    const bounds=(await toolbar.boundingBox())!
+    expect(Math.abs(hit.x+44-bounds.x-bounds.width)).toBeLessThanOrEqual(1)
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width)
+    if(name==='home'){
+      const rail=page.locator('.head-topics')
+      await expect(rail.getByRole('button')).toHaveCount(5)
+      const r=(await rail.boundingBox())!,head=(await page.locator('.featured-head').boundingBox())!
+      expect(r.width).toBeCloseTo(head.width,0)
+      expect(r.y).toBeGreaterThanOrEqual(hit.y+44)
+      expect(await rail.getByRole('button').evaluateAll(chips=>chips.every(c=>c.scrollWidth<=c.clientWidth+1 && getComputedStyle(c).whiteSpace==='nowrap'))).toBe(true)
+      await rail.evaluate(el=>{el.scrollLeft=el.scrollWidth})
+      await expect(rail.getByRole('button').last()).toBeInViewport()
+      await rail.evaluate(el=>{el.scrollLeft=0})
+    }
+    if(name==='players'){
+      const peer=(await toolbar.locator('.check').boundingBox())!
+      expect(Math.abs(peer.y-hit.y)).toBeLessThanOrEqual(1)
+      for(const s of await toolbar.locator('select').all()){
+        expect(await s.evaluate(el=>{
+          const style=getComputedStyle(el),ctx=document.createElement('canvas').getContext('2d')!
+          ctx.font=style.font
+          return ctx.measureText(el.selectedOptions[0].text).width+parseFloat(style.paddingLeft)+parseFloat(style.paddingRight)<=el.clientWidth+1
+        })).toBe(true)
+      }
+    }
+    const old=await control.getAttribute('data-mode')
+    const first=await page.locator('[data-morph-key]').first().elementHandle()
+    const dir=process.env.DELTA_TOGGLE_PROOF
+    if(dir){
+      await mkdir(dir,{recursive:true})
+      await page.screenshot({path:path.join(dir,'shop-'+name+'-'+width+'.png'),animations:'disabled',scale:'css'})
+    }
+    await control.focus();await page.keyboard.press('Space')
+    await expect(control).not.toHaveAttribute('data-mode',old!)
+    expect(await first!.evaluate(el=>el.isConnected)).toBe(true)
+  }
+  expect(errors).toEqual([])
 })

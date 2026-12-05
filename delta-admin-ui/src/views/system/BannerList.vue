@@ -3,7 +3,7 @@
     <el-card>
       <template #header>
         <div class="card-header"><span>轮播图管理</span>
-          <div class="banner-actions"><GridListToggle v-if="list.length" v-model="view" /><el-button type="primary" @click="openDialog()">新增</el-button></div>
+          <div class="banner-actions"><el-button type="primary" @click="openDialog()">新增</el-button><GridListToggle admin v-if="list.length" v-model="view" /></div>
         </div>
       </template>
       <div v-loading="loading" :aria-busy="loading">

@@ -49,6 +49,25 @@ class SmsGatewayClientTest {
     }
 
     @Test
+    void blankLegacyChatTemplateNeverCallsProviderEvenWithConfiguredAccount() {
+        var configs = Mockito.mock(CrossModuleMapper.class);
+        when(configs.selectConfigValue("sms.provider.mode")).thenReturn("ALIYUN");
+        when(configs.selectConfigValue("sms.aliyun.enabled")).thenReturn("true");
+        for (String suffix : java.util.List.of("access_key_id","access_key_secret","sign_name"))
+            when(configs.selectConfigValue("sms.aliyun." + suffix)).thenReturn("fixture");
+        when(configs.selectConfigValue("sms.aliyun.template_code.cs_message_reminder")).thenReturn("");
+        var provider = Mockito.mock(AliyunSmsService.class);
+        var client = new SmsGatewayClient(configs,
+                Mockito.mock(com.delta.common.sms.service.InstanceIdentityProvider.class),
+                Mockito.mock(com.delta.common.sms.service.GatewayCredentials.class));
+        ReflectionTestUtils.setField(client,"legacyProvider",provider);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                client.send("chat_cs_message_reminder","13800000000", Map.of(),"fixture-message"))
+                .hasMessageContaining("模板未配置");
+        Mockito.verifyNoInteractions(provider);
+    }
+
+    @Test
     void signsTheExactJsonBodyAndAcceptsAValidGatewayResponse() throws Exception {
         AtomicReference<String> received = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

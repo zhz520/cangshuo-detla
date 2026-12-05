@@ -162,13 +162,15 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
   <HomeFlashSales :items="flashSales" :now="flashNow"/>
   <section class="section" aria-labelledby="featured-heading">
     <div class="heading featured-head">
-      <h2 id="featured-heading" :class="{ 'sr-title':Array.isArray(groups)&&groups.length }">推荐服务</h2>
-      <div v-if="Array.isArray(groups)&&groups.length" class="head-topics" aria-label="推荐分类">
-      <button class="button" :aria-pressed="!chosen" @click="chosen=''">全部</button>
-      <button v-for="group in groups" :key="group.id" class="button" :aria-pressed="String(group.id)===chosen" @click="chosen=String(group.id)">{{ group.name }}</button>
+      <h2 id="featured-heading">推荐服务</h2>
+      <div class="featured-tools">
+        <button type="button" class="button" aria-haspopup="dialog" @click="openSort">更多</button>
+        <GridListToggle v-if="featured.length" :model-value="mode" @update:model-value="select" />
       </div>
-      <GridListToggle v-if="featured.length" :model-value="mode" @update:model-value="select" />
-      <button type="button" class="button" aria-haspopup="dialog" @click="openSort">更多</button>
+      <div v-if="Array.isArray(groups)&&groups.length" class="head-topics" aria-label="推荐分类">
+        <button class="button" :aria-pressed="!chosen" @click="chosen=''">全部</button>
+        <button v-for="group in groups" :key="group.id" class="button" :aria-pressed="String(group.id)===chosen" @click="chosen=String(group.id)">{{ group.name }}</button>
+      </div>
     </div>
     <dialog ref="sortDialog" class="sort-sheet ui-overlay-frame" data-presentation="sheet" aria-labelledby="sort-title">
       <header class="heading ui-overlay-head">
@@ -209,9 +211,10 @@ const featured = computed(() => initialWindow.value?home.data.value?.products??[
 }
 .home-categories .feedback-error { box-shadow: none; border-radius: 0; }
 .home-categories .button { background: transparent; flex-direction: column; justify-content: start; gap: var(--ui-space-1); padding: var(--ui-space-1) 0; border: 0; color: var(--text); font-size: .8125rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; text-align: center; }
-.featured-head { gap: var(--ui-space-2); }
-.head-topics { flex: 1; padding: var(--ui-space-1) 0; }
-.head-topics button, .featured-head > button { flex: none; min-height: 38px; border-radius: var(--ui-radius-pill); background: var(--surface); color: var(--text); font-size: .8125rem; padding-inline: var(--ui-space-3); }
+.featured-head { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--ui-space-1) var(--ui-space-2); }
+.featured-tools { display:flex;align-items:center;gap:var(--ui-space-1); }
+.head-topics { grid-column:1/-1; padding: var(--ui-space-1) 0; }
+.head-topics button, .featured-tools > .button { flex: none; white-space:nowrap; min-height:44px; border-radius: var(--ui-radius-pill); background: var(--surface); color: var(--text); font-size: .8125rem; padding-inline: var(--ui-space-3); }
 .head-topics [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 650; }
 .sr-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sort-sheet .ui-overlay-foot .button { inline-size:100%; }

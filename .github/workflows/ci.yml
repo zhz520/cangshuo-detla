@@ -74,7 +74,7 @@ jobs:
           cache: npm
           cache-dependency-path: |
             delta-admin-ui/package-lock.json
-            delta-h5/package-lock.json
+            deploy/qa/package-lock.json
       - name: Test the H5 cold-start report gate
         run: node --test delta-h5/scripts/test-entry-budget.mjs
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6
@@ -94,6 +94,10 @@ jobs:
           test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw SET p2b:test:fixture private-lease-fixture NX)" = OK
           # Refuse to reuse old data. These databases belong only to this job's service container.
           docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa;'
+      - name: Verify tenant configuration patch on disposable MySQL
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+        run: python -B deploy/qa/check_sysconfig_mysql.py
       - name: Test and build backend
         working-directory: delta-game
         env:
@@ -154,25 +158,9 @@ jobs:
         env:
           TEMP: ${{ runner.temp }}
         run: python -m unittest discover -s deploy/migration -p 'test_*.py'
-      - name: Test and build frontends in parallel
-        shell: bash
-        run: |
-          admin_log="$RUNNER_TEMP/delta-admin-ci.log"
-          h5_log="$RUNNER_TEMP/delta-h5-ci.log"
-          (cd delta-admin-ui && npm ci && npm test && npm run build) > "$admin_log" 2>&1 &
-          admin_pid=$!
-          (cd delta-h5 && npm ci && npm run typecheck && npm test && npm run build) > "$h5_log" 2>&1 &
-          h5_pid=$!
-          admin_status=0; wait "$admin_pid" || admin_status=$?
-          h5_status=0; wait "$h5_pid" || h5_status=$?
-          echo '::group::Admin build and tests'
-          cat "$admin_log"
-          echo '::endgroup::'
-          echo '::group::H5 build and tests'
-          cat "$h5_log"
-          echo '::endgroup::'
-          echo "Admin exit: $admin_status; H5 exit: $h5_status"
-          (( admin_status == 0 && h5_status == 0 ))
+      - name: Test and build admin (H5 is built and tested in vue-h5-preview)
+        working-directory: delta-admin-ui
+        run: npm ci --no-audit --no-fund && npm test && npm run build
       - name: Check admin JavaScript API contracts with the locked workspace compiler
         run: npm --prefix delta-admin-ui run check:api
       - name: Check every registered UI route and generated motion tokens
@@ -192,7 +180,7 @@ jobs:
           node --test deploy/qa/test_precompressed.mjs
           node deploy/qa/check_precompressed.mjs delta-admin-ui/dist
           python -m unittest discover -s deploy/qa -p 'test_*.py'
-          python deploy/qa/check_static_assets.py delta-admin-ui/dist delta-h5/dist
+          python deploy/qa/check_static_assets.py delta-admin-ui/dist
       # Formal release archives are generated and digest-checked separately.
       # Do not upload preview bundles on every push; they exhaust Actions storage.
 
@@ -222,3 +210,5 @@ jobs:
           export DELTA_CHROMIUM_PATH="$(command -v google-chrome)"
           test -x "$DELTA_CHROMIUM_PATH"
           DELTA_E2E_DIST=1 npm run test:browser
+      - name: Validate H5 static references in the same build
+        run: python deploy/qa/check_static_assets.py delta-h5/dist

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.45.0",
-  "inputDigest": "sha256:62a87a2d78ebd016230bad1b3833a51b14095dfa7fa6700363df370874fe22f1",
+  "catalogVersion": "1.45.1",
+  "inputDigest": "sha256:19a2048301cf27f8930e24a31c1ea4ae87d8d8f11696fe2ef002c4579792619c",
   "counts": {
     "modules": 19,
     "controllers": 129,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 197,
-    "adminTests": 104,
+    "adminTests": 106,
     "h5Tests": 89
   },
   "modules": [
@@ -970,7 +970,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 67,
+      "mainJavaCount": 65,
       "controllers": [
         {
           "name": "AdminChatController",
@@ -2101,6 +2101,7 @@
       "delta-admin-ui/test/h5-v4-browser.mjs",
       "delta-admin-ui/test/image-url.test.mjs",
       "delta-admin-ui/test/latest-task.test.mjs",
+      "delta-admin-ui/test/layout-toggle-proof.mjs",
       "delta-admin-ui/test/login-security.test.mjs",
       "delta-admin-ui/test/marketing-admin.test.mjs",
       "delta-admin-ui/test/media-library-browser.mjs",
@@ -2150,6 +2151,7 @@
       "delta-admin-ui/test/staff-queue-badges.test.mjs",
       "delta-admin-ui/test/staff-session-browser.mjs",
       "delta-admin-ui/test/staff-session.test.mjs",
+      "delta-admin-ui/test/sys-config-brand-browser.mjs",
       "delta-admin-ui/test/system-config.test.mjs",
       "delta-admin-ui/test/update-selection.test.mjs",
       "delta-admin-ui/test/user-membership-api.test.mjs",

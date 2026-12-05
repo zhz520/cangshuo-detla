@@ -49,7 +49,12 @@ class CanonicalSchemaTest(unittest.TestCase):
         review = (schema.ROOT / schema.DIR / schema.STEPS[10]).read_text("utf-8")
         normalize = review.split(schema.REVIEW_FLAG_MARKER, 1)[1].strip()
         self.assertEqual(sql.count(normalize), 1)
-        other = sql.replace(data, "", 1).replace(normalize, "", 1)
+        # The non-versioned fresh-install tail runs only with the locked empty-on-entry flag.
+        # Its assignments and replay gate are checked separately in test_sys_config_standard.
+        from sys_config_standard import render_apply
+        fresh_tail = render_apply(fresh_only=True)
+        self.assertEqual(sql.count(fresh_tail), 1)
+        other = sql.replace(data, "", 1).replace(normalize, "", 1).replace(fresh_tail, "", 1)
         self.assertNotRegex(other, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
         self.assertNotIn("ON DUPLICATE KEY UPDATE", other)
         self.assertNotIn("delta_guard_adoption_scope", sql)
