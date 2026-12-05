@@ -1,6 +1,9 @@
 # 版本与发布记录
 
-## 1.46.0 · 全端 8 项交互动效包（候选）
+## 1.46.0 · 全端 8 项交互动效包（五户已上线）
+
+- [正式制品与摘要](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.46.0) · [固定提交 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47521335643) · [云端冻结](https://github.com/zhz520/cangshuo-detla/actions/runs/47521335672)。520 真实制品浏览器 72/72，正式冷开样本最大 646,626 B；五户版本/构建标识、健康、对账及跨户隔离通过。回退基线推进至 1.45.1。
+- 与 1.45.1 同口径（分:秒）：云端构建 2:22 → 9:50，CI 10:00 → 9:38；宿主制品准备 3:57 → 2:53，传包至五户终验 15:08 → 42:46。镜像复用 13 层，按段接收 141,700,986 B，整包接收 0 B，Windows 不作镜像中转。520 完整现场动效验收耗时 25:07（含修正测试流程后重验）。同机交接遇 SSH 断连，先只读确认未签发、未入队再继续，最终只签发一份计划。云端三端 build 步骤由 19 秒增至 464 秒，不能把传输提速当作整体发版提速。
 
 - 新增 8 个纯 TypeScript 物理/时序契约模块（`contracts/*.ts`），保留参考弹簧、时序与缓动参数，零新增第三方依赖并适配主题色与 `prefers-reduced-motion`。
 - 商城端与管理端 `/h5` 接入：五星评分微弹跳与星屑（`SpringStarRating`）、会员弧光海报（`LivingPostersCarousel`）、3D 霓虹优惠与充值套餐轮播（`NeonCardCarousel`）、卡片按压与共享元素原地展开（`mediaFlight`/`sharedMedia`）、发送按钮纸飞机起飞（`SendPlaneButton`/客服发送）、红心粒子喷射点赞（`HeartBurstButton`）、液态融合搜索栏（`GooeySearchBar`）以及灵动岛液态水滴下拉刷新（`IslandDripRefresh`/`H5IslandRefresh`）。
