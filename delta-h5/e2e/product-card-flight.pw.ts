@@ -182,7 +182,7 @@ test('共用选择器：分类排序改 URL；规格重报价、不可选项和�
   const menu=page.getByRole('dialog',{name:'选择规格'})
   await expect(menu.getByRole('option',{name:/售罄/})).toBeDisabled()
   await menu.getByRole('option',{name:/双人复盘/}).click()
-  await expect(page.getByText('¥62.00',{exact:true})).toBeVisible()
+  await expect(page.getByRole('region',{name:'商品概览'}).getByText('¥62.00',{exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'立即购买'})).toHaveAttribute('href',/sku=81/)
   iso.check()
 })

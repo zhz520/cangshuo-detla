@@ -6,7 +6,6 @@ import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
 import AvatarImage from '../../shared/AvatarImage.vue'
-import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import TechSupportFooter from './TechSupportFooter.vue'
 import SettingsGroup from './SettingsGroup.vue'
@@ -77,7 +76,6 @@ function accountAmount() {
           {{ session.tokens.user ? profile.data.value?.nickname || '个人主页' : '登录账号' }}
         </RouterLink>
         <VerifiedPlayerBadge v-if="allowedPlayer && session.tokens.user"/>
-        <MembershipBadge v-if="details" class="account-tier-name" :tier="details.tier" show-name/>
       </div>
       <div v-if="profile.data.value?.id != null || (allowedPlayer && playerOnly())" class="profile-meta">
         <AccountUid v-if="profile.data.value?.id != null" :id="profile.data.value.uid ?? profile.data.value.id"/>
@@ -97,11 +95,8 @@ function accountAmount() {
         <strong>{{ session.tokens.user ? (details?.tier.name || '普通会员') : '登录查看会员等级' }}</strong>
         <UiIcon name="ui-next" :size="16" class="spotlight-arrow" />
       </div>
-      <p class="spotlight-sub">
-        <template v-if="!session.tokens.user">解锁会员折扣、充值加赠与专属权益</template>
-        <template v-else-if="details?.nextTier && details.remaining != null">再消费 ¥{{ details.remaining }} 升级 {{ details.nextTier.name }}</template>
-        <template v-else-if="details?.tier">已享当前等级专属权益 · 点击查看详情与充值</template>
-        <template v-else>查看会员成长权益与余额充值</template>
+      <p v-if="session.tokens.user && details?.nextTier && details.remaining != null" class="spotlight-sub">
+        再消费 ¥{{ details.remaining }} 升级 {{ details.nextTier.name }}
       </p>
       <div v-if="session.tokens.user && details?.progress != null && details.nextTier" class="spotlight-progress" aria-hidden="true">
         <span :style="{ width: Math.max(6, Math.min(100, details.progress)) + '%' }" />
@@ -112,9 +107,7 @@ function accountAmount() {
         <span>可用余额</span>
         <strong>{{ accountAmount() }}</strong>
       </RouterLink>
-      <RouterLink class="spotlight-cta" :to="session.tokens.user ? '/account/membership' : loginHere">
-        {{ session.tokens.user ? '等级与充值' : '去登录' }}
-      </RouterLink>
+      <RouterLink v-if="session.tokens.user" class="spotlight-cta" to="/wallet/recharge">充值</RouterLink>
     </div>
   </section>
   <RouterLink v-if="showIdentityReminder" class="card identity-prompt" to="/account/identity">

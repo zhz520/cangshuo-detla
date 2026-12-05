@@ -362,7 +362,7 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
       <section v-else-if="!flashIntent && validSku" class="card"><OrderQuantity v-model="quantity" :bounds="bounds" :disabled="submitting || uncertain" /></section>
       <fieldset v-if="skuCatalog?.required" class="card stack checkout-card" :disabled="submitting||uncertain">
         <legend>商品规格</legend>
-        <div v-if="skuCatalog.items.length" class="tier-pills" role="group" aria-label="快速选择规格档位">
+        <div v-if="skuCatalog.items.length" class="tier-pills" role="group" aria-label="规格档位">
           <button
             v-for="row in skuCatalog.items"
             :key="'tier-' + row.id"

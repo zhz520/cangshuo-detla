@@ -95,7 +95,7 @@ test('详情没有列表汇总字段时，起价只取可售 SKU；选中后仅�
   await expect(select.locator('option[value="80"]')).toBeDisabled()
   await expect(page.getByRole('link',{name:'立即购买'})).toHaveCount(0)
   await select.selectOption('81')
-  await expect(page.getByText('¥29.90',{exact:true})).toBeVisible()
+  await expect(page.getByRole('region',{name:'商品概览'}).getByText('¥29.90',{exact:true})).toBeVisible()
   await page.getByRole('link',{name:'立即购买'}).click()
   await expect(page).toHaveURL(/\/checkout\/23\?sku=81$/)
   await expect(page.getByRole('link',{name:'登录后下单'})).toBeVisible()
