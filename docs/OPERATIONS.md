@@ -155,6 +155,8 @@ gh release create vX.Y.Z <assets...> --verify-tag --title "Delta X.Y.Z" --latest
    ```
 
    接收机预留完整重建空间及原有预检余量。只将退出为零、重建后摘要与冻结原包完全相同的新 TAR 交给原有接收器，再核对逐件摘要。缺种子、跨宿主、空间不足、配方不适配等不能跳过校验；按原手册全量传输或暂停。目录含凭据、业务数据、备份或签发密钥时禁止作为种子。
+   **先行线镜像也可按内容复用。** 从冻结提交的三端镜像和紧邻基线分别执行 Docker save；以可信 config SHA-256（不是 Docker Desktop manifest 的 .Id）固定 tag→config 映射。受控宿主先核对运行版、锁和余量，从相同旧标签导出只读基线。用 `deploy/qa/image_layer_transfer.py pack --current NEW.tar --baseline OLD.tar --pins image-pins.json --out delta.tar` 仅打包新增层；接收端使用 `restore --patch delta.tar --patch-sha APPROVED_SHA --baseline LOCAL_OLD.tar --pins image-pins.json --out NEW.tar`（同一脚本）逐层按 config 内未压缩 diff ID 校验并重建供 docker load 的归档。两端 baseline 导出字节可以不同，config ID 必须一致。仅在私有空目录使用，另留完整重建和临时层空间；加载后逐镜像再核对生产引擎 config ID、revision、JAR 和静态树。失败不切换、不复用残缺物，不能跳过备份与定时回退。
+
 3. 五户公网只读身份探针支持 `runtime_identity.py probe --jobs 3 --expect <受信目标.json>`（目标 JSON 含 version、按 backend/admin/h5 的 builds 映射与完整 tenants 列表）（弱宿主用 1），每租户内部顺序读，不并发生产写入。必须核对预期租户集合、固定版本和三个预期 buildId，不以各户“彼此相同”替代候选身份验证。未知、失败或响应不一致不是通过；保留首轮结果再只读复核。源站、浏览器、财务 12 项、回退及跨户文件仍是独立门禁，备份与滚动保持原有顺序。
 4. 耗时口径分开发/CI、可晋级制品就绪、520、共享、终检与裁剪。5–15 分钟为**常规热缓存发布目标**，不是超时豁免条件。1.42.1 用已上线实物做同宿主演练，346,234,880 B 的第二批归档只需 93,197 B 配方，可逐字节还原；并非使用新脚本重发了生产。
 
