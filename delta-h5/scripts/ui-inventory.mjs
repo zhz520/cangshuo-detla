@@ -10,10 +10,11 @@ import { modules } from './ui-module-checks.mjs'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const app = 'delta-h5/', src = app + 'src/', router = src + 'app/routes.ts', shell = src + 'App.vue'
 const read = file => readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
+const sharedViews = ['contracts/VerifiedPlayerBadge.vue']
 const local = (caller, spec) => {
   assert(spec.startsWith('.'), caller + ': unsupported Vue import ' + spec)
   const file = path.posix.join(path.posix.dirname(caller), spec)
-  assert(file.startsWith(src) && existsSync(path.join(root, file)), caller + ': missing view ' + file)
+  assert((file.startsWith(src) || sharedViews.includes(file)) && existsSync(path.join(root, file)), caller + ': missing view ' + file)
   return file
 }
 const list = dir => readdirSync(path.join(root, dir), { withFileTypes:true }).flatMap(entry =>
@@ -74,7 +75,7 @@ const routes = array.elements.map(obj => {
 })
 for (const key of ['url','name']) assert.equal(new Set(routes.map(r=>r[key])).size, routes.length, 'Duplicate ' + key)
 
-const files = list(src).filter(f=>f.endsWith('.vue')), edges = new Map(), actions = new Map(), shellScopes = new Map()
+const files = [...list(src).filter(f=>f.endsWith('.vue')), ...sharedViews].sort(), edges = new Map(), actions = new Map(), shellScopes = new Map()
 const framework = new Set(['RouterLink','RouterView','Transition','Teleport','KeepAlive','Suspense','TransitionGroup'])
 const norm = s => s.replaceAll('-', '').toLowerCase()
 for (const file of files) {
