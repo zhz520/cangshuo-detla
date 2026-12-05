@@ -122,8 +122,11 @@ for(const effect of ['slide','fade','card']) {
     await current(1)
     await page.clock.fastForward(3100)
     await current(2)
+    // The fake-clock autoplay may still have a native compositor scroll in flight.
+    // Start the independent real-touch scenario on a fresh reduced-motion rail.
     await page.emulateMedia({reducedMotion:'reduce'})
-    await region.press('Home');await current(1)
+    await page.reload()
+    await current(1)
     if(effect==='slide') await expect.poll(()=>region.evaluate(el=>Math.abs(el.scrollLeft))).toBeLessThan(1)
     const box=(await region.boundingBox())!
     const x=box.x+box.width*.87,y=box.y+48
@@ -149,5 +152,6 @@ for(const effect of ['slide','fade','card']) {
     await region.press('End');await current(3)
     await region.press('ArrowRight');await current(3)
     await region.press('ArrowLeft');await current(2)
+    await region.press('Home');await current(1)
   })
 }
