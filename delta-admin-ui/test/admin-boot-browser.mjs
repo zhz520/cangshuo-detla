@@ -7,6 +7,8 @@ const dist = path.resolve(process.env.ADMIN_DIST || 'delta-admin-ui/dist')
 const html = await readFile(path.join(dist, 'index.html'), 'utf8')
 const entry = html.match(/<script type="module"[^>]+src="([^"]+)"/)?.[1]
 assert.ok(entry?.startsWith('/assets/'))
+assert.ok(html.indexOf('id="admin-boot"') < html.indexOf('<script src="/admin-boot.js"') &&
+  html.indexOf('<script src="/admin-boot.js"') < html.indexOf('<script type="module"'))
 const close = await serveDist(dist)
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE, headless: true })
 const login = (mobile) => mobile ? '/h5/login' : '/login'

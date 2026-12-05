@@ -43,7 +43,7 @@
       @keyframes admin-boot-wait{to{visibility:visible}}
       @media(max-width:520px){#admin-boot:not([hidden]) .boot-layout{grid-template-columns:64px minmax(0,1fr)}#admin-boot nav{padding-inline:10px}#admin-boot .boot-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     </style>
-    <script async src="/admin-boot.js"></script>
+    <link rel="preload" as="script" href="/admin-boot.js">
     <script defer src="/mobile-redirect.js"></script>
     <script defer src="/entry-title.js"></script>
     <script defer src="/instance-config.js"></script>
@@ -73,6 +73,7 @@
       </div>
       <div id="app-root" inert></div>
     </div>
+    <script src="/admin-boot.js"></script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
