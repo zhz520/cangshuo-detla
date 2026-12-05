@@ -145,7 +145,7 @@ gh release create vX.Y.Z <assets...> --verify-tag --title "Delta X.Y.Z" --latest
 正式发版统一走宿主机 CLI，不再操作 Chrome。520 签收、正式 Release 和共享组备份就绪后，从固定提交安装交接程序。冻结摘要独立传入，先 check 再 issue：
 
 ```text
-sudo -n python3 -IB /受控目录/local_release_handoff.py check --version VERSION --commit FULL_SHA --pins PINS_SHA256 --from-version PREVIOUS
+sudo -n python3 -IB /usr/local/sbin/delta-local-release-handoff check --version VERSION --commit FULL_SHA --pins PINS_SHA256 --from-version PREVIOUS
 ```
 
 将 check 换为 issue 才会签发并入队。签名不离宿主；保留原 worker 验签、窗口、财务及五户终验门禁。已上线、超时或计划状态不明先核对回执，禁止重复签发投递。不向 worker 增权，不导出 OWNER 会话。保留 Web 入口但不用于失败重试。
