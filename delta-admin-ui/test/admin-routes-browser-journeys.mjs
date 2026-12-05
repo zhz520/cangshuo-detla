@@ -351,23 +351,27 @@ export async function runJourneys(browser) {
       }, async page => {
         try {
           await page.goto(at('/' + section + '/list'), { waitUntil: 'domcontentloaded' })
-          const mask = page.locator(h5 ? '.h5-page-skeleton[data-type="list"]' : section === 'product' ? '.layout-page-frame .read-skeleton' : '.el-table .el-loading-mask')
-          await mask.waitFor()
-          const seen = await mask.evaluate(async el => {
-            const until = performance.now() + 600 // exceeds the intentional delayed-progress threshold
+          // The synchronous preview is replaced by the detailed skeleton. Sample the
+          // current DOM on each frame, not the detached preview or a hidden table mask.
+          const frame = page.locator('.layout-page-frame').first()
+          const selector = h5 ? '.h5-page-skeleton .sk-search' : '.read-skeleton .read-skeleton__parts'
+          await frame.locator(selector).waitFor()
+          const seen = await frame.evaluate(async (root, selector) => {
+            const until = performance.now() + 600
             const visible = n => !!n?.getClientRects().length && getComputedStyle(n).visibility !== 'hidden'
-            let localFrames = 0, doubleFrames = 0
+            let localFrames = 0, doubleFrames = 0, staticIndicator = true
             do {
               await new Promise(r => requestAnimationFrame(r))
-              if (visible(el)) {
+              const icon = root.querySelector(selector)
+              if (visible(icon)) {
                 localFrames++
                 if (visible(document.querySelector('.app-loading'))) doubleFrames++
-              }
+                const css = getComputedStyle(icon, '::after')
+                staticIndicator &&= css.animationName === 'none' || (css.animationIterationCount === '1' && parseFloat(css.animationDuration) <= 0.001)
+              } else staticIndicator = false
             } while (performance.now() < until)
-            const icon = el.querySelector('.el-loading-spinner, .read-skeleton__parts, .sk-search'), css = icon && getComputedStyle(icon)
-            return { localFrames, doubleFrames, staticIndicator: visible(icon) &&
-              (css.animationName === 'none' || (css.animationIterationCount === '1' && css.animationDuration.endsWith('s') && parseFloat(css.animationDuration) <= 0.001)) }
-          })
+            return { localFrames, doubleFrames, staticIndicator }
+          }, selector)
           console.log('REGION', h5 ? 'H5' : 'PC', section, JSON.stringify(seen))
           assert.ok(seen.localFrames && seen.staticIndicator, 'reduced motion retains a visible static local indicator')
           assert.equal(seen.doubleFrames, 0, 'local loading mask and global bar visible on the same frame')

@@ -134,6 +134,12 @@ for(const effect of ['slide','fade','card']) {
     } finally {await cdp.detach()}
     await current(2)
     await expect(page).toHaveURL(/\/$/)
+    // Native scroll-snap may report the next dot before touch inertia has
+    // settled. Start the separate keyboard scenario from a settled slide.
+    if(effect==='slide') await expect.poll(()=>region.evaluate(el=>{
+      const first=el.children[0] as HTMLElement, second=el.children[1] as HTMLElement
+      return Math.abs(el.scrollLeft-(second.offsetLeft-first.offsetLeft))
+    })).toBeLessThan(1)
     await region.press('End');await current(3)
     await region.press('ArrowRight');await current(3)
     await region.press('ArrowLeft');await current(2)
