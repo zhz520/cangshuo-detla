@@ -23,7 +23,8 @@ for(const reduced of [false,true])test('规格弹层：列表自己滚动，窄�
   const panel=page.getByRole('dialog',{name:'选择规格'}),cancel=panel.getByRole('button',{name:'取消'}),box=panel.getByRole('listbox')
   await expect(cancel).toBeFocused()
   await page.setViewportSize({width:320,height:410})
-  await expect.poll(()=>panel.evaluate(el=>el.getAnimations().every(a=>a.playState!=='running'))).toBe(true)
+  // The solver uses rAF, which Element.getAnimations() cannot observe.
+  await expect(panel).toHaveAttribute('data-detent',/^\d+$/)
   const head=await cancel.boundingBox(), search=panel.getByRole('searchbox'), searchY=(await search.boundingBox())!.y
   await box.evaluate(el=>el.scrollTo(0,el.scrollHeight))
   expect(await box.evaluate(el=>el.scrollTop)).toBeGreaterThan(0)

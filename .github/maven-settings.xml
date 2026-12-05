@@ -5,8 +5,8 @@
   <mirrors>
     <mirror>
       <id>ci-central</id>
-      <name>Maven Central for hosted CI runners</name>
-      <url>https://repo.maven.apache.org/maven2</url>
+      <name>Google-hosted Maven Central mirror for rate-limited hosted CI runners</name>
+      <url>https://maven-central.storage-download.googleapis.com/maven2</url>
       <mirrorOf>*</mirrorOf>
     </mirror>
   </mirrors>

@@ -55,7 +55,11 @@ export function bindSpringSheet(el:HTMLElement, close:()=>void) {
     if(contact?.drag)return
     const wasFull=target===full
     measure()
-    if(full>0)snap(wasFull?full:nearest(target))
+    if(full>0){
+      // A keyboard/viewport resize is a layout update, not a new entrance.
+      // Clamp immediately so search, cancel and focused controls do not drift.
+      cancelAnimationFrame(frame);target=wasFull?full:nearest(target);h=target;paint();finish()
+    }
   }
   function nearest(value:number){return stops.reduce((a,b)=>Math.abs(b-value)<Math.abs(a-value)?b:a)}
   function begin(id:number,x:number,y:number,node:EventTarget|null){
