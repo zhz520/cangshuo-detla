@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import { useSession } from '../../integrations/session'
 import { useScopedResource } from '../../shared/useScopedResource'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import CustomerServiceButton from '../chat/CustomerServiceButton.vue'
 import TechSupportFooter from './TechSupportFooter.vue'
 import SettingsGroup from './SettingsGroup.vue'
@@ -92,7 +93,10 @@ function accountAmount() {
         <span v-if="details?.discount" class="spotlight-chip">{{ details.discount }}</span>
       </div>
       <div class="spotlight-title">
-        <strong>{{ session.tokens.user ? (details?.tier.name || '普通会员') : '登录查看会员等级' }}</strong>
+        <strong v-if="session.tokens.user && details?.tier.name" class="account-tier-name spotlight-tier">
+          <MembershipBadge :tier="details.tier"/><span>{{ details.tier.name }}</span>
+        </strong>
+        <strong v-else>{{ session.tokens.user ? '普通会员' : '登录查看会员等级' }}</strong>
         <UiIcon name="ui-next" :size="16" class="spotlight-arrow" />
       </div>
       <p v-if="session.tokens.user && details?.nextTier && details.remaining != null" class="spotlight-sub">
@@ -230,6 +234,8 @@ function accountAmount() {
   line-height: 1.2;
   letter-spacing: -.015em;
 }
+.spotlight-tier { display:flex; align-items:center; gap:6px; min-width:0; overflow-wrap:anywhere; }
+.spotlight-tier > :first-child { flex:none; }
 .spotlight-arrow { color: var(--muted); flex: none; }
 .spotlight-sub {
   margin: 0;
