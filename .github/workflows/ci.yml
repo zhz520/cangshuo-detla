@@ -161,8 +161,6 @@ jobs:
       - name: Test and build admin (H5 is built and tested in vue-h5-preview)
         working-directory: delta-admin-ui
         run: npm ci --no-audit --no-fund && npm test && npm run build
-      - name: Check admin JavaScript API contracts with the locked workspace compiler
-        run: npm --prefix delta-admin-ui run check:api
       - name: Check every registered UI route and generated motion tokens
         run: node scripts/check_ui_motion.mjs
       - name: Exercise admin routes, redirects and navigation in Chromium
@@ -200,6 +198,8 @@ jobs:
         working-directory: delta-h5
         run: |
           npm ci --include=dev --no-audit --no-fund
+          # This workspace owns the pinned TypeScript compiler used by the admin API contract.
+          npm --prefix ../delta-admin-ui run check:api
           npm run check:routes
           node scripts/ui-inventory.mjs --check
           npm test
