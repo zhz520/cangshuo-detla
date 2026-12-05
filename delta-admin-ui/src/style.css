@@ -121,7 +121,9 @@ button, a, [role='button'], .el-menu-item, .el-sub-menu__title { touch-action: m
     backdrop-filter: var(--center-frost);
   }
   /* A teleported card can safely recede the page. Never transform its ancestor. */
-  html:not([data-center-lite]) body:has(> .el-overlay:not([style*="display: none"]):is(:has(> .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media])),:has(> .el-overlay-message-box))) .layout-page-frame {
+  html:not([data-center-lite]) body:has(
+    > .el-overlay:not([style*="display: none"]) > .el-overlay-dialog > .el-dialog:not(.is-fullscreen,[data-presentation=media]),
+    > .el-overlay:not([style*="display: none"]) > .el-overlay-message-box) .layout-page-frame {
     scale:.94;transform-origin:50% 32vh;transition:scale var(--center-depth) var(--center-depth-ease)
   }
   .layout-page-frame:not(.viewport-enter-active,.viewport-leave-active,.viewport-departing) { transition:scale var(--center-dismiss) var(--center-dismiss-ease) }

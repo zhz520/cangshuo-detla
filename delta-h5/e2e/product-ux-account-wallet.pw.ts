@@ -46,7 +46,8 @@ for(const status of ['NONE','PENDING','FROZEN','REJECTED','ACTIVE']){
       ...customerReads,'GET /player/apply/status':read('user',{registered:status!=='NONE',status}),
       'GET /user/membership':read('user',{enabled:true,tier:{name:'铂金会员'}}),
     })
-    await page.goto('/account')
+    // 资格来自独立接口，不应等待头像等非关键资源完成 window.load。
+    await page.goto('/account',{waitUntil:'domcontentloaded'})
     await expect(page.getByText('¥28.20')).toBeVisible()
     await expect.poll(()=>calls).toContain('GET /player/apply/status')
     await expect(page.getByRole('link',{name:/打手工作台/})).toHaveCount(active?1:0)
