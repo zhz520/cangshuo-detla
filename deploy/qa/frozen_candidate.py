@@ -1,5 +1,6 @@
 """Frozen 520 candidate: CI seals; operator reads evidence or sends a narrowly scoped URL via SSH."""
 import argparse
+import gzip
 import hashlib
 import io
 import itertools
@@ -16,12 +17,12 @@ import urllib.error
 import urllib.request
 import zipfile
 
-from frozen_pull import download, need, record, safe_url
+from frozen_pull import BLOCK, check_segments, digest, download, layer_spans, need, record, safe_url
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "zhz520/cangshuo-detla"
-BRANCH = "codex/config-layout-direct-release-1451"
-V = "1.45.1"
+BRANCH = "codex/motion-pack-1460"
+V = "1.46.0"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
 PARTS = ("backend", "admin", "h5")
 ZIP = {k: "cangshuo-" + k + ".zip" for k in PARTS}
@@ -78,8 +79,43 @@ def validate(folder, head, run, attempt):
         i = t["images"][k]
         need(i["tag"] == "kk-520-%s:%s-%s" % (k, V, head[:8]) and re.fullmatch("sha256:[0-9a-f]{64}", i["id"])
              and re.fullmatch("[0-9a-f]{64}", i["build"]), "image identity")
+    check_segments(t)
     matrix(read(folder / BUD))
     return t
+
+
+def pack_frames(archive, compressed):
+    """Concatenated RFC 1952 members: ordinary full gzip OR individually pinned ranges.
+    Keep docker save headers, padding and trailing bytes verbatim, not an equivalent re-tar.
+    """
+    with tarfile.open(archive, "r:") as t:
+        spans = sorted(set(layer_spans(t)))
+    end = archive.stat().st_size
+    # Only layer payloads are seedable; all other TAR bytes travel as metadata frames.
+    pieces, start = [], 0
+    for offset, size in spans:
+        need(0 <= start <= offset < offset + size <= end, "overlapping layers")
+        if offset > start:
+            pieces.append(("meta", offset-start))
+        pieces.append(("layer", size))
+        start = offset+size
+    if start < end:
+        pieces.append(("meta", end-start))
+    rows = []
+    with archive.open("rb") as src, compressed.open("xb+") as dst:
+        for kind, size in pieces:
+            left, raw, begin = size, hashlib.sha256(), dst.tell()
+            with gzip.GzipFile(filename="", fileobj=dst, mode="wb", compresslevel=1, mtime=0) as frame:
+                while left:
+                    b = src.read(min(BLOCK, left))
+                    need(b, "short archive")
+                    left -= len(b)
+                    raw.update(b)
+                    frame.write(b)
+            count = dst.tell()-begin
+            dst.seek(begin)
+            rows.append([kind, size, raw.hexdigest(), count, digest(dst, count)])
+    return rows
 
 
 def seal(args):
@@ -109,7 +145,8 @@ def seal(args):
                     need(meta == original and meta["version"] == V and meta["component"] == k, "image build mismatch")
                     build = meta["buildId"]
             images[k] = dict(id="sha256:" + hashlib.sha256(raw).hexdigest(), tag=tag, build=build)
-    t = dict(commit=head, version=V, runId=run, runAttempt=attempt, images=images,
+    frames = pack_frames(args.tar, args.gzip)
+    t = dict(segments=frames, commit=head, version=V, runId=run, runAttempt=attempt, images=images,
              archive=pin(args.tar), compressed=pin(args.gzip))
     dump(out / IM, t)
     pins = [pin(out / n) for n in (*ZIP.values(), MF, IM)] + [t["archive"], t["compressed"], pin(ev / BUD)]
@@ -167,7 +204,7 @@ def lookup(api, args):
         r = api.request(path)
         need(r["id"] == rid and r["head_sha"] == args.sha and r["head_branch"] == BRANCH
              and r["path"] == ".github/workflows/%s.yml" % workflow
-             and r["head_repository"]["full_name"] == REPO and r["event"] in ("push", "workflow_dispatch")
+             and r["head_repository"]["full_name"] == REPO and r["event"] == "push"
              and r["status"] == "completed" and r["conclusion"] == "success", "run binding or conclusion")
         attempts[workflow] = int(r["run_attempt"])
         js = api.request(path + "/attempts/%d/jobs?per_page=100" % attempts[workflow])
@@ -227,6 +264,8 @@ def pull(api, args, receipt):
     a = receipt["artifacts"]["images" if images else "candidate"]
     req = dict(commit=args.sha, version=V, stage=stage, outer=dict(name="artifact.zip", size=a["size"], sha256=a["sha256"]),
                url=api.url(a), kind="images" if images else "assets", archive=t["archive"], compressed=t["compressed"])
+    if images and not getattr(args, "full", False):
+        req["delta"] = {"receipt": saved, "transfer": t}
     assets = read(args.out / MF)["assets"]
     req["files"] = [{k: r[k] for k in ("name", "size", "sha256")} for r in assets] + [pin(args.out / MF)]
     # Even a site-wide SSH SendEnv wildcard must not forward GitHub/CI credentials.
@@ -253,6 +292,8 @@ def main():
         for k in ("ci", "run"):
             s.add_argument("--" + k, type=int, required=True)
         s.add_argument("--out", required=True, type=Path)
+        if op == "pull":
+            s.add_argument("--full", action="store_true", help="skip the verified previous-520 seed")
         if op != "prepare":
             for k in ("stage", "ssh-host"):
                 s.add_argument("--" + k, required=True)

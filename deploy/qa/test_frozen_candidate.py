@@ -1,6 +1,5 @@
 import ast
 import contextlib
-import gzip
 import hashlib
 import io
 import itertools
@@ -63,7 +62,8 @@ class Frozen(unittest.TestCase):
                 name = k + ".json"
                 cfg = dict(os="linux", architecture="amd64", config=dict(Labels={"org.opencontainers.image.revision": HEAD}))
                 member(tar, name, json.dumps(cfg).encode())
-                rows.append(dict(RepoTags=["kk-520-%s:%s-%s" % (k, fc.V, HEAD[:8])], Config=name))
+                rows.append(dict(RepoTags=["kk-520-%s:%s-%s" % (k, fc.V, HEAD[:8])], Config=name, Layers=[k + "/layer.tar"]))
+                member(tar, k + "/layer.tar", ("layer-" + k).encode() * 256)
                 if k == "backend":
                     parts = {"delta-admin.jar": b"build"}
                 else:
@@ -73,7 +73,6 @@ class Frozen(unittest.TestCase):
                     parts = {p.name: p.read_bytes()}
                 (out / fc.ZIP[k]).write_bytes(zipped(parts))
             member(tar, "manifest.json", json.dumps(rows).encode())
-        self.gz.write_bytes(gzip.compress(self.tar.read_bytes()))
         fc.dump(out / fc.MF, dict(commit=HEAD, version=fc.V, dirty=False, schemaVersion=1,
                                   assets=[dict(fc.pin(out / n), component=k) for k, n in fc.ZIP.items()]))
         with patch.object(fc, "ROOT", r), patch.dict(os.environ, GITHUB_SHA=HEAD, GITHUB_RUN_ID="12", GITHUB_RUN_ATTEMPT="2"):
@@ -81,7 +80,7 @@ class Frozen(unittest.TestCase):
         self.packet = zipped({p.name: p.read_bytes() for p in ev.iterdir()})
         self.images = zipped({self.gz.name: self.gz.read_bytes()})
         self.args = NS(out=r / "local", sha=HEAD, run=12, ci=13, ssh_host="pilot",
-                       stage="/opt/apps/520/releases/retry-stage-1.45.1-aaaaaaaa", command="pull")
+                       stage="/opt/apps/520/releases/retry-stage-1.46.0-aaaaaaaa", command="pull")
         self.receipt = dict(commit=HEAD, version=fc.V, runId=12, ciId=13, runAttempt=2, ciAttempt=1,
                             artifacts={k: dict(id=i, size=len(b), sha256=hashlib.sha256(b).hexdigest())
                                        for i, (k, b) in enumerate((("evidence", self.packet), ("images", self.images),
@@ -95,7 +94,8 @@ class Frozen(unittest.TestCase):
             fc.prepare(self.api, self.args, self.receipt.copy())
             self.assertEqual({p.name for p in self.args.out.iterdir()}, fc.EVIDENCE | {"direct-receipt.json"})
             self.assertNotIn("sig=", (self.args.out / "direct-receipt.json").read_text())
-            for op in ("pull", "pull-assets"):
+            for op, full in (("pull", False), ("pull", True), ("pull-assets", False)):
+                self.args.full = full
                 self.args.command = op
                 def ssh(argv, **opts):
                     self.assertNotIn("GH_TOKEN", opts["env"])
@@ -103,6 +103,10 @@ class Frozen(unittest.TestCase):
                     self.assertNotIn("sig=", " ".join(argv))
                     req = json.loads(opts["input"])
                     self.assertIn("sig=mock", req["url"])
+                    if op == "pull" and not full:
+                        fp.bind_delta(req, {"qaSha256": fc.pin(self.args.out / "direct-receipt.json")["sha256"]})
+                    else:
+                        self.assertNotIn("delta", req)
                     result = dict(req["archive"], name="cloud-images.tar") if op == "pull" else {"files": req["files"]}
                     return NS(returncode=0, stdout=json.dumps(result).encode())
                 with patch.object(fc.subprocess, "run", side_effect=ssh):
@@ -130,7 +134,8 @@ class Frozen(unittest.TestCase):
                         status="completed", conclusion="success", run_attempt=2 if rid == 12 else 1)
         self.api.request.side_effect = meta
         self.assertEqual(fc.lookup(self.api, self.args), self.receipt)
-        for key, value in (("head_sha", "b"*40), ("conclusion", "failure"), ("event", "pull_request")):
+        for key, value in (("head_sha", "b"*40), ("conclusion", "failure"), ("event", "pull_request"),
+                           ("event", "workflow_dispatch"), ("head_branch", "main")):
             self.api.request.side_effect = lambda p: dict(meta(p), **{key: value}) if p == "runs/13" else meta(p)
             with self.assertRaises(ValueError):
                 fc.lookup(self.api, self.args)
