@@ -4,7 +4,7 @@ import { test } from './apiFixture'
 const siteLogo = '/file/fixture-site.png'
 const otherLogo = '/file/fixture-other.png'
 const storedAvatar = '/file/fixture-user.png'
-const uploadedAvatar = '/file/fixture-new.png'
+const uploadedAvatar = '/file/2026/12/06/fixture-new.png'
 const failedAvatar = '/file/fixture-missing.png'
 const customBadge = '/file/fixture/2026/12/01/12345678-1234-1234-1234-123456789abc.png'
 const defaultAvatar = '/static/images/delta-default-avatar.png'
@@ -16,7 +16,8 @@ async function isolate(page:Page, origin:string, options:{
 } = {}) {
   const problems:string[] = [], saved:unknown[] = [], uploads:string[] = [], assetRequests:string[] = []
   const publicReads:string[] = [], privateReads:string[] = []
-  let owner = { id:800123, uid:'800123', nickname:'隔离测试用户', avatar:options.avatar ?? '' }
+  let review:{id:number; status:'PENDING'; requestedNickname:string; requestedAvatar:string}|null = null
+  const owner = { id:800123, uid:'800123', nickname:'隔离测试用户', avatar:options.avatar ?? '' }
   const rank = options.rank ?? 3
   const tier = {code:'FIXTURE',name:rank >= 6 ? '曜黑流金' : '本级会员',rank,
     iconKey:options.iconKey,iconUrl:options.iconUrl,iconSize:options.iconSize ?? 22,discountRate:0.95,minSpend:100}
@@ -83,12 +84,12 @@ async function isolate(page:Page, origin:string, options:{
     if (path === '/api/user/profile' && req.method() === 'PUT') {
       const body = req.postDataJSON()
       saved.push(body)
-      owner = {...owner,...body}
+      review = {id:1,status:'PENDING',requestedNickname:body.nickname,requestedAvatar:body.avatar}
       return ok(null)
     }
     if (req.method() !== 'GET') return reject()
     privateReads.push(path)
-    if (path === '/api/user/profile') return ok(owner)
+    if (path === '/api/user/profile') return ok({...owner,profileReview:review})
     if (path === '/api/user/membership') return ok(membership)
     if (path === '/api/player/apply/status') return ok({registered:true,status:'ACTIVE'})
     if (path === '/api/user/wallet') return ok({balance:12})
@@ -164,18 +165,20 @@ test('我的紧凑卡进主页，复制编号、上传编辑、保存回读及�
   expect(saved).toEqual([])
   await page.getByRole('textbox',{name:'昵称'}).fill('  已修改昵称  ')
   await page.getByRole('button',{name:'保存资料'}).click()
-  await expect(page.getByText('资料已保存')).toBeVisible()
+  await expect(page.getByText('头像/昵称修改已提交，等待客服或管理员审核')).toBeVisible()
+  await expect(page.getByText('已修改昵称',{exact:true})).toBeVisible()
   expect(uploads).toEqual([expect.stringMatching(/^multipart\/form-data; boundary=/)])
   expect(saved).toEqual([{nickname:'已修改昵称',avatar:uploadedAvatar}])
   await page.getByRole('button',{name:'返回',exact:true}).click()
-  await expect(identity.getByRole('heading',{name:'已修改昵称'})).toBeVisible()
-  await expect(identity.locator('img')).toHaveAttribute('src',uploadedAvatar)
+  await expect(identity.getByRole('heading',{name:'隔离测试用户'})).toBeVisible()
+  await expect(identity.locator('img')).not.toHaveAttribute('src',uploadedAvatar)
   await page.getByRole('link',{name:'会员中心'}).click()
   await expect(page).toHaveURL(/\/account\/membership$/)
   await page.goto('/account')
   await page.getByRole('link',{name:'设置',exact:true}).click()
   await page.getByRole('navigation',{name:'账号与安全'}).getByRole('link',{name:'编辑资料'}).click()
-  await expect(page.getByRole('textbox',{name:'昵称'})).toHaveValue('已修改昵称')
+  await expect(page.getByRole('textbox',{name:'昵称'})).toHaveValue('隔离测试用户')
+  await expect(page.getByText('已修改昵称',{exact:true})).toBeVisible()
   expect(problems).toEqual([])
 })
 
