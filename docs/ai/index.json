@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.50.0",
-  "inputDigest": "sha256:2643fa6802b903ac32cdd1b4851b0217466103f9f31e04ac84b0314d88222d63",
+  "inputDigest": "sha256:2d8563e8d1a62b1fcb2465d7554db0462a7e6a8a53b3d0539721d4318f66cf6e",
   "counts": {
     "modules": 19,
     "controllers": 132,
@@ -542,7 +542,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 34,
+      "mainJavaCount": 35,
       "controllers": [
         {
           "name": "CouponAdminController",

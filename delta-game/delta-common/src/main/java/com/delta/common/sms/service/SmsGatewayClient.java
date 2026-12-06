@@ -153,23 +153,17 @@ public class SmsGatewayClient {
         return resolveInstanceId();
     }
 
-    /** Paid services share the instance credential, not the tenant's SMS switch. */
+    /** Authority requests share the instance credential, not the tenant's SMS switch. */
     public HttpRequest.Builder signedJsonRequest(URI endpoint, String raw) {
-        String origin = gatewayOrigin(), instanceId = resolveInstanceId(), secret = gatewaySecret();
-        if (secret.isBlank() || !endpoint.toString().startsWith(origin + "/") || origin.isBlank())
-            throw new BusinessException(503, "授权中心服务尚未接入");
-        String timestamp = String.valueOf(System.currentTimeMillis()), nonce = UUID.randomUUID().toString();
-        return HttpRequest.newBuilder(endpoint)
-                .header("Content-Type", "application/json")
-                .header("x-sms-instance", instanceId)
-                .header("x-sms-timestamp", timestamp)
-                .header("x-sms-nonce", nonce)
-                .header("x-sms-signature", sign(secret, "POST", endpoint.getRawPath(), timestamp, nonce, "", raw))
+        return signedRequest(endpoint, "POST", raw).header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(raw, StandardCharsets.UTF_8));
     }
 
-    /** Signed GET request sharing the instance credential with Authorize. */
     public HttpRequest.Builder signedGetRequest(URI endpoint) {
+        return signedRequest(endpoint, "GET", "").GET();
+    }
+
+    private HttpRequest.Builder signedRequest(URI endpoint, String method, String raw) {
         String origin = gatewayOrigin(), instanceId = resolveInstanceId(), secret = gatewaySecret();
         if (secret.isBlank() || !endpoint.toString().startsWith(origin + "/") || origin.isBlank())
             throw new BusinessException(503, "授权中心服务尚未接入");
@@ -178,8 +172,7 @@ public class SmsGatewayClient {
                 .header("x-sms-instance", instanceId)
                 .header("x-sms-timestamp", timestamp)
                 .header("x-sms-nonce", nonce)
-                .header("x-sms-signature", sign(secret, "GET", endpoint.getRawPath(), timestamp, nonce, "", ""))
-                .GET();
+                .header("x-sms-signature", sign(secret, method, endpoint.getRawPath(), timestamp, nonce, "", raw));
     }
 
     /**
