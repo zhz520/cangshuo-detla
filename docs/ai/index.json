@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.49.1",
+  "catalogVersion": "1.50.0",
   "inputDigest": "sha256:2643fa6802b903ac32cdd1b4851b0217466103f9f31e04ac84b0314d88222d63",
   "counts": {
     "modules": 19,
