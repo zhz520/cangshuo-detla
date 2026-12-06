@@ -40,8 +40,11 @@ def checks(database):
 
 
 def mysql_query(container, sql):
+    # Avoid mysql's interactive -p prompt for empty-password disposable CI servers.
+    # Keep production credentials inside the container environment, not in argv.
     command = ["docker", "exec", "-i", container, "sh", "-c",
-               'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B']
+               'export MYSQL_PWD="$MYSQL_ROOT_PASSWORD"; '
+               'exec mysql --default-character-set=utf8mb4 -uroot -N -B']
     result = subprocess.run(command, input=sql.encode("utf-8"),
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=120)
     if result.returncode != 0:
@@ -61,9 +64,9 @@ def audit(container, database, runner=None):
     for name, sql in checks(database):
         try:
             output = runner(name, sql).strip()
-            value = int(output.splitlines()[0]) if output else 0
-            if value < 0:
-                raise ValueError("negative count")
+            if not re.fullmatch(r"[0-9]+", output):
+                raise ValueError("expected exactly one nonnegative count")
+            value = int(output)
             rows.append({"name": name, "violations": value, "status": "ok" if value == 0 else "violation"})
             total += value
         except Exception as error:

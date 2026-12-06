@@ -52,6 +52,13 @@ class FinancialReconciliationTests(unittest.TestCase):
         self.assertEqual(continuity["status"], "error")
         self.assertNotIn("table missing", json.dumps(result))
 
+    def test_missing_or_extra_result_cannot_pass_reconciliation(self):
+        for output in ("", "0\n1"):
+            with self.subTest(output=output):
+                result = financial_reconciliation.audit("mysql", "delta", lambda name, sql: output)
+                self.assertFalse(result["passed"])
+                self.assertEqual({row["status"] for row in result["checks"]}, {"error"})
+
     def test_report_is_private_and_contains_no_query_text(self):
         temporary = tempfile.TemporaryDirectory(dir=os.environ.get("TEMP"))
         try:
