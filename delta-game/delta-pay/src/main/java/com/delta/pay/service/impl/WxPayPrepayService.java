@@ -145,7 +145,8 @@ public class WxPayPrepayService {
     }
 
     Payment createPlayerRewardPayment(IService<Payment> payments, Long orderId, Long userId, BigDecimal amount, WechatPayScene scene, String wxAppId) {
-        accounts.lockUser(userId);
+        Order order = orderService.getById(orderId);
+        if (order == null || !userId.equals(order.getUserId())) throw new BusinessException(404, "订单不存在");
         com.delta.common.utils.Money.positive(amount);
         String targetAppId = normalizedAppId(wxAppId);
         var pending = payments.list(new LambdaQueryWrapper<Payment>()

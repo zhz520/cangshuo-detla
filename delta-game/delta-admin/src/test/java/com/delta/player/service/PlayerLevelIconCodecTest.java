@@ -39,7 +39,12 @@ class PlayerLevelIconCodecTest {
                 .isInstanceOf(BusinessException.class);
         assertThatThrownBy(() -> PlayerLevelIconCodec.normalize("custom", "http://insecure.example.com/a.png"))
                 .isInstanceOf(BusinessException.class);
-        assertThatThrownBy(() -> PlayerLevelIconCodec.normalize("custom", "/file/../etc/passwd"))
-                .isInstanceOf(BusinessException.class);
+        for (String path : java.util.List.of("/file/../other.png", "/file/%2e%2E/other.png",
+                "/file/%252Eprivate/secret.png", "/file/tenant/.PRIVATE/secret.png",
+                "/file/.private%2Fsecret.png", "/file/.private;/secret.png",
+                "https://cdn.example.com/file/%2eprivate/secret.png")) {
+            assertThatThrownBy(() -> PlayerLevelIconCodec.normalize("custom", path))
+                    .isInstanceOf(BusinessException.class);
+        }
     }
 }

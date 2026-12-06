@@ -8,6 +8,7 @@ import com.delta.common.redis.service.RedisService;
 import com.delta.system.entity.ContentConfig;
 import com.delta.system.service.ContentConfigService;
 
+import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -55,11 +56,21 @@ public final class PlayerLevelIconCodec {
                 || url.chars().anyMatch(c -> c < 32 || c == 127)) {
             throw new BusinessException(400, "自定义图标地址包含非法字符");
         }
-        if (url.startsWith("/file/.private/") || url.contains("..")) {
-            throw new BusinessException(400, "自定义图标地址不允许引用私有或相对路径");
+        URI uri;
+        try {
+            uri = URI.create(url);
+        } catch (IllegalArgumentException invalid) {
+            throw new BusinessException(400, "自定义图标地址格式无效");
         }
-        if (!url.startsWith("/file/") && !url.startsWith("https://")) {
-            throw new BusinessException(400, "自定义图标地址必须以 /file/ 或 https:// 开头");
+        boolean local = url.startsWith("/file/") && uri.getRawQuery() == null && uri.getRawFragment() == null;
+        boolean external = "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getRawUserInfo() == null;
+        if (!local && !external) throw new BusinessException(400, "自定义图标地址必须是公开文件或 HTTPS 图片");
+        String rawPath = uri.getRawPath().toLowerCase(Locale.ROOT);
+        String path = uri.getPath().toLowerCase(Locale.ROOT);
+        if (rawPath.contains("%2f") || rawPath.contains("%5c") || path.contains("%") || path.contains(";")
+                || path.chars().anyMatch(c -> c < 32 || c == 127)
+                || java.util.Arrays.stream(path.split("/")).anyMatch(Set.of(".", "..", ".private")::contains)) {
+            throw new BusinessException(400, "自定义图标地址不允许引用私有或相对路径");
         }
         return url;
     }
@@ -145,12 +156,9 @@ public final class PlayerLevelIconCodec {
                 if (v == null) return;
                 try {
                     int id = Integer.parseInt(k);
-                    String preset = v.iconPreset() == null ? "" : v.iconPreset().trim().toLowerCase(Locale.ROOT);
-                    String url = v.iconUrl() == null ? "" : v.iconUrl().trim();
-                    if (!preset.isEmpty() || !url.isEmpty()) {
-                        out.put(id, new IconMeta(preset, url));
-                    }
-                } catch (NumberFormatException ignored) {}
+                    IconMeta icon = normalize(v.iconPreset(), v.iconUrl());
+                    if (!icon.iconPreset().isEmpty()) out.put(id, icon);
+                } catch (NumberFormatException | BusinessException ignored) {}
             });
             return out;
         } catch (Exception ignored) {

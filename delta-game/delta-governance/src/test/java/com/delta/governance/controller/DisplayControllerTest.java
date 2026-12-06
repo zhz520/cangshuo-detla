@@ -40,6 +40,7 @@ class DisplayControllerTest {
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(1,'小明','',0),(2,'小红','',0)");
         jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at) VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at,biz_type) VALUES(3,11,'PAID',500,0,CURRENT_TIMESTAMP,'PLAYER_REWARD')");
         jdbc.update("INSERT INTO display_privacy VALUES(2,1,1,CURRENT_TIMESTAMP)");
         when(configs.getConfigValue("display.spend_rank.enabled", "false")).thenReturn("true");
 
@@ -52,10 +53,19 @@ class DisplayControllerTest {
         assertThat(first.get("nickname")).isEqualTo("小明");
         assertThat(first.get("anonymous")).isEqualTo(false);
         assertThat(first.get("userId")).isEqualTo("1");
+        assertThat(first.get("spend")).isEqualTo(new java.math.BigDecimal("80.00"));
         var second = (java.util.Map<?, ?>) items.get(1);
         assertThat(second.get("nickname")).isEqualTo("小**");
         assertThat(second.keySet().stream().map(String::valueOf))
                 .containsExactlyInAnyOrder("nickname", "spend", "anonymous");
+
+        var privacy = new com.delta.governance.service.DisplayPrivacyService(jdbc);
+        privacy.update(1L, java.util.Map.of("spendRankPublicProfile", false));
+        var downgraded = (java.util.Map<?, ?>) ((java.util.List<?>) controller.spending(20).getData().get("items")).get(0);
+        assertThat(downgraded.keySet().stream().map(String::valueOf))
+                .containsExactlyInAnyOrder("nickname", "spend", "anonymous");
+        privacy.update(1L, java.util.Map.of("spendRankVisible", false));
+        assertThat((java.util.List<?>) controller.spending(20).getData().get("items")).hasSize(1);
     }
 
     @Test

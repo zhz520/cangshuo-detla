@@ -103,6 +103,7 @@ class RewardGrabIntegrationTest {
     @MockBean com.delta.common.customer.CsRoutingService csRouting;
     @Autowired JdbcTemplate jdbc;
     @Autowired RewardService rewards;
+    @Autowired org.springframework.transaction.PlatformTransactionManager rewardTxManager;
     @Autowired OrderService orders;
     @Autowired RewardGrabRulesService settings;
     @MockBean TokenService tokens;
@@ -310,6 +311,37 @@ class RewardGrabIntegrationTest {
         assertThatThrownBy(()->rewards.pay(100L,7L,new BigDecimal("10"),"reward-ledger-failure","")).isInstanceOf(IllegalStateException.class);
         assertThat(balance("wallet","user_id",7)).isEqualByComparingTo("100");assertThat(balance("player_wallet","player_id",1)).isEqualByComparingTo("20");assertThat(number("SELECT COUNT(*) FROM player_reward")).isZero();
     }
+    @Test void secondWechatPaymentRefundDoesNotTouchTheSettledRewardOrOrder() {
+        jdbc.update("UPDATE sys_config SET config_value=REPLACE(config_value,'{','{\"paymentMethods\":[\"WECHAT\"],') WHERE config_key='features.reward_grab'");
+        var tx = new org.springframework.transaction.support.TransactionTemplate(rewardTxManager);
+        var paid = wechatRewardPayment("REWARD-SYNTHETIC-1");
+        var duplicate = wechatRewardPayment("REWARD-SYNTHETIC-2");
+        var orderStatus = jdbc.queryForObject("SELECT status FROM `order` WHERE id=100", String.class);
+        assertThat(tx.<Boolean>execute(status -> rewards.onRewardPaid(paid))).isEqualTo(Boolean.TRUE);
+        assertThat(tx.<Boolean>execute(status -> rewards.onRewardPaid(paid))).isEqualTo(Boolean.TRUE);
+        assertThat(tx.<Boolean>execute(status -> rewards.onRewardPaid(duplicate))).isEqualTo(Boolean.FALSE);
+        tx.executeWithoutResult(status -> {
+            rewards.onRewardRefundFailed(duplicate);
+            rewards.onRewardRefundSucceeded(duplicate);
+            rewards.onRewardRefundSucceeded(paid);
+        });
+        assertThat(balance("wallet","user_id",7)).isEqualByComparingTo("100");
+        assertThat(balance("player_wallet","player_id",1)).isEqualByComparingTo("30");
+        assertThat(jdbc.queryForObject("SELECT status FROM player_reward", String.class)).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT status FROM `order` WHERE id=100", String.class)).isEqualTo(orderStatus);
+    }
+
+    private com.delta.pay.entity.Payment wechatRewardPayment(String paymentNo) {
+        var payment = new com.delta.pay.entity.Payment();
+        payment.setPaymentNo(paymentNo);
+        payment.setOrderId(100L);
+        payment.setUserId(7L);
+        payment.setBizType("PLAYER_REWARD");
+        payment.setPayMethod(com.delta.pay.service.WechatPayScene.H5.payMethod());
+        payment.setAmount(new BigDecimal("10.00"));
+        return payment;
+    }
+
     @Test void adminReversalIsAuditedAndNeverCreatesNegativeBalance() throws Exception {
         Reward reward=rewards.pay(100L,7L,new BigDecimal("10"),"reward-reverse-test","");
         String path="/admin/rewards/"+reward.getId()+"/reverse";

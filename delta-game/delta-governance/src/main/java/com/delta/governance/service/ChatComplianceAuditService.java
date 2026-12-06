@@ -20,6 +20,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -49,6 +50,10 @@ public class ChatComplianceAuditService {
     private static final int MAX_MESSAGES_PER_DAY = 8_000;
     private static final Duration DONE_TTL = Duration.ofHours(72);
 
+    private static final Pattern FORMAT_CONTROLS = Pattern.compile("\\p{Cf}");
+    private static final Pattern LINK_PATTERN = Pattern.compile("(?iu)(?:https?://|www\\.)[^\\s<>\"“”，。；！？、,;!?]+");
+    private static final Pattern CREDENTIAL_PATTERN = Pattern.compile("(?iu)((?:bearer|验证码|密码|口令|授权码|token|api[ _-]?key|secret|微信号|QQ号|账号)\\s*(?:[:=是为]\\s*)?)[A-Za-z0-9._~+/=@!#$%^-]{3,}");
+    private static final Pattern PERSONAL_FIELD = Pattern.compile("(?u)((?:真实姓名|姓名|联系人|收货人|收件人|持卡人|地址|住址|证件号|身份证号|护照号)\\s*[:=是为]?\\s*)[^\\s，。；,;]{2,80}");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("[\\w.+-]+@(?:[\\w-]+\\.)+[A-Za-z]{2,}");
     private static final Pattern LONG_NUMBER_PATTERN = Pattern.compile("\\+?\\d(?:[ \\t().-]*\\d){6,}[xX]?");
     private static final Pattern TOKEN_PATTERN = Pattern.compile("\\b[A-Za-z0-9_-]{24,}\\b");
@@ -100,7 +105,10 @@ public class ChatComplianceAuditService {
                 .in(ChatMessage::getSenderType, AUDITED_SENDERS)
                 .orderByAsc(ChatMessage::getSessionId)
                 .orderByAsc(ChatMessage::getId)
-                .last("LIMIT " + MAX_MESSAGES_PER_DAY));
+                .last("LIMIT " + (MAX_MESSAGES_PER_DAY + 1)));
+        if (messages.size() > MAX_MESSAGES_PER_DAY) {
+            throw new IllegalStateException("chat compliance daily message limit exceeded; audit not completed");
+        }
 
         List<Map<String, Object>> sessions = groupSessions(messages, policy.maxMessagesPerSession(), policy.maxMessageChars());
         List<List<Map<String, Object>>> batches = splitIntoBatches(sessions, policy.maxSessionsPerBatch(), auditDate, smsGateway.currentInstanceId());
@@ -140,7 +148,7 @@ public class ChatComplianceAuditService {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
-            log.warn("chat compliance policy fetch error: {}", e.getMessage());
+            log.warn("chat compliance policy fetch error: {}", e.getClass().getSimpleName());
             return null;
         }
     }
@@ -148,6 +156,9 @@ public class ChatComplianceAuditService {
     void submitBatch(LocalDate auditDate, int batchIndex, boolean finalBatch, List<Map<String, Object>> sessions) {
         Map<String, Object> payload = buildPayload(smsGateway.currentInstanceId(), auditDate, batchIndex, finalBatch, sessions);
         String raw = JSON.toJSONString(payload);
+        if (raw.getBytes(StandardCharsets.UTF_8).length > 65_536) {
+            throw new IllegalStateException("chat compliance batch exceeds the Authority byte limit");
+        }
         try {
             URI uri = smsGateway.authorityUri(DAILY_PATH);
             HttpRequest request = smsGateway.signedJsonRequest(uri, raw)
@@ -156,6 +167,15 @@ public class ChatComplianceAuditService {
             HttpResponse<String> response = execute(request);
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 throw new IllegalStateException("chat compliance submit failed status=" + response.statusCode());
+            }
+            JSONObject receipt;
+            try {
+                receipt = JSON.parseObject(response.body());
+            } catch (RuntimeException invalid) {
+                throw new IllegalStateException("chat compliance returned invalid receipt");
+            }
+            if (receipt == null || !Boolean.TRUE.equals(receipt.get("accepted"))) {
+                throw new IllegalStateException("chat compliance batch was not accepted");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -229,15 +249,16 @@ public class ChatComplianceAuditService {
 
     static String redactLocal(String text, int maxChars) {
         if (text == null) return "";
-        String cleaned = text.trim();
+        String cleaned = FORMAT_CONTROLS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKC)).replaceAll("").trim();
         if (cleaned.isEmpty()) return "";
+        cleaned = LINK_PATTERN.matcher(cleaned).replaceAll("[链接]");
+        cleaned = CREDENTIAL_PATTERN.matcher(cleaned).replaceAll("$1[凭证]");
+        cleaned = PERSONAL_FIELD.matcher(cleaned).replaceAll("$1[个人信息]");
         cleaned = EMAIL_PATTERN.matcher(cleaned).replaceAll("[邮箱]");
         cleaned = LONG_NUMBER_PATTERN.matcher(cleaned).replaceAll("[数字]");
         cleaned = TOKEN_PATTERN.matcher(cleaned).replaceAll("[凭证]");
-        if (cleaned.length() > maxChars) {
-            cleaned = cleaned.substring(0, maxChars);
-        }
-        return cleaned;
+        int end = cleaned.offsetByCodePoints(0, Math.min(maxChars, cleaned.codePointCount(0, cleaned.length())));
+        return cleaned.substring(0, end);
     }
 
     private static Map<String, Object> buildPayload(String instanceId, LocalDate auditDate, int batchIndex,

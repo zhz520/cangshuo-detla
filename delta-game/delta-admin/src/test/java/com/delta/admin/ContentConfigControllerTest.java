@@ -60,6 +60,33 @@ class ContentConfigControllerTest {
     }
 
     @Test
+    void internalLevelIconConfigIsNeitherReadableNorWritableThroughGenericContentApi() {
+        var service = mock(ContentConfigService.class);
+        var controller = new ContentConfigController(service);
+        var internal = new ContentConfig();
+        internal.setId(27L);
+        internal.setConfigKey("player_level_icons");
+        internal.setConfigValue("{}");
+        when(service.list()).thenReturn(java.util.List.of(internal));
+        when(service.getById(27L)).thenReturn(internal);
+        assertThat(controller.list().getData()).isEmpty();
+        assertThat(controller.getByKey(" PLAYER_LEVEL_ICONS ").getData()).isNull();
+        verify(service, never()).getOne(any());
+
+        var input = new ContentConfig();
+        input.setConfigKey(" PLAYER_LEVEL_ICONS ");
+        input.setConfigValue("{}");
+        assertThatThrownBy(() -> controller.add(input)).isInstanceOf(BusinessException.class);
+        input.setId(27L);
+        input.setConfigKey("public_name");
+        assertThatThrownBy(() -> controller.update(input)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> controller.delete(27L)).isInstanceOf(BusinessException.class);
+        verify(service, never()).save(any());
+        verify(service, never()).updateWithMedia(any());
+        verify(service, never()).deleteWithMedia(any());
+    }
+
+    @Test
     void updateKeepsTheStableKeyAndMissingRowsReturnNotFound() {
         var service = spy(new ContentConfigServiceImpl(mock(ApplicationEventPublisher.class)));
         ContentConfigController controller = new ContentConfigController(service);
