@@ -984,6 +984,7 @@ C	wechat_fan	tags_json	text|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_login_identity	app_id	varchar(64)|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_login_identity	created_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_login_identity	id	bigint|no|auto	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	legacy_phone_guard	char(64)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_login_identity	openid	varchar(128)|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_login_identity	unionid	varchar(128)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_login_identity	updated_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
@@ -1455,7 +1456,7 @@ R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8c
 R	schema_migrations	mysql/V017	6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691	deploy/migration/mysql/V017__media_asset.sql
 R	schema_migrations	mysql/V018	5e88da12840255abd366e27c972288ad33a18c8fff0e47052c3cc063e5a302f3	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 R	schema_migrations	mysql/V019	7e3a62b0ea78168e733c4202b27dd3b004213433e09dfcfcdc28e27a02c75452	deploy/migration/mysql/V019__product_addons_and_order_batches.sql
-R	schema_migrations	mysql/V020	9525ad9838aa561523099481891c005df7b1248e119195663b0ea9a93999ab3c	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+R	schema_migrations	mysql/V020	ea7e2c34476604fbd045a8a75663be708f7f1953afda02dd40c5421a6b197299	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

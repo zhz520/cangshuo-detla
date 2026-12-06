@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS `wechat_login_identity` (
   `app_id` VARCHAR(64) COLLATE utf8mb4_0900_bin NOT NULL COMMENT '微信应用AppID（服务号或开放平台网站应用）',
   `user_id` BIGINT NOT NULL COMMENT '用户ID',
   `openid` VARCHAR(128) COLLATE utf8mb4_0900_bin NOT NULL COMMENT '该应用下的OpenID',
+  `legacy_phone_guard` CHAR(64) CHARACTER SET ascii NULL COMMENT '旧共用绑定必须先验证迁移时的原手机号；核验后清空',
   `unionid` VARCHAR(128) COLLATE utf8mb4_0900_bin NULL COMMENT '微信开放平台UnionID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -49,9 +50,10 @@ START TRANSACTION;
 SET @delta_v020_done = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='migration.v020.wechat_backfilled' LIMIT 1), '');
 
 SET @delta_v020_login_app = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='wechat.official.app_id' LIMIT 1), '');
-INSERT IGNORE INTO wechat_login_identity(app_id, user_id, openid)
-SELECT @delta_v020_login_app, b.user_id, b.openid
-FROM wechat_official_binding b
+INSERT INTO wechat_login_identity(app_id, user_id, openid, legacy_phone_guard)
+SELECT @delta_v020_login_app, b.user_id, b.openid,
+  CASE WHEN u.phone REGEXP '^1[0-9]{10}$' THEN SHA2(CONCAT(b.user_id, ':', b.openid, ':', u.phone), 256) ELSE 'BLOCKED' END
+FROM wechat_official_binding b LEFT JOIN `user` u ON u.id=b.user_id
 WHERE @delta_v020_done <> '1' AND b.user_type = 'USER' AND @delta_v020_login_app <> '' AND b.openid <> '';
 
 INSERT INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)

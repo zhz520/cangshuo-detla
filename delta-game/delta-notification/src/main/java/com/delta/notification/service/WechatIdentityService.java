@@ -53,10 +53,47 @@ public class WechatIdentityService {
         User account = lockAccount(id);
         Long lockedOwner = loginStore.findOwner(appId, openid, true);
         if (!Objects.equals(lockedOwner, id)) throw changed();
+        if (originalPhoneRequired(appId, openid)) return null;
         loginStore.updateUnionidIfBlank(appId, openid, unionid);
         if (!hasPhone(account)) return null;
         syncProfile(account, nickname, headimgurl);
         return sign(users.getById(id));
+    }
+
+    public boolean originalPhoneRequired(String appId, String openid) {
+        return loginStore.legacyPhoneGuard(appId, openid) != null;
+    }
+
+    public void checkOriginalPhone(Map<String,String> claim, String phone) {
+        Long id = source(claim);
+        if (id == null) throw changed();
+        User user = requireAccount(id);
+        String app = claim.get("appId"), openid = claim.get("openid");
+        String expected = loginStore.legacyPhoneGuard(app, openid);
+        if (expected == null || !Objects.equals(id, loginStore.findOwner(app, openid, false))
+                || !Objects.equals(version(user), claim.get("sourceVersion"))
+                || !Objects.equals(user.getPhone(), phone)
+                || !expected.equals(WechatLoginIdentityStore.phoneGuard(id, openid, phone)))
+            throw new BusinessException(409, "请验证原账号已绑定的手机号；号码已变更或不可用时请联系客服");
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public WechatWebLoginService.Completion acceptOriginalPhone(Map<String,String> claim, String phone) {
+        Long id = source(claim);
+        if (id == null) throw changed();
+        User user = lockAccount(id);
+        String app = claim.get("appId"), openid = claim.get("openid");
+        if (!Objects.equals(loginStore.findOwner(app, openid, true), id)) throw changed();
+        checkOriginalPhone(claim, phone);
+        if (!loginStore.acceptPhoneGuard(app, id, openid, WechatLoginIdentityStore.phoneGuard(id, openid, phone))) throw changed();
+        loginStore.updateUnionidIfBlank(app, openid, claim.get("unionid"));
+        touch(id);
+        syncProfile(user, claim.get("nickname"), claim.get("headimgurl"));
+        return sign(users.getById(id));
+    }
+
+    private void rejectUnverifiedLegacy(String app, String openid) {
+        if (originalPhoneRequired(app, openid)) throw new BusinessException(409, "请先通过微信登录验证原账号手机号");
     }
 
     private WechatWebLoginService.Completion sign(User user) {
@@ -114,6 +151,7 @@ public class WechatIdentityService {
         String unionid = proof.getOrDefault("unionid", "");
         Long source = source(proof);
         User user = source == null ? null : lockAccount(source);
+        rejectUnverifiedLegacy(appId, openid);
         verifySource(proof, user);
         try {
             if (findPhoneAccount(phone) != null) throw changed();
@@ -165,6 +203,7 @@ public class WechatIdentityService {
         }
         if (!Objects.equals(proof.get("phone"), target.getPhone()) || !Objects.equals(proof.get("targetVersion"), version(target)))
             throw changed();
+        rejectUnverifiedLegacy(appId, openid);
         verifySource(proof, source);
         if (!Objects.equals(proof.get("targetWechat"), accountWechat(appId, targetId, true))) throw changed();
         if (source == null) {
@@ -185,6 +224,7 @@ public class WechatIdentityService {
         User user = lockAccount(id);
         if (!Objects.equals(expectedVersion, version(user))) throw changed();
         Long owner = loginStore.findOwner(appId, openid, true);
+        rejectUnverifiedLegacy(appId, openid);
         if (Objects.equals(id, owner)) {
             loginStore.updateUnionidIfBlank(appId, openid, unionid);
             syncProfile(user, nickname, headimgurl);

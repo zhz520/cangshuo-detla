@@ -20,6 +20,24 @@ public class WechatLoginIdentityStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    String legacyPhoneGuard(String appId, String openid) {
+        var values = jdbc.queryForList("SELECT legacy_phone_guard FROM wechat_login_identity WHERE app_id=? AND openid=?", String.class, appId, openid);
+        return values.isEmpty() ? null : values.get(0);
+    }
+
+    static String phoneGuard(Long id, String openid, String phone) {
+        if (phone == null || !phone.matches("1[0-9]{10}")) return "";
+        var bytes = (id + ":" + openid + ":" + phone).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (java.security.NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
+    }
+
+    boolean acceptPhoneGuard(String appId, Long id, String openid, String guard) {
+        return jdbc.update("UPDATE wechat_login_identity SET legacy_phone_guard=NULL WHERE app_id=? AND user_id=? AND openid=? AND legacy_phone_guard=?",
+                appId, id, openid, guard) == 1;
+    }
+
     public String findOpenid(String appId, Long userId, boolean lock) {
         if (blank(appId) || userId == null) return "";
         List<String> rows = jdbc.queryForList(

@@ -60,7 +60,7 @@ class WechatIdentityServiceTest {
         jdbc.execute("CREATE TABLE invite_relation(inviter_id BIGINT,invitee_id BIGINT)");
         jdbc.execute("CREATE TABLE chat_session(id1 BIGINT,id2 BIGINT)");
         jdbc.execute("CREATE TABLE guest_user_link(registered_user_id BIGINT)");
-        jdbc.execute("CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY,app_id VARCHAR(64) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,unionid VARCHAR(128),UNIQUE(app_id,openid),UNIQUE(app_id,user_id))");
+        jdbc.execute("CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY,app_id VARCHAR(64) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,legacy_phone_guard CHAR(64),unionid VARCHAR(128),UNIQUE(app_id,openid),UNIQUE(app_id,user_id))");
         jdbc.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR(16) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,PRIMARY KEY(user_type,user_id))");
         jdbc.execute("CREATE TABLE wechat_role_notice_recipient(app_id VARCHAR(64),user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         jdbc.update("INSERT INTO `user` VALUES(1,'oa-legacy','',0,0),(2,'h5:13800000002','13800000002',0,0)");
@@ -80,6 +80,23 @@ class WechatIdentityServiceTest {
         loginStore.save("website-app", 2L, "wechat-source-01", null, true);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER'", Integer.class)).isEqualTo(2);
         assertThat(loginStore.findOwner(APP, "wechat-source-01", false)).isEqualTo(1L);
+    }
+
+    @Test void historicalUserBindingRequiresOriginalPhoneAndCannotIssueTwice() {
+        var uid = 2L;
+        String openid = "wechat-previous-01", phone = "13800000002";
+        var claim = Map.of("source","2","sourceVersion","0","appId",APP,"openid",openid);
+        jdbc.update("UPDATE wechat_login_identity SET legacy_phone_guard=? WHERE user_id=2",
+                "c0f0ea384e14c31e157c52f8e68bcd4bbd94dc80539e73e59bc0ae7bc9d94e88");
+        when(users.getOne(any())).thenReturn(user(uid, "h5:"+phone, phone));
+        assertThat(service.signIfBound(APP, openid, "", "", "")).isNull();
+        assertThatThrownBy(() -> service.checkOriginalPhone(claim, "13800000003")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.attachToExisting(uid, "0", APP, openid, "", "", "")).isInstanceOf(BusinessException.class);
+        verifyNoInteractions(tokens);
+        when(tokens.createToken(eq(uid), any(com.delta.common.enums.UserTypeEnum.class))).thenReturn("verified");
+        assertThat(transaction.execute(st -> service.acceptOriginalPhone(claim, phone)).token()).isEqualTo("verified");
+        assertThat(service.originalPhoneRequired(APP, openid)).isFalse();
+        assertThatThrownBy(() -> transaction.execute(st -> service.acceptOriginalPhone(claim, phone))).isInstanceOf(BusinessException.class);
     }
 
     @Test void firstLoginFromUnverifiedAppAlwaysRequiresIndependentPhoneProof() {

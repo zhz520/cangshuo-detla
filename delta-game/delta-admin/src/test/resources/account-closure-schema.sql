@@ -10,7 +10,7 @@ ALTER TABLE complaint ADD COLUMN user_id BIGINT;
 CREATE TABLE player_deposit_refund(id BIGINT AUTO_INCREMENT PRIMARY KEY, player_id BIGINT NOT NULL, status VARCHAR(20) NOT NULL);
 CREATE TABLE player_income_settlement(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT, player_id BIGINT NOT NULL, amount DECIMAL(12,2) DEFAULT 0, status VARCHAR(20) NOT NULL);
 CREATE TABLE wechat_official_binding(user_type VARCHAR(16) NOT NULL, user_id BIGINT NOT NULL, openid VARCHAR(128) NOT NULL, PRIMARY KEY(user_type, user_id));
-CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY, app_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, openid VARCHAR(128) NOT NULL, unionid VARCHAR(128) DEFAULT NULL);
+CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY, app_id VARCHAR(64) NOT NULL, user_id BIGINT NOT NULL, openid VARCHAR(128) NOT NULL, legacy_phone_guard CHAR(64),unionid VARCHAR(128) DEFAULT NULL);
 CREATE TABLE wechat_notice_recipient(user_type VARCHAR(16) NOT NULL, user_id BIGINT NOT NULL, openid VARCHAR(128) DEFAULT '', PRIMARY KEY(user_type, user_id));
 CREATE TABLE wechat_role_notice_recipient(user_type VARCHAR(16) NOT NULL, user_id BIGINT NOT NULL, openid VARCHAR(128) DEFAULT '', PRIMARY KEY(user_type, user_id));
 CREATE TABLE user_profile_review(id BIGINT AUTO_INCREMENT PRIMARY KEY, user_id BIGINT NOT NULL, status VARCHAR(20) NOT NULL DEFAULT 'PENDING', updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);

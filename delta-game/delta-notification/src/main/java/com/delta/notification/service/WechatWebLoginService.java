@@ -111,6 +111,10 @@ public class WechatWebLoginService {
                 claim.getOrDefault("unionid", ""), claim.getOrDefault("nickname", ""), claim.getOrDefault("headimgurl", ""));
         if (authenticated != null) return authenticated;
         User user = identity.findWechatAccount(claim.get("appId"), claim.get("openid"), claim.getOrDefault("unionid", ""));
+        if (identity.originalPhoneRequired(claim.get("appId"), claim.get("openid"))) {
+            if (user == null || !hasPhone(user)) throw new BusinessException(409, "原账号没有可核验的手机号，请联系客服");
+            claim.put("originalPhoneProof", "1");
+        }
         return phoneTicket(claim, user);
     }
 
@@ -135,6 +139,11 @@ public class WechatWebLoginService {
         var claim = phoneClaim(key, accountId);
         checkTargetPhone(claim, phone);
         verification.verify(phone, "WECHAT_BIND", ticket, requestId, code);
+        if ("1".equals(claim.get("originalPhoneProof"))) {
+            var consumed = checked(redis.getAndDelete(key));
+            if (!"1".equals(consumed.get("originalPhoneProof"))) throw WechatIdentityService.changed();
+            return identity.acceptOriginalPhone(consumed, phone);
+        }
         boolean takeover = claim.containsKey("target");
         User existing = takeover ? null : identity.findPhoneAccount(phone);
         if (takeover || existing != null) identity.checkTransferSource(claim);
@@ -205,7 +214,8 @@ public class WechatWebLoginService {
         }
     }
 
-    private static void checkTargetPhone(Map<String,String> claim, String phone) {
+    private void checkTargetPhone(Map<String,String> claim, String phone) {
+        if ("1".equals(claim.get("originalPhoneProof"))) identity.checkOriginalPhone(claim, phone);
         if (claim.containsKey("target") && !Objects.equals(claim.get("phone"), phone))
             throw new BusinessException(400, "请输入当前账号已绑定的手机号");
     }

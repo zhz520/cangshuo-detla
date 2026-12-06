@@ -113,6 +113,22 @@ class WechatWebLoginServiceTest {
     }
 
     @Test
+    void pendingLegacyLoginUsesVerifiedSmsBeforeAcceptanceAndNeverGenericMerge() throws Exception {
+        var owner = new User(); owner.setId(42L); owner.setPhone(PHONE); owner.setStatus(1);
+        when(identity.originalPhoneRequired("wx-test", OPENID)).thenReturn(true);
+        when(identity.findWechatAccount("wx-test", OPENID, "union-test-01")).thenReturn(owner);
+        var waiting = service.exchange(ticket());
+        assertThat(waiting.token()).isNull();
+        doThrow(new BusinessException(400,"SMS")).doNothing().when(verification).verify(PHONE,"WECHAT_BIND",waiting.bindTicket(),"sms-id","123456");
+        assertThatThrownBy(() -> service.bindPhone(waiting.bindTicket(), PHONE,"sms-id","123456",null)).isInstanceOf(BusinessException.class);
+        verify(identity, never()).acceptOriginalPhone(anyMap(),anyString());
+        when(identity.acceptOriginalPhone(anyMap(),eq(PHONE))).thenReturn(new WechatWebLoginService.Completion("verified",42L,"name",null,true,null,null));
+        assertThat(service.bindPhone(waiting.bindTicket(), PHONE,"sms-id","123456",null).token()).isEqualTo("verified");
+        verify(identity, never()).bindNewPhone(anyMap(),anyString());
+        verify(identity, never()).merge(anyMap());
+    }
+
+    @Test
     void existingPhoneRequiresAnotherExplicitStepBeforeBinding() throws Exception {
         var pending = service.exchange(ticket());
         User target = new User();

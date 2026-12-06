@@ -61,6 +61,7 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertEqual(re.findall(r"(?im)^UPDATE (\w+)", approved), ["content_config", "content_config"])
         self.assertNotRegex(v020, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|ALTER)\b")
         self.assertNotIn("config_value LIKE", approved)
+        self.assertIn("legacy_phone_guard", approved)
         self.assertIn("FROM wechat_notice_recipient", approved)
         self.assertNotRegex(approved, r"(?i)(?:INTO|UPDATE) wechat_notice_recipient\b")
         other = other.replace(approved, "", 1)
