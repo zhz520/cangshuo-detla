@@ -65,11 +65,11 @@ SET @delta_open_count = (SELECT COUNT(*) FROM wechat_mp_account WHERE enabled=1 
 SET @delta_direct = (SELECT app_id FROM wechat_mp_account WHERE enabled=1 AND account_mode='DIRECT'
   AND COALESCE(app_secret_encrypted,'')<>'' ORDER BY is_default DESC,created_at,id LIMIT 1);
 SET @delta_v020_notice_app = CASE
-  WHEN @delta_sender_mode='MANUAL' THEN (SELECT a.app_id FROM wechat_notice_sender s JOIN wechat_mp_account a ON a.id=s.account_id
+  WHEN @delta_sender_mode='MANUAL' THEN (SELECT a.app_id FROM wechat_notice_sender s JOIN wechat_mp_account a ON CAST(a.id AS BINARY)=CAST(s.account_id AS BINARY)
     WHERE s.id=1 AND a.enabled=1 AND a.account_mode='DIRECT' AND COALESCE(a.app_secret_encrypted,'')<>'')
   WHEN @delta_sender_mode='AUTO' AND @delta_open_count<>1 AND @delta_direct IS NOT NULL THEN @delta_direct
   WHEN @delta_sender_mode='AUTO' AND @delta_open_count=0 AND @delta_direct IS NULL
-    AND NOT EXISTS(SELECT 1 FROM wechat_mp_account WHERE app_id=@delta_v020_login_app AND enabled=0)
+    AND NOT EXISTS(SELECT 1 FROM wechat_mp_account WHERE CAST(app_id AS BINARY)=CAST(@delta_v020_login_app AS BINARY) AND enabled=0)
     THEN NULLIF(@delta_v020_login_app,'')
   ELSE NULL END;
 INSERT IGNORE INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)

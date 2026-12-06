@@ -33,6 +33,7 @@ const cases:Record<string,string> = {
   'public-user-home':'矩阵公开用户',
   login:'暂未启用登录方式',
   'bind-phone':'绑定已过期',
+  'wechat-scan':'微信扫码登录确认',
   'wechat-notice':'登录后绑定',
   'account-security':'登录管理账号',
   profile:'登录后编辑资料',
