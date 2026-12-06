@@ -2,6 +2,7 @@ package com.delta.marketing.listener;
 
 import com.delta.common.event.BusinessEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 /** Reverses a referral reward when the qualifying order is fully refunded. */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class InviteRewardRefundListener {
@@ -27,6 +29,18 @@ public class InviteRewardRefundListener {
         BigDecimal refunded = (BigDecimal) totals.get(0).get("refunded");
         if (amount == null || refunded == null || refunded.compareTo(amount) < 0) return;
 
+        var preview = jdbc.queryForList("SELECT id,inviter_id,status FROM invite_reward WHERE order_id=?", orderId);
+        if (preview.isEmpty()) return;
+        String previewStatus = String.valueOf(preview.get(0).get("status"));
+        if (!"PAID".equals(previewStatus) && !"PENDING".equals(previewStatus)) return;
+        Long inviter = ((Number) preview.get(0).get("inviter_id")).longValue();
+
+        // Lock user -> wallet -> invite_reward in the exact same order as UserManagementService.delete to stay deadlock-free.
+        var inviters = jdbc.queryForList("SELECT status,deleted FROM `user` WHERE id=? FOR UPDATE", inviter);
+        boolean inviterArchived = inviters.isEmpty()
+                || !(inviters.get(0).get("deleted") instanceof Number d && d.intValue() == 0);
+        var wallets = jdbc.queryForList("SELECT balance FROM wallet WHERE user_id=? FOR UPDATE", inviter);
+
         var rewards = jdbc.queryForList("SELECT id,inviter_id,invitee_id,amount,status FROM invite_reward " +
                 "WHERE order_id=? FOR UPDATE", orderId);
         if (rewards.isEmpty()) return;
@@ -34,7 +48,6 @@ public class InviteRewardRefundListener {
         String status = String.valueOf(reward.get("status"));
         if (!"PAID".equals(status) && !"PENDING".equals(status)) return;
         Long rewardId = ((Number) reward.get("id")).longValue();
-        Long inviter = ((Number) reward.get("inviter_id")).longValue();
         Long invitee = ((Number) reward.get("invitee_id")).longValue();
         BigDecimal rewardAmount = (BigDecimal) reward.get("amount");
 
@@ -44,8 +57,23 @@ public class InviteRewardRefundListener {
             return;
         }
 
+        if (inviterArchived) {
+            // Archived inviter wallet is already zeroed and sealed; record a CANCELLED audit write-off without posting wallet traffic.
+            if (rewardAmount != null && rewardAmount.signum() > 0) {
+                try {
+                    jdbc.update("INSERT INTO invite_reward_debt(reward_id,inviter_id,amount,status,recovered_at) VALUES(?,?,?,'CANCELLED',CURRENT_TIMESTAMP)",
+                            rewardId, inviter, rewardAmount.setScale(2));
+                } catch (org.springframework.dao.DuplicateKeyException ignored) {
+                    // Idempotent replay on already-recorded write-off.
+                }
+            }
+            jdbc.update("UPDATE invite_reward SET status='REVOKED' WHERE id=? AND status='PAID'", rewardId);
+            jdbc.update("UPDATE invite_relation SET status='REFUNDED' WHERE invitee_id=?", invitee);
+            log.warn("已注销邀请人返利核销: orderId={}, rewardId={}, inviterId={}, amount={}", orderId, rewardId, inviter, rewardAmount);
+            return;
+        }
+
         // 已发奖励按邀请人当前可用余额追回，不扣成负数；不足额单列欠款。
-        var wallets = jdbc.queryForList("SELECT balance FROM wallet WHERE user_id=? FOR UPDATE", inviter);
         BigDecimal balance = wallets.isEmpty() ? BigDecimal.ZERO : (BigDecimal) wallets.get(0).get("balance");
         if (balance == null) balance = BigDecimal.ZERO;
         BigDecimal recovered = balance.min(rewardAmount).max(BigDecimal.ZERO).setScale(2);

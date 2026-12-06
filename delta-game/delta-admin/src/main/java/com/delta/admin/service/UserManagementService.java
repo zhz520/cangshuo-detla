@@ -199,6 +199,19 @@ public class UserManagementService {
                 ? count("SELECT COUNT(*) FROM complaint WHERE user_id=? AND status IN ('PENDING','PROCESSING','APPEALING')", id) > 0
                 : count("SELECT COUNT(*) FROM complaint WHERE (user_id=? OR player_id=?) AND status IN ('PENDING','PROCESSING','APPEALING')", id, player.getId()) > 0)
             blockers.add("仍有处理中的投诉或申诉工单");
+        if (count("SELECT COUNT(*) FROM invite_reward WHERE inviter_id=? AND status='PENDING'", id) > 0)
+            blockers.add("仍有待入账的邀请返利，请稍后再试");
+        if (count("""
+                SELECT COUNT(*) FROM invite_reward ir
+                JOIN `order` o ON o.id=ir.order_id
+                WHERE ir.inviter_id=? AND ir.status='PAID'
+                  AND (o.status NOT IN ('CONFIRMED','REVIEWED','CANCELLED','REFUNDED','ARBITRATED')
+                    OR EXISTS (SELECT 1 FROM refund_request rr WHERE rr.order_id=ir.order_id
+                               AND rr.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','APPROVED','PROCESSING','FAILED'))
+                    OR EXISTS (SELECT 1 FROM complaint c WHERE c.order_id=ir.order_id
+                               AND c.status IN ('PENDING','PROCESSING','APPEALING')))
+                """, id) > 0)
+            blockers.add("仍有可追偿的邀请返利关联订单处于退款或投诉处理中，请待结清后再注销");
         if (count("SELECT COUNT(*) FROM invite_reward_debt WHERE inviter_id=? AND status NOT IN ('RECOVERED','CANCELLED')", id) > 0)
             blockers.add("仍有未清偿的邀请返利欠款");
         return blockers;
@@ -213,6 +226,8 @@ public class UserManagementService {
         if (player != null) jdbc.queryForList("SELECT id FROM player_wallet WHERE player_id=? FOR UPDATE", player.getId());
         var blockers = closureBlockers(id);
         if (!blockers.isEmpty()) throw new BusinessException(409, blockers.get(0));
+        // Cancel pending referral relations under the user+wallet lock so late invitee confirmations never credit an archived wallet.
+        jdbc.update("UPDATE invite_relation SET status='CANCELLED' WHERE inviter_id=? AND status='PENDING'", id);
         var before=snapshot(user);
         user.setStatus(0);
         user.setAuthVersion((user.getAuthVersion()==null?0:user.getAuthVersion())+1);

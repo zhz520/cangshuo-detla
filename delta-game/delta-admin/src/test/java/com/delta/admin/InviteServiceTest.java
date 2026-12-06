@@ -25,11 +25,13 @@ class InviteServiceTest {
         JdbcDataSource ds = new JdbcDataSource();
         ds.setURL("jdbc:h2:mem:invite-svc-" + UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER");
         jdbc = new JdbcTemplate(ds);
+        jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,status INT DEFAULT 1,deleted INT DEFAULT 0)");
         jdbc.execute("CREATE TABLE invite_code(user_id BIGINT PRIMARY KEY,code VARCHAR(16) UNIQUE)");
         jdbc.execute("CREATE TABLE invite_relation(id BIGINT AUTO_INCREMENT PRIMARY KEY,inviter_id BIGINT,invitee_id BIGINT UNIQUE,code VARCHAR(16),status VARCHAR(16),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE TABLE invite_reward(id BIGINT AUTO_INCREMENT PRIMARY KEY,inviter_id BIGINT,amount DECIMAL(12,2))");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,status VARCHAR(32))");
-        jdbc.update("INSERT INTO invite_code(user_id,code) VALUES(1,'AB23CD45')");
+        jdbc.update("INSERT INTO `user`(id,status,deleted) VALUES(1,1,0),(2,1,0),(3,0,1)");
+        jdbc.update("INSERT INTO invite_code(user_id,code) VALUES(1,'AB23CD45'),(3,'ZZ99YY88')");
         configs = mock(SysConfigService.class);
         service = new InviteService(jdbc, configs);
     }
@@ -46,5 +48,13 @@ class InviteServiceTest {
         service.bind(2L, "AB23CD45");
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM invite_relation WHERE inviter_id=1 AND invitee_id=2", Integer.class))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void archivedInviterCodeCannotBeBound() {
+        when(configs.getConfigValue("marketing.invite.enabled", "false")).thenReturn("true");
+        assertThatThrownBy(() -> service.bind(2L, "ZZ99YY88"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(404));
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM invite_relation", Integer.class)).isZero();
     }
 }

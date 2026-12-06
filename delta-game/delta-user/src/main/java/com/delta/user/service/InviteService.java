@@ -43,6 +43,10 @@ public class InviteService {
         if (owners.isEmpty()) throw new BusinessException(404, "邀请码不存在");
         Long inviter = ((Number) owners.get(0).get("user_id")).longValue();
         if (inviter.equals(userId)) throw new BusinessException(409, "不能邀请自己");
+        Integer activeInviter = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=0 AND status=1",
+                Integer.class, inviter);
+        if (activeInviter == null || activeInviter == 0) throw new BusinessException(404, "邀请码已失效");
         Integer priorOrders = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM `order` WHERE user_id=? AND status NOT IN ('UNPAID','CANCELLED')",
                 Integer.class, userId);
