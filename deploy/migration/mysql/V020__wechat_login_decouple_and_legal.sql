@@ -56,10 +56,6 @@ SELECT @delta_v020_login_app, b.user_id, b.openid,
 FROM wechat_official_binding b LEFT JOIN `user` u ON u.id=b.user_id
 WHERE @delta_v020_done <> '1' AND b.user_type = 'USER' AND @delta_v020_login_app <> '' AND b.openid <> '';
 
-INSERT INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
-SELECT app_id, user_type, user_id, openid FROM wechat_notice_recipient
-WHERE @delta_v020_done <> '1';
-
 SET @delta_sender_mode = COALESCE((SELECT mode FROM wechat_notice_sender WHERE id=1),'AUTO');
 SET @delta_open_count = (SELECT COUNT(*) FROM wechat_mp_account WHERE enabled=1 AND account_mode='OPEN_PLATFORM');
 SET @delta_direct = (SELECT app_id FROM wechat_mp_account WHERE enabled=1 AND account_mode='DIRECT'
@@ -69,10 +65,18 @@ SET @delta_v020_notice_app = CASE
     WHERE s.id=1 AND a.enabled=1 AND a.account_mode='DIRECT' AND COALESCE(a.app_secret_encrypted,'')<>'')
   WHEN @delta_sender_mode='AUTO' AND @delta_open_count<>1 AND @delta_direct IS NOT NULL THEN @delta_direct
   WHEN @delta_sender_mode='AUTO' AND @delta_open_count=0 AND @delta_direct IS NULL
+    AND EXISTS(SELECT 1 FROM sys_config WHERE config_key='wechat.official.app_secret' AND TRIM(config_value)<>'')
     AND NOT EXISTS(SELECT 1 FROM wechat_mp_account WHERE CAST(app_id AS BINARY)=CAST(@delta_v020_login_app AS BINARY) AND enabled=0)
     THEN NULLIF(@delta_v020_login_app,'')
   ELSE NULL END;
-INSERT IGNORE INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
+-- For the active DIRECT/LEGACY app, 1.50 reads only official bindings. An old
+-- managed row for the same app is not current consent. Leave it in its legacy
+-- table, never promote it over the active role recipient or revive a prior opt-out.
+INSERT INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
+SELECT app_id, user_type, user_id, openid FROM wechat_notice_recipient
+WHERE @delta_v020_done <> '1' AND (@delta_v020_notice_app IS NULL OR CAST(app_id AS BINARY) <> CAST(@delta_v020_notice_app AS BINARY));
+
+INSERT INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
 SELECT @delta_v020_notice_app,b.user_type,b.user_id,b.openid FROM wechat_official_binding b
 WHERE @delta_v020_done <> '1' AND @delta_v020_notice_app IS NOT NULL AND b.openid<>'';
 

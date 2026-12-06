@@ -370,11 +370,16 @@ def verify(connector, image=IMAGE):
             validate(db, "V020__wechat_login_decouple_and_legal.sql", exact=False)
             f.sql("INSERT INTO sys_config(config_key,config_value) VALUES ('wechat.official.app_id','fixture-v020') "
                   "ON DUPLICATE KEY UPDATE config_value='fixture-v020'; "
+                  "INSERT INTO sys_config(config_key,config_value) VALUES ('wechat.official.app_secret','fixture-only') ON DUPLICATE KEY UPDATE config_value='fixture-only'; "
                   "INSERT INTO `user`(id,openid,phone) VALUES(8801,'v020-user-8801','13800008801'),(8802,'v020-user-8802','13800008802'); "
                   "INSERT INTO wechat_official_binding(user_type,user_id,openid) VALUES('USER',8801,'fixture-login'),('USER',8802,'fixture-notice'); "
-                  "INSERT INTO wechat_notice_recipient VALUES('managed-test','CS',8803,'fixture-staff')", db)
+                  "INSERT INTO wechat_notice_recipient VALUES('managed-test','CS',8803,'fixture-staff'),('fixture-v020','USER',8801,'inactive-different'),('fixture-v020','CS',8805,'inactive-only')", db)
             v020 = schema.render(step_id="mysql/V020")
             f.sql(v020, db, stage="V020 additive role recipients")
+            assert_equal(f.sql("SELECT (SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE app_id='fixture-v020' AND openid IN ('inactive-only','inactive-different')), "
+                               "(SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE app_id='fixture-v020' AND user_type='USER' AND user_id=8801 AND openid='fixture-login'), "
+                               "(SELECT COUNT(*) FROM wechat_notice_recipient WHERE app_id='fixture-v020' AND openid IN ('inactive-only','inactive-different'))", db),
+                         "0\t1\t2")
             assert_equal(f.sql("SELECT COUNT(*) FROM wechat_login_identity i JOIN `user` u ON u.id=i.user_id "
                                "WHERE i.app_id='fixture-v020' AND i.legacy_phone_guard=SHA2(CONCAT(i.user_id,':',i.openid,':',u.phone),256)",db),"2")
             f.sql("DELETE FROM wechat_login_identity WHERE user_id=8801; "
