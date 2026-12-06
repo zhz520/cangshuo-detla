@@ -8,6 +8,7 @@ import com.delta.pay.service.WechatPayScene;
 import java.math.BigDecimal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Public transaction boundary. Internal workflows use this existing payment repository in the same transaction;
@@ -74,7 +75,7 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public java.util.List<Payment> createBatchBalancePayment(String batchNo, Long userId) {
         return posting.createBatchBalancePayment(this, batchNo, userId);
     }

@@ -95,7 +95,7 @@ def render() -> str:
 
 
 def main() -> None:
-    OUT.write_text(render(), encoding='utf-8')
+    OUT.write_text(render(), encoding='utf-8', newline='\n')
     document = json.loads(OPENAPI.read_text(encoding='utf-8'))
     count = len(document.get('components', {}).get('schemas', {}))
     print(f'wrote {OUT} ({count} schemas)')

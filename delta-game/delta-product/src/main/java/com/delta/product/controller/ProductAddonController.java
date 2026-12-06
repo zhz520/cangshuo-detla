@@ -4,6 +4,7 @@ import com.delta.common.annotation.OpLog;
 import com.delta.common.domain.R;
 import com.delta.product.service.ProductAddonService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -39,8 +40,8 @@ public class ProductAddonController {
     @DeleteMapping("/product/{id}/addons/{addonId}")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('product.manage')")
     @OpLog(module = "product", operation = "删除商品附加服务")
-    public R<Void> delete(@PathVariable long id, @PathVariable long addonId) {
-        addons.delete(id, addonId);
+    public R<Void> delete(@PathVariable long id, @PathVariable long addonId, @RequestParam @Positive long revision) {
+        addons.delete(id, addonId, revision);
         return R.ok();
     }
 }

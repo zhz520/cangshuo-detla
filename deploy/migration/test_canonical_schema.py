@@ -200,18 +200,36 @@ class CanonicalSchemaTest(unittest.TestCase):
         ])
 
     def test_v018_only_adds_reviewed_indexes_and_comments(self):
-        step = schema.plan()[-1]
-        self.assertEqual(step["id"], "mysql/V018")
+        step = next(s for s in schema.plan() if s["id"] == "mysql/V018")
         raw = (schema.ROOT / step["file"]).read_text("utf-8")
         self.assertEqual(raw, schema.v018_ddl())
         sql = schema.render(step_id=step["id"])
-        self.assertEqual(sql, schema.render(latest_only=True))
         self.assertIn("'mysql/V017'))=17", sql)
         self.assertLess(sql.index("delta_guard_idx_order_hall_created"), sql.index(raw))
         self.assertLess(sql.index(raw), sql.index("delta_guard_v018_index_shapes"))
         self.assertLess(sql.index("delta_guard_v018_index_shapes"), sql.index("INSERT INTO schema_migrations"))
         self.assertEqual(sql.count("INSERT INTO schema_migrations(id,checksum,source)"), 1)
         self.assertNotRegex(raw, r"(?im)^\s*(?:INSERT|UPDATE|DELETE|DROP|TRUNCATE)\s")
+
+    def test_v019_only_adds_commerce_structure(self):
+        step = schema.plan()[-1]
+        self.assertEqual(step["id"], "mysql/V019")
+        sql = schema.render(step_id=step["id"])
+        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertIn("'mysql/V018'))=18", sql)
+        raw = (schema.ROOT / step["file"]).read_text("utf-8")
+        self.assertNotRegex(raw, r"(?im)^\s*(?:INSERT|UPDATE|DELETE|DROP|TRUNCATE)\s")
+        self.assertLess(sql.index(raw), sql.index("INSERT INTO schema_migrations"))
+        rows = {tuple(row.split("\t")[:4]) for row in schema.contract().splitlines() if row.endswith(step["file"])}
+        self.assertLessEqual({
+            ("T", "product_addon", "-", "innodb|utf8mb4_general_ci"),
+            ("T", "order_batch", "-", "innodb|utf8mb4_general_ci"),
+            ("C", "order", "addon_info", "text|yes|-"),
+            ("C", "order", "addon_amount", "decimal(10,2)|no|-"),
+            ("C", "order", "preferred_time", "varchar(120)|yes|-"),
+            ("C", "order", "batch_no", "varchar(64)|yes|-"),
+            ("I", "order", "idx_order_batch_no", "key|batch_no"),
+        }, rows)
 
     def test_level_seed_is_new_install_only_not_an_adoption_or_replay_default(self):
         fresh = schema.render()

@@ -226,7 +226,7 @@ def main():
     if not args.sql_only:
         jars = tuple(file.resolve(strict=True) for file in files)
         inventory = "".join(line for line in schema.contract().splitlines(keepends=True)
-                            if "V018__" not in line)
+                            if not any(step["file"] in line for step in schema.plan() if step["id"] > STEP))
         old_inventory = "".join(line for line in inventory.splitlines(keepends=True)
                                 if not line.rstrip("\n").endswith("\t" + steps[-1]["file"]))
         validate_package(jars[0], hashes[0], "1.38.0", old_inventory)

@@ -117,7 +117,7 @@ class SensitiveLogTest {
     @Test
     void paymentCallbackDoesNotLogUnverifiedHeaderOrProviderReason() {
         var payments = mock(PaymentService.class);
-        var controller = new PayController(payments, null, null, null, null, null, null, null);
+        var controller = new PayController(payments, null, null, null, null, null, null, null, null);
         var request = new MockHttpServletRequest();
         request.addHeader("Wechatpay-Serial", "fixture-opaque-header");
         var logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(PayController.class);

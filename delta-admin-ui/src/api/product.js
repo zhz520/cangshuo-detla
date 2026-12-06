@@ -12,7 +12,7 @@ export const getProductSkus = id => request.get('/product/'+encodeURIComponent(i
 export const saveProductSku = (id,data) => request.put('/product/'+encodeURIComponent(id)+'/skus',data,{silent:true})
 export const getProductAddons = id => request.get('/product/'+encodeURIComponent(id)+'/addons')
 export const saveProductAddon = (id,data) => request.put('/product/'+encodeURIComponent(id)+'/addons',data,{silent:true})
-export const deleteProductAddon = (id,addonId) => request.delete('/product/'+encodeURIComponent(id)+'/addons/'+encodeURIComponent(addonId),{silent:true})
+export const deleteProductAddon = (id,addonId,revision) => request.delete('/product/'+encodeURIComponent(id)+'/addons/'+encodeURIComponent(addonId),{params:{revision},silent:true})
 export function addProduct(data) {
   return request({ url: '/product', method: 'post', data })
 }

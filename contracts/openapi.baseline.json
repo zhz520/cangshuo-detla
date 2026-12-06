@@ -18598,6 +18598,15 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "name" : "revision",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          }
         } ],
         "responses" : {
           "200" : {

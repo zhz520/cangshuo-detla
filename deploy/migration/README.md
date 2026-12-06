@@ -76,3 +76,7 @@ python -B deploy/qa/check_v017_mysql.py --old-jar <1.38.0.jar> --old-sha256 <已
 ```
 
 两个 MySQL 版本均须满足：迁移前旧包通过、新包明确拒绝缺失的 V017；迁移及重放后两包的只读预检均零差异，路径唯一性、排序、已有记录保留及 12 项财务检查全部通过。SQL-only 结果不替代双 JAR 结果。
+
+## V019 商品附加服务与合并结算
+
+逐租户在维护窗口内备份并核验 SHA-256。用 `python -B deploy/migration/canonical_schema.py render --step mysql/V019` 生成独立批处理，显式连接该租户库执行，禁止 `--force`。要求 V001–V018 回执齐全且匹配；检查两张表、订单四列、批次索引及 V019 回执，并用候选 JAR 只读预检后才切换容器。更新执行器不执行迁移；应用回退保留 V019 结构和回执。

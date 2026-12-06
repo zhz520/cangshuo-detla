@@ -27,6 +27,7 @@ import com.delta.product.entity.Product;
 import com.delta.product.service.ProductService;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -40,6 +41,7 @@ import java.util.List;
 /** 管理待支付订单与履约状态迁移；客户、客服和打手入口分别携带操作者身份。 */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements OrderService {
     private final OrderProgressService orderProgressService;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -88,22 +90,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             if (o != null && o.getId() != null) byId.put(o.getId(), o);
         }
         if (byId.isEmpty()) return;
-        try {
-            new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(
-                    "SELECT id, addon_info, addon_amount, preferred_time, batch_no FROM `order` WHERE id IN (:ids)",
-                    java.util.Map.of("ids", byId.keySet()),
-                    (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
-                        Order target = byId.get(rs.getLong("id"));
-                        if (target != null) {
-                            target.setAddonInfo(rs.getString("addon_info"));
-                            target.setAddonAmount(rs.getBigDecimal("addon_amount"));
-                            target.setPreferredTime(rs.getString("preferred_time"));
-                            target.setBatchNo(rs.getString("batch_no"));
-                        }
-                    });
-        } catch (org.springframework.dao.DataAccessException ignored) {
-            // Older minimal test fixtures may not include V019 additive columns.
-        }
+        new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(jdbc).query(
+                "SELECT id, addon_info, addon_amount, preferred_time, batch_no FROM `order` WHERE id IN (:ids)",
+                java.util.Map.of("ids", byId.keySet()),
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    Order target = byId.get(rs.getLong("id"));
+                    if (target != null) {
+                        target.setAddonInfo(rs.getString("addon_info"));
+                        target.setAddonAmount(rs.getBigDecimal("addon_amount"));
+                        target.setPreferredTime(rs.getString("preferred_time"));
+                        target.setBatchNo(rs.getString("batch_no"));
+                    }
+                });
     }
 
     @Override
@@ -127,6 +125,8 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         com.delta.order.dto.OrderQuote quote = (req.getAddonIds() == null || req.getAddonIds().isEmpty())
                 ? orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true,req.getQuantity())
                 : orderPricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true,req.getQuantity(),req.getAddonIds());
+        if (batchNo != null && quote.isFlashSale())
+            throw new BusinessException(400, "秒杀商品暂不支持合并结算，请单独下单");
         if (req.getFlashActivityId() != null && !req.getFlashActivityId().equals(quote.getFlashActivityId()))
             throw new BusinessException(409, "秒杀活动已变化或结束，请返回商品页");
         if (quote.isFlashSale() && !jdbc.queryForList(
@@ -163,15 +163,10 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         if (order.getAddonInfo() != null || (order.getAddonAmount() != null && order.getAddonAmount().signum() > 0)
                 || order.getPreferredTime() != null || order.getBatchNo() != null) {
-            try {
-                jdbc.update("UPDATE `order` SET addon_info=?, addon_amount=?, preferred_time=?, batch_no=? WHERE id=?",
-                        order.getAddonInfo(),
-                        order.getAddonAmount() != null ? order.getAddonAmount() : BigDecimal.ZERO,
-                        order.getPreferredTime(),
-                        order.getBatchNo(),
-                        order.getId());
-            } catch (org.springframework.dao.DataAccessException ignored) {
-                // Older test fixtures may not have V019 additive columns.
+            if (jdbc.update("UPDATE `order` SET addon_info=?, addon_amount=?, preferred_time=?, batch_no=? WHERE id=?",
+                    order.getAddonInfo(), order.getAddonAmount() == null ? BigDecimal.ZERO : order.getAddonAmount(),
+                    order.getPreferredTime(), order.getBatchNo(), order.getId()) != 1) {
+                throw new IllegalStateException("订单快照保存失败");
             }
         }
         if (quote.getCouponId() != null) couponRedemption.lock(userId, quote.getCouponId(), order.getId());
@@ -181,10 +176,21 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         addProgress(order.getId(), null, OrderStatusEnum.PENDING_PAYMENT.name(), checkout.operatorType(),
                 checkout.operatorId(), checkout.progressContent());
 
-        // 写入Redis超时key，到期自动取消订单
-        redisTemplate.opsForValue().set(
-                namespaced("order:pay_timeout:" + order.getId()), String.valueOf(order.getId()),
-                java.time.Duration.ofMinutes(payDeadlineMinutes));
+        // A rolled-back batch must not leave Redis keys for nonexistent orders.
+        String timeoutKey = namespaced("order:pay_timeout:" + order.getId());
+        Runnable setTimeout = () -> redisTemplate.opsForValue().set(
+                timeoutKey, String.valueOf(order.getId()), java.time.Duration.ofMinutes(payDeadlineMinutes));
+        if (batchNo != null) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() {
+                            try { setTimeout.run(); }
+                            catch (RuntimeException e) { log.warn("合单超时键登记失败 orderId={}", order.getId(), e); }
+                        }
+                    });
+        } else {
+            setTimeout.run();
+        }
 
         return order;
     }

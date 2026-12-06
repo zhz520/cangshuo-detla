@@ -113,7 +113,7 @@ def verify(docker, image, jars=None):
     if not separator:
         raise ValueError("V017 prefix not found")
     v018 = schema.render(step_id="mysql/V018")
-    full_receipts = schema.plan()
+    full_receipts = [step for step in schema.plan() if step["id"] <= "mysql/V018"]
     with fixture(docker, image) as f:
         db = f.create_schema()
         v017_raw = (schema.ROOT / full_receipts[-2]["file"]).read_text("utf-8")
@@ -167,7 +167,8 @@ def main():
         if not (a.java_image and a.old_jar and a.new_jar and
                 all(re.fullmatch(r"[a-f0-9]{64}", s or "") for s in (a.old_sha256, a.new_sha256))):
             p.error("provide SHA-pinned packages and a cached Java image, or explicitly use --sql-only")
-        new = schema.contract()
+        new = "".join(line for line in schema.contract().splitlines(keepends=True)
+                      if not any(step["file"] in line for step in schema.plan() if step["id"] > "mysql/V018"))
         old = "".join(line for line in new.splitlines(keepends=True) if "V018__" not in line)
         check_package(a.old_jar, a.old_sha256, old)
         check_package(a.new_jar, a.new_sha256, new)

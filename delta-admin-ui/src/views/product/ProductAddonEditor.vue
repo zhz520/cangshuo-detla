@@ -64,7 +64,7 @@ async function remove(row) {
   if (busy.value) return
   busy.value = true; error.value = ''; feedback.value = ''
   try {
-    await deleteProductAddon(props.productId, row.id)
+    await deleteProductAddon(props.productId, row.id, row.revision)
     if (job !== generation) return
     if (editing.value?.id === row.id) editing.value = null
     feedback.value = '已删除附加服务'

@@ -94,7 +94,8 @@ jobs:
           test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw DBSIZE)" = 0
           test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw SET p2b:test:fixture private-lease-fixture NX)" = OK
           # Refuse to reuse old data. These databases belong only to this job's service container.
-          docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa;'
+          docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa; CREATE DATABASE commerce_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;'
+          python -B deploy/migration/canonical_schema.py render | docker exec -i "$MYSQL_CONTAINER_ID" mysql -uroot --default-character-set=utf8mb4 commerce_qa
       - name: Verify tenant configuration patch on disposable MySQL
         env:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
@@ -106,6 +107,7 @@ jobs:
           WXPAY_SPLIT_TEST_MYSQL: '1'
           BALANCE_TX_TEST_MYSQL: '1'
           P2B_TAIL_MYSQL: '1'
+          COMMERCE_TEST_MYSQL: '1'
           TEST_MYSQL_PORT: '3306'
         run: |
           mvn --batch-mode --settings ../.github/maven-settings.xml -pl delta-admin -am verify

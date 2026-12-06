@@ -62,11 +62,11 @@ class OrderPaymentPosting {
     java.util.List<Payment> createBatchBalancePayment(IService<Payment> payments, String batchNo, Long userId) {
         if (batchNo == null || !batchNo.matches("^[A-Za-z0-9_-]{8,64}$"))
             throw new BusinessException(404, "合单批次不存在");
+        accounts.lockUser(userId);
         if (accounts.isGuestUser(userId))
             throw new BusinessException(403, "游客订单仅支持在线微信支付");
-        accounts.lockUser(userId);
         var rows = jdbc.queryForList(
-                "SELECT id, user_id, total_amount, status FROM order_batch WHERE batch_no=? FOR UPDATE",
+                "SELECT user_id, total_amount, item_count, status FROM order_batch WHERE batch_no=? FOR UPDATE",
                 batchNo);
         if (rows.isEmpty()) throw new BusinessException(404, "合单批次不存在");
         var row = rows.get(0);
@@ -77,7 +77,8 @@ class OrderPaymentPosting {
         java.util.List<Long> orderIds = jdbc.queryForList(
                 "SELECT id FROM `order` WHERE batch_no=? AND user_id=? ORDER BY id ASC FOR UPDATE",
                 Long.class, batchNo, userId);
-        if (orderIds.isEmpty()) throw new BusinessException("合单内无有效子订单");
+        if (orderIds.isEmpty() || orderIds.size() != ((Number) row.get("item_count")).intValue())
+            throw new BusinessException("合单子订单数量校验不一致，请刷新重试");
 
         java.util.List<Order> orders = new java.util.ArrayList<>(orderIds.size());
         BigDecimal totalAmount = BigDecimal.ZERO;
@@ -88,7 +89,7 @@ class OrderPaymentPosting {
                 throw new BusinessException(404, "子订单不存在");
             if (!OrderStatusEnum.PENDING_PAYMENT.name().equals(order.getStatus()))
                 throw new BusinessException("批次内包含已支付或已取消的订单，请刷新后逐单处理");
-            if (order.getPayDeadline() != null && order.getPayDeadline().isBefore(now))
+            if (order.getPayDeadline() != null && !order.getPayDeadline().isAfter(now))
                 throw new BusinessException("批次内存在已超时订单，请重新下单");
             com.delta.common.utils.Money.positive(order.getAmount());
             if (payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId, orderId)
@@ -104,7 +105,7 @@ class OrderPaymentPosting {
         if (batchTotal == null || totalAmount.compareTo(batchTotal) != 0)
             throw new BusinessException("合单金额校验不一致，请刷新重试");
 
-        jdbc.queryForList("SELECT id FROM wallet WHERE user_id=? FOR UPDATE", userId);
+        // WalletService takes FOR UPDATE inside this transaction.
         Wallet wallet = walletService.getByUserId(userId);
         if (wallet == null) throw new BusinessException("钱包不存在");
         BigDecimal available = wallet.getBalance().subtract(wallet.getFrozenAmount());
@@ -132,7 +133,7 @@ class OrderPaymentPosting {
 
         BigDecimal balanceBefore = wallet.getBalance();
         wallet.setBalance(wallet.getBalance().subtract(order.getAmount()));
-        walletService.updateById(wallet);
+        if (!walletService.updateById(wallet)) throw new IllegalStateException("钱包更新失败");
 
         Payment payment = new Payment();
         payment.setPaymentNo(IdGenerator.nextPaymentNo());
@@ -143,7 +144,7 @@ class OrderPaymentPosting {
         payment.setPayMethod("BALANCE");
         payment.setStatus("PAID");
         payment.setPaidAt(LocalDateTime.now());
-        payments.save(payment);
+        if (!payments.save(payment)) throw new IllegalStateException("支付记录保存失败");
 
         transactionService.record("CONSUMPTION", "USER", userId, order.getAmount().negate(),
                 balanceBefore, wallet.getBalance(), orderId, payment.getId(), null, "余额支付");
@@ -151,7 +152,7 @@ class OrderPaymentPosting {
         String fromStatus = order.getStatus();
         order.setStatus(OrderStatusEnum.PAID.name());
         order.setUpdatedAt(LocalDateTime.now());
-        orderService.updateById(order);
+        if (!orderService.updateById(order)) throw new IllegalStateException("订单支付状态更新失败");
         recordProgress(orderId, fromStatus, OrderStatusEnum.PAID.name(), "USER", userId, "余额支付成功");
 
         incrementSalesCount(order.getProductId());
@@ -194,6 +195,17 @@ class OrderPaymentPosting {
     private String namespaced(String key) { return tenantKeys == null ? key : tenantKeys.key(key); }
 
     void deleteTimeout(Long orderId) {
-        redisTemplate.delete(namespaced("order:pay_timeout:" + orderId));
+        String key = namespaced("order:pay_timeout:" + orderId);
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() {
+                            try { redisTemplate.delete(key); }
+                            catch (RuntimeException e) { log.warn("已支付订单超时键清理失败 orderId={}", orderId, e); }
+                        }
+                    });
+        } else {
+            redisTemplate.delete(key);
+        }
     }
 }

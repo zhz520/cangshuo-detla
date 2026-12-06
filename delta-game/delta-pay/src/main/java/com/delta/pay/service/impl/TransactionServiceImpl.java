@@ -26,6 +26,6 @@ public class TransactionServiceImpl extends ServiceImpl<TransactionMapper, Trans
         t.setRelatedWithdrawId(relatedWithdrawId);
         t.setRemark(remark);
         t.setCreatedAt(LocalDateTime.now());
-        save(t);
+        if (!save(t)) throw new IllegalStateException("资金流水保存失败");
     }
 }

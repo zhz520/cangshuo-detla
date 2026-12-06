@@ -38,7 +38,7 @@ public class OrderBatchService {
             @Positive Integer playerLevelId) {}
 
     public record BatchQuoteRequest(
-            @NotEmpty @Size(min = 1, max = 20) List<@Valid BatchQuoteLine> items) {}
+            @NotEmpty @Size(min = 1, max = 20) List<@NotNull @Valid BatchQuoteLine> items) {}
 
     public record BatchQuoteResponse(
             List<OrderQuote> items,
@@ -58,7 +58,7 @@ public class OrderBatchService {
             @Size(max = 50) Map<String, String> extraFields) {}
 
     public record CreateBatchRequest(
-            @NotEmpty @Size(min = 1, max = 20) List<@Valid BatchCreateLine> items,
+            @NotEmpty @Size(min = 1, max = 20) List<@NotNull @Valid BatchCreateLine> items,
             @NotNull @DecimalMin("0.01") @DecimalMax("10000000") @Digits(integer = 8, fraction = 2) BigDecimal expectedTotalAmount,
             @Size(max = 120) String preferredTime,
             @Size(max = 2000) String remark) {}
@@ -178,8 +178,9 @@ public class OrderBatchService {
         if (allPending) return OrderStatusEnum.PENDING_PAYMENT.name();
         boolean allCancelled = orders.stream().allMatch(o -> OrderStatusEnum.CANCELLED.name().equals(o.getStatus()));
         if (allCancelled) return OrderStatusEnum.CANCELLED.name();
-        boolean anyPending = orders.stream().anyMatch(o -> OrderStatusEnum.PENDING_PAYMENT.name().equals(o.getStatus()));
-        return anyPending ? "PARTIAL" : OrderStatusEnum.PAID.name();
+        boolean incomplete = orders.stream().anyMatch(o -> OrderStatusEnum.PENDING_PAYMENT.name().equals(o.getStatus())
+                || OrderStatusEnum.CANCELLED.name().equals(o.getStatus()));
+        return incomplete ? "PARTIAL" : OrderStatusEnum.PAID.name();
     }
 
     private static LocalDateTime toDateTime(Object value) {

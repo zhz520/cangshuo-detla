@@ -8,6 +8,8 @@ SUITES = (
     "com.delta.pay.service.impl.WxPaymentSecurityTest",
     "com.delta.admin.architecture.AdminBalanceTransactionBoundaryTest",
     "com.delta.admin.architecture.AccountCommandTransactionTest",
+    "com.delta.admin.ProductAddonAndBatchOrderTest",
+    "com.delta.common.file.service.ThumbnailRepresentationTest",
 )
 
 

@@ -210,13 +210,15 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017','mysql/V018'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017','mysql/V018','mysql/V019'); "
                   "ALTER TABLE `order` DROP INDEX idx_order_hall_created, COMMENT=''; "
                   "ALTER TABLE chat_session DROP INDEX idx_chat_session_peer_recent, COMMENT=''; "
                   "ALTER TABLE `user` COMMENT=''; ALTER TABLE product COMMENT=''; "
                   "ALTER TABLE payment COMMENT=''; ALTER TABLE `transaction` COMMENT=''; "
                   "ALTER TABLE order_settlement_ledger COMMENT=''; "
-                  "DROP TABLE media_asset; "
+                  "DROP TABLE media_asset, product_addon, order_batch; "
+                  "ALTER TABLE `order` DROP INDEX idx_order_batch_no, DROP COLUMN addon_info, "
+                  "DROP COLUMN addon_amount, DROP COLUMN preferred_time, DROP COLUMN batch_no; "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
                   "ALTER TABLE `user` DROP COLUMN manual_membership_level_id; "
                   "ALTER TABLE `user` DROP COLUMN bio, DROP COLUMN public_show_reviews, DROP COLUMN public_show_follows; "
@@ -353,6 +355,17 @@ def verify(connector, image=IMAGE):
                 f.sql(v018, db, stage=stage)
                 assert_equal(f.sql("SELECT COUNT(*) FROM media_asset WHERE path='/file/a.png' AND pinned=1", db), "1")
             print("PASS: V018 legacy upgrade and replay preserve existing media row", flush=True)
+            validate(db, "V019__product_addons_and_order_batches.sql", exact=False)
+            v019 = schema.render(step_id="mysql/V019")
+            f.sql(v019, db, stage="V019 add commerce schema")
+            f.sql("INSERT INTO order_batch(batch_no,user_id,total_amount,item_count) "
+                  "VALUES('fixture-batch',1,17.50,1); "
+                  "INSERT INTO product_addon(product_id,name,price) VALUES(1,'fixture-addon',7.50)", db)
+            f.sql(v019, db, stage="V019 replay")
+            assert_equal(f.sql("SELECT total_amount,item_count FROM order_batch WHERE batch_no='fixture-batch'", db),
+                         "17.50\t1")
+            assert_equal(f.sql("SELECT price,revision FROM product_addon WHERE name='fixture-addon'", db), "7.50\t1")
+            print("PASS: V019 required at startup, additive upgrade and replay preserve commerce rows", flush=True)
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)

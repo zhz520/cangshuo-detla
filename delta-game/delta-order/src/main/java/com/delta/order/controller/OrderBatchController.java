@@ -21,11 +21,15 @@ public class OrderBatchController {
             @Valid @RequestBody OrderBatchService.BatchQuoteRequest request,
             HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store, private");
-        return R.ok(batchService.quote(SecurityUtils.getUserId(), request));
+        Long userId = SecurityUtils.getUserId();
+        limits.check("order-batch-quote:" + userId, 60, 60);
+        return R.ok(batchService.quote(userId, request));
     }
 
     @PostMapping
-    public R<OrderBatchService.BatchDetail> create(@Valid @RequestBody OrderBatchService.CreateBatchRequest request) {
+    public R<OrderBatchService.BatchDetail> create(@Valid @RequestBody OrderBatchService.CreateBatchRequest request,
+                                                        HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store, private");
         Long userId = SecurityUtils.getUserId();
         limits.check("order-batch-create:" + userId, 10, 60);
         return R.ok(batchService.create(userId, request));
@@ -34,6 +38,8 @@ public class OrderBatchController {
     @GetMapping("/{batchNo}")
     public R<OrderBatchService.BatchDetail> detail(@PathVariable String batchNo, HttpServletResponse response) {
         response.setHeader("Cache-Control", "no-store, private");
-        return R.ok(batchService.detail(batchNo, SecurityUtils.getUserId()));
+        Long userId = SecurityUtils.getUserId();
+        limits.check("order-batch-detail:" + userId, 120, 60);
+        return R.ok(batchService.detail(batchNo, userId));
     }
 }

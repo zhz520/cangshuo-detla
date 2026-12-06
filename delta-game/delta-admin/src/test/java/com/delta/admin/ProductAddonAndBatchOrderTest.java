@@ -15,6 +15,7 @@ import com.delta.order.dto.CreateOrderRequest;
 import com.delta.order.dto.OrderQuote;
 import com.delta.order.entity.Order;
 import com.delta.order.service.CouponRedemptionService;
+import com.delta.order.service.FlashSaleService;
 import com.delta.order.service.OrderBatchService;
 import com.delta.order.service.OrderPricingService;
 import com.delta.order.service.OrderService;
@@ -48,6 +49,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -71,6 +74,18 @@ import static org.mockito.Mockito.*;
 })
 class ProductAddonAndBatchOrderTest {
 
+    private static final boolean MYSQL = "1".equals(System.getenv("COMMERCE_TEST_MYSQL"));
+
+    @DynamicPropertySource
+    static void configureMysqlFixture(DynamicPropertyRegistry registry) {
+        if (!MYSQL) return;
+        int port = Integer.parseInt(System.getenv().getOrDefault("TEST_MYSQL_PORT", "3306"));
+        registry.add("spring.datasource.url", () -> "jdbc:mysql://127.0.0.1:" + port + "/commerce_qa?useSSL=false&allowPublicKeyRetrieval=true");
+        registry.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
+        registry.add("spring.datasource.username", () -> "root");
+        registry.add("spring.datasource.password", () -> "");
+    }
+
     @Configuration
     @EnableAutoConfiguration(excludeName = "com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure")
     @MapperScan({"com.delta.order.mapper", "com.delta.pay.mapper", "com.delta.user.mapper", "com.delta.common.mapper", "com.delta.system.mapper"})
@@ -78,6 +93,7 @@ class ProductAddonAndBatchOrderTest {
     @Import({
             OrderPricingService.class,
             CouponRedemptionService.class,
+            com.delta.common.mybatis.handler.MetaObjectHandlerImpl.class,
             OrderServiceImpl.class,
             OrderPlayerServiceImpl.class,
             OrderProgressServiceImpl.class,
@@ -117,6 +133,7 @@ class ProductAddonAndBatchOrderTest {
     @MockBean private com.delta.common.customer.CsRoutingService csRouting;
     @MockBean private StringRedisTemplate redisTemplate;
     @MockBean private SysConfigService configs;
+    @MockBean private FlashSaleService flashSale;
 
     private long addonVoice;
     private long addonUrgent;
@@ -135,6 +152,18 @@ class ProductAddonAndBatchOrderTest {
         when(configs.getConfigValue(eq("settlement.cs_rate"), anyString())).thenReturn("0");
         when(configs.getConfigValue(eq("order.pay_deadline_minutes"), anyString())).thenReturn("30");
 
+        if (MYSQL) {
+            assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).isEqualTo("commerce_qa");
+            assertThat(jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM schema_migrations WHERE id='mysql/V019' AND source='CANONICAL'", Integer.class))
+                    .isEqualTo(1);
+        } else {
+            createH2Fixtures();
+        }
+        seedCommerce();
+    }
+
+    private void createH2Fixtures() throws Exception {
         try (var conn = jdbc.getDataSource().getConnection()) {
             ScriptUtils.executeSqlScript(conn, new ClassPathResource("reward-schema.sql"));
             var additions = Files.readString(Path.of("../../deploy/migration/mysql/V002__additions.sql"), StandardCharsets.UTF_8);
@@ -233,6 +262,9 @@ class ProductAddonAndBatchOrderTest {
         try { jdbc.execute("ALTER TABLE `order` ADD COLUMN quantity INT DEFAULT 1"); } catch (Exception ignored) {}
         try { jdbc.execute("ALTER TABLE `order` ADD COLUMN notice_revision VARCHAR(64)"); } catch (Exception ignored) {}
 
+    }
+
+    private void seedCommerce() {
         jdbc.update("DELETE FROM payment");
         jdbc.update("DELETE FROM `transaction`");
         jdbc.update("DELETE FROM order_batch");
@@ -292,6 +324,15 @@ class ProductAddonAndBatchOrderTest {
         assertThat(reloaded.getAddonInfo()).contains("语音指挥").contains("加急优先");
         assertThat(reloaded.getPreferredTime()).isEqualTo("今晚 20:00");
 
+        var current = addons.manage(101L).get(0);
+        addons.save(101L, new ProductAddonService.SaveAddon(current.id(), current.revision(),
+                "更新后的名称", new BigDecimal("20.00"), "", 1, true));
+        assertThatThrownBy(() -> addons.delete(101L, current.id(), current.revision()))
+                .isInstanceOf(BusinessException.class);
+        orders.enrichOrderMetadata(List.of(reloaded));
+        assertThat(reloaded.getAddonInfo()).contains("语音指挥").doesNotContain("更新后的名称");
+        assertThat(reloaded.getAddonAmount()).isEqualByComparingTo("40.00");
+
         assertThatThrownBy(() -> pricing.quote(101L, null, null, 501L, null, null, false, 1, List.of(addonDisabled)))
                 .isInstanceOf(BusinessException.class)
                 .hasMessageContaining("附加服务");
@@ -332,12 +373,45 @@ class ProductAddonAndBatchOrderTest {
         assertThat(created.orders()).hasSize(2);
         assertThat(created.totalAmount()).isEqualByComparingTo("175.00");
 
+        assertThatThrownBy(() -> batches.detail(created.batchNo(), 502L))
+                .isInstanceOf(BusinessException.class);
         var paidPayments = payments.createBatchBalancePayment(created.batchNo(), 501L);
         assertThat(paidPayments).hasSize(2);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM `transaction` t JOIN payment p ON p.id=t.related_payment_id
+                WHERE t.type='CONSUMPTION' AND p.status='PAID' AND p.pay_method='BALANCE'
+                  AND t.related_order_id=p.order_id AND t.amount=-p.amount AND t.balance_after=t.balance_before+t.amount
+                """, Integer.class)).isEqualTo(2);
         BigDecimal remaining = jdbc.queryForObject("SELECT balance FROM wallet WHERE user_id=501", BigDecimal.class);
         assertThat(remaining).isEqualByComparingTo("325.00");
         var detail = batches.detail(created.batchNo(), 501L);
         assertThat(detail.status()).isEqualTo("PAID");
         assertThat(detail.orders()).allSatisfy(o -> assertThat(o.getStatus()).isEqualTo("PAID"));
+        assertThatThrownBy(() -> payments.createBatchBalancePayment(created.batchNo(), 501L))
+                .isInstanceOf(BusinessException.class);
+        assertThat(jdbc.queryForObject("SELECT balance FROM wallet WHERE user_id=501", BigDecimal.class))
+                .isEqualByComparingTo("325.00");
+    }
+
+    @Test
+    void checkoutDiscardsEarlierItemsWhenQuoteChangesOrFlashSaleStarts() {
+        var first = new OrderBatchService.BatchCreateLine(101L, null, 1, null, null, null,
+                null, null, new BigDecimal("100.00"), Map.of());
+        var stale = new OrderBatchService.BatchCreateLine(102L, skuLowStock, 1, null, null, null,
+                null, null, new BigDecimal("55.00"), Map.of());
+        var request = new OrderBatchService.CreateBatchRequest(
+                List.of(first, stale), new BigDecimal("155.00"), null, null);
+        assertThatThrownBy(() -> batches.create(501L, request))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("价格");
+        when(flashSale.offer(102L, 501L)).thenReturn(new FlashSaleService.Offer(42L, new BigDecimal("55.00"), 200L, 100L));
+        var flash = new OrderBatchService.BatchCreateLine(102L, null, 1, null, null, null,
+                null, null, new BigDecimal("55.00"), Map.of());
+        var flashRequest = new OrderBatchService.CreateBatchRequest(
+                List.of(first, flash), new BigDecimal("155.00"), null, null);
+        assertThatThrownBy(() -> batches.create(501L, flashRequest))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("秒杀");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM `order`", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_batch", Integer.class)).isZero();
+        verify(redisTemplate, never()).opsForValue();
     }
 }

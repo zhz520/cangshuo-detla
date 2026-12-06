@@ -96,7 +96,7 @@ public class OrderPricingService {
             throw new BusinessException(409, "当前规格库存不足，请减少购买数量");
         var selectedAddons = addons == null
                 ? (addonIds != null && !addonIds.isEmpty() ? throwMissingAddons() : java.util.List.<com.delta.product.service.ProductAddonService.Addon>of())
-                : addons.purchasable(productId, addonIds);
+                : addons.purchasable(productId, addonIds, lockSku);
         BigDecimal addonAmount = selectedAddons.stream()
                 .map(com.delta.product.service.ProductAddonService.Addon::price)
                 .reduce(BigDecimal.ZERO, BigDecimal::add)
