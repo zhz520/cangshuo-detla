@@ -67,33 +67,51 @@ html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .
 }
 
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button {
+  position: relative;
   border-radius: 10px;
   font-weight: 650;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .14s ease;
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button:active:not(:disabled) {
+  transform: scale(.98);
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button.is-loading > span {
+  opacity: 0;
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button.is-loading > .el-icon.is-loading {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  margin: 0 !important;
+  transform: translate(-50%, -50%);
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button.is-round { border-radius: 999px; }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button--primary {
   --el-button-bg-color: #171717;
   --el-button-border-color: #171717;
-  --el-button-hover-bg-color: #30343a;
-  --el-button-hover-border-color: #30343a;
+  --el-button-hover-bg-color: #2c3037;
+  --el-button-hover-border-color: #2c3037;
   --el-button-active-bg-color: #08090b;
   --el-button-active-border-color: #08090b;
-  box-shadow: none;
+  box-shadow: 0 2px 6px rgba(17, 24, 39, 0.14);
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button--primary.is-plain {
   --el-button-text-color: #171717;
   --el-button-bg-color: #ffffff;
-  --el-button-border-color: #dddddd;
+  --el-button-border-color: #d7dbe2;
   --el-button-hover-text-color: #111111;
-  --el-button-hover-bg-color: #f7f7f7;
-  --el-button-hover-border-color: #cfcfcf;
+  --el-button-hover-bg-color: #f9fafb;
+  --el-button-hover-border-color: #171717;
 }
-html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button--default {
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button--default,
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button--info {
+  --el-button-text-color: #1c2026;
   --el-button-bg-color: #ffffff;
-  --el-button-border-color: #eeeeee;
-  --el-button-hover-bg-color: #f7f7f7;
-  --el-button-hover-border-color: #d8dade;
-  --el-button-hover-text-color: #171717;
+  --el-button-border-color: #dde1e8;
+  --el-button-hover-bg-color: #fafbfc;
+  --el-button-hover-border-color: #b8c0cc;
+  --el-button-hover-text-color: #111318;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button.is-text,
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-button.is-link {
@@ -104,15 +122,17 @@ html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) :is(.el-input__wrapper, .el-textarea__inner, .el-select__wrapper) {
   min-height: 38px;
   border-radius: 10px;
-  background: #f7f8f9;
-  box-shadow: 0 0 0 1px #eeeeee inset !important;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #e2e5ec inset !important;
+  transition: box-shadow .18s ease, background-color .18s ease, border-color .18s ease;
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) :is(.el-input__wrapper, .el-textarea__inner, .el-select__wrapper):hover {
-  box-shadow: 0 0 0 1px #d7dade inset !important;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #c7cdd8 inset !important;
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) :is(.el-input__wrapper.is-focus, .el-select__wrapper.is-focused, .el-textarea__inner:focus) {
   background: #ffffff;
-  box-shadow: 0 0 0 1px #171717 inset, 0 0 0 3px rgba(21, 23, 26, 0.08) !important;
+  box-shadow: 0 0 0 1.5px #171717 inset, 0 0 0 3px rgba(21, 23, 26, 0.08) !important;
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-form-item__label {
   color: #777777;
@@ -208,8 +228,21 @@ html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .
 
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) :is(.el-dropdown-menu, .el-select-dropdown, .el-picker-panel, .el-popper) {
   border-radius: 12px;
-  border-color: #eeeeee;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  border-color: #e6e8ee;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.1);
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-zoom-in-top-enter-active,
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-zoom-in-top-leave-active {
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1), opacity 180ms ease !important;
+  transform-origin: center top;
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-zoom-in-top-enter-from,
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-zoom-in-top-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(.97);
+}
+html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-select__caret {
+  transition: transform 220ms cubic-bezier(.22, 1, .36, 1);
 }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-dropdown-menu__item { border-radius: 8px; margin: 2px 6px; }
 html:root:not([data-theme='neumorphism']):where(:not([data-admin-shell='h5'])) .el-dropdown-menu__item:not(.is-disabled):hover {

@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class VerifiedPhoneBinding {
     private final UserService userService;
+    private final com.delta.user.mapper.UserMapper userMapper;
     private final com.delta.common.security.service.VerificationService verification;
     private final com.delta.common.mapper.CrossModuleMapper crossModuleMapper;
 
@@ -19,11 +20,13 @@ public class VerifiedPhoneBinding {
         String phone = body != null ? body.getOrDefault("phone", "") : "";
         com.delta.common.security.service.VerificationService.requirePhone(phone);
         User current=userService.getOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>().eq(User::getId,SecurityUtils.getUserId()).last("FOR UPDATE"));
+        if(current==null) return R.fail(404,"账号不存在");
         if(current.getPhone()!=null && !current.getPhone().isBlank())
             verification.verify(current.getPhone(),"BIND_OLD",String.valueOf(current.getId()),body.get("oldRequestId"),body.get("oldCode"));
         verification.verify(phone,"BIND_NEW",String.valueOf(current.getId()),body.get("requestId"),body.get("code"));
         User existing=userService.getByPhone(phone);
         if(existing!=null && !existing.getId().equals(current.getId())) return R.fail(409,"该手机号暂不可绑定，请联系客服");
+        userMapper.releaseDeletedPhone(phone);
         User user = new User();
         user.setId(SecurityUtils.getUserId());
         user.setPhone(phone);

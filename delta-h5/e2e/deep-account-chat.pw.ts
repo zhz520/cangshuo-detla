@@ -39,7 +39,7 @@ async function isolate(page: Page, origin: string, actor: Actor, mode: 'default'
     '/user/coupons/available':[{id:8,name:'排期券',type:'FIXED',coupon_value:6,min_spend:30,valid_days:14,per_user_limit:2}],
     '/user/coupons/mine':[{id:9,name:'周末券',status:'AVAILABLE'}], '/user/membership':{enabled:true,tier:{name:'白银会员',minSpend:0,discountRate:0.95},netSpend:75,nextTier:{name:'金牌会员'},nextThreshold:100},
     '/user/invites':{code:'ABCDE234',rewardTotal:6,invitedCount:1}, '/user/identity/status':{available:true,status:'PENDING',reviewNote:'材料待审核'} satisfies IdentityStatus,
-    '/user/privacy/requests':[], '/user/favorites':{records:[{id:3,name:'排期服务',status:1,price:21}],pages:1},
+    '/user/privacy/requests':[], '/user/privacy/closure-check':{eligible:true,blockers:[],hasIdentity:true,hasPendingRequest:false}, '/user/favorites':{records:[{id:3,name:'排期服务',status:1,price:21}],pages:1},
     '/user/auth/wechat/security':{phoneBound:true,phone:'测试号码',wechatBound:false,wechatAvailable:false,passwordLoginEnabled:true,passwordSet:true} satisfies SecurityStatus
   }
   await page.addInitScript(({actor,origin}) => {

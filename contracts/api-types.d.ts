@@ -348,6 +348,13 @@ export interface Choice {
   accountId?: string
 }
 
+export interface ClosureCheck {
+  eligible?: boolean
+  blockers?: string[]
+  hasIdentity?: boolean
+  hasPendingRequest?: boolean
+}
+
 export interface Comparison {
   current?: Period
   previous?: Period
@@ -407,6 +414,7 @@ export interface Completion {
   phoneBound?: boolean
   bindTicket?: string
   confirmationTicket?: string
+  targetWechatBound?: boolean
 }
 
 export interface Compression {
@@ -2082,6 +2090,12 @@ export interface RChatSession {
   data?: ChatSession
 }
 
+export interface RClosureCheck {
+  code?: number
+  msg?: string
+  data?: ClosureCheck
+}
+
 export interface RComparison {
   code?: number
   msg?: string
@@ -2921,6 +2935,10 @@ export interface RechargePackage {
   bonus?: number
   enabled?: boolean
   sort?: number
+  effectPreset?: string
+  badgeText?: string
+  subtitle?: string
+  customCss?: string
 }
 
 export interface RecommendCategory {

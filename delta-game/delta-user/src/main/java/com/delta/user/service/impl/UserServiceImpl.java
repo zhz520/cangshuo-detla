@@ -107,6 +107,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public User registerNewWechatUserWithPhone(String openid, String phone) {
+        baseMapper.releaseDeletedOpenid(openid);
+        baseMapper.releaseDeletedPhone(phone);
+        if (baseMapper.countReservedPhone(phone, null) > 0)
+            throw new DuplicateKeyException("Phone identity already exists");
+        User user = new User();
+        user.setOpenid(openid);
+        user.setNickname(generateRandomNickname());
+        user.setAvatar("");
+        user.setPhone(phone);
+        user.setStatus(1);
+        user.setIsGuest(0);
+        save(user);
+        walletService.initWallet(user.getId());
+        crossModuleMapper.syncVerifiedIdentity("h5:" + phone, openid, phone);
+        return user;
+    }
+
+    @Override
     public void syncUserProfileToPlayerIfSameOpenid(Long userId) {
         User user = getById(userId);
         if (user == null || user.getOpenid() == null || user.getOpenid().isEmpty()) return;

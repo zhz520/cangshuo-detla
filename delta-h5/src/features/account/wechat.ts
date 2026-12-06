@@ -20,7 +20,7 @@ function get<T extends { until: number }>(key: string): T | undefined {
 export const getPhoneBinding = () => get<PendingPhone>(phoneBinding)
 export const savePhoneBinding = (ticket: string, returnTo: string, account?: { maskedPhone?: string }) =>
   sessionStorage.setItem(phoneBinding, JSON.stringify({
-    ticket, returnTo, until: Date.now() + 5 * 60_000, accountBinding: !!account, maskedPhone: account?.maskedPhone,
+    ticket, returnTo, until: Date.now() + 10 * 60_000, accountBinding: !!account, maskedPhone: account?.maskedPhone,
   }))
 export const clearPhoneBinding = () => sessionStorage.removeItem(phoneBinding)
 export const getNoticeAttempt = () => get<PendingNotice>(noticeBinding)

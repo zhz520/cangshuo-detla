@@ -7,6 +7,7 @@ import com.delta.system.service.SysConfigService;
 import com.delta.user.entity.User;
 import com.delta.user.service.WebLoginPolicy;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +20,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class WechatWebLoginService {
@@ -34,7 +36,13 @@ public class WechatWebLoginService {
 
     public record Authorization(String url, String state) {}
     public record Completion(String token, Long userId, String nickname, String avatar,
-                             boolean phoneBound, String bindTicket, String confirmationTicket) {}
+                             boolean phoneBound, String bindTicket, String confirmationTicket,
+                             boolean targetWechatBound) {
+        public Completion(String token, Long userId, String nickname, String avatar,
+                          boolean phoneBound, String bindTicket, String confirmationTicket) {
+            this(token, userId, nickname, avatar, phoneBound, bindTicket, confirmationTicket, false);
+        }
+    }
     public record SecurityBinding(String bindTicket, String maskedPhone) {}
     public record SecurityStatus(String phone, boolean phoneBound, boolean wechatBound,
                                  boolean wechatAvailable, boolean passwordSet, boolean passwordLoginEnabled) {}
@@ -71,7 +79,8 @@ public class WechatWebLoginService {
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return failureRedirect(claim);
-        } catch (Exception ignored) {
+        } catch (Exception failed) {
+            log.warn("微信网页授权换取 openid 失败: errorType={}", failed.getClass().getSimpleName());
             return failureRedirect(claim);
         }
         String target = claim.get("returnTo");
@@ -114,6 +123,9 @@ public class WechatWebLoginService {
         boolean takeover = claim.containsKey("target");
         User existing = takeover ? null : identity.findPhoneAccount(phone);
         if (takeover || existing != null) identity.checkTransferSource(claim);
+        // Check cross-role openid occupation before consuming the bindTicket so actionable 409 errors do not destroy the ticket.
+        Long allowedUser = claim.get("source") == null || claim.get("source").isEmpty() ? null : Long.valueOf(claim.get("source"));
+        identity.checkAvailableOpenidForUser(claim.get("openid"), allowedUser);
         // A protected source can try a new phone with the same OAuth proof, but must verify a fresh SMS.
         claim = checked(redis.getAndDelete(key));
         if (takeover) return confirmationTicket(claim);
@@ -127,14 +139,16 @@ public class WechatWebLoginService {
         claim.put("phone", phone);
         claim.put("target", existing.getId().toString());
         claim.put("targetVersion", version(existing));
-        claim.put("targetWechat", identity.accountWechat(existing.getId(), false));
+        String targetWechat = identity.accountWechat(existing.getId(), false);
+        claim.put("targetWechat", targetWechat == null ? "" : targetWechat);
         return confirmationTicket(claim);
     }
 
     private Completion confirmationTicket(Map<String,String> claim) {
         String confirm = nonce();
         redis.set(PHONE + "confirm:" + confirm, claim, 5, TimeUnit.MINUTES);
-        return new Completion(null, null, null, null, false, null, confirm);
+        boolean targetBound = claim.get("targetWechat") != null && !claim.get("targetWechat").isEmpty();
+        return new Completion(null, null, null, null, false, null, confirm, targetBound);
     }
 
     public Completion confirm(String ticket, Long accountId) {

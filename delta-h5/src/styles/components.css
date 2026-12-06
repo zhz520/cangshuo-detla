@@ -18,14 +18,26 @@ p { line-height: 1.55; }
 .title { overflow-wrap: anywhere; font-weight: 650; }
 .card-title { margin-top: var(--ui-space-2); }
 .price { font-weight: 700; font-variant-numeric: tabular-nums; }
-.button { display: inline-flex; align-items: center; justify-content: center; min-height: var(--ui-touch); gap: var(--ui-space-2);
-  padding: var(--ui-space-1) var(--ui-space-4); border: 1px solid transparent; border-radius: var(--ui-radius-md); background: var(--ui-subtle); color: var(--text); font-weight: 550; line-height: 1.3;
-  transition: transform var(--ui-motion-fast) var(--ease),background-color var(--ui-motion-normal) ease,opacity var(--ui-motion-fast) ease; }
-.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; }
+.button { position: relative; display: inline-flex; align-items: center; justify-content: center; min-height: var(--ui-touch); gap: var(--ui-space-2);
+  padding: var(--ui-space-1) var(--ui-space-4); border: 1px solid color-mix(in srgb, var(--text) 13%, var(--line)); border-radius: var(--ui-radius-md); background: var(--surface); color: var(--text); font-weight: 550; line-height: 1.3;
+  box-shadow: 0 1px 3px rgb(0 0 0 / .04);
+  transition: transform var(--ui-motion-fast) var(--ease), background-color var(--ui-motion-normal) ease, border-color var(--ui-motion-normal) ease, box-shadow var(--ui-motion-normal) ease, opacity var(--ui-motion-fast) ease; }
+.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 650; box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 20%, transparent); }
 :where(button,a.button):not(:disabled):not([aria-disabled="true"]):active { transform: scale(.98); }
 button:disabled,.button[aria-disabled=true] { cursor: default; opacity: .48; }
+:where(button,a.button)[aria-busy="true"] { position: relative; color: transparent !important; opacity: .92; pointer-events: none; }
+:where(button,a.button)[aria-busy="true"] > * { opacity: 0 !important; }
+:where(button,a.button)[aria-busy="true"]::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 17px; height: 17px; border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--text) 22%, transparent); border-top-color: var(--text);
+  animation: ui-btn-spin .68s linear infinite;
+}
+:where(button.primary,a.button.primary)[aria-busy="true"]::after {
+  border-color: color-mix(in srgb, var(--on-accent) 28%, transparent); border-top-color: var(--on-accent);
+}
+@keyframes ui-btn-spin { to { transform: rotate(360deg); } }
 .control { display: grid; gap: var(--ui-space-2); min-width: 0; font-size: .875rem; }
-input,textarea { width: 100%; min-width: 0; min-height: var(--ui-touch); border: 1px solid transparent; border-radius: var(--ui-radius-sm); background: var(--ui-subtle); color: var(--text); padding: var(--ui-space-2) var(--ui-space-3); }
+input,textarea { width: 100%; min-width: 0; min-height: var(--ui-touch); border: 1px solid color-mix(in srgb, var(--text) 13%, var(--line)); border-radius: var(--ui-radius-sm); background: var(--surface); color: var(--text); padding: var(--ui-space-2) var(--ui-space-3); box-shadow: 0 1px 2px rgb(0 0 0 / .02); }
 input:not([type=checkbox]):not([type=radio]), textarea, select {
   transition: background-color var(--ui-motion-normal) ease, box-shadow var(--ui-motion-normal) ease, border-color var(--ui-motion-normal) ease;
 }
@@ -34,22 +46,22 @@ input:not([type=checkbox]):not([type=radio]):focus-visible,
 textarea:focus, textarea:focus-visible,
 select:focus, select:focus-visible {
   outline: none;
-  border-color: color-mix(in srgb, var(--text) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
   background-color: var(--surface);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent), 0 2px 10px rgb(0 0 0 / .04);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent), 0 2px 10px rgb(0 0 0 / .04);
 }
-/* Selects are quiet filled controls. The native fieldset is not a wireframe. */
-select { width: 100%; min-width: 0; min-height: 46px; border: 0; border-radius: var(--ui-radius-md); background-color: var(--ui-subtle); color: var(--text); padding: var(--ui-space-2) 2.5rem var(--ui-space-2) var(--ui-space-3); }
+/* Selects use the same crisp surface language as text inputs. */
+select { width: 100%; min-width: 0; min-height: 46px; border: 1px solid color-mix(in srgb, var(--text) 13%, var(--line)); border-radius: var(--ui-radius-md); background-color: var(--surface); color: var(--text); padding: var(--ui-space-2) 2.5rem var(--ui-space-2) var(--ui-space-3); box-shadow: 0 1px 2px rgb(0 0 0 / .02); }
 select:disabled { opacity: .52; cursor: not-allowed; }
 /* Retain the platform picker, accessible label, filenames and accept/multiple
    behavior. Only visible form controls use this skin; chat's overlay stays intact. */
 .control input[type=file] {
-  background: transparent; border: 0; padding: 0;
+  background: transparent; border: 0; padding: 0; box-shadow: none;
   color: var(--muted); overflow:hidden; text-overflow:ellipsis;
 }
 .control input[type=file]::file-selector-button {
   font: inherit; font-weight: 600; color: var(--text);
-  border: 0; border-radius: var(--ui-radius-sm); background: var(--ui-subtle);
+  border: 1px solid color-mix(in srgb, var(--text) 13%, var(--line)); border-radius: var(--ui-radius-sm); background: var(--surface);
   min-block-size: var(--ui-touch); margin-inline-end: var(--ui-space-2);
   padding-inline: var(--ui-space-3); cursor: pointer;
 }

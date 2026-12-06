@@ -37,6 +37,11 @@ public class WechatIdentityService {
     public WechatWebLoginService.Completion signIfBound(String openid) {
         Long id = bindingOwner(openid, false);
         if (id == null) return null;
+        User existing = users.getById(id);
+        if (existing == null) {
+            cleanupDeletedUserBinding(openid, id);
+            return null;
+        }
         User account = lockAccount(id);
         if (!Objects.equals(bindingOwner(openid, true), id)) throw changed();
         return hasPhone(account) ? sign(account) : null;
@@ -52,9 +57,50 @@ public class WechatIdentityService {
         return requireUsable(users.getById(id));
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public User findWechatAccount(String openid) {
         Long id = bindingOwner(openid, false);
-        return id == null ? null : requireAccount(id);
+        if (id == null) return null;
+        User existing = users.getById(id);
+        if (existing == null) {
+            cleanupDeletedUserBinding(openid, id);
+            return null;
+        }
+        return requireUsable(existing);
+    }
+
+    /** Pre-check cross-role openid occupation before consuming a bindTicket; auto-release bindings of soft-deleted users. */
+    @Transactional(rollbackFor = Exception.class)
+    public void checkAvailableOpenidForUser(String openid, Long allowedUserId) {
+        if (openid == null || openid.isBlank()) return;
+        var rows = jdbc.queryForList("SELECT user_type, user_id FROM wechat_official_binding WHERE openid=?", openid);
+        for (var row : rows) {
+            String type = Objects.toString(row.get("user_type"), "");
+            Long uid = row.get("user_id") instanceof Number n ? n.longValue() : null;
+            if ("USER".equals(type)) {
+                if (uid != null && Objects.equals(uid, allowedUserId)) continue;
+                if (uid != null && users.getById(uid) == null) {
+                    cleanupDeletedUserBinding(openid, uid);
+                    continue;
+                }
+                throw new BusinessException(409, "该微信已绑定其他用户账号，请先解绑后再试");
+            }
+            String roleName = switch (type) {
+                case "PLAYER" -> "打手端";
+                case "ADMIN" -> "管理后台";
+                case "CS" -> "客服端";
+                default -> "其他角色";
+            };
+            throw new BusinessException(409, "该微信当前已绑定" + roleName + "公众号通知，请先在对应端解除通知绑定后再试");
+        }
+    }
+
+    private void cleanupDeletedUserBinding(String openid, Long deletedUserId) {
+        if (deletedUserId == null) return;
+        Integer deleted = jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=1", Integer.class, deletedUserId);
+        if (deleted != null && deleted > 0) {
+            rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=? AND openid=?", deletedUserId, openid);
+        }
     }
 
     public User findPhoneAccount(String phone) {
@@ -148,10 +194,16 @@ public class WechatIdentityService {
         if (Objects.equals(id, owner)) return hasPhone(user) ? null : user;
         if (!hasPhone(user) || !accountWechat(id, true).isEmpty()) throw changed();
         if (owner != null) {
-            User source = requireAccount(owner);
-            if (hasPhone(source)) throw new BusinessException(409, "该微信已绑定其他正式账号，请联系客服");
-            return source; // No changes. SMS and explicit confirmation are required before transfer.
+            User source = users.getById(owner);
+            if (source == null) {
+                cleanupDeletedUserBinding(openid, owner);
+            } else {
+                requireUsable(source);
+                if (hasPhone(source)) throw new BusinessException(409, "该微信已绑定其他正式账号，请联系客服");
+                return source; // No changes. SMS and explicit confirmation are required before transfer.
+            }
         }
+        checkAvailableOpenidForUser(openid, id);
         setNewBinding(id, openid, false);
         // The current login method and credentials are unchanged; preserve this session.
         return null;

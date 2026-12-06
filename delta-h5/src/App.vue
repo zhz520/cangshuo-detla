@@ -18,9 +18,15 @@ import { installIconMotion } from './shared/iconMotion'
 import UiIcon from './shared/UiIcon.vue'
 import { useSession } from './integrations/session'
 import { installSharedMedia } from './shared/sharedMedia'
+import { usePullRefresh } from './shared/usePullRefresh'
 import { maintenanceEvent } from './integrations/http'
 
 const router = useRouter(), session=useSession()
+const routeRefreshNonce = ref(0)
+usePullRefresh(async () => {
+  await Promise.allSettled([refreshTheme(true), store.refresh()])
+  routeRefreshNonce.value += 1
+})
 const IslandDripRefresh = defineAsyncComponent(() => import('./shared/IslandDripRefresh.vue'))
 const clientReady = ref(false)
 const currentRoute=router.currentRoute
@@ -81,6 +87,12 @@ watch(tab,value=>{
   tabMotionTimer=window.setTimeout(()=>{tabMoving.value=true;tabMotionTimer=window.setTimeout(()=>tabMoving.value=false,420)},16)
 },{flush:'post'})
 const hasTabbar=computed(()=>tab.value!==null || currentRoute.value.name==='players')
+const conversationBackLink=computed(()=>{
+  const n=String(currentRoute.value.name??'')
+  if(n==='player-conversation'||n==='player-conversation-by-order') return '/work/player/messages'
+  if(n==='conversation'||n==='conversation-by-order') return '/messages'
+  return ''
+})
 const shellElement=ref<HTMLElement>()
 const inboxRole=()=>currentRoute.value.path.startsWith('/work/player') ||
   (currentRoute.value.name==='work-tasks' && currentRoute.value.query.role==='player')?'player':'user'
@@ -141,7 +153,8 @@ onUnmounted(()=>{
   <div class="shell" ref="shellElement" :data-view="currentRoute.name" :class="{ 'has-tabs': hasTabbar }" :style="navigationStyle">
     <a class="skip-link" href="#content">跳到内容</a>
     <header class="topbar">
-      <button v-if="!hasTabbar" type="button" class="back" aria-label="返回" @click="back"><UiIcon name="header-back"/></button>
+      <RouterLink v-if="!hasTabbar && conversationBackLink" class="back" aria-label="返回消息" :to="conversationBackLink"><UiIcon name="header-back"/></RouterLink>
+      <button v-else-if="!hasTabbar" type="button" class="back" aria-label="返回" @click="back"><UiIcon name="header-back"/></button>
       <h1>{{ currentRoute.name==='home'?'首页':currentRoute.name==='players'?'打手':title }}</h1>
       <div id="store-header-actions" class="header-actions"></div>
       <RouterLink v-if="currentRoute.name==='catalog'" class="header-search" aria-label="搜索商品"
@@ -160,7 +173,7 @@ onUnmounted(()=>{
         <div v-if="playerDirectory&&store.pending.value" class="screen"><LoadFeedback :pending="true" /></div>
         <div v-else-if="playerDirectory&&store.error.value&&!store.data.value" class="screen"><LoadFeedback :error="store.error.value" @retry="store.refresh()" /></div>
         <p v-else-if="playerDirectory&&directoryDisabled" class="screen">本站暂未开放打手目录。</p>
-        <div v-else-if="route.name!=='catalog'" :key="route.path" class="screen navigation-screen" :data-motion="motion">
+        <div v-else-if="route.name!=='catalog'" :key="route.path + ':' + routeRefreshNonce" class="screen navigation-screen" :data-motion="motion">
           <component :is="Component" />
         </div>
       </RouterView>

@@ -6,7 +6,7 @@ export type MembershipTier = {
 }
 export type Membership = {
   enabled:boolean; tier?:MembershipTier | null; nextTier?:MembershipTier | null
-  netSpend?:Money; nextThreshold?:Money | null
+  netSpend?:Money; nextThreshold?:Money | null; tiers?:MembershipTier[]
 }
 export const membership=(token:string,signal:AbortSignal)=>request<Membership>('/user/membership',{role:'user',token,signal})
 export const playerApplication=(token:string,signal:AbortSignal)=>request<{registered:boolean;status?:string}>('/player/apply/status',{role:'user',token,signal})

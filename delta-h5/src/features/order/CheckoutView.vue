@@ -616,8 +616,8 @@ onScopeDispose(() => { clearTimeout(flashTimer); boot?.abort(); quotingJob?.abor
       <RouterLink v-if="uncertain" class="button" :to="{ name: session.tokens.user ? 'orders' : 'guest-lookup' }">查我的订单</RouterLink>
       <footer v-else class="card ord-actions checkout-submit">
         <span v-if="quote && !flashExpired" class="submit-total"><small>本次应付</small> <strong class="price"><AnimatedPrice :value="quotedAmount" /></strong></span>
-        <button type="submit" class="button primary" :disabled="!quoteFresh || !validSku || !validQuantity || needsNotice || submitting || quoting">
-          {{ submitting ? '提交中…' : '提交订单' }}
+        <button type="submit" class="button primary" :disabled="!quoteFresh || !validSku || !validQuantity || needsNotice || submitting || quoting" :aria-busy="submitting || undefined">
+          提交订单
         </button>
       </footer>
     </form>

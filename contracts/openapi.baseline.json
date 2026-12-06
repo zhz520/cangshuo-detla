@@ -4085,6 +4085,32 @@
         }
       }
     },
+    "/user/privacy/requests/{id}/cancel" : {
+      "post" : {
+        "tags" : [ "privacy-controller" ],
+        "operationId" : "cancelPrivacyRequest",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user/phone/code" : {
       "post" : {
         "tags" : [ "user-controller" ],
@@ -11212,6 +11238,24 @@
         }
       }
     },
+    "/user/privacy/closure-check" : {
+      "get" : {
+        "tags" : [ "privacy-controller" ],
+        "operationId" : "closureCheck",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RClosureCheck"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user/membership" : {
       "get" : {
         "tags" : [ "membership-controller" ],
@@ -16587,6 +16631,27 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "kind",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -19271,6 +19336,18 @@
           "sort" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "effectPreset" : {
+            "type" : "string"
+          },
+          "badgeText" : {
+            "type" : "string"
+          },
+          "subtitle" : {
+            "type" : "string"
+          },
+          "customCss" : {
+            "type" : "string"
           }
         }
       },
@@ -21431,6 +21508,9 @@
           },
           "confirmationTicket" : {
             "type" : "string"
+          },
+          "targetWechatBound" : {
+            "type" : "boolean"
           }
         }
       },
@@ -30170,6 +30250,41 @@
             "items" : {
               "$ref" : "#/components/schemas/PublishedAddon"
             }
+          }
+        }
+      },
+      "ClosureCheck" : {
+        "type" : "object",
+        "properties" : {
+          "eligible" : {
+            "type" : "boolean"
+          },
+          "blockers" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "hasIdentity" : {
+            "type" : "boolean"
+          },
+          "hasPendingRequest" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RClosureCheck" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ClosureCheck"
           }
         }
       }

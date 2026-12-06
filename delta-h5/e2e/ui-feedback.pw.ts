@@ -32,6 +32,7 @@ for(const theme of ['default','dark','neumorphism']){
     await page.goto('/catalog')
     await expect(page.locator('html')).toHaveAttribute('data-theme',theme)
     const nav=page.getByRole('navigation',{name:'主导航'})
+    await expect(nav).toBeVisible()
     await page.keyboard.press('Tab')
     const focus=page.locator(':focus')
     await expect(focus).toBeVisible()

@@ -7,6 +7,7 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
 import AnimatedPrice from '../../shared/AnimatedPrice.vue'
+import { choice as vChoice } from '../../shared/choice'
 import { displayPrice } from '../../shared/displayPrice'
 import { getProfile } from '../account/api'
 import { cartKey, useCart, type CartLine } from '../catalog/cart'
@@ -312,7 +313,7 @@ onScopeDispose(() => { boot?.abort(); quoteJob?.abort() })
         <div v-for="field in uniqueFields" :key="field.fieldLabel" class="field-group">
           <label class="control">
             {{ field.fieldLabel }}{{ field.required ? '（必填）' : '' }}
-            <select v-if="field.fieldType === 'SELECT'" v-model="fieldValues[field.fieldLabel]" :required="!!field.required">
+            <select v-if="field.fieldType === 'SELECT'" v-choice v-model="fieldValues[field.fieldLabel]" :required="!!field.required">
               <option value="">请选择</option>
               <option v-for="opt in fieldOptions(field)" :key="opt" :value="opt">{{ opt }}</option>
             </select>
@@ -354,8 +355,8 @@ onScopeDispose(() => { boot?.abort(); quoteJob?.abort() })
           <small>合计 {{ batchQuote.totalQuantity }} 件</small>
           <strong class="price"><AnimatedPrice :value="totalAmountText" /></strong>
         </span>
-        <button type="submit" class="button primary" :disabled="!quoteFresh || quoting || submitting">
-          {{ submitting ? '正在合单…' : '提交合并订单' }}
+        <button type="submit" class="button primary" :disabled="!quoteFresh || quoting || submitting" :aria-busy="submitting || undefined">
+          提交合并订单
         </button>
       </footer>
     </form>

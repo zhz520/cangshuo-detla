@@ -92,6 +92,9 @@ public class UserAuthController {
 
                 User phoneUser = userService.getByPhone(phone);
                 if (phoneUser != null) {
+                    if (Integer.valueOf(0).equals(phoneUser.getStatus())) {
+                        return R.fail("账号已被封禁");
+                    }
                     String existingOpenid = phoneUser.getOpenid();
                     if (existingOpenid != null && !existingOpenid.isBlank() && !existingOpenid.startsWith("h5:")) {
                         return R.fail("该手机号已绑定其他微信账号");
@@ -101,9 +104,7 @@ public class UserAuthController {
                     userService.updateById(phoneUser);
                     user = phoneUser;
                 } else {
-                    user = userService.loginOrRegister(openid, "", "");
-                    user.setPhone(phone);
-                    userService.updateById(user);
+                    user = userService.registerNewWechatUserWithPhone(openid, phone);
                     bindInvite(user.getId(), request.getInviteCode());
                 }
             }

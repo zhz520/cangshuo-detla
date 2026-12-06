@@ -39,8 +39,10 @@ dialog.ui-overlay-frame[open] {display:grid;grid-template: auto minmax(0,1fr) au
 dialog[data-presentation]:not([open]),dialog[data-presentation]:not([open])::backdrop { pointer-events:none }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] { animation: ui-dialog-in var(--ui-motion-page) var(--ease); }
-  html:not([data-center-lite]) .shell:has(dialog:modal[data-presentation=center]) > .view-stack { scale:.94; transform-origin:50% 20dvh;transition:scale var(--center-depth) var(--center-depth-ease) }
-  .shell > .view-stack { transition:scale var(--center-dismiss) var(--center-dismiss-ease) }
+  /* Keep transform-origin constant on .view-stack across open and close so dismissing
+     a centered notice/modal never snaps the origin from 20dvh to 50% and flashes downward. */
+  .shell > .view-stack { transform-origin: 50% 20dvh; transition: scale var(--center-dismiss) var(--center-dismiss-ease); }
+  html:not([data-center-lite]) .shell:has(dialog:modal[data-presentation=center]) > .view-stack { scale: .965; transition: scale var(--center-depth) var(--center-depth-ease); }
   dialog[data-presentation=center]:not(.entry-panel) header { touch-action:pan-x pinch-zoom; user-select:none }
   dialog[data-presentation=center]:modal:not(.entry-panel) { translate:var(--center-x,0px) var(--center-y,0px);scale:var(--center-drag-scale,1) }
   dialog[open][data-presentation=center] { animation:center-present var(--center-present) var(--center-present-ease) }
@@ -51,6 +53,7 @@ dialog[data-presentation]:not([open]),dialog[data-presentation]:not([open])::bac
 }
 /* Bound the actual modal scroll surface, not ordinary pages. showModal/close,
    not a JS timer, own background lock, inertness and keyboard focus. */
+html { scrollbar-gutter: stable; }
 html:has(dialog:modal) { overflow-y: hidden; }
 .shell dialog[data-presentation=sheet] {
   position: fixed; inset: auto 0 0; margin: 0 auto; box-sizing: border-box;

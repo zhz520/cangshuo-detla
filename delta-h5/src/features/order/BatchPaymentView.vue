@@ -69,8 +69,9 @@ async function payAllByBalance() {
           type="button"
           class="button primary"
           :disabled="paying"
+          :aria-busy="paying || undefined"
           @click="payAllByBalance"
-        >{{ paying ? '正在合并扣款…' : '余额一键合并支付' }}</button>
+        >余额一键合并支付</button>
         <RouterLink v-else class="button primary" :to="{ name: 'wallet-recharge' }">
           余额不足，前往充值后合并支付
         </RouterLink>

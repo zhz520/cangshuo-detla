@@ -3685,6 +3685,12 @@
   },
   {
     "controller": "PrivacyController",
+    "handler": "closureCheck",
+    "method": "GET",
+    "path": "/user/privacy/closure-check"
+  },
+  {
+    "controller": "PrivacyController",
     "handler": "mine",
     "method": "GET",
     "path": "/user/privacy/requests"
@@ -3694,6 +3700,12 @@
     "handler": "request",
     "method": "POST",
     "path": "/user/privacy/requests"
+  },
+  {
+    "controller": "PrivacyController",
+    "handler": "cancelPrivacyRequest",
+    "method": "POST",
+    "path": "/user/privacy/requests/{id}/cancel"
   },
   {
     "controller": "UserController",

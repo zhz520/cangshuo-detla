@@ -40,7 +40,7 @@ const hasBadge = computed(() => tier.value && Boolean(
 </template>
 
 <style scoped>
-.membership-badge-inline { display: inline-flex; align-items: center; gap: .3em; max-width: 100%; min-width: 0; vertical-align: middle; }
+.membership-badge-inline { display: inline-flex; align-items: center; gap: .3em; width: fit-content; max-width: 100%; min-width: 0; justify-self: start; align-self: flex-start; flex: 0 0 auto; vertical-align: middle; }
 .membership-badge-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 .membership-badge { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
 </style>

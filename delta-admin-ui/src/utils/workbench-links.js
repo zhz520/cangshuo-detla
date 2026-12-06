@@ -6,7 +6,7 @@ export const taskPaths = Object.freeze({
   UPDATE: '/platform/updates', MAINTENANCE: '/platform/updates'
 })
 
-const pendingQueues = new Set(['IDENTITY', 'REFUND', 'COMPLAINT', 'ENROLLMENT', 'WITHDRAW',
+const pendingQueues = new Set(['IDENTITY', 'PRIVACY', 'REFUND', 'COMPLAINT', 'ENROLLMENT', 'WITHDRAW',
   'DEPOSIT_REFUND', 'RELAY', 'REPLACE', 'GRAB_RISK'])
 const countOf = value => Number.isSafeInteger(value) && value > 0 ? value : 0
 

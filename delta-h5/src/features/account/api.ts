@@ -5,7 +5,7 @@ export type Policy = { primaryMethod?: string; phoneEnabled?: boolean; passwordE
 export type SmsStart = { phone: string; captchaId: string; captchaCode: string }
 export type SmsProof = { phone: string; requestId: string; code: string }
 // 微信换票或手机号绑定不一定直接登录：待绑手机号和待确认合并各有独立票据，不能当正式凭据使用。
-export type TicketResult = LoginResponse & { bindTicket?: string; confirmationTicket?: string }
+export type TicketResult = LoginResponse & { bindTicket?: string; confirmationTicket?: string; targetWechatBound?: boolean }
 export type BindingStatus = {
   licensed?: boolean; enabled?: boolean; bound?: boolean; templateReady?: boolean
   accountName?: string; appId?: string; senderStatus?: string; role?: string

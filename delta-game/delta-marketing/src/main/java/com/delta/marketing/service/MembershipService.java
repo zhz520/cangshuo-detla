@@ -35,6 +35,7 @@ public class MembershipService {
         result.put("tier", current);
         result.put("nextTier", next);
         result.put("nextThreshold", next == null ? null : next.minSpend());
+        result.put("tiers", tiers.stream().filter(t -> Boolean.TRUE.equals(t.enabled())).toList());
         return result;
     }
 }

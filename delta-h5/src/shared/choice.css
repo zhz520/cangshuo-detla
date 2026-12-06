@@ -28,14 +28,15 @@ dialog.choice-sheet[open] {display:flex;flex-direction:column}
 dialog.choice-sheet::backdrop {background:var(--ui-overlay)}
 .choice-sheet header {display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2)}
 .choice-sheet header button,.choice-list button {min-height:var(--ui-touch);color:var(--text);background:none;border:0;font:inherit}
-.choice-sheet input {box-sizing:border-box;width:100%;min-height:var(--ui-touch);margin-block:var(--ui-space-2);padding-inline:var(--ui-space-3);border:1px solid transparent;border-radius:var(--ui-radius-sm);color:var(--text);background:var(--ui-subtle);font:inherit}
+.choice-sheet input {box-sizing:border-box;width:100%;min-height:var(--ui-touch);margin-block:var(--ui-space-2);padding-inline:var(--ui-space-3);border:1px solid color-mix(in srgb, var(--text) 13%, var(--line));border-radius:var(--ui-radius-sm);color:var(--text);background:var(--surface);font:inherit}
 .choice-sheet input:focus, .choice-sheet input:focus-visible {
-  outline:none;background:var(--surface);border-color:color-mix(in srgb, var(--text) 14%, transparent);
-  box-shadow:0 0 0 3px color-mix(in srgb, var(--text) 7%, transparent);
+  outline:none;background:var(--surface);border-color:color-mix(in srgb, var(--accent) 52%, var(--line));
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .choice-list {display:grid;gap:2px}
-.choice-list button {padding:var(--ui-space-2) var(--ui-space-3);display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);border-radius:var(--ui-radius-sm);text-align:start;overflow-wrap:anywhere}
-.choice-list button[aria-selected=true],.choice-list button:focus-visible {outline:none;background:var(--ui-subtle);font-weight:600}
+.choice-list button {padding:var(--ui-space-2) var(--ui-space-3);display:flex;align-items:center;justify-content:space-between;gap:var(--ui-space-2);border-radius:var(--ui-radius-sm);text-align:start;overflow-wrap:anywhere;transition:background-color .16s ease, color .16s ease, transform .14s ease}
+.choice-list button:hover {background:color-mix(in srgb, var(--accent) 6%, transparent)}
+.choice-list button[aria-selected=true],.choice-list button:focus-visible {outline:none;background:color-mix(in srgb, var(--accent) 9%, transparent);font-weight:600}
 .choice-list button:focus-visible {box-shadow:inset 3px 0 0 var(--focus)}
 @media (forced-colors:active) {
   select.choice-trigger:focus-visible,.choice-list button:focus-visible,.choice-sheet input:focus-visible {outline:2px solid Highlight;outline-offset:-2px}
@@ -44,6 +45,34 @@ dialog.choice-sheet::backdrop {background:var(--ui-overlay)}
 .choice-list button:disabled {color:var(--muted);cursor:not-allowed}
 .choice-list p {padding-inline:var(--ui-space-3);color:var(--muted)}
 @media (prefers-reduced-motion:no-preference) {
-  dialog.choice-panel[data-presentation=menu][open] {animation:choice-reveal var(--ui-motion-fast) var(--ease)}
-  @keyframes choice-reveal {from {opacity:0;transform:scale(.98)}}
+  dialog.choice-panel[data-presentation=menu] {
+    transform-origin: center top;
+  }
+  dialog.choice-panel[data-presentation=menu][open] {
+    animation: choice-reveal 240ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  dialog.choice-panel.choice-sheet[open] {
+    animation: choice-sheet-reveal 280ms cubic-bezier(.22, 1, .36, 1) both;
+  }
+  @supports (transition-behavior: allow-discrete) and (overlay: auto) {
+    dialog.choice-panel[data-presentation=menu] {
+      opacity: 0;
+      transform: translateY(-8px) scale(.96);
+      transition: opacity 180ms ease, transform 240ms cubic-bezier(.22, 1, .36, 1),
+        overlay 220ms allow-discrete, display 220ms allow-discrete;
+    }
+    dialog.choice-panel[data-presentation=menu][open] {
+      opacity: 1;
+      transform: none;
+      animation: none;
+    }
+    @starting-style {
+      dialog.choice-panel[data-presentation=menu][open] {
+        opacity: 0;
+        transform: translateY(-8px) scale(.96);
+      }
+    }
+  }
+  @keyframes choice-reveal { from { opacity: 0; transform: translateY(-8px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes choice-sheet-reveal { from { opacity: .6; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 }

@@ -28,6 +28,11 @@ public class PrivacyController {
         return R.ok(privacy.mine(SecurityUtils.getUserId()));
     }
 
+    @GetMapping("/user/privacy/closure-check")
+    public R<PrivacyRequestService.ClosureCheck> closureCheck() {
+        return R.ok(privacy.closureCheck(SecurityUtils.getUserId()));
+    }
+
     @PostMapping("/user/privacy/requests")
     @OpLog(module = "privacy", operation = "用户申请注销或删除实名资料")
     public R<Void> request(@Valid @RequestBody Request body) {
@@ -35,10 +40,20 @@ public class PrivacyController {
         return R.ok();
     }
 
+    @PostMapping("/user/privacy/requests/{id}/cancel")
+    @OpLog(module = "privacy", operation = "用户撤回隐私或注销申请")
+    public R<Void> cancelPrivacyRequest(@PathVariable String id) {
+        privacy.cancel(SecurityUtils.getUserId(), id);
+        return R.ok();
+    }
+
     @GetMapping("/admin/privacy/requests")
     @PreAuthorize("hasRole('ADMIN') and @staffPermissions.allowed('user.manage')")
-    public R<List<Map<String, Object>>> list(@RequestParam(required = false) String taskId) {
-        return R.ok(privacy.list(taskId));
+    public R<List<Map<String, Object>>> list(@RequestParam(required = false) String taskId,
+                                             @RequestParam(required = false) String status,
+                                             @RequestParam(required = false) String kind,
+                                             @RequestParam(required = false) String keyword) {
+        return R.ok(privacy.list(taskId, status, kind, keyword));
     }
 
     public record Decision(boolean approved, @NotBlank @Size(max = 500) String note) {}

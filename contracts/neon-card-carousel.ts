@@ -11,6 +11,10 @@ export type CarouselCardItem = {
   valueText: string
   extraText?: string
   tier?: string
+  effectPreset?: string
+  badgeText?: string
+  subtitle?: string
+  scopeAttr?: string
 }
 
 export const NEON_STEP_DUR = 1.375

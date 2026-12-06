@@ -85,8 +85,10 @@ test('privacy request requires explicit confirmation and does not delete account
   let submitted=false,writes=0
   await page.addInitScript(()=>localStorage.setItem('delta-h5:session:'+location.host+':user','customer-fixture'))
   await fixtureApi(page,r=>{
-    expect(path(r)).toBe('/api/user/privacy/requests')
+    const p=path(r)
     expect(r.request().headers().authorization).toBe('Bearer customer-fixture')
+    if(p==='/api/user/privacy/closure-check') return ok(r,{eligible:true,blockers:[],hasIdentity:true,hasPendingRequest:submitted})
+    expect(p).toBe('/api/user/privacy/requests')
     if(r.request().method()==='POST'){
       expect(r.request().postDataJSON()).toEqual({kind:'CLOSE_ACCOUNT',note:''})
       submitted=true;writes++;return ok(r,null)

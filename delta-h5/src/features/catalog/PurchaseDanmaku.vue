@@ -38,18 +38,20 @@ function finish(event: AnimationEvent) {
 </script>
 
 <template>
-  <aside v-if="item && !dismissed" class="purchase-danmaku" :class="{inline}" :data-paused="hidden" aria-label="最近购买动态">
-    <div class="flight-lane">
-      <RouterLink :key="turn" class="purchase-capsule" :to="{name:'product',params:{id:String(item.productId)}}"
-        :aria-label="label" @animationend="finish">
-        <AvatarImage class="buyer-avatar" :src="item.avatar" alt="" />
-        <span class="purchase-label">{{ label }}</span>
-      </RouterLink>
-    </div>
-    <button type="button" class="dismiss" aria-label="关闭购买动态" @click="dismissed=true">
-      <UiIcon name="ui-close" :size="14"/>
-    </button>
-  </aside>
+  <Transition name="danmaku-collapse">
+    <aside v-if="item && !dismissed" class="purchase-danmaku" :class="{inline}" :data-paused="hidden" aria-label="最近购买动态">
+      <div class="flight-lane">
+        <RouterLink :key="turn" class="purchase-capsule" :to="{name:'product',params:{id:String(item.productId)}}"
+          :aria-label="label" @animationend="finish">
+          <AvatarImage class="buyer-avatar" :src="item.avatar" alt="" />
+          <span class="purchase-label">{{ label }}</span>
+        </RouterLink>
+      </div>
+      <button type="button" class="dismiss" aria-label="关闭购买动态" @click="dismissed=true">
+        <UiIcon name="ui-close" :size="14"/>
+      </button>
+    </aside>
+  </Transition>
 </template>
 
 <style scoped>
@@ -82,6 +84,8 @@ function finish(event: AnimationEvent) {
 .purchase-danmaku[data-paused=true] .purchase-capsule,.purchase-danmaku:focus-within .purchase-capsule { animation-play-state:paused; }
 @media (hover:hover) { .purchase-capsule:hover { animation-play-state:paused; } }
 @keyframes purchase-flight { from { transform:translateX(100cqi); } to { transform:translateX(-100%); } }
+.danmaku-collapse-leave-active { transition: opacity .22s ease, max-height .24s cubic-bezier(.22,1,.36,1), margin .24s ease; overflow: hidden; max-height: 52px; }
+.danmaku-collapse-leave-to { opacity: 0; max-height: 0; margin: 0; }
 @media (prefers-reduced-motion:reduce) { .purchase-capsule { animation:purchase-fade 6s ease both; } }
 @keyframes purchase-fade { 0%,100% { opacity:0; } 4%,96% { opacity:1; } }
 </style>

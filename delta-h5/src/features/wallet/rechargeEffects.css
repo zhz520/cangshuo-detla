@@ -1,0 +1,122 @@
+/* 10-tier luxury recharge card visual system (shared by RechargeView grid & 3D NeonCardCarousel) */
+.rc-tier-surface {
+  --rc-bg: linear-gradient(155deg, var(--surface) 0%, color-mix(in srgb, var(--surface) 92%, var(--accent) 8%) 100%);
+  --rc-border: var(--line);
+  --rc-text: var(--text);
+  --rc-muted: var(--muted);
+  --rc-accent: var(--accent);
+  --rc-glow: var(--theme-elevation, 0 6px 18px rgb(0 0 0 / .05));
+  background: var(--rc-bg);
+  border-color: var(--rc-border);
+  color: var(--rc-text);
+  box-shadow: var(--rc-glow);
+}
+
+/* 1档：珠光白瓷 */
+.rc-tier-surface[data-effect="pearl-mist"] {
+  --rc-bg: linear-gradient(155deg, #ffffff 0%, #f5f7fb 100%);
+  --rc-border: #e5e8f0;
+  --rc-text: #17181c;
+  --rc-muted: #6c727d;
+  --rc-accent: #1f2430;
+  --rc-glow: 0 6px 18px rgb(17 24 39 / .05);
+}
+/* 2档：雾岩丝绸 */
+.rc-tier-surface[data-effect="slate-silk"] {
+  --rc-bg: linear-gradient(145deg, #f8fafc 0%, #e9eef6 52%, #f4f6fa 100%);
+  --rc-border: #d5dce8;
+  --rc-text: #161b26;
+  --rc-muted: #5a6475;
+  --rc-accent: #334155;
+  --rc-glow: 0 8px 20px rgb(51 65 85 / .09);
+}
+/* 3档：冰晶琉璃 */
+.rc-tier-surface[data-effect="frost-glass"] {
+  --rc-bg: linear-gradient(145deg, #f0f9ff 0%, #dff2fe 52%, #f8fdff 100%);
+  --rc-border: #bae6fd;
+  --rc-text: #0c2d48;
+  --rc-muted: #3b6b8c;
+  --rc-accent: #0284c7;
+  --rc-glow: 0 10px 24px rgb(2 132 199 / .13);
+}
+/* 4档：蔚蓝钛金 */
+.rc-tier-surface[data-effect="azure-metal"] {
+  --rc-bg: linear-gradient(145deg, #172554 0%, #1e3a8a 48%, #0f172a 100%);
+  --rc-border: rgb(147 197 253 / .44);
+  --rc-text: #f8fbff;
+  --rc-muted: rgb(219 234 254 / .8);
+  --rc-accent: #93c5fd;
+  --rc-glow: 0 12px 26px rgb(30 58 138 / .26);
+}
+/* 5档：翠玉流光 */
+.rc-tier-surface[data-effect="emerald-jade"] {
+  --rc-bg: linear-gradient(145deg, #063b2d 0%, #0b5c47 50%, #04221a 100%);
+  --rc-border: rgb(110 231 183 / .4);
+  --rc-text: #f2fdf8;
+  --rc-muted: rgb(209 250 229 / .8);
+  --rc-accent: #6ee7b7;
+  --rc-glow: 0 12px 26px rgb(4 120 87 / .25);
+}
+/* 6档：紫晶星辉 */
+.rc-tier-surface[data-effect="amethyst-aura"] {
+  --rc-bg: linear-gradient(145deg, #2e1065 0%, #4c1d95 50%, #1b0b3b 100%);
+  --rc-border: rgb(216 180 254 / .45);
+  --rc-text: #faf5ff;
+  --rc-muted: rgb(233 213 255 / .8);
+  --rc-accent: #d8b4fe;
+  --rc-glow: 0 12px 28px rgb(109 40 217 / .28);
+}
+/* 7档：玫瑰香槟 */
+.rc-tier-surface[data-effect="rose-champagne"] {
+  --rc-bg: linear-gradient(145deg, #4c1d24 0%, #7c3a44 48%, #2b1216 100%);
+  --rc-border: rgb(253 213 196 / .48);
+  --rc-text: #fff7f3;
+  --rc-muted: rgb(255 228 217 / .82);
+  --rc-accent: #fcd4b8;
+  --rc-glow: 0 12px 28px rgb(159 68 78 / .28);
+}
+/* 8档：黑曜鎏金 */
+.rc-tier-surface[data-effect="obsidian-gold"] {
+  --rc-bg: linear-gradient(145deg, #18171c 0%, #2d271c 50%, #121216 100%);
+  --rc-border: rgb(235 198 118 / .58);
+  --rc-text: #fff9eb;
+  --rc-muted: rgb(247 227 181 / .82);
+  --rc-accent: #f3cc73;
+  --rc-glow: 0 14px 32px rgb(212 169 78 / .28);
+}
+/* 9档：曜红碳纤 */
+.rc-tier-surface[data-effect="crimson-carbon"] {
+  --rc-bg: repeating-linear-gradient(45deg, rgb(255 255 255 / .028) 0 4px, transparent 4px 8px),
+    linear-gradient(145deg, #26090d 0%, #5c111b 50%, #140608 100%);
+  --rc-border: rgb(248 113 113 / .58);
+  --rc-text: #fff5f5;
+  --rc-muted: rgb(254 202 202 / .82);
+  --rc-accent: #fca5a5;
+  --rc-glow: 0 14px 32px rgb(185 28 28 / .32);
+}
+/* 10档：穹顶棱镜 */
+.rc-tier-surface[data-effect="celestial-prism"] {
+  --rc-bg: linear-gradient(135deg, #0f172a 0%, #312e81 36%, #4a1d6e 68%, #171324 100%);
+  --rc-border: rgb(196 181 253 / .66);
+  --rc-text: #ffffff;
+  --rc-muted: rgb(226 232 240 / .86);
+  --rc-accent: #fde68a;
+  --rc-glow: 0 16px 36px rgb(124 58 237 / .34), inset 0 0 0 1px rgb(56 189 248 / .32);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rc-tier-surface[data-effect="obsidian-gold"]::before,
+  .rc-tier-surface[data-effect="crimson-carbon"]::before,
+  .rc-tier-surface[data-effect="celestial-prism"]::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(112deg, transparent 34%, rgb(255 245 215 / .22) 50%, transparent 66%);
+    animation: rc-luxury-sheen 4.4s ease-in-out infinite;
+  }
+  @keyframes rc-luxury-sheen {
+    0%, 58% { transform: translateX(-130%); }
+    100% { transform: translateX(130%); }
+  }
+}

@@ -229,22 +229,21 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
     <section v-if="conversation" class="thread" aria-label="聊天会话">
       <header class="chat-head">
         <div class="chat-peer">
-          <RouterLink class="peer-back" aria-label="返回消息" :to="{ name: role==='player'?'player-messages':'messages' }"><UiIcon name="header-back" :size="17"/></RouterLink>
           <span v-if="target==='CS' && !conversation.avatar" class="peer-badge" aria-hidden="true"><UiIcon name="header-headset" :size="19"/></span>
           <AvatarImage v-else class="peer-badge" :src="conversation.avatar" eager />
           <div class="peer-info">
             <h2><PublicUserLink :identity="chatPublicUser(conversation)">{{ conversation.targetName || '聊天记录' }}</PublicUserLink></h2>
             <div class="peer-sub">
               <span class="live-dot" :class="{ online: connected }" aria-hidden="true" />
-              <span>{{ connected ? (active ? '在线沟通中' : '会话已结束') : '待重连' }}</span>
+              <span>{{ connected ? (active ? '在线' : '已结束') : '待重连' }}</span>
               <MembershipBadge v-if="role==='player'" :tier="conversation.customerMembership" show-name />
             </div>
           </div>
         </div>
         <div class="chat-actions">
-          <button v-if="!connected" class="button chat-pill" type="button" @click="reconnectNow"><UiIcon name="ui-refresh" :size="15"/>重连实时消息</button>
-          <button class="button chat-pill" type="button" :disabled="busy" @click="readRoom"><UiIcon name="ui-check" :size="15"/>标为已读</button>
-          <button v-if="active && target==='CS'" class="button chat-pill" type="button" :disabled="busy" @click="ask('close')"><UiIcon name="ui-close" :size="15"/>结束会话</button>
+          <button v-if="!connected" class="chat-icon-btn" type="button" aria-label="重连实时消息" title="重连实时消息" @click="reconnectNow"><UiIcon name="ui-refresh" :size="18"/></button>
+          <button class="chat-icon-btn" type="button" aria-label="标为已读" title="标为已读" :disabled="busy" :aria-busy="busy || undefined" @click="readRoom"><UiIcon name="ui-check" :size="18"/></button>
+          <button v-if="active && target==='CS'" class="chat-icon-btn danger" type="button" aria-label="结束会话" title="结束会话" :disabled="busy" @click="ask('close')"><UiIcon name="ui-close" :size="18"/></button>
         </div>
       </header>
 
@@ -298,10 +297,10 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
             <SendPlaneButton :disabled="busy || uncertain || !text.trim()" :busy="busy" :ready="Boolean(text.trim())" />
           </div>
           <div class="attachments" role="group" aria-label="消息附件">
-            <label class="button upload"><UiIcon name="ui-image" :size="18"/><span>发图片</span><input type="file" aria-label="发图片" accept="image/jpeg,image/png,image/webp" :disabled="busy || uncertain" @change="send($event)"></label>
+            <label class="attach-icon-btn upload" title="发图片"><UiIcon name="ui-image" :size="20"/><span class="visually-hidden">发图片</span><input type="file" aria-label="发图片" accept="image/jpeg,image/png,image/webp" :disabled="busy || uncertain" @change="send($event)"></label>
             <template v-if="role==='user'">
-              <button class="button" type="button" :disabled="busy||uncertain||choosing" @click="openChooser('PRODUCT')"><UiIcon name="svc-tag" :size="18"/>选择商品</button>
-              <button class="button" type="button" :disabled="busy||uncertain||choosing" @click="openChooser('ORDER')"><UiIcon name="menu-order" :size="18"/>选择订单</button>
+              <button class="attach-icon-btn" type="button" aria-label="选择商品" title="选择商品" :disabled="busy||uncertain||choosing" @click="openChooser('PRODUCT')"><UiIcon name="svc-tag" :size="20"/></button>
+              <button class="attach-icon-btn" type="button" aria-label="选择订单" title="选择订单" :disabled="busy||uncertain||choosing" @click="openChooser('ORDER')"><UiIcon name="menu-order" :size="20"/></button>
             </template>
           </div>
           <div v-if="chooser" class="stack chooser">
@@ -325,31 +324,33 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
 <style scoped>
 .thread { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 0; }
 .chat-head {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px;
-  padding: 10px 12px; border-radius: var(--ui-radius-lg);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px; border-radius: var(--ui-radius-lg);
   background: var(--surface); border: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
   box-shadow: 0 2px 10px rgb(0 0 0 / .03);
 }
-.chat-peer { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.peer-back {
-  display: grid; place-items: center; width: 32px; height: 32px; flex: none;
-  border-radius: 999px; background: var(--ui-subtle); color: var(--text);
-}
-.peer-info { display: grid; gap: 1px; min-width: 0; }
+.chat-peer { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.peer-info { display: grid; gap: 2px; min-width: 0; }
 .chat-peer h2 { font-size: .95rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; margin: 0; }
-.peer-sub { display: inline-flex; align-items: center; gap: 5px; font-size: .72rem; color: var(--muted); }
+.peer-sub { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .74rem; color: var(--muted); }
 .live-dot { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
 .live-dot.online { background: #16a34a; }
 .peer-badge {
-  display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto;
-  border-radius: var(--ui-radius-pill); background: var(--ui-subtle); color: var(--text);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 75%, transparent);
+  display: grid; place-items: center; width: 38px; height: 38px; flex: 0 0 auto;
+  border-radius: var(--ui-radius-pill); background: transparent; color: var(--text);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 85%, transparent);
 }
-.chat-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-inline-start: auto; }
+.chat-actions { display: flex; align-items: center; gap: 4px; flex: none; }
+.chat-icon-btn {
+  position: relative; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 999px; background: transparent; color: var(--text);
+  transition: background-color .16s ease, color .16s ease, transform .14s ease;
+}
+.chat-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.chat-icon-btn.danger { color: var(--ui-error); }
 .chat-pill {
-  min-height: 32px; padding: 4px 11px; gap: 4px; border-radius: var(--ui-radius-pill);
+  min-height: 32px; padding: 4px 12px; gap: 4px; border-radius: var(--ui-radius-pill);
   font-size: .78rem; font-weight: 600; white-space: nowrap;
-  background: var(--ui-subtle); border: 0; color: var(--text);
 }
 
 .history {
@@ -426,27 +427,30 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
 .compose-field { gap: 0; }
 .compose-field textarea {
   width: 100%; min-height: 42px; max-height: 104px; padding: 10px 15px;
-  border-radius: 21px; background: var(--ui-subtle); color: var(--text);
-  border: 1px solid color-mix(in srgb, var(--line) 55%, transparent); resize: none; line-height: 1.4;
+  border-radius: 21px; background: var(--surface); color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--text) 14%, var(--line)); resize: none; line-height: 1.4;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .02);
 }
 .compose-field textarea:focus,
 .compose-field textarea:focus-visible {
   outline: none;
   background: var(--surface);
-  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
 }
 .send-btn {
   min-height: 42px; padding: 0 16px; border-radius: var(--ui-radius-pill);
   font-size: .875rem; white-space: nowrap;
 }
-.attachments { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; }
-.attachments .button {
-  min-height: 36px; padding: 5px 10px; gap: 5px;
-  background: var(--ui-subtle); border: 0; border-radius: 12px;
-  font-size: .78rem; font-weight: 550; color: var(--text);
+.attachments { display: flex; align-items: center; gap: 6px; padding-inline: 2px; }
+.attach-icon-btn {
+  position: relative; display: inline-grid; place-items: center; width: 40px; height: 38px;
+  padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text);
+  cursor: pointer; transition: background-color .16s ease, color .16s ease, transform .14s ease;
 }
-.attachments .button:active { background: var(--tab-active); }
+.attach-icon-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.attach-icon-btn:active { transform: scale(.94); }
+.attach-icon-btn:disabled { opacity: .45; cursor: default; }
 .upload { position: relative; overflow: hidden; }
 .upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer; }
 .upload:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }

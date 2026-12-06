@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.48.0",
-  "inputDigest": "sha256:81eaedf754b5a023beb1ac9f31c4212949624abd7310a8781bb9f310027f0dbb",
+  "inputDigest": "sha256:2c283b2b7e8026cdab02f0192d9ca405baa1cba5bc6600366c29d3b4a7471edb",
   "counts": {
     "modules": 19,
     "controllers": 132,
@@ -10,7 +10,7 @@
     "h5Pages": 69,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 198,
+    "backendTests": 199,
     "adminTests": 106,
     "h5Tests": 91
   },
@@ -115,7 +115,7 @@
         {
           "name": "PrivacyController",
           "file": "delta-game/delta-admin/src/main/java/com/delta/admin/controller/PrivacyController.java",
-          "endpoints": 4
+          "endpoints": 6
         }
       ],
       "tests": [
@@ -986,7 +986,7 @@
         "delta-common",
         "delta-system"
       ],
-      "mainJavaCount": 65,
+      "mainJavaCount": 66,
       "controllers": [
         {
           "name": "AdminChatController",
@@ -1050,7 +1050,8 @@
         }
       ],
       "tests": [
-        "delta-game/delta-system/src/test/java/com/delta/system/service/RuntimeBuildIdentityTest.java"
+        "delta-game/delta-system/src/test/java/com/delta/system/service/RuntimeBuildIdentityTest.java",
+        "delta-game/delta-system/src/test/java/com/delta/system/service/impl/RechargePackageEffectCodecTest.java"
       ]
     },
     {
@@ -2599,8 +2600,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 627,
-    "operations": 627,
-    "schemas": 419
+    "endpoints": 629,
+    "operations": 629,
+    "schemas": 421
   }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AccessEntry from '../../shared/AccessEntry.vue'
-import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onScopeDispose, ref, shallowRef, watch, watchEffect } from 'vue'
 import { usePullRefresh } from '../../shared/usePullRefresh'
 import type { CarouselCardItem } from '../../../../contracts/neon-card-carousel'
 import { useRoute } from 'vue-router'
@@ -13,8 +13,10 @@ import { useSession } from '../../integrations/session'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import { displayPrice } from '../../shared/displayPrice'
 import { availablePackages, wallet, packages, rechargeH5, rechargeOfficial, type RechargePackage } from './api'
+import { buildScopedRechargeCss, resolveRechargeEffect } from './rechargeEffects'
+import './rechargeEffects.css'
 
-type Option = RechargePackage & { priceText: string; bonusText: string; creditText: string }
+type Option = RechargePackage & { priceText: string; bonusText: string; creditText: string; resolvedEffect: string; scopeAttr: string }
 const route = useRoute(), session = useSession()
 const choices = shallowRef<Option[]>([]), config = shallowRef<SitePayment>()
 const selectedId = ref(''), pending = ref(false), busy = ref(false), qr = ref('')
@@ -28,7 +30,29 @@ const carouselItems = computed<CarouselCardItem[]>(() => choices.value.map(item 
   valueText: '¥' + item.priceText,
   extraText: Number(item.bonusText) > 0 ? '赠 ¥' + item.bonusText : '到账 ¥' + item.creditText,
   tier: tiers.value.get(Number(item.priceText)),
+  effectPreset: item.resolvedEffect,
+  badgeText: item.badgeText || (tiers.value.get(Number(item.priceText)) === 'premium' ? (Number(item.bonusText) > 0 ? '至尊赠礼' : '尊享档') : undefined),
+  subtitle: item.subtitle,
+  scopeAttr: item.scopeAttr,
 })))
+let customStyleEl: HTMLStyleElement | null = null
+watchEffect(() => {
+  if (typeof document === 'undefined') return
+  const rules = choices.value
+    .map(item => buildScopedRechargeCss(item.scopeAttr, item.customCss))
+    .filter(Boolean)
+  if (!rules.length) {
+    customStyleEl?.remove()
+    customStyleEl = null
+    return
+  }
+  if (!customStyleEl) {
+    customStyleEl = document.createElement('style')
+    customStyleEl.setAttribute('data-h5-recharge-effects', '1')
+    document.head.appendChild(customStyleEl)
+  }
+  customStyleEl.textContent = rules.join('\n')
+})
 usePullRefresh(load)
 const selected = computed(() => choices.value.find(packageItem => packageItem.id === selectedId.value))
 // Styling follows the amount, not the API position; equal prices always share a tier.
@@ -53,11 +77,19 @@ watch(() => session.tokens.user, (token, _, cleanup) => {
 const channel = computed(() => config.value && paymentChannel(config.value, navigator.userAgent))
 const active = (token: string) => working && route.name === 'wallet-recharge' && session.tokens.user === token
 function toOptions(rows: RechargePackage[]) {
-  return availablePackages(rows).map(row => {
+  const valid = availablePackages(rows)
+  return valid.map((row, idx) => {
     const priceText=money(row.amount),bonusText=money(row.bonus)
     // Display only; send the package ID, never this estimate, to the payment API.
     const cents=Number(priceText.replace('.',''))+Number(bonusText.replace('.',''))
-    return {...row,priceText,bonusText,creditText:Math.floor(cents/100)+'.'+String(cents%100).padStart(2,'0')}
+    return {
+      ...row,
+      priceText,
+      bonusText,
+      creditText:Math.floor(cents/100)+'.'+String(cents%100).padStart(2,'0'),
+      resolvedEffect: resolveRechargeEffect(row.effectPreset, idx, valid.length),
+      scopeAttr: `h5pkg-${idx}`,
+    }
   })
     .filter(row => row.priceText !== '0.00')
 }
@@ -117,7 +149,7 @@ async function start() {
   } finally { if (active(token)) busy.value = false }
 }
 watch(() => session.tokens.user, load, { immediate:true, flush:'sync' })
-onScopeDispose(() => { current?.abort(); working = false })
+onScopeDispose(() => { current?.abort(); working = false; customStyleEl?.remove(); customStyleEl = null })
 </script>
 <template>
   <AccessEntry v-if="!session.tokens.user" :to="{ name:'login',query:{ redirect:'/wallet/recharge' } }">登录后充值</AccessEntry>
@@ -134,12 +166,13 @@ onScopeDispose(() => { current?.abort(); working = false })
     <fieldset v-if="choices.length" :disabled="busy || !!qr || resultUnknown">
       <legend>充值套餐</legend>
       <div class="package-grid">
-        <label v-for="item in choices" :key="item.id" class="package-choice" :data-tier="tiers.get(Number(item.priceText))">
+        <label v-for="item in choices" :key="item.id" class="package-choice rc-tier-surface" :data-tier="tiers.get(Number(item.priceText))" :data-effect="item.resolvedEffect" :data-rc-scope="item.scopeAttr">
           <input v-model="selectedId" type="radio" name="package" :value="item.id" />
           <span class="package-name">{{ item.name || '余额充值' }}</span>
-          <span v-if="tiers.get(Number(item.priceText))==='premium'" class="premium-label">{{ Number(item.bonusText)>0 ? '至尊赠礼' : '尊享档' }}</span>
+          <span v-if="item.badgeText || tiers.get(Number(item.priceText))==='premium'" class="premium-label">{{ item.badgeText || (Number(item.bonusText)>0 ? '至尊赠礼' : '尊享档') }}</span>
           <strong class="package-price"><small>¥</small>{{ item.priceText }}</strong>
           <span v-if="Number(item.bonusText)>0" class="package-gift">赠 ¥{{ item.bonusText }}</span>
+          <span v-if="item.subtitle" class="package-sub">{{ item.subtitle }}</span>
           <span class="credit">预计到账 ¥{{ item.creditText }}</span>
           <svg v-if="selectedId===item.id" class="selected-mark" viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 10 3 3 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </label>
@@ -157,7 +190,7 @@ onScopeDispose(() => { current?.abort(); working = false })
         <template v-if="selected"><strong>实付 ¥{{ selected.priceText }}</strong><small>共到账 ¥{{ selected.creditText }}</small></template>
         <span v-else>请选择充值套餐</span>
       </div>
-      <button class="button primary" type="button" :disabled="!selected || busy" @click="start">{{ busy ? '准备支付…' : '立即微信充值' }}</button>
+      <button class="button primary" type="button" :disabled="!selected || busy" :aria-busy="busy || undefined" @click="start">立即微信充值</button>
     </div>
   </div>
 </template>
@@ -196,29 +229,24 @@ fieldset { border:0;min-inline-size:0;margin:0;padding:0; }
 legend { font-size:var(--ui-font-section);font-weight:700;padding:0;margin-block-end:12px; }
 .package-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px; }
 .package-choice { position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;overflow:hidden;
-  padding:14px 12px;border:1px solid var(--line);border-radius:var(--ui-radius-md);box-shadow:var(--theme-elevation,var(--ui-shadow));background:var(--surface);color:var(--text); }
+  padding:14px 12px;border:1px solid var(--rc-border,var(--line));border-radius:var(--ui-radius-md);box-shadow:var(--rc-glow,var(--theme-elevation,var(--ui-shadow)));background:var(--rc-bg,var(--surface));color:var(--rc-text,var(--text));
+  transition: transform .18s cubic-bezier(.22,1,.36,1), box-shadow .22s ease, border-color .2s ease; }
 .package-choice input { position:absolute;inset:0;z-index:1;width:100%;height:100%;opacity:0;cursor:pointer;margin:0; }
 .package-choice input:disabled { cursor:default; }
 .package-choice:has(:focus-visible) { outline:2px solid var(--focus);outline-offset:3px; }
-.package-choice:has(:checked) { outline:2px solid var(--accent);outline-offset:0; }
+.package-choice:has(:checked) { outline:2px solid var(--rc-accent,var(--accent));outline-offset:0;transform:translateY(-1px); }
 .package-choice:has(:checked):has(:focus-visible) { outline-style:double;outline-width:4px;outline-offset:2px; }
-.package-name { padding-inline-end:18px;font-size:.875rem;font-weight:600; }
+.package-name { padding-inline-end:18px;font-size:.875rem;font-weight:650; }
 .package-price { display:block;font-size:clamp(1.2rem,5.5vw,1.8rem);line-height:1.15;letter-spacing:-.025em; }
 .package-price small { font-size:.7em;margin-inline-end:2px; }
-.package-gift,.premium-label { max-width:100%;border-radius:var(--ui-radius-pill);font-size:.75rem;padding:2px 7px;font-weight:650; }
-.package-gift { background:var(--tab-active); }
-.credit { margin-top:auto;padding-top:5px;color:var(--muted);font-size:.8125rem; }
-.package-choice[data-tier=plus] { border-color:color-mix(in srgb,var(--line) 53%,#81909e);background:linear-gradient(135deg,var(--surface) 50%,var(--tab-active)); }
-.package-choice[data-tier=premium] { color:#fff6e1;background:linear-gradient(125deg,#1b1a1d 30%,#3b342b 65%,#201f22);border-color:#bc9653;box-shadow:inset 0 0 0 2px #e5c99324,var(--theme-elevation,0 3px 9px #342b201b); }
-.premium-label { order:-1;background:#ead6a9;color:#372820; }
-.package-choice[data-tier=premium] :is(.package-gift,.credit) { color:#f2deb6; }
-.package-choice[data-tier=premium] .package-gift { background:#f7dfa11a; }
-.selected-mark { position:absolute;inset:10px 8px auto auto;width:18px;height:18px;border-radius:50%;background:var(--accent);color:var(--on-accent); }
-.package-choice[data-tier=premium] .selected-mark { background:#efdaae;color:#342922; }
-@media (prefers-reduced-motion:no-preference) {
-  .package-choice[data-tier=premium]:has(:checked)::before { content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 38%,#ffdea325 50%,transparent 62%);animation:gold-glint .65s ease-out both; }
-  @keyframes gold-glint { from { transform:translateX(-100%); } to { transform:translateX(100%); } }
-}
+.package-gift,.premium-label { max-width:100%;border-radius:var(--ui-radius-pill);font-size:.72rem;padding:2px 8px;font-weight:650; }
+.package-gift { background:color-mix(in srgb,var(--rc-accent,var(--accent)) 14%,transparent); color:var(--rc-accent,var(--text)); }
+.package-sub { font-size:.72rem; color:var(--rc-accent,var(--muted)); line-height:1.35; }
+.credit { margin-top:auto;padding-top:5px;color:var(--rc-muted,var(--muted));font-size:.8rem; }
+.premium-label { order:-1;background:color-mix(in srgb,var(--rc-accent,var(--accent)) 20%,transparent);color:var(--rc-accent,var(--text));border:1px solid color-mix(in srgb,var(--rc-accent,var(--accent)) 36%,transparent); }
+.selected-mark { position:absolute;inset:10px 8px auto auto;width:18px;height:18px;border-radius:50%;background:var(--rc-accent,var(--accent));color:var(--on-accent); }
+.package-choice[data-effect="obsidian-gold"] .selected-mark,
+.package-choice[data-effect="celestial-prism"] .selected-mark { color:#1a1510; }
 .ledger-link { display:inline-flex;align-items:center;align-self:flex-start;min-height:var(--ui-touch);font-weight:600; }
 .action-error { color:var(--ui-error); }
 .payment-dock { position:sticky;bottom:0;z-index:1;margin:auto calc(-1 * var(--ui-gutter)) 0;padding:10px var(--ui-gutter) max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;background:var(--surface);border-top:1px solid var(--line); }

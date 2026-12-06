@@ -9,7 +9,17 @@ export interface Transaction {
   remark?: string
   balanceAfter?: number | string
 }
-export interface RechargePackage { id: string; name?: string; amount: number | string; bonus: number | string; enabled?: boolean }
+export interface RechargePackage {
+  id: string
+  name?: string
+  amount: number | string
+  bonus: number | string
+  enabled?: boolean
+  effectPreset?: string
+  badgeText?: string
+  subtitle?: string
+  customCss?: string
+}
 const auth = (token: string) => ({ role: 'user' as const, token })
 export const wallet = (token: string, signal: AbortSignal) =>
   request<{ balance: number | string }>('/user/wallet', { ...auth(token), signal })

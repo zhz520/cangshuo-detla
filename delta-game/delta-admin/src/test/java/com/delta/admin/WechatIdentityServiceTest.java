@@ -195,6 +195,24 @@ class WechatIdentityServiceTest {
         verify(officialWechat).removeBinding("USER", 2L);
     }
 
+    @Test void checkAvailableOpenidForUserReportsPlayerRoleOccupation() {
+        jdbc.update("INSERT INTO wechat_official_binding VALUES('PLAYER', 99, 'oa-player-only')");
+        assertThatThrownBy(() -> service.checkAvailableOpenidForUser("oa-player-only", 2L))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("打手端");
+    }
+
+    @Test void deletedUserBindingIsAutomaticallyReleasedOnRebind() {
+        jdbc.update("INSERT INTO `user` VALUES(9,'oa-closed','13800000009',0,1)");
+        jdbc.update("INSERT INTO wechat_official_binding VALUES('USER', 9, 'oa-closed')");
+        jdbc.update("DELETE FROM wechat_official_binding WHERE user_id=2");
+        when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
+        var pending = transaction.execute(s -> service.attachToExisting(2L, "0", "oa-closed"));
+        assertThat(pending).isNull();
+        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_official_binding WHERE openid='oa-closed'", Long.class))
+                .isEmpty();
+    }
+
     private static User user(long id,String openid,String phone) {
         User user=new User(); user.setId(id);user.setStatus(1);user.setOpenid(openid);user.setPhone(phone);return user;
     }

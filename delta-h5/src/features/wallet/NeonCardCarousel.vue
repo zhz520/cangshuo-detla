@@ -185,14 +185,17 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
         v-for="(card, index) in items"
         :key="card.id"
         type="button"
-        class="neon-card"
+        class="neon-card rc-tier-surface"
         :class="{ active: card.id === modelValue || (!modelValue && index === activeIdx) }"
         :data-tier="card.tier || 'plus'"
+        :data-effect="card.effectPreset || undefined"
+        :data-rc-scope="card.scopeAttr || undefined"
         :style="cardStyle(index)"
         :aria-pressed="card.id === modelValue"
         @click="selectIndex(index)"
       >
         <span class="card-rim" aria-hidden="true" />
+        <span v-if="card.badgeText" class="card-badge">{{ card.badgeText }}</span>
         <small class="card-caption">{{ card.label }}</small>
         <strong class="card-val">{{ card.valueText }}</strong>
         <span v-if="card.extraText" class="card-extra">{{ card.extraText }}</span>
@@ -236,25 +239,27 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 }
 .neon-stage { position: relative; height: 146px; display: grid; place-items: center; transform-style: preserve-3d; pointer-events: none; }
 .neon-card {
-  position: absolute; width: 188px; height: 122px; padding: 14px; border-radius: 16px; border: 0;
-  display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; cursor: pointer; pointer-events: auto;
-  color: var(--text); background: linear-gradient(145deg, color-mix(in srgb, var(--surface) 74%, var(--accent) 26%), var(--surface));
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--accent) 24%, transparent);
+  position: absolute; overflow: hidden; width: 192px; height: 126px; padding: 14px; border-radius: 16px; border: 1px solid var(--rc-border, transparent);
+  display: grid; align-content: center; justify-items: center; gap: 5px; text-align: center; cursor: pointer; pointer-events: auto;
+  color: var(--rc-text, var(--text)); background: var(--rc-bg, linear-gradient(145deg, color-mix(in srgb, var(--surface) 74%, var(--accent) 26%), var(--surface)));
+  box-shadow: var(--rc-glow, 0 12px 28px color-mix(in srgb, var(--accent) 24%, transparent));
   transform-style: preserve-3d; will-change: transform, opacity;
 }
-.neon-card[data-tier="premium"] {
-  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 32%, var(--surface)), color-mix(in srgb, #f5b546 18%, var(--surface)));
-}
 .neon-card.active {
-  outline: 2px solid color-mix(in srgb, var(--accent) 72%, #fff 28%);
+  outline: 2px solid color-mix(in srgb, var(--rc-accent, var(--accent)) 76%, #fff 24%);
 }
 .card-rim {
   position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rc-accent, var(--accent)) 36%, transparent);
 }
-.card-caption { font-size: .75rem; color: var(--muted); font-weight: 600; }
-.card-val { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
-.card-extra { font-size: .75rem; color: var(--accent); font-weight: 650; }
+.card-badge {
+  position: absolute; top: 8px; right: 8px; padding: 1px 7px; border-radius: 999px;
+  font-size: .64rem; font-weight: 700; color: var(--rc-accent, var(--accent));
+  background: color-mix(in srgb, var(--rc-accent, var(--accent)) 18%, transparent);
+}
+.card-caption { font-size: .75rem; color: var(--rc-muted, var(--muted)); font-weight: 600; }
+.card-val { font-size: 1.5rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--rc-text, var(--text)); }
+.card-extra { font-size: .75rem; color: var(--rc-accent, var(--accent)); font-weight: 650; }
 .neon-sparks { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 120; }
 .spark-dot { position: absolute; border-radius: 999px; background: var(--accent); }
 .neon-dots { display: flex; justify-content: center; gap: 6px; position: relative; z-index: 2; }

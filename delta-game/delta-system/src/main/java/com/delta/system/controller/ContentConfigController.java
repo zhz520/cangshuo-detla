@@ -18,7 +18,9 @@ public class ContentConfigController {
 
     @GetMapping("/list")
     public R<List<ContentConfig>> list() {
-        return R.ok(contentConfigService.list());
+        return R.ok(contentConfigService.list().stream()
+                .filter(c -> !com.delta.system.service.impl.RechargePackageEffectCodec.EFFECTS_CONTENT_KEY.equals(c.getConfigKey()))
+                .toList());
     }
 
     @GetMapping("/key/{key}")

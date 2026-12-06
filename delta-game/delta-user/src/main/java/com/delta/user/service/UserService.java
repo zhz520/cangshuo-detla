@@ -9,5 +9,6 @@ public interface UserService extends IService<User> {
     User loginOrRegister(String openid, String nickname, String avatar);
     User loginOrRegisterByPhone(String phone);
     User registerNewPhone(String phone);
+    User registerNewWechatUserWithPhone(String openid, String phone);
     void syncUserProfileToPlayerIfSameOpenid(Long userId);
 }
