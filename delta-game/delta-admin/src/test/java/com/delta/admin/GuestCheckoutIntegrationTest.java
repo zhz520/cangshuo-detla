@@ -42,8 +42,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(classes = GuestCheckoutIntegrationTest.Config.class, properties = {
         "spring.profiles.active=test",
@@ -127,6 +129,11 @@ class GuestCheckoutIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         String token = json.readTree(response).path("data").path("token").asText();
         assertThat(tokens.authenticate(token)).containsEntry("userType", "GUEST");
+        mvc.perform(get("/order/batch/BQA00101")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/order/batch/BQA00101").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/pay/batch/BQA00101/balance").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
     }
 
     @Test

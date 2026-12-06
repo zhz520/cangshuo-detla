@@ -2490,7 +2490,7 @@
     "path": "/pay/balance/{orderId}"
   },
   {
-    "controller": "PayController",
+    "controller": "BatchPaymentController",
     "handler": "batchBalancePay",
     "method": "POST",
     "path": "/pay/batch/{batchNo}/balance"

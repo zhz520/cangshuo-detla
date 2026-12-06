@@ -76,6 +76,29 @@ class DatabaseCompatibilityTest {
         verify(db, never()).commit();
     }
 
+    @Test void missingObjectsPrioritizeEarliestMigrationOverAlphabeticalLaterColumns() throws Exception {
+        var db = connectionReporting("MySQL");
+        when(db.getCatalog()).thenReturn("synthetic");
+        when(db.prepareStatement(anyString())).thenAnswer(call -> {
+            var st = mock(PreparedStatement.class);
+            when(st.executeQuery()).thenReturn(mock(ResultSet.class));
+            return st;
+        });
+        var inventory = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            inventory.append("C\torder_batch\tcol_").append(String.format("%02d", i))
+                    .append("\tint|no|-\tdeploy/migration/mysql/V019__product_addons_and_order_batches.sql\n");
+        }
+        inventory.append("C\tuser\tbio\tvarchar(160)|yes|-\tdeploy/migration/mysql/V013__public_user_home.sql\n");
+        inventory.append("C\tuser\tmanual_membership_level_id\tbigint|yes|-\tdeploy/migration/mysql/V014__category_radius_manual_membership.sql\n");
+        var validator = new MysqlSchemaValidator(new ByteArrayInputStream(inventory.toString().getBytes(StandardCharsets.UTF_8)));
+        assertThatThrownBy(() -> validator.validate(db, false))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Database schema mismatch (22):")
+                .hasMessageContaining("C:user.bio -> deploy/migration/mysql/V013__public_user_home.sql")
+                .hasMessageContaining("C:user.manual_membership_level_id -> deploy/migration/mysql/V014__category_radius_manual_membership.sql");
+    }
+
     @Test void cannotInspectWithoutACurrentCatalogOrRouteToADefaultDatabaseInSharedMode() throws Exception {
         var validator = new MysqlSchemaValidator(getClass().getResourceAsStream("/db/mysql-schema.tsv"));
         var db = connectionReporting("MySQL");

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.48.0",
-  "inputDigest": "sha256:ce9cc0160c312ee364fe06f5efa84b9e46371f0bad25b98120fe23875dc25177",
+  "inputDigest": "sha256:81eaedf754b5a023beb1ac9f31c4212949624abd7310a8781bb9f310027f0dbb",
   "counts": {
     "modules": 19,
-    "controllers": 131,
+    "controllers": 132,
     "adminViews": 107,
     "adminRoutes": 83,
     "h5Pages": 69,
@@ -786,12 +786,17 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 29,
+      "mainJavaCount": 30,
       "controllers": [
+        {
+          "name": "BatchPaymentController",
+          "file": "delta-game/delta-pay/src/main/java/com/delta/pay/controller/BatchPaymentController.java",
+          "endpoints": 1
+        },
         {
           "name": "PayController",
           "file": "delta-game/delta-pay/src/main/java/com/delta/pay/controller/PayController.java",
-          "endpoints": 16
+          "endpoints": 15
         }
       ],
       "tests": []

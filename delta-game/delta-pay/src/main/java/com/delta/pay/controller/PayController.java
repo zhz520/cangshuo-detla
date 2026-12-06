@@ -61,7 +61,6 @@ public class PayController {
     private final CrossModuleMapper crossModuleMapper;
     private final WechatOfficialPayService officialPay;
     private final SysConfigService sysConfigService;
-    private final com.delta.common.security.service.RateLimitService limits;
 
     @Value("${wx.pay.key-store-path:}")
     private String configuredKeyStorePath;
@@ -304,17 +303,6 @@ public class PayController {
     public R<Payment> balancePay(@PathVariable Long orderId) {
         if(!paymentService.closeWxPayment(orderId,SecurityUtils.getUserId())) return R.fail(4010,"该订单已通过微信支付，请刷新订单");
         return R.ok(paymentService.createBalancePayment(orderId, SecurityUtils.getUserId()));
-    }
-
-    /** 跨商品合并结算批次余额一键支付：单事务原子扣款并逐单入账，保持财务对账一致。 */
-    @PostMapping("/batch/{batchNo}/balance")
-    public R<Map<String, Object>> batchBalancePay(@PathVariable String batchNo, jakarta.servlet.http.HttpServletResponse response) {
-        response.setHeader("Cache-Control", "no-store, private");
-        Long userId = SecurityUtils.getUserId();
-        limits.check("pay-batch-balance:" + userId, 10, 60);
-        var payments = paymentService.createBatchBalancePayment(batchNo, userId);
-        BigDecimal total = payments.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return R.ok(Map.of("batchNo", batchNo, "paidCount", payments.size(), "totalAmount", total));
     }
 
     /** 打手入驻押金支付（金额来自 sys_config: player.deposit_amount），返回支付参数及paymentNo供提交申请时校验 */

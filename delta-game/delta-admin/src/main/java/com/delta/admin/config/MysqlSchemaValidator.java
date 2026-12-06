@@ -78,7 +78,7 @@ public final class MysqlSchemaValidator {
             query(db, "SELECT id,checksum FROM schema_migrations WHERE source='CANONICAL' AND id LIKE 'mysql/%'",
                     r -> actual.put(new Key("R", "schema_migrations", r.getString(1)), r.getString(2)));
         }
-        List<String> missing = new ArrayList<>();
+        List<Map.Entry<String, String>> missing = new ArrayList<>();
         expected.forEach((key, req) -> {
             String value = actual.get(key);
             boolean ok = key.kind.equals("F") ? !actual.containsKey(new Key("I", key.table, key.member)) : req.signature.equals(value);
@@ -91,12 +91,17 @@ public final class MysqlSchemaValidator {
                         && !e.getKey().member.equals("PRIMARY") && req.signature.equals(e.getValue()));
             }
             if (!ok && key.kind.equals("C")) ok = legacyColumn(exact, key.table, key.member, req.signature, value);
-            if (!ok) missing.add(key.kind + ":" + key.table + "." + key.member + " -> " + req.artifact);
+            if (!ok) missing.add(Map.entry(req.artifact, key.kind + ":" + key.table + "." + key.member + " -> " + req.artifact));
         });
-        if (exact && !expected.keySet().containsAll(actual.keySet())) missing.add("unexpected schema objects (exact empty-install check)");
+        if (exact && !expected.keySet().containsAll(actual.keySet())) {
+            missing.add(Map.entry("~", "unexpected schema objects (exact empty-install check)"));
+        }
         if (!missing.isEmpty()) {
+            // Report the earliest missing migration artifacts first so later multi-column deltas cannot crowd them out.
+            missing.sort(Map.Entry.comparingByKey());
+            var summary = missing.stream().limit(16).map(Map.Entry::getValue).toList();
             throw new IllegalStateException("Database schema mismatch (" + missing.size() + "): "
-                    + String.join("; ", missing.subList(0, Math.min(16, missing.size())))
+                    + String.join("; ", summary)
                     + ". Back up and review deploy/migration/mysql/history.json before applying the canonical plan; startup made no changes.");
         }
     }

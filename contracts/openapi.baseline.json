@@ -6164,7 +6164,7 @@
     },
     "/pay/batch/{batchNo}/balance" : {
       "post" : {
-        "tags" : [ "pay-controller" ],
+        "tags" : [ "batch-payment-controller" ],
         "operationId" : "batchBalancePay",
         "parameters" : [ {
           "name" : "batchNo",

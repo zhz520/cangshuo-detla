@@ -47,6 +47,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.GET,"/user/auth/captcha","/user/auth/login-policy","/user/auth/wechat/start","/user/auth/wechat/callback","/cs/auth/captcha").permitAll()
                 .requestMatchers(HttpMethod.POST, "/user/auth/login", "/user/auth/h5-login", "/user/auth/wechat/exchange", "/user/auth/wechat/phone/code", "/user/auth/wechat/phone/complete", "/user/auth/wechat/phone/confirm", "/user/auth/password-login", "/user/auth/sms-code", "/user/auth/reset-code", "/user/auth/reset-password", "/player/auth/login", "/player/auth/register", "/cs/auth/login", "/guest/orders", "/guest/lookup").permitAll()
+                // Match checkout batches before the generic customer/guest order routes.
+                .requestMatchers("/order/batch", "/order/batch/**", "/pay/batch", "/pay/batch/**").hasRole("USER")
                 .requestMatchers(HttpMethod.GET, "/order/quote", "/order/available-players").permitAll()
                 .requestMatchers(HttpMethod.POST, "/pay/wx/notify", "/pay/wx/refund-notify").permitAll()
                 .requestMatchers(HttpMethod.GET, "/pay/wx/official/callback").permitAll()
@@ -94,7 +96,7 @@ public class SecurityConfig {
                 .requestMatchers("/player/**").hasRole("PLAYER")
                 .requestMatchers("/pay/player-deposit", "/pay/player-deposit/h5", "/pay/player-deposit/official").hasAnyRole("USER","PLAYER")
                 .requestMatchers("/user/**", "/order/**", "/pay/recharge/**", "/pay/player-deposit").hasRole("USER")
-                .requestMatchers("/pay/balance/**", "/pay/batch/**").hasRole("USER")
+                .requestMatchers("/pay/balance/**").hasRole("USER")
                 .requestMatchers("/pay/h5/**", "/pay/wx/**").hasAnyRole("USER", "GUEST")
                 .requestMatchers("/product/**", "/app/product/**").hasRole("ADMIN")
                 // 聊天记录: 管理员和客服均可查看

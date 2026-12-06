@@ -78,7 +78,7 @@ def collect() -> list[dict]:
 def main() -> None:
     rows = collect()
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    OUT.write_text(json.dumps(rows, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
     print(f'wrote {OUT} ({len(rows)} endpoints)')
 
 
