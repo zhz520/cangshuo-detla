@@ -22,7 +22,7 @@ from frozen_pull import BLOCK, check_segments, digest, download, layer_spans, ne
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "zhz520/cangshuo-detla"
 BRANCH = "codex/release-candidate"
-V = "1.49.0"
+V = "1.49.1"
 API = "https://api.github.com/repos/" + REPO + "/actions/"
 PARTS = ("backend", "admin", "h5")
 ZIP = {k: "cangshuo-" + k + ".zip" for k in PARTS}

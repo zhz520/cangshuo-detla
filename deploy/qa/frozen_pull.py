@@ -363,8 +363,8 @@ def receive(req):
     need(os.geteuid() == 0, "root required")
     os.umask(0o077)
     head = req["commit"]
-    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.49.0", "release identity")
-    stage = PARENT / ("retry-stage-1.49.0-" + head[:8])
+    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.49.1", "release identity")
+    stage = PARENT / ("retry-stage-1.49.1-" + head[:8])
     need(req["stage"] == str(stage) and stage.resolve() == stage, "stage path")
     private_directory(stage)
     fd = os.open(str(stage), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
