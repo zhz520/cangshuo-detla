@@ -190,7 +190,7 @@ public class UserManagementService {
             blockers.add("用户仍有未完成支付或退款中的支付单");
         if (count("""
                 SELECT COUNT(*) FROM refund_request r JOIN `order` o ON o.id=r.order_id
-                WHERE r.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','APPROVED','PROCESSING','FAILED')
+                WHERE r.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED')
                   AND (o.user_id=? OR o.player_id=? OR EXISTS (
                     SELECT 1 FROM order_player op WHERE op.order_id=o.id AND op.player_id=?))
                 """, id, player == null ? null : player.getId(), player == null ? null : player.getId()) > 0)
@@ -207,7 +207,7 @@ public class UserManagementService {
                 WHERE ir.inviter_id=? AND ir.status='PAID'
                   AND (o.status NOT IN ('CONFIRMED','REVIEWED','CANCELLED','REFUNDED','ARBITRATED')
                     OR EXISTS (SELECT 1 FROM refund_request rr WHERE rr.order_id=ir.order_id
-                               AND rr.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','APPROVED','PROCESSING','FAILED'))
+                               AND rr.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','ADMIN_APPROVED','PROCESSING','FAILED'))
                     OR EXISTS (SELECT 1 FROM complaint c WHERE c.order_id=ir.order_id
                                AND c.status IN ('PENDING','PROCESSING','APPEALING')))
                 """, id) > 0)

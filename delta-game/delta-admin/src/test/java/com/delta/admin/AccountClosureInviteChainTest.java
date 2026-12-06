@@ -144,7 +144,7 @@ class AccountClosureInviteChainTest {
     void inFlightRefundOnRewardedInviteeOrderBlocksInviterClosure() {
         jdbc.update("INSERT INTO invite_relation(id,inviter_id,invitee_id,code,status) VALUES(13,8,7,'INV00008','REWARDED')");
         jdbc.update("INSERT INTO invite_reward(id,inviter_id,invitee_id,order_id,amount,status) VALUES(21,8,7,100,10.00,'PAID')");
-        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(100,'REQUESTED')");
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(100,'ADMIN_APPROVED')");
 
         assertThatThrownBy(() -> management.delete(8L))
                 .isInstanceOfSatisfying(BusinessException.class, e -> {

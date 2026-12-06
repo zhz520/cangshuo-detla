@@ -9,6 +9,7 @@ SUITES = (
     "com.delta.admin.architecture.AdminBalanceTransactionBoundaryTest",
     "com.delta.admin.architecture.AccountCommandTransactionTest",
     "com.delta.admin.ProductAddonAndBatchOrderTest",
+    "com.delta.admin.AccountClosureInviteMySqlTest",
     "com.delta.common.file.service.ThumbnailRepresentationTest",
 )
 

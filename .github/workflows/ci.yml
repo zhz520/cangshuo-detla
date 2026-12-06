@@ -94,8 +94,10 @@ jobs:
           test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw DBSIZE)" = 0
           test "$(docker exec "$LEASE_REDIS_ID" redis-cli --raw SET p2b:test:fixture private-lease-fixture NX)" = OK
           # Refuse to reuse old data. These databases belong only to this job's service container.
-          docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa; CREATE DATABASE commerce_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;'
-          python -B deploy/migration/canonical_schema.py render | docker exec -i "$MYSQL_CONTAINER_ID" mysql -uroot --default-character-set=utf8mb4 commerce_qa
+          docker exec "$MYSQL_CONTAINER_ID" mysql -uroot -e 'CREATE DATABASE wxpay_split_qa; CREATE DATABASE p2b_balance_qa; CREATE DATABASE p2b_tail_qa; CREATE DATABASE commerce_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci; CREATE DATABASE closure_invite_qa CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;'
+          for db in commerce_qa closure_invite_qa; do
+            python -B deploy/migration/canonical_schema.py render | docker exec -i "$MYSQL_CONTAINER_ID" mysql -uroot --default-character-set=utf8mb4 "$db"
+          done
       - name: Verify tenant configuration patch on disposable MySQL
         env:
           MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
@@ -108,6 +110,7 @@ jobs:
           BALANCE_TX_TEST_MYSQL: '1'
           P2B_TAIL_MYSQL: '1'
           COMMERCE_TEST_MYSQL: '1'
+          ACCOUNT_CLOSURE_INVITE_MYSQL: '1'
           TEST_MYSQL_PORT: '3306'
         run: |
           mvn --batch-mode --settings .mvn/ci-settings.xml -pl delta-admin -am verify
@@ -115,6 +118,10 @@ jobs:
           # allowance that would silently let the same controller dependency return.
           test -z "$(git status --porcelain -- delta-admin/archunit_store)"
           python ../deploy/qa/check_fixture_suites.py delta-admin/target/surefire-reports
+      - name: Reconcile isolated account-closure referral fixture
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+        run: python -B deploy/migration/financial_reconciliation.py audit --mysql-container "$MYSQL_CONTAINER_ID" --database closure_invite_qa --fail-on-violation
       - name: Verify fresh and adopted MySQL 8.4 schemas
         shell: bash
         run: |

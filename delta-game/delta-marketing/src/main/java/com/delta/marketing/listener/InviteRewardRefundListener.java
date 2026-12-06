@@ -2,7 +2,6 @@ package com.delta.marketing.listener;
 
 import com.delta.common.event.BusinessEvent;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -11,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 /** Reverses a referral reward when the qualifying order is fully refunded. */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class InviteRewardRefundListener {
@@ -34,6 +32,7 @@ public class InviteRewardRefundListener {
         String previewStatus = String.valueOf(preview.get(0).get("status"));
         if (!"PAID".equals(previewStatus) && !"PENDING".equals(previewStatus)) return;
         Long inviter = ((Number) preview.get(0).get("inviter_id")).longValue();
+        Long previewId = ((Number) preview.get(0).get("id")).longValue();
 
         // Lock user -> wallet -> invite_reward in the exact same order as UserManagementService.delete to stay deadlock-free.
         var inviters = jdbc.queryForList("SELECT status,deleted FROM `user` WHERE id=? FOR UPDATE", inviter);
@@ -42,7 +41,7 @@ public class InviteRewardRefundListener {
         var wallets = jdbc.queryForList("SELECT balance FROM wallet WHERE user_id=? FOR UPDATE", inviter);
 
         var rewards = jdbc.queryForList("SELECT id,inviter_id,invitee_id,amount,status FROM invite_reward " +
-                "WHERE order_id=? FOR UPDATE", orderId);
+                "WHERE id=? AND order_id=? AND inviter_id=? FOR UPDATE", previewId, orderId, inviter);
         if (rewards.isEmpty()) return;
         var reward = rewards.get(0);
         String status = String.valueOf(reward.get("status"));
@@ -69,7 +68,6 @@ public class InviteRewardRefundListener {
             }
             jdbc.update("UPDATE invite_reward SET status='REVOKED' WHERE id=? AND status='PAID'", rewardId);
             jdbc.update("UPDATE invite_relation SET status='REFUNDED' WHERE invitee_id=?", invitee);
-            log.warn("已注销邀请人返利核销: orderId={}, rewardId={}, inviterId={}, amount={}", orderId, rewardId, inviter, rewardAmount);
             return;
         }
 

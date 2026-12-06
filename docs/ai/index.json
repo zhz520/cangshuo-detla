@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.48.0",
-  "inputDigest": "sha256:9376ca535ca029eaa78efc65723893d07d94d24a7d4a81fb54b2c6048c303d86",
+  "inputDigest": "sha256:41fe4671a111d1fee4464afe73469f25ecc62e4967cc39ee34dcb8b9e86374b4",
   "counts": {
     "modules": 19,
     "controllers": 132,
@@ -10,7 +10,7 @@
     "h5Pages": 69,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 200,
+    "backendTests": 201,
     "adminTests": 106,
     "h5Tests": 91
   },
@@ -120,6 +120,7 @@
       ],
       "tests": [
         "delta-game/delta-admin/src/test/java/com/delta/admin/AccountClosureInviteChainTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/AccountClosureInviteMySqlTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminAccountConflictTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminAuthServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/AdminBatchControllerTest.java",
