@@ -106,7 +106,16 @@ class RewardRollbackDrillTest extends RewardGrabIntegrationTest {
             notifyPaid(paid, "fixture-transaction-1");
             notifyPaid(refunding, "fixture-transaction-2");
             long rewardId = jdbc.queryForObject("SELECT id FROM player_reward WHERE order_id=101", Long.class);
-            rewards.reverse(rewardId, 1L, "rollback drill");
+            var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+            context.setAuthentication(new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
+                    java.util.Map.of("userId", 1L, "userType", "ADMIN"), null,
+                    java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_ADMIN"))));
+            org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+            try {
+                rewards.reverse(rewardId, 1L, "rollback drill");
+            } finally {
+                org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            }
             prepare(100L); // Leave a third prepay in flight to exercise post-rollback channel query.
             assertThat(events.stream(BusinessEvent.class).map(BusinessEvent::getEventType).toList()).contains("打赏到账");
         } else {
