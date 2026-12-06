@@ -38,7 +38,7 @@ class WechatWebLoginServiceTest {
         when(policy.wechatEnabled()).thenReturn(true);
         when(policy.customerOrigin()).thenReturn("https://shop.example.com");
         when(configs.getConfigValue("wechat.official.app_id", "")).thenReturn("wx-test");
-        when(official.exchangeOpenid("test-code")).thenReturn(OPENID);
+        when(official.exchangeOpenid("wx-test", "test-code")).thenReturn(OPENID);
         doAnswer(call -> {cache.put(call.getArgument(0), call.getArgument(1)); return null;})
                 .when(redis).set(anyString(), any(), anyLong(), any(TimeUnit.class));
         when(redis.get(anyString())).thenAnswer(call -> cache.get(call.getArgument(0)));
@@ -80,7 +80,7 @@ class WechatWebLoginServiceTest {
         service.complete("test-code", auth.state(), auth.state());
         assertThatThrownBy(() -> service.complete("test-code", auth.state(), auth.state()))
                 .isInstanceOf(BusinessException.class);
-        verify(official, times(1)).exchangeOpenid("test-code");
+        verify(official, times(1)).exchangeOpenid("wx-test", "test-code");
     }
 
     @Test

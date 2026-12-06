@@ -1,5 +1,3 @@
-const UNSAFE_CSS = /(<\/?|<|>|javascript\s*:|vbscript\s*:|data\s*:|expression\s*\(|url\s*\(|@import|@charset|@namespace|behavior\s*:|-moz-binding|\\[0-9a-f]{1,6})/i
-
 export const RECHARGE_PRESET_ORDER = [
   'pearl-mist',
   'slate-silk',
@@ -25,21 +23,29 @@ export function resolveRechargeEffect(preset: string | undefined, index: number,
   return RECHARGE_PRESET_ORDER[mapped]
 }
 
-export function buildScopedRechargeCss(scope: string, raw?: string): string {
-  const css = String(raw || '').trim()
-  if (!css || css.length > 2000 || UNSAFE_CSS.test(css)) return ''
-  const safeScope = scope.replace(/[^A-Za-z0-9_-]/g, '')
-  if (!safeScope) return ''
-  if (!css.includes('{')) {
-    return `[data-rc-scope="${safeScope}"] { ${css} }`
+function safeCardDeclarations(raw: string) {
+  if (typeof raw !== 'string' || raw.length > 2000) return null
+  const output = []
+  for (const entry of raw.replace(/\/\*[\s\S]*?\*\//g, ' ').split(';')) {
+    if (!entry.trim()) continue
+    const match = /^\s*(--rc-(?:bg|border|text|muted|accent|glow))\s*:\s*([A-Za-z0-9#.%(),+\-\s]+)$/.exec(entry)
+    if (!match || !match[2].trim()) return null
+    const value = match[2].trim()
+    const functions = [...value.matchAll(/([A-Za-z][A-Za-z0-9-]*)\s*\(/g)]
+    if (functions.some(([, name]) => !/^(rgb|rgba|hsl|hsla|linear-gradient|radial-gradient|conic-gradient)$/i.test(name))) return null
+    let depth = 0, count = 0
+    for (const ch of value) {
+      if (ch === '(') { depth++; count++ }
+      if (ch === ')' && --depth < 0) return null
+    }
+    if (depth || count !== functions.length) return null
+    output.push(match[1] + ': ' + value + ';')
   }
-  return css.replace(/(^|\})\s*([^{}@]+)\{/g, (_full, lead: string, sel: string) => {
-    const scoped = sel
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-      .map(s => (s.includes('.rc-card') ? s.replace(/\.rc-card/g, `[data-rc-scope="${safeScope}"]`) : `[data-rc-scope="${safeScope}"] ${s}`))
-      .join(', ')
-    return `${lead} ${scoped} {`
-  })
+  return output.join('\n')
+}
+
+export function buildScopedRechargeCss(scope: string, raw?: string): string {
+  if (!/^[A-Za-z0-9_-]+$/.test(scope)) return ''
+  const css = safeCardDeclarations(raw ?? '')
+  return css ? '[data-rc-scope="' + scope + '"] { ' + css + ' }' : ''
 }

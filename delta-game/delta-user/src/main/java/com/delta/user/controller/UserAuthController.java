@@ -90,26 +90,14 @@ public class UserAuthController {
                     return R.fail("获取手机号失败，请重试");
                 }
 
-                User phoneUser = userService.getByPhone(phone);
-                if (phoneUser != null) {
-                    if (Integer.valueOf(0).equals(phoneUser.getStatus())) {
-                        return R.fail("账号已被封禁");
-                    }
-                    String existingOpenid = phoneUser.getOpenid();
-                    if (existingOpenid != null && !existingOpenid.isBlank() && !existingOpenid.startsWith("h5:")) {
-                        return R.fail("该手机号已绑定其他微信账号");
-                    }
-                    phoneUser.setOpenid(openid);
-                    crossModuleMapper.syncVerifiedIdentity(existingOpenid,openid,phone);
-                    userService.updateById(phoneUser);
-                    user = phoneUser;
-                } else {
-                    user = userService.registerNewWechatUserWithPhone(openid, phone);
-                    bindInvite(user.getId(), request.getInviteCode());
-                }
+                var login = userService.loginWithVerifiedWechatPhone(openid, phone);
+                user = login.user();
+                if (login.registered()) bindInvite(user.getId(), request.getInviteCode());
             }
             if (user.getStatus() == 0) return R.fail("账号已被封禁");
             return R.ok(buildLoginResponse(user));
+        } catch (com.delta.common.exception.BusinessException e) {
+            throw e;
         } catch (Exception e) {
             log.error("微信登录失败: errorType={}", e.getClass().getSimpleName());
             return R.fail("登录失败，请重试");

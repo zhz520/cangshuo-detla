@@ -108,7 +108,31 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
 
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public User registerNewWechatUserWithPhone(String openid, String phone) {
+    public WechatPhoneLogin loginWithVerifiedWechatPhone(String openid, String phone) {
+        com.delta.common.security.service.VerificationService.requirePhone(phone);
+        if (openid == null || openid.isBlank()) throw new com.delta.common.exception.BusinessException(400, "微信身份无效");
+        var accounts = list(new LambdaQueryWrapper<User>().eq(User::getPhone, phone)
+                .eq(User::getIsGuest, 0).last("LIMIT 2 FOR UPDATE"));
+        if (accounts.size() > 1) throw new com.delta.common.exception.BusinessException(409, "手机号状态异常，请联系客服");
+        if (!accounts.isEmpty()) {
+            User account = accounts.get(0);
+            if (!Integer.valueOf(1).equals(account.getStatus()))
+                throw new com.delta.common.exception.BusinessException(403, "账号已被封禁");
+            String currentOpenid = account.getOpenid();
+            if (openid.equals(currentOpenid)) return new WechatPhoneLogin(account, false);
+            if (currentOpenid != null && !currentOpenid.isBlank() && !currentOpenid.startsWith("h5:"))
+                throw new com.delta.common.exception.BusinessException(409, "该手机号已绑定其他微信账号");
+            baseMapper.releaseDeletedOpenid(openid);
+            User update = new User();
+            update.setId(account.getId());
+            update.setOpenid(openid);
+            update.setAuthVersion((account.getAuthVersion() == null ? 0 : account.getAuthVersion()) + 1);
+            if (!updateById(update)) throw new IllegalStateException("Failed to update WeChat identity");
+            crossModuleMapper.syncVerifiedIdentity(currentOpenid, openid, phone);
+            account.setOpenid(openid);
+            account.setAuthVersion(update.getAuthVersion());
+            return new WechatPhoneLogin(account, false);
+        }
         baseMapper.releaseDeletedOpenid(openid);
         baseMapper.releaseDeletedPhone(phone);
         if (baseMapper.countReservedPhone(phone, null) > 0)
@@ -120,10 +144,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         user.setPhone(phone);
         user.setStatus(1);
         user.setIsGuest(0);
-        save(user);
+        if (!save(user)) throw new IllegalStateException("Failed to create WeChat account");
         walletService.initWallet(user.getId());
-        crossModuleMapper.syncVerifiedIdentity("h5:" + phone, openid, phone);
-        return user;
+        return new WechatPhoneLogin(user, true);
     }
 
     @Override

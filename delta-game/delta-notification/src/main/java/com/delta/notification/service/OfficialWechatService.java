@@ -229,14 +229,14 @@ public class OfficialWechatService {
   else removeBinding(type,id);
  }
  public String exchangeOpenid(String code)throws Exception{
-  // Web WeChat login/binding authorizes against sys_config wechat.official.app_id; prefer the matching credentials
-  // so a separate default notification account in wechat_mp_account never causes silent 40029/40125 code exchange failures.
+  return exchangeOpenid(configs.getConfigValue("wechat.official.app_id","").trim(),code);
+ }
+ public String exchangeOpenid(String expectedAppId,String code)throws Exception{
+  // Use only the credentials of the account that authorized this web login.
   String appId=configs.getConfigValue("wechat.official.app_id","").trim();
   String secret=configs.getConfigValue("wechat.official.app_secret","").trim();
-  if(!appId.isEmpty()&&!secret.isEmpty()&&!"********".equals(secret)){
-   return bindingOAuth.exchangeDirectCode(appId,secret,code);
-  }
-  if(accounts!=null&&accounts.hasDefaultAccount()){String managed=accounts.exchangeOpenid(code);if(managed!=null)return managed;}
+  if(appId.isEmpty()||!appId.equals(expectedAppId)||secret.isEmpty()||"********".equals(secret))
+   throw new BusinessException(409,"微信网页授权配置已变更，请重新登录");
   return bindingOAuth.exchangeDirectCode(appId,secret,code);
  }
  void saveBinding(String rawType,Long id,String openid){

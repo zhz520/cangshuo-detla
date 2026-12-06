@@ -64,7 +64,8 @@ public class PrivacyRequestService {
     // 按用户加锁，前置核验资格；同一用户已有待处理的隐私申请时，不再创建第二条。
     @Transactional(rollbackFor = Exception.class)
     public void request(Long userId, String kind, String note) {
-        jdbc.queryForList("SELECT id FROM `user` WHERE id=? FOR UPDATE", userId);
+        if (jdbc.queryForList("SELECT id FROM `user` WHERE id=? AND deleted=0 FOR UPDATE", userId).isEmpty())
+            throw new BusinessException(404, "账号不存在");
         if (jdbc.queryForObject("SELECT COUNT(*) FROM privacy_request WHERE user_id=? AND status='PENDING'", Long.class, userId) > 0)
             throw new BusinessException(409, "已有待处理申请，请先等待审核或撤回原申请");
         if ("CLOSE_ACCOUNT".equals(kind)) {
@@ -79,13 +80,11 @@ public class PrivacyRequestService {
     /** 允许用户本人撤回尚未审核的待处理申请，完成自助闭环。 */
     @Transactional(rollbackFor = Exception.class)
     public void cancel(Long userId, String id) {
-        var rows = jdbc.queryForList("SELECT id,user_id,status FROM privacy_request WHERE id=? FOR UPDATE", id);
+        var rows = jdbc.queryForList("SELECT status FROM privacy_request WHERE id=? AND user_id=? FOR UPDATE", id, userId);
         if (rows.isEmpty()) throw new BusinessException(404, "申请记录不存在");
         var row = rows.get(0);
-        long ownerId = ((Number) row.get("user_id")).longValue();
-        if (ownerId != userId) throw new BusinessException(403, "无权操作他人申请");
         if (!"PENDING".equals(row.get("status"))) throw new BusinessException(409, "仅待审核的申请可以撤回");
-        jdbc.update("UPDATE privacy_request SET status='CANCELLED',review_note='用户主动撤回',reviewed_at=CURRENT_TIMESTAMP WHERE id=?", id);
+        jdbc.update("UPDATE privacy_request SET status='CANCELLED',review_note='用户主动撤回',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND user_id=?", id, userId);
     }
 
     public List<Map<String, Object>> list(String taskId) {
@@ -97,7 +96,9 @@ public class PrivacyRequestService {
         String kd = kind == null || kind.isBlank() ? null : kind.trim();
         String kw = keyword == null || keyword.isBlank() ? null : "%" + keyword.trim() + "%";
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT r.*, u.nickname, u.phone, u.deleted AS user_deleted
+                SELECT r.*, u.nickname, CASE WHEN CHAR_LENGTH(u.phone)=11
+                           THEN CONCAT(LEFT(u.phone,3),'****',RIGHT(u.phone,4)) ELSE '' END AS phone,
+                       u.deleted AS user_deleted
                 FROM privacy_request r
                 LEFT JOIN `user` u ON u.id=r.user_id
                 WHERE (? IS NULL OR r.id=?)
@@ -132,12 +133,6 @@ public class PrivacyRequestService {
         } catch (org.springframework.jdbc.BadSqlGrammarException ignored) {}
     }
 
-    private void safeUpdate(String sql, Object... args) {
-        try {
-            jdbc.update(sql, args);
-        } catch (org.springframework.jdbc.BadSqlGrammarException ignored) {}
-    }
-
     // 仅处理待审申请；注销复用账号归档的资金、押金与订单校验，清理身份资料与绑定并记录结构化审计后写审核结果。
     @Transactional(rollbackFor = Exception.class)
     public void review(String id, boolean approved, String note, Long reviewerId) {
@@ -151,35 +146,25 @@ public class PrivacyRequestService {
             if (users.isEmpty()) throw new BusinessException(404, "账号不存在");
             String openid = (String) users.get(0).get("openid");
             boolean alreadyDeleted = users.get(0).get("deleted") instanceof Number d && d.intValue() != 0;
-            jdbc.update("DELETE FROM identity_verification WHERE user_id=?", userId);
             if ("CLOSE_ACCOUNT".equals(kind)) {
-                if (!alreadyDeleted) {
-                    management.delete(userId);
-                }
-                if (openid != null && !openid.isBlank()) {
-                    safeUpdate("UPDATE player_homepage_revision SET payload='{}' WHERE player_id IN (SELECT id FROM player WHERE openid=? OR openid LIKE 'closed:player:%')", openid);
-                    safeUpdate("UPDATE player SET real_name='' WHERE openid=?", openid);
-                }
-                jdbc.update("UPDATE `user` SET phone='',openid=?,nickname='已注销用户',avatar='',password=NULL,auth_version=COALESCE(auth_version,0)+1 WHERE id=?", "closed:" + userId, userId);
-                safeUpdate("UPDATE `user` SET bio=NULL,public_show_reviews=0,public_show_follows=0,manual_membership_level_id=NULL WHERE id=?", userId);
-                safeUpdate("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", userId);
-                safeUpdate("DELETE FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=?", userId);
+                if (!alreadyDeleted) management.delete(userId);
             } else {
-                if (openid != null && !openid.isBlank()) {
-                    jdbc.update("UPDATE player SET real_name='' WHERE openid=?", openid);
+                jdbc.update("DELETE FROM identity_verification WHERE user_id=?", userId);
+                if (!alreadyDeleted && openid != null && !openid.isBlank()) {
+                    jdbc.update("UPDATE player SET real_name='' WHERE openid=? AND deleted=0", openid);
                 }
             }
         }
         String finalStatus = approved ? "APPROVED" : "REJECTED";
         jdbc.update("UPDATE privacy_request SET status=?,review_note=?,reviewer_id=?,reviewed_at=CURRENT_TIMESTAMP WHERE id=?",
                 finalStatus, note, reviewerId, id);
-        writeAuditLog(id, userId, kind, finalStatus, note, reviewerId);
+        writeAuditLog(id, userId, kind, finalStatus, reviewerId);
         if (!approved || !"CLOSE_ACCOUNT".equals(kind)) {
             notifications.send("USER", userId, "隐私申请已处理", "请在隐私与注销页面查看审核结果。", "PRIVACY_REQUEST", null);
         }
     }
 
-    private void writeAuditLog(String requestId, long userId, String kind, String status, String reviewNote, Long reviewerId) {
+    private void writeAuditLog(String requestId, long userId, String kind, String status, Long reviewerId) {
         if (operationLogs == null) return;
         OperationLog log = new OperationLog();
         log.setModule("privacy");
@@ -192,7 +177,6 @@ public class PrivacyRequestService {
         detail.put("requestId", requestId);
         detail.put("kind", kind);
         detail.put("status", status);
-        detail.put("reviewNote", reviewNote == null ? "" : reviewNote);
         log.setDetail(JSON.toJSONString(detail));
         log.setCreatedAt(LocalDateTime.now());
         operationLogs.save(log);

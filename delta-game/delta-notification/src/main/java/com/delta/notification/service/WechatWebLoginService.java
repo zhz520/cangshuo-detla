@@ -74,7 +74,7 @@ public class WechatWebLoginService {
             return failureRedirect(claim);
         String openid;
         try {
-            openid = officialWechat.exchangeOpenid(code);
+            openid = officialWechat.exchangeOpenid(claim.get("appId"), code);
             checked(claim);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -111,6 +111,7 @@ public class WechatWebLoginService {
     public Map<String,Object> sendCode(String ticket, String phone, String captchaId, String captchaCode, String ip, Long accountId) {
         var claim = phoneClaim(PHONE + requireTicket(ticket), accountId);
         checkTargetPhone(claim, phone);
+        checkOpenid(claim);
         return verification.send(phone, "WECHAT_BIND", ticket, captchaId, captchaCode, ip);
     }
 
@@ -123,9 +124,7 @@ public class WechatWebLoginService {
         boolean takeover = claim.containsKey("target");
         User existing = takeover ? null : identity.findPhoneAccount(phone);
         if (takeover || existing != null) identity.checkTransferSource(claim);
-        // Check cross-role openid occupation before consuming the bindTicket so actionable 409 errors do not destroy the ticket.
-        Long allowedUser = claim.get("source") == null || claim.get("source").isEmpty() ? null : Long.valueOf(claim.get("source"));
-        identity.checkAvailableOpenidForUser(claim.get("openid"), allowedUser);
+        checkOpenid(claim);
         // A protected source can try a new phone with the same OAuth proof, but must verify a fresh SMS.
         claim = checked(redis.getAndDelete(key));
         if (takeover) return confirmationTicket(claim);
@@ -142,6 +141,11 @@ public class WechatWebLoginService {
         String targetWechat = identity.accountWechat(existing.getId(), false);
         claim.put("targetWechat", targetWechat == null ? "" : targetWechat);
         return confirmationTicket(claim);
+    }
+
+    private void checkOpenid(Map<String,String> claim) {
+        String source = claim.getOrDefault("source", "");
+        identity.checkAvailableOpenidForUser(claim.get("openid"), source.isEmpty() ? null : Long.valueOf(source));
     }
 
     private Completion confirmationTicket(Map<String,String> claim) {

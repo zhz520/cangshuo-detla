@@ -21,6 +21,7 @@ public class VerifiedPhoneBinding {
         com.delta.common.security.service.VerificationService.requirePhone(phone);
         User current=userService.getOne(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<User>().eq(User::getId,SecurityUtils.getUserId()).last("FOR UPDATE"));
         if(current==null) return R.fail(404,"账号不存在");
+        if(!Integer.valueOf(1).equals(current.getStatus())) return R.fail(403,"账号已被封禁");
         if(current.getPhone()!=null && !current.getPhone().isBlank())
             verification.verify(current.getPhone(),"BIND_OLD",String.valueOf(current.getId()),body.get("oldRequestId"),body.get("oldCode"));
         verification.verify(phone,"BIND_NEW",String.valueOf(current.getId()),body.get("requestId"),body.get("code"));

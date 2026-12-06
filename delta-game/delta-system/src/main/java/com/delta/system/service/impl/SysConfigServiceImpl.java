@@ -192,7 +192,11 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
                 config.setRemark("配置用户充值金额及赠送余额，单位：元");
                 config.setCreatedAt(LocalDateTime.now());
             }
-            config.setConfigValue(objectMapper.writeValueAsString(coreList));
+            String coreJson = objectMapper.writeValueAsString(coreList);
+            if (coreJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 512) {
+                throw new IllegalArgumentException("套餐核心配置不能超过 512 字节，请缩短名称或减少套餐数量");
+            }
+            config.setConfigValue(coreJson);
             config.setUpdatedAt(LocalDateTime.now());
             if (config.getId() == null) save(config); else updateById(config);
             savePackageEffects(effects);
@@ -213,7 +217,9 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
                 redisService.setCacheObject(EFFECTS_CACHE_KEY, json, 10L, TimeUnit.MINUTES);
             }
             if (json.isBlank()) return Map.of();
-            return objectMapper.readValue(json, new TypeReference<Map<String, RechargePackageEffectCodec.EffectMeta>>() {});
+            Map<String, RechargePackageEffectCodec.EffectMeta> effects =
+                    objectMapper.readValue(json, new TypeReference<>() {});
+            return effects == null ? Map.of() : effects;
         } catch (Exception ignored) {
             return Map.of();
         }
@@ -234,7 +240,18 @@ public class SysConfigServiceImpl extends ServiceImpl<SysConfigMapper, SysConfig
             row.setConfigValue(json);
             contentConfigService.updateById(row);
         }
-        redisService.deleteObject(EFFECTS_CACHE_KEY);
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() {
+                            evictCache(RECHARGE_PACKAGES_KEY);
+                            redisService.deleteObject(EFFECTS_CACHE_KEY);
+                        }
+                    });
+        } else {
+            evictCache(RECHARGE_PACKAGES_KEY);
+            redisService.deleteObject(EFFECTS_CACHE_KEY);
+        }
     }
 
     private List<RechargePackage> copyDefaults() {

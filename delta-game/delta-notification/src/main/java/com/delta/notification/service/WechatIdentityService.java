@@ -99,7 +99,7 @@ public class WechatIdentityService {
         if (deletedUserId == null) return;
         Integer deleted = jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=1", Integer.class, deletedUserId);
         if (deleted != null && deleted > 0) {
-            rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=? AND openid=?", deletedUserId, openid);
+            rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=? AND openid=? AND EXISTS (SELECT 1 FROM `user` WHERE id=? AND deleted=1)", deletedUserId, openid, deletedUserId);
         }
     }
 

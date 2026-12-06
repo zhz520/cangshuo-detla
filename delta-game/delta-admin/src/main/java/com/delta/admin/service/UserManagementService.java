@@ -143,20 +143,16 @@ public class UserManagementService {
     }
     private boolean nonzero(BigDecimal amount){return amount!=null&&amount.signum()!=0;}
 
-    private long safeCount(String sql, Object... args) {
-        try {
-            Long n = jdbc.queryForObject(sql, Long.class, args);
-            return n == null ? 0L : n;
-        } catch (Exception ignored) {
-            return 0L;
-        }
+    private long count(String sql, Object... args) {
+        Long n = jdbc.queryForObject(sql, Long.class, args);
+        return n == null ? 0L : n;
     }
 
     /** Single source of truth for account-closure blockers across H5 pre-check, submission, admin review and deletion. */
     public java.util.List<String> closureBlockers(Long id) {
         java.util.List<String> blockers = new java.util.ArrayList<>();
         User user = users.getById(id);
-        if (user == null) return blockers;
+        if (user == null) return java.util.List.of("账号已注销或不存在");
         Wallet wallet = wallets.getByUserId(id);
         if (wallet != null && (nonzero(wallet.getBalance()) || nonzero(wallet.getFrozenAmount()))) {
             blockers.add("用户钱包仍有余额或冻结金额，请先消费或提现清零");
@@ -165,24 +161,23 @@ public class UserManagementService {
         if (player != null) {
             long pid = player.getId();
             if (identities.countActivePlayerOrders(pid) > 0) blockers.add("关联打手仍有进行中订单或队友任务");
-            if (safeCount("SELECT COUNT(*) FROM order_player WHERE player_id=? AND status='INVITED'", pid) > 0)
+            if (count("SELECT COUNT(*) FROM order_player WHERE player_id=? AND status='INVITED'", pid) > 0)
                 blockers.add("关联打手仍有待确认的队友邀请");
             PlayerWallet pw = playerWallets.getByPlayerId(pid);
-            if (pw != null && (nonzero(pw.getBalance()) || nonzero(pw.getFrozenAmount())))
+            if (pw != null && (nonzero(pw.getBalance()) || nonzero(pw.getFrozenAmount()) || nonzero(pw.getPendingIncome())))
                 blockers.add("关联打手钱包仍有余额或冻结金额，请先结算提现");
             if (withdraws.count(new LambdaQueryWrapper<Withdraw>().eq(Withdraw::getPlayerId, pid)
                     .notIn(Withdraw::getStatus, "COMPLETED", "REJECTED", "CANCELLED")) > 0)
                 blockers.add("关联打手仍有未完成提现申请");
-            if (safeCount("SELECT COUNT(*) FROM player_deposit_refund WHERE player_id=? AND status IN ('PENDING','REFUNDING')", pid) > 0)
+            if (count("SELECT COUNT(*) FROM player_deposit_refund WHERE player_id=? AND status IN ('PENDING','REFUNDING')", pid) > 0)
                 blockers.add("关联打手仍有处理中的押金退款");
-            if (safeCount("SELECT COUNT(*) FROM payment WHERE user_id=? AND biz_type='PLAYER_DEPOSIT' AND status='PAID'", id) > 0
-                    && safeCount("SELECT COUNT(*) FROM player_deposit_refund WHERE player_id=? AND status='COMPLETED'", pid) == 0)
-                blockers.add("关联打手仍有未退还的入驻押金，请先申请押金退款");
-            if (safeCount("SELECT COUNT(*) FROM player_income_settlement WHERE player_id=? AND status IN ('PENDING','PROCESSING')", pid) > 0)
+            if (count("SELECT COUNT(*) FROM player_income_settlement WHERE player_id=? AND status IN ('PENDING','PROCESSING')", pid) > 0)
                 blockers.add("关联打手仍有待释放的收益结算");
-            if (safeCount("SELECT COUNT(*) FROM player_refund_recovery WHERE player_id=? AND remaining>0", pid) > 0)
+            if (count("SELECT COUNT(*) FROM player_refund_recovery WHERE player_id=? AND remaining>0", pid) > 0)
                 blockers.add("关联打手仍有未清偿的退款追回欠款");
         }
+        if (count("SELECT COUNT(*) FROM payment WHERE user_id=? AND biz_type='PLAYER_DEPOSIT' AND status='PAID'", id) > 0)
+            blockers.add("仍有未退还的入驻押金，请先申请押金退款");
         if (mapper.countPendingRewards(id, player == null ? null : player.getId()) > 0)
             blockers.add("仍有待追回的打赏记录，请先完成冲正");
         if (orders.count(new LambdaQueryWrapper<Order>().and(q -> {
@@ -193,13 +188,18 @@ public class UserManagementService {
         if (payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getUserId, id)
                 .in(Payment::getStatus, "PENDING", "PAYING", "REFUNDING")) > 0)
             blockers.add("用户仍有未完成支付或退款中的支付单");
-        if (safeCount("SELECT COUNT(*) FROM refund_request r JOIN `order` o ON o.id=r.order_id WHERE o.user_id=? AND r.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','APPROVED','PROCESSING','FAILED')", id) > 0)
+        if (count("""
+                SELECT COUNT(*) FROM refund_request r JOIN `order` o ON o.id=r.order_id
+                WHERE r.status IN ('REQUESTED','CS_REVIEWING','CS_REVIEWED','APPROVED','PROCESSING','FAILED')
+                  AND (o.user_id=? OR o.player_id=? OR EXISTS (
+                    SELECT 1 FROM order_player op WHERE op.order_id=o.id AND op.player_id=?))
+                """, id, player == null ? null : player.getId(), player == null ? null : player.getId()) > 0)
             blockers.add("仍有处理中的订单退款申请");
         if (player == null
-                ? safeCount("SELECT COUNT(*) FROM complaint WHERE user_id=? AND status IN ('PENDING','PROCESSING','APPEALING')", id) > 0
-                : safeCount("SELECT COUNT(*) FROM complaint WHERE (user_id=? OR player_id=?) AND status IN ('PENDING','PROCESSING','APPEALING')", id, player.getId()) > 0)
+                ? count("SELECT COUNT(*) FROM complaint WHERE user_id=? AND status IN ('PENDING','PROCESSING','APPEALING')", id) > 0
+                : count("SELECT COUNT(*) FROM complaint WHERE (user_id=? OR player_id=?) AND status IN ('PENDING','PROCESSING','APPEALING')", id, player.getId()) > 0)
             blockers.add("仍有处理中的投诉或申诉工单");
-        if (safeCount("SELECT COUNT(*) FROM invite_reward_debt WHERE inviter_id=? AND status NOT IN ('RECOVERED','CANCELLED')", id) > 0)
+        if (count("SELECT COUNT(*) FROM invite_reward_debt WHERE inviter_id=? AND status NOT IN ('RECOVERED','CANCELLED')", id) > 0)
             blockers.add("仍有未清偿的邀请返利欠款");
         return blockers;
     }
@@ -209,6 +209,8 @@ public class UserManagementService {
     public void delete(Long id) {
         User user=locked(id);
         Player player=players.getOne(new LambdaQueryWrapper<Player>().eq(Player::getOpenid,user.getOpenid()).last("FOR UPDATE"));
+        jdbc.queryForList("SELECT id FROM wallet WHERE user_id=? FOR UPDATE", id);
+        if (player != null) jdbc.queryForList("SELECT id FROM player_wallet WHERE player_id=? FOR UPDATE", player.getId());
         var blockers = closureBlockers(id);
         if (!blockers.isEmpty()) throw new BusinessException(409, blockers.get(0));
         var before=snapshot(user);
@@ -218,26 +220,21 @@ public class UserManagementService {
         users.removeById(id);
         // Keep the user id and history, but release all unique login/notification identifiers for clean re-registration.
         mapper.archiveDeletedUser(id);
-        safeUpdate("UPDATE `user` SET bio=NULL,public_show_reviews=0,public_show_follows=0,manual_membership_level_id=NULL WHERE id=?", id);
-        safeUpdate("DELETE FROM identity_verification WHERE user_id=?", id);
-        safeUpdate("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", id);
-        safeUpdate("DELETE FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=?", id);
-        safeUpdate("DELETE FROM user_game_info WHERE user_id=?", id);
+        jdbc.update("UPDATE `user` SET bio=NULL,public_show_reviews=0,public_show_follows=0,manual_membership_level_id=NULL WHERE id=?", id);
+        jdbc.update("DELETE FROM identity_verification WHERE user_id=?", id);
+        jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", id);
+        jdbc.update("DELETE FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=?", id);
+        jdbc.update("DELETE FROM user_game_info WHERE user_id=?", id);
         if(player!=null){
             long pid = player.getId();
-            safeUpdate("DELETE FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=?", pid);
-            safeUpdate("DELETE FROM wechat_notice_recipient WHERE user_type='PLAYER' AND user_id=?", pid);
-            safeUpdate("DELETE FROM player_account WHERE player_id=?", pid);
-            jdbc.update("UPDATE player SET status='FROZEN',is_online=0 WHERE id=?", pid);
-            safeUpdate("UPDATE player SET openid=?,real_name='',phone='',nickname='已注销打手',avatar='',cover_image='',album_images='',story='',voice_url='',introduction='',proof_images='',deleted=1 WHERE id=?",
+            jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=?", pid);
+            jdbc.update("DELETE FROM wechat_notice_recipient WHERE user_type='PLAYER' AND user_id=?", pid);
+            jdbc.update("DELETE FROM player_account WHERE player_id=?", pid);
+            jdbc.update("UPDATE player_homepage_revision SET payload='{}' WHERE player_id=?", pid);
+            jdbc.update("UPDATE player SET status='FROZEN',is_online=0,openid=?,real_name='',phone='',nickname='已注销打手',avatar='',cover_image='',album_images='',story='',voice_url='',introduction='',proof_images='',deleted=1 WHERE id=?",
                     "closed:player:" + pid, pid);
         }
         audit("删除用户（保留业务记录）",id,before,Map.of("deleted",true,"historyRetained",true));
     }
 
-    private void safeUpdate(String sql, Object... args) {
-        try {
-            jdbc.update(sql, args);
-        } catch (org.springframework.jdbc.BadSqlGrammarException ignored) {}
-    }
 }

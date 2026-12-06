@@ -22,29 +22,34 @@ export const CUSTOM_CSS_TEMPLATE = `/* 仅作用于当前套餐卡片（自动�
 --rc-accent: #f4ca74;
 --rc-glow: 0 14px 30px rgba(212, 169, 78, 0.24);`
 
-const UNSAFE_PATTERN = /(<\/?|<|>|javascript\s*:|vbscript\s*:|data\s*:|expression\s*\(|url\s*\(|@import|@charset|@namespace|behavior\s*:|-moz-binding|\\[0-9a-f]{1,6})/i
+function safeCardDeclarations(raw) {
+  if (typeof raw !== 'string' || raw.length > 2000) return null
+  const output = []
+  for (const entry of raw.replace(/\/\*[\s\S]*?\*\//g, ' ').split(';')) {
+    if (!entry.trim()) continue
+    const match = /^\s*(--rc-(?:bg|border|text|muted|accent|glow))\s*:\s*([A-Za-z0-9#.%(),+\-\s]+)$/.exec(entry)
+    if (!match || !match[2].trim()) return null
+    const value = match[2].trim()
+    const functions = [...value.matchAll(/([A-Za-z][A-Za-z0-9-]*)\s*\(/g)]
+    if (functions.some(([, name]) => !/^(rgb|rgba|hsl|hsla|linear-gradient|radial-gradient|conic-gradient)$/i.test(name))) return null
+    let depth = 0, count = 0
+    for (const ch of value) {
+      if (ch === '(') { depth++; count++ }
+      if (ch === ')' && --depth < 0) return null
+    }
+    if (depth || count !== functions.length) return null
+    output.push(match[1] + ': ' + value + ';')
+  }
+  return output.join('\n')
+}
 
 export function validateCustomCss(raw) {
-  const value = String(raw || '').trim()
-  if (!value) return ''
-  if (value.length > 2000) return '自定义代码不能超过 2000 个字符'
-  if (UNSAFE_PATTERN.test(value)) return '包含不允许的语法（禁止 HTML 标签、url()、@import、expression 或脚本协议）'
-  return ''
+  if (String(raw ?? '').length > 2000) return '自定义代码不能超过 2000 个字符'
+  return safeCardDeclarations(raw ?? '') === null ? '只允许套餐卡片的颜色、渐变和阴影变量，不支持选择器、规则或外链' : ''
 }
 
 export function buildScopedPreviewCss(scopeAttr, raw) {
-  const css = String(raw || '').trim()
-  if (!css || validateCustomCss(css)) return ''
-  if (!css.includes('{')) {
-    return `[data-rc-scope="${scopeAttr}"] { ${css} }`
-  }
-  return css.replace(/(^|\})\s*([^{}@]+)\{/g, (full, lead, sel) => {
-    const scoped = sel
-      .split(',')
-      .map(s => s.trim())
-      .filter(Boolean)
-      .map(s => (s.includes('.rc-card') ? s.replace(/\.rc-card/g, `[data-rc-scope="${scopeAttr}"]`) : `[data-rc-scope="${scopeAttr}"] ${s}`))
-      .join(', ')
-    return `${lead} ${scoped} {`
-  })
+  if (!/^[A-Za-z0-9_-]+$/.test(scopeAttr)) return ''
+  const css = safeCardDeclarations(raw ?? '')
+  return css ? '[data-rc-scope="' + scopeAttr + '"] { ' + css + ' }' : ''
 }

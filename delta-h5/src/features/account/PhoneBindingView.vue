@@ -40,7 +40,7 @@ async function verify(body: SmsProof) {
   try {
     const token = currentToken(attempt.accountBinding)
     const result = await completePhoneBinding(attempt.ticket, body, token)
-    if (route.name === 'bind-phone') await finish(result)
+    if (route.name === 'bind-phone' && (!token || token === session.tokens.user)) await finish(result)
   }
   catch (e) { error.value = e instanceof Error ? e.message : '绑定失败' }
   finally { busy.value = false }
@@ -51,7 +51,7 @@ async function merge() {
   try {
     const token = currentToken(pending?.accountBinding)
     const result = await confirmPhoneMerge(confirmation.value, token)
-    if (route.name === 'bind-phone') await finish(result)
+    if (route.name === 'bind-phone' && (!token || token === session.tokens.user)) await finish(result)
   }
   catch (e) { error.value = e instanceof Error ? e.message : '合并未完成' }
   finally { busy.value = false }

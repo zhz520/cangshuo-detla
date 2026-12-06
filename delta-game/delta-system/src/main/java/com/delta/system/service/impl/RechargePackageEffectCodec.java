@@ -33,9 +33,11 @@ public final class RechargePackageEffectCodec {
             "custom"
     );
 
-    private static final Pattern UNSAFE_CSS = Pattern.compile(
-            "(?i)(?:</?|<|>|javascript\\s*:|vbscript\\s*:|data\\s*:|expression\\s*\\(|url\\s*\\(|@import|@charset|@namespace|behavior\\s*:|-moz-binding|\\\\[0-9a-f]{1,6})"
-    );
+    private static final Pattern DECLARATION = Pattern.compile(
+            "\\s*(--rc-(?:bg|border|text|muted|accent|glow))\\s*:\\s*([A-Za-z0-9#.%(),+\\-\\s]+)");
+    private static final Pattern FUNCTION = Pattern.compile("([A-Za-z][A-Za-z0-9-]*)\\s*\\(");
+    private static final Set<String> SAFE_FUNCTIONS = Set.of("rgb", "rgba", "hsl", "hsla",
+            "linear-gradient", "radial-gradient", "conic-gradient");
 
     private RechargePackageEffectCodec() {}
 
@@ -58,17 +60,38 @@ public final class RechargePackageEffectCodec {
         return trimmed.length() > maxLen ? trimmed.substring(0, maxLen) : trimmed;
     }
 
-    /** 仅允许安全纯样式代码，禁止脚本、外链 url()、@import、HTML 标签及旧式 IE expression。 */
+    /** Only card color/shadow variables are accepted; never accept selectors, CSS rules or external resources. */
     public static String sanitizeCss(String raw) {
-        if (raw == null || raw.isBlank()) return "";
-        String cleaned = raw.replace("\r\n", "\n").replace("\r", "\n").replace("\0", "").trim();
-        if (cleaned.length() > MAX_CUSTOM_CSS_LENGTH) {
+        if (raw == null) return "";
+        if (raw.length() > MAX_CUSTOM_CSS_LENGTH) {
             throw new IllegalArgumentException("自定义特效代码不能超过 " + MAX_CUSTOM_CSS_LENGTH + " 个字符");
         }
-        if (UNSAFE_CSS.matcher(cleaned).find()) {
-            throw new IllegalArgumentException("自定义特效代码包含不允许的语法（禁止 HTML 标签、url()、@import、expression 或脚本协议）");
+        String cleaned = raw.replaceAll("(?s)/\\*.*?\\*/", " ").trim();
+        var safe = new java.util.ArrayList<String>();
+        for (String entry : cleaned.split(";")) {
+            if (entry.isBlank()) continue;
+            var declaration = DECLARATION.matcher(entry);
+            if (!declaration.matches() || declaration.group(2).isBlank()) throw invalidCss();
+            String value = declaration.group(2).trim();
+            var functions = FUNCTION.matcher(value);
+            int functionCount = 0;
+            while (functions.find()) {
+                if (!SAFE_FUNCTIONS.contains(functions.group(1).toLowerCase(Locale.ROOT))) throw invalidCss();
+                functionCount++;
+            }
+            int depth = 0;
+            for (char ch : value.toCharArray()) {
+                if (ch == '(') { depth++; functionCount--; }
+                if (ch == ')' && --depth < 0) throw invalidCss();
+            }
+            if (depth != 0 || functionCount != 0) throw invalidCss();
+            safe.add(declaration.group(1) + ": " + value + ";");
         }
-        return cleaned;
+        return String.join("\n", safe);
+    }
+
+    private static IllegalArgumentException invalidCss() {
+        return new IllegalArgumentException("只允许套餐卡片的颜色、渐变和阴影变量，不支持选择器、规则或外链");
     }
 
     public static RechargePackage coreOnly(RechargePackage source) {

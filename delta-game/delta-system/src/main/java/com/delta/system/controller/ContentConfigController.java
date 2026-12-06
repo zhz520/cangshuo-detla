@@ -6,6 +6,8 @@ import com.delta.common.domain.R;
 import com.delta.common.exception.BusinessException;
 import com.delta.system.entity.ContentConfig;
 import com.delta.system.service.ContentConfigService;
+
+import static com.delta.system.service.impl.RechargePackageEffectCodec.EFFECTS_CONTENT_KEY;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -19,20 +21,23 @@ public class ContentConfigController {
     @GetMapping("/list")
     public R<List<ContentConfig>> list() {
         return R.ok(contentConfigService.list().stream()
-                .filter(c -> !com.delta.system.service.impl.RechargePackageEffectCodec.EFFECTS_CONTENT_KEY.equals(c.getConfigKey()))
+                .filter(c -> !isInternal(c.getConfigKey()))
                 .toList());
     }
 
     @GetMapping("/key/{key}")
     public R<ContentConfig> getByKey(@PathVariable String key) {
-        return R.ok(contentConfigService.getOne(
-                new LambdaQueryWrapper<ContentConfig>().eq(ContentConfig::getConfigKey, key)));
+        if (isInternal(key)) return R.ok(null);
+        ContentConfig row = contentConfigService.getOne(
+                new LambdaQueryWrapper<ContentConfig>().eq(ContentConfig::getConfigKey, key));
+        return R.ok(row != null && isInternal(row.getConfigKey()) ? null : row);
     }
 
     @OpLog(module = "system", operation = "新增内容配置")
     @PostMapping
     public R<Void> add(@RequestBody ContentConfig config) {
         ContentConfig normalized = ContentConfigService.normalize(config, false);
+        requireEditable(normalized.getConfigKey());
         long duplicate = contentConfigService.count(new LambdaQueryWrapper<ContentConfig>()
                 .eq(ContentConfig::getConfigKey, normalized.getConfigKey()));
         if (duplicate > 0) throw new BusinessException(409, "该内容键已存在");
@@ -44,6 +49,10 @@ public class ContentConfigController {
     @OpLog(module = "system", operation = "编辑内容配置")
     @PutMapping
     public R<Void> update(@RequestBody ContentConfig config) {
+        if (config != null) {
+            requireEditable(config.getConfigKey());
+            requireEditableId(config.getId());
+        }
         contentConfigService.updateWithMedia(config);
         return R.ok();
     }
@@ -51,9 +60,22 @@ public class ContentConfigController {
     @OpLog(module = "system", operation = "删除内容配置")
     @DeleteMapping("/{id}")
     public R<Void> delete(@PathVariable Long id) {
+        requireEditableId(id);
         contentConfigService.deleteWithMedia(id);
         return R.ok();
     }
 
+    private static boolean isInternal(String key) {
+        return key != null && EFFECTS_CONTENT_KEY.equalsIgnoreCase(key.trim());
+    }
 
+    private static void requireEditable(String key) {
+        if (isInternal(key)) throw new BusinessException(404, "内容配置不存在");
+    }
+
+    private void requireEditableId(Long id) {
+        if (id == null) return;
+        ContentConfig existing = contentConfigService.getById(id);
+        if (existing != null) requireEditable(existing.getConfigKey());
+    }
 }

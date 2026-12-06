@@ -25,7 +25,7 @@ class RechargePackageEffectCodecTest {
 
     @Test
     void sanitizesCustomCssAndRejectsUnsafeDirectives() {
-        String valid = "background: linear-gradient(135deg, #0f172a, #1e293b);\ncolor: #f8fafc;\nbox-shadow: 0 18px 36px rgba(15, 23, 42, 0.28);";
+        String valid = "--rc-bg: linear-gradient(135deg, #0f172a, #1e293b);\n--rc-text: #f8fafc;\n--rc-glow: 0 18px 36px rgba(15, 23, 42, 0.28);";
         assertThat(RechargePackageEffectCodec.sanitizeCss("  " + valid + "\r\n")).isEqualTo(valid);
 
         for (String payload : new String[]{
@@ -35,7 +35,14 @@ class RechargePackageEffectCodecTest {
                 "width: expression(alert(1));",
                 "background: javascript:alert(1);",
                 "background: \\75 rl(x);",
-                "behavior: url(xss.htc);"
+                "behavior: url(xss.htc);",
+                "@media (min-width: 1px) { body { color: red; } }",
+                ".rc-card + * { color: red; }",
+                "--rc-bg: image-set('x' 1x);",
+                "--rc-bg: var(--global-background);",
+                "--rc-bg: red !important;",
+                "--rc-glow: rgba(0,0,0,.5;",
+                "--rc-text: red\0;"
         }) {
             assertThatThrownBy(() -> RechargePackageEffectCodec.sanitizeCss(payload))
                     .isInstanceOf(IllegalArgumentException.class);

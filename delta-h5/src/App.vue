@@ -23,10 +23,18 @@ import { maintenanceEvent } from './integrations/http'
 
 const router = useRouter(), session=useSession()
 const routeRefreshNonce = ref(0)
+// Remount only read surfaces without their own refresher. In-progress forms,
+// payments and chat drafts must not be reset by a global gesture.
+const refreshableReadRoutes = new Set(['account', 'wallet', 'display', 'product', 'player', 'account-home',
+  'public-user-home', 'inbox', 'player-inbox', 'terms', 'privacy', 'about', 'lucky-wheel-records',
+  'work-tasks', 'player-hall', 'player-orders', 'player-withdraw-list', 'player-withdraw-detail',
+  'player-earnings', 'player-earnings-detail', 'player-reviews'])
 usePullRefresh(async () => {
+  const started = router.currentRoute.value
   await Promise.allSettled([refreshTheme(true), store.refresh()])
-  routeRefreshNonce.value += 1
-})
+  if (started === router.currentRoute.value && refreshableReadRoutes.has(String(started.name)))
+    routeRefreshNonce.value += 1
+}, true)
 const IslandDripRefresh = defineAsyncComponent(() => import('./shared/IslandDripRefresh.vue'))
 const clientReady = ref(false)
 const currentRoute=router.currentRoute
