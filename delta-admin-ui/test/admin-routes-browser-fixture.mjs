@@ -69,6 +69,7 @@ function read(pathname) {
   if (pathname === '/admin/grab-risk/overview') return ok({ totalEvents: 0, openEvents: 0, whitelistedEvents: 0, activeWhitelist: 0, byReason: [] })
   if (['/admin/grab-risk/events', '/admin/grab-risk/whitelist'].includes(pathname)) return ok({ records: [], total: 0, page: 1, size: 20 })
   if (pathname === '/product/900001/skus') return ok([seededSku])
+  if (pathname === '/product/900001/addons') return ok([])
   if (pathname === '/workbench/tasks') return ok({ tasks: [], hasMore: false })
   if (arrays.has(pathname)) return ok([])
   if (pathname === '/admin/membership') return ok({
