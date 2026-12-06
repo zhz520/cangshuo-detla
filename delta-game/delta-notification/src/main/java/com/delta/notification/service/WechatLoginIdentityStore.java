@@ -47,6 +47,7 @@ public class WechatLoginIdentityStore {
     public void save(String appId, Long userId, String openid, String unionid, boolean replaceUserBinding) {
         if (replaceUserBinding) {
             jdbc.update("DELETE FROM wechat_login_identity WHERE app_id=? AND user_id=?", appId, userId);
+            revokeLegacyUserLogin(userId, null);
         }
         jdbc.update(
                 "INSERT INTO wechat_login_identity(app_id, user_id, openid, unionid) VALUES(?, ?, ?, ?)",
@@ -65,12 +66,16 @@ public class WechatLoginIdentityStore {
         int updated = jdbc.update(
                 "UPDATE wechat_login_identity SET user_id=?, unionid=COALESCE(NULLIF(?, ''), unionid) WHERE app_id=? AND user_id=? AND openid=?",
                 targetUserId, blank(unionid) ? "" : unionid.trim(), appId, sourceUserId, openid);
+        revokeLegacyUserLogin(sourceUserId, openid);
+        revokeLegacyUserLogin(targetUserId, null);
         return updated;
     }
 
+    /** 解绑网页登录身份并同步撤销旧表 USER 登录记录，防止重跑 V020 或回切 1.50.0 时复活登录权；不动通知表。 */
     public void deleteAllForUser(Long userId) {
         if (userId == null) return;
         jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=?", userId);
+        revokeLegacyUserLogin(userId, null);
     }
 
     public void deleteIfUserDeleted(String appId, String openid, Long deletedUserId) {
@@ -81,6 +86,16 @@ public class WechatLoginIdentityStore {
             jdbc.update(
                     "DELETE FROM wechat_login_identity WHERE app_id=? AND user_id=? AND openid=? AND EXISTS (SELECT 1 FROM `user` WHERE id=? AND deleted=1)",
                     appId, deletedUserId, openid, deletedUserId);
+            revokeLegacyUserLogin(deletedUserId, openid);
+        }
+    }
+
+    private void revokeLegacyUserLogin(Long userId, String openid) {
+        if (userId != null) {
+            jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", userId);
+        }
+        if (!blank(openid)) {
+            jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND openid=?", openid);
         }
     }
 

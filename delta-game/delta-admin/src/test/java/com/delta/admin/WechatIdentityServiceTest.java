@@ -59,9 +59,11 @@ class WechatIdentityServiceTest {
         jdbc.execute("CREATE TABLE chat_session(id1 BIGINT,id2 BIGINT)");
         jdbc.execute("CREATE TABLE guest_user_link(registered_user_id BIGINT)");
         jdbc.execute("CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY,app_id VARCHAR(64) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,unionid VARCHAR(128),UNIQUE(app_id,openid),UNIQUE(app_id,user_id))");
+        jdbc.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR(16) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,PRIMARY KEY(user_type,user_id))");
         jdbc.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR(64),user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         jdbc.update("INSERT INTO `user` VALUES(1,'oa-legacy','',0,0),(2,'h5:13800000002','13800000002',0,0)");
         jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid) VALUES(?,1,'wechat-source-01'),(?,2,'wechat-previous-01')", APP, APP);
+        jdbc.update("INSERT INTO wechat_official_binding(user_type,user_id,openid) VALUES('USER',1,'wechat-source-01'),('USER',2,'wechat-previous-01'),('PLAYER',2,'wechat-previous-01')");
         var source = user(1L, "oa-legacy", "");
         var target = user(2L, "h5:13800000002", "13800000002");
         when(users.getOne(any())).thenReturn(source, target);
@@ -81,10 +83,25 @@ class WechatIdentityServiceTest {
         assertThat(result.token()).isEqualTo("signed-result");
         assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity WHERE user_id=2",String.class))
                 .containsExactly("wechat-source-01");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER' AND user_id IN (1,2)", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=2", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT deleted FROM `user` WHERE id=1",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT user_id FROM `order` WHERE id=10",Long.class)).isEqualTo(2L);
         assertThat(jdbc.queryForObject("SELECT balance FROM wallet WHERE user_id=2",java.math.BigDecimal.class)).isEqualByComparingTo("25");
         assertThat(jdbc.queryForList("SELECT auth_version FROM `user` ORDER BY id", Long.class)).containsExactly(1L, 1L);
+    }
+
+    @Test void detachRevokesBothNewLoginIdentityAndLegacyUserBindingWithoutBreakingNotices() {
+        jdbc.update("INSERT INTO wechat_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,'USER',2,'wechat-previous-01')", APP);
+        when(loginPolicy.phoneEnabled()).thenReturn(true);
+        when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
+
+        service.detach(2L);
+
+        assertThat(loginStore.hasAny(2L)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER' AND user_id=2", Integer.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=2", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient WHERE app_id=? AND user_type='USER' AND user_id=2", Integer.class, APP)).isEqualTo(1);
     }
 
     @Test void historicalOrderBlocksMergeWithoutChangingEitherBinding() {

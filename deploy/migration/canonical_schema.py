@@ -32,7 +32,7 @@ LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
 # The V010 data-only suffix is reviewed and pinned independently of the generated registry.
 LEGAL_DEFAULTS_SHA256 = "8458e859ad376bcc312b0a74cb056120c32ddafbc78ee01f7f25d278cbe2c9c2"
 V020_DECOUPLE_MARKER = "-- V020: reviewed index swap, login/notice backfill, and complete legal documents"
-V020_DECOUPLE_SHA256 = "2dbe92b4a282f8439b0c17a2f5a8965024a3711ede1ee1f2aa2a3b21fb3e5697"
+V020_DECOUPLE_SHA256 = "751c331937707437d8dad29a4b5253187142199258da510955610fe2c5e8e6f4"
 CHAT_REMIND_DEFAULT = """INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group,remark)
 SELECT 'chat.sms_remind.enabled','启用聊天短信提醒','true','boolean','短信配置','控制会话内的短信提醒，不影响登录验证码及其他短信通知'
 WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key='chat.sms_remind.enabled');"""

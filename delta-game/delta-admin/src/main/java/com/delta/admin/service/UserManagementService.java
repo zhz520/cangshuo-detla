@@ -237,8 +237,10 @@ public class UserManagementService {
         mapper.archiveDeletedUser(id);
         jdbc.update("UPDATE `user` SET bio=NULL,public_show_reviews=0,public_show_follows=0,manual_membership_level_id=NULL WHERE id=?", id);
         jdbc.update("DELETE FROM identity_verification WHERE user_id=?", id);
+        jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=?", id);
         jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", id);
         jdbc.update("DELETE FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=?", id);
+        jdbc.update("UPDATE user_profile_review SET status='CANCELLED',updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND status='PENDING'", id);
         jdbc.update("DELETE FROM user_game_info WHERE user_id=?", id);
         if(player!=null){
             long pid = player.getId();

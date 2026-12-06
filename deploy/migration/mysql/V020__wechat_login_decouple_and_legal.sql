@@ -44,21 +44,27 @@ SET @delta_v020_drop = IF(EXISTS (SELECT 1 FROM information_schema.statistics WH
   'ALTER TABLE `wechat_notice_recipient` DROP INDEX `app_id`', 'DO 0');
 PREPARE delta_step FROM @delta_v020_drop; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
 
+SET @delta_v020_done = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='migration.v020.wechat_backfilled' LIMIT 1), '');
+
 SET @delta_v020_login_app = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='wechat.official.app_id' LIMIT 1), '');
 INSERT IGNORE INTO wechat_login_identity(app_id, user_id, openid)
 SELECT @delta_v020_login_app, b.user_id, b.openid
 FROM wechat_official_binding b
-WHERE b.user_type = 'USER' AND @delta_v020_login_app <> '' AND b.openid <> '';
+WHERE @delta_v020_done <> '1' AND b.user_type = 'USER' AND @delta_v020_login_app <> '' AND b.openid <> '';
 
 SET @delta_v020_notice_app = COALESCE(
-  (SELECT NULLIF(TRIM(a.app_id), '') FROM wechat_notice_sender s JOIN wechat_mp_account a ON a.id=s.account_id WHERE s.id=1 AND a.status='ACTIVE' LIMIT 1),
+  (SELECT NULLIF(TRIM(a.app_id), '') FROM wechat_notice_sender s JOIN wechat_mp_account a ON a.id=s.account_id WHERE s.id=1 AND a.enabled=1 LIMIT 1),
   (SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='wechat.official.app_id' LIMIT 1),
   'legacy'
 );
 INSERT IGNORE INTO wechat_notice_recipient(app_id, user_type, user_id, openid)
 SELECT @delta_v020_notice_app, b.user_type, b.user_id, b.openid
 FROM wechat_official_binding b
-WHERE b.openid <> '';
+WHERE @delta_v020_done <> '1' AND b.openid <> '';
+
+INSERT INTO sys_config(config_key, config_name, config_value, value_type, config_group, remark)
+SELECT 'migration.v020.wechat_backfilled', 'V020微信身份回填标记', '1', 'STRING', 'system', '一次性回填完成标记，防止重跑V020复活已解绑记录'
+WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'migration.v020.wechat_backfilled');
 
 SET @delta_v020_legal_blank = REPLACE('~p{White_Space}+|&(?:nbsp|#0*160|#x0*a0);|</?(?:p|div|span|strong|b|em|i|u|s|strike|h[1-4]|blockquote)~p{White_Space}*>|<br~p{White_Space}*/?>', '~', CHAR(92 USING utf8mb4));
 
