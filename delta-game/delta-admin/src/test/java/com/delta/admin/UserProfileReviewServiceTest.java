@@ -62,8 +62,10 @@ class UserProfileReviewServiceTest {
         assertThat(profile.getProfileReview().getRequestedNickname()).isEqualTo("新昵称");
         assertThat(profile.getProfileReview().getRequestedAvatar()).isEqualTo("/file/2026/01/02/new.png");
 
-        // Second submission while pending merges into the same pending row.
+        // Updating a proposal must invalidate the decision target already open on staff screens.
         profiles.update(10L, new UserProfileUpdateRequest("再改昵称", null, null, null, null));
+        assertThatThrownBy(() -> reviews.review(profile.getProfileReview().getId(), true, "", 2L, "CS"))
+                .isInstanceOfSatisfying(BusinessException.class, e -> assertThat(e.getCode()).isEqualTo(409));
         var list = reviews.list("PENDING", null, 1, 20);
         assertThat(list.get("pendingCount")).isEqualTo(1L);
         @SuppressWarnings("unchecked")
@@ -90,6 +92,7 @@ class UserProfileReviewServiceTest {
         profiles.update(10L, new UserProfileUpdateRequest("违规擦边", null, null, null, null));
         long reviewId = profiles.find(10L).getProfileReview().getId();
 
+        jdbc.update("UPDATE `user` SET avatar=NULL WHERE id=10");
         reviews.review(reviewId, false, "昵称不符合社区规范", 1L, "ADMIN");
         var afterReject = profiles.find(10L);
         assertThat(afterReject.getNickname()).isEqualTo("原昵称");

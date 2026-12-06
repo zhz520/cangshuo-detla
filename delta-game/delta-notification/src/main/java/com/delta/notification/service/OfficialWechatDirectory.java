@@ -56,7 +56,7 @@ final class OfficialWechatDirectory {
    items=jdbc.queryForList("""
      SELECT r.user_type AS userType,r.user_id AS userId,
             COALESCE(u.nickname,p.nickname,NULLIF(a.nickname,''),a.username,CONCAT(r.user_type,' #',r.user_id)) AS displayName
-     FROM wechat_notice_recipient r
+     FROM wechat_role_notice_recipient r
      LEFT JOIN `user` u ON r.user_type IN ('USER','GUEST') AND u.id=r.user_id
      LEFT JOIN player p ON r.user_type='PLAYER' AND p.id=r.user_id
      LEFT JOIN admin a ON r.user_type IN ('ADMIN','CS') AND a.id=r.user_id

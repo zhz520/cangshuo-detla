@@ -6,6 +6,7 @@
     <artifactId>delta-notification</artifactId>
     <description>站内信、公众号、短信与邮件通知</description>
     <dependencies>
+        <dependency><groupId>com.squareup.okhttp3</groupId><artifactId>okhttp</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-common</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-system</artifactId></dependency>
         <dependency><groupId>com.delta</groupId><artifactId>delta-message</artifactId></dependency>

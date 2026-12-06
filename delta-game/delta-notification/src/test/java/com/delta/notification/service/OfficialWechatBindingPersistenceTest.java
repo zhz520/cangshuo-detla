@@ -27,7 +27,7 @@ class OfficialWechatBindingPersistenceTest {
         JdbcDataSource dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:mem:wechat_binding_" + java.util.UUID.randomUUID() + ";MODE=MySQL;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(dataSource);
-        jdbc.execute("CREATE TABLE wechat_notice_recipient(" +
+        jdbc.execute("CREATE TABLE wechat_role_notice_recipient(" +
                 "app_id VARCHAR(64) NOT NULL,user_type VARCHAR(16) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL," +
                 "PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         configs = Mockito.mock(SysConfigService.class);
@@ -49,14 +49,14 @@ class OfficialWechatBindingPersistenceTest {
         service.saveBinding("ADMIN", 8L, "openid-shared-123");
         service.saveBinding("PLAYER", 9L, "openid-shared-123");
 
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient", Long.class)).isEqualTo(3L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_role_notice_recipient", Long.class)).isEqualTo(3L);
 
         assertThatThrownBy(() -> service.saveBinding("USER", 10L, "openid-shared-123"))
                 .isInstanceOfSatisfying(BusinessException.class, error -> {
                     assertThat(error.getCode()).isEqualTo(409);
                     assertThat(error.getMessage()).contains("绑定其他账号");
                 });
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient", Long.class)).isEqualTo(3L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_role_notice_recipient", Long.class)).isEqualTo(3L);
     }
 
     @Test
@@ -65,13 +65,13 @@ class OfficialWechatBindingPersistenceTest {
         service.saveBinding("CS", 22L, "openid-cs-1234");
 
         assertThat(jdbc.queryForList(
-                "SELECT user_type FROM wechat_notice_recipient ORDER BY user_id", String.class))
+                "SELECT user_type FROM wechat_role_notice_recipient ORDER BY user_id", String.class))
                 .containsExactly("ADMIN", "CS");
 
         service.saveBinding("ADMIN", 11L, "openid-admin-456");
 
         assertThat(jdbc.queryForObject(
-                "SELECT openid FROM wechat_notice_recipient WHERE user_type='ADMIN' AND user_id=11", String.class))
+                "SELECT openid FROM wechat_role_notice_recipient WHERE user_type='ADMIN' AND user_id=11", String.class))
                 .isEqualTo("openid-admin-456");
     }
 
@@ -82,7 +82,7 @@ class OfficialWechatBindingPersistenceTest {
         service.saveBinding("BOTH", 33L, "openid-legacy-123");
 
         assertThat(jdbc.queryForObject(
-                "SELECT user_type FROM wechat_notice_recipient WHERE user_id=33", String.class)).isEqualTo("ADMIN");
+                "SELECT user_type FROM wechat_role_notice_recipient WHERE user_id=33", String.class)).isEqualTo("ADMIN");
     }
 
     @Test

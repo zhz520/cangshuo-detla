@@ -137,7 +137,9 @@ function formatTime(value) {
   return value ? String(value).replace('T', ' ').slice(0, 16) : '—'
 }
 
+let loadSequence = 0
 async function load() {
+  const sequence = ++loadSequence
   loading.value = true
   try {
     const { data } = await csUserProfileReviews({
@@ -146,12 +148,13 @@ async function load() {
       pageNum: pageNum.value,
       pageSize: pageSize.value
     })
+    if (sequence !== loadSequence) return
     records.value = data?.records || []
     total.value = Number(data?.total || 0)
     emit('pending-change', Number(data?.pendingCount || 0))
   } catch { /* Handled by request interceptor */ }
   finally {
-    loading.value = false
+    if (sequence === loadSequence) loading.value = false
   }
 }
 

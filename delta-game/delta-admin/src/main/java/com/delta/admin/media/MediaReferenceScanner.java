@@ -272,6 +272,7 @@ class MediaReferenceScanner {
     }
 
     private static String livePredicate(Plan plan, String table) {
+        if ("user_profile_review".equals(table)) return "`status`='PENDING' AND ";
         if ("lucky_wheel_prize".equals(table)) return "`active`=1 AND ";
         if ("player_homepage_revision".equals(table))
             return "`status` IN ('PENDING_SYSTEM','PENDING_REVIEW') AND ";

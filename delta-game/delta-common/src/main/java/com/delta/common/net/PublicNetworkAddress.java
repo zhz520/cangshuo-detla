@@ -1,23 +1,23 @@
-package com.delta.player.service;
+package com.delta.common.net;
 
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.List;
 
-/** 租户配置的媒体审核网关只能直连公开地址；混合解析也拒绝。 */
-final class MediaGatewayAddress {
-    private MediaGatewayAddress() {}
+/** 出站 HTTP 连接只能直连公开地址；混合解析也拒绝。 */
+public final class PublicNetworkAddress {
+    private PublicNetworkAddress() {}
 
-    static void checkLiteral(String host) throws UnknownHostException {
+    public static void checkLiteral(String host) throws UnknownHostException {
         if (host.indexOf(':') >= 0 || host.matches("[0-9.]+")) resolvePublic(host);
     }
 
-    static List<InetAddress> resolvePublic(String hostname) throws UnknownHostException {
+    public static List<InetAddress> resolvePublic(String hostname) throws UnknownHostException {
         return requirePublic(Arrays.asList(InetAddress.getAllByName(hostname)));
     }
 
-    static List<InetAddress> requirePublic(List<InetAddress> addresses) throws UnknownHostException {
+    public static List<InetAddress> requirePublic(List<InetAddress> addresses) throws UnknownHostException {
         if (addresses.isEmpty() || addresses.stream().anyMatch(a -> !isPublic(a)))
             throw new UnknownHostException("Media review gateway must use public addresses");
         return List.copyOf(addresses);

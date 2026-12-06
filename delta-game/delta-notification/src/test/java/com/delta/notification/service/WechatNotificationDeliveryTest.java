@@ -45,7 +45,7 @@ class WechatNotificationDeliveryTest {
         db.execute("CREATE TABLE wechat_mp_template(account_id VARCHAR,role VARCHAR,scenario VARCHAR,template_id VARCHAR,fields_json VARCHAR,url VARCHAR,miniprogram_json VARCHAR,enabled INT,source VARCHAR DEFAULT 'LOCAL')");
         db.execute("CREATE TABLE wechat_mp_template_catalog(account_id VARCHAR,template_id VARCHAR,content TEXT,title VARCHAR,PRIMARY KEY(account_id,template_id))");
         db.execute("CREATE TABLE wechat_notice_sender(id INT PRIMARY KEY,mode VARCHAR,account_id VARCHAR)");
-        db.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR,user_type VARCHAR,user_id BIGINT,openid VARCHAR,PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
+        db.execute("CREATE TABLE wechat_role_notice_recipient(app_id VARCHAR,user_type VARCHAR,user_id BIGINT,openid VARCHAR,PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         db.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR,user_id BIGINT,openid VARCHAR)");
         db.execute("CREATE TABLE wechat_notice_queue(id VARCHAR PRIMARY KEY,dedupe_key VARCHAR UNIQUE,event_type VARCHAR,user_type VARCHAR,user_id BIGINT,order_id BIGINT,message VARCHAR,approval_operator VARCHAR,approval_epoch_ms BIGINT,status VARCHAR,attempts INT DEFAULT 0,last_error VARCHAR,next_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         senders=new WechatNotificationSender(db,configs);
@@ -75,7 +75,7 @@ class WechatNotificationDeliveryTest {
         db.update("INSERT INTO wechat_mp_template_catalog(account_id,template_id,content) VALUES(?,?,?)",id,"tpl-"+id,"内容：{{thing1.DATA}}");
         db.update("INSERT INTO wechat_mp_template(account_id,role,scenario,template_id,fields_json,enabled) VALUES(?,'USER','new_order',?,'{\"thing1\":\"message\"}',1)",id,"tpl-"+id);
     }
-    void bind(String app,String openid){db.update("INSERT INTO wechat_notice_recipient VALUES(?,'USER',7,?)",app,openid);}
+    void bind(String app,String openid){db.update("INSERT INTO wechat_role_notice_recipient VALUES(?,'USER',7,?)",app,openid);}
     void enqueue(){official.enqueue("ORDER_PAID","USER",7L,null,"fixture","one");}
     String field(String field){return db.queryForObject("SELECT "+field+" FROM wechat_notice_queue",String.class);}
     void manual(String id){senders.choose(new WechatNotificationSender.Choice("MANUAL",id));}
@@ -104,7 +104,7 @@ class WechatNotificationDeliveryTest {
         assertThat(pending).isEmpty();
         verify(configs,never()).getConfigValue("wechat.official.app_secret","");
         verify(accounts,never()).apiGet(anyString(),anyString());
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient",Integer.class)).isZero();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM wechat_role_notice_recipient",Integer.class)).isZero();
         assertThat(db.queryForObject("SELECT COUNT(*) FROM wechat_official_binding",Integer.class)).isZero();
     }
 
@@ -139,7 +139,7 @@ class WechatNotificationDeliveryTest {
         db.update("INSERT INTO wechat_mp_template_catalog VALUES('a','approval','审批人：{{thing1.DATA}}\n审批时间：{{time2.DATA}}','人员录入审批通过提醒')");
         var approval = new com.delta.common.event.BusinessEvent.Approval("当时的审批员",java.time.Instant.parse("2026-11-25T09:12:34Z"));
         for(String role:List.of("ADMIN","CS","PLAYER")){
-            db.update("INSERT INTO wechat_notice_recipient VALUES(?,?,7,?)",A,role,"bound-"+role);
+            db.update("INSERT INTO wechat_role_notice_recipient VALUES(?,?,7,?)",A,role,"bound-"+role);
             for(String group:List.of("staff_approved","staff_review"))
                 db.update("INSERT INTO wechat_mp_template(account_id,role,scenario,template_id,fields_json,enabled) VALUES('a',?,?,'approval','{\"thing1\":\"approvalOperator\",\"time2\":\"approvalTime\"}',1)",role,group);
             official.enqueueApproval(role,7L,"已通过","approve-"+role,approval);
@@ -179,7 +179,7 @@ class WechatNotificationDeliveryTest {
     @Test void orphanLegacyOpenidAndOtherAppOrRoleNeverQualify() {
         account("a",A,"OPEN_PLATFORM");
         when(configs.getConfigValue("wechat.official.app_id","")).thenReturn("stale-id"); // no matching secret
-        bind(B,"other-app");db.update("INSERT INTO wechat_notice_recipient VALUES(?,'PLAYER',7,'player-only')",A);
+        bind(B,"other-app");db.update("INSERT INTO wechat_role_notice_recipient VALUES(?,'PLAYER',7,'player-only')",A);
         db.update("INSERT INTO wechat_official_binding VALUES('USER',7,'orphan')");
         enqueue();official.deliver();
         assertThat(field("last_error")).isEqualTo("RECIPIENT_NOT_BOUND");
@@ -272,7 +272,7 @@ class WechatNotificationDeliveryTest {
         assertThat(field("status")).isEqualTo("RETRY");assertThat(urls).isEmpty();
         official.retryNotification(field("id"));responseCode=43004;official.deliver();
         assertThat(field("status")).isEqualTo("FAILED");assertThat(field("last_error")).isEqualTo("RECIPIENT_NOT_SUBSCRIBED");
-        assertThat(db.queryForList("SELECT app_id FROM wechat_notice_recipient",String.class)).containsExactly(B);
+        assertThat(db.queryForList("SELECT app_id FROM wechat_role_notice_recipient",String.class)).containsExactly(B);
     }
     @Test void cleanTenantBindingChecksStateAppIdFollowAndDoesNotTouchLogin() throws Exception {
         account("a",A,"OPEN_PLATFORM");enqueue();official.deliver();
@@ -353,7 +353,7 @@ class WechatNotificationDeliveryTest {
         db.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,nickname VARCHAR)");
         db.execute("CREATE TABLE admin(id BIGINT PRIMARY KEY,nickname VARCHAR,username VARCHAR)");
         db.update("INSERT INTO `user`(id,nickname) VALUES(7,'测试用户')");
-        db.update("INSERT INTO wechat_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,?,?,?)", A, "USER", 7L, "secret-openid-never-expose");
+        db.update("INSERT INTO wechat_role_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,?,?,?)", A, "USER", 7L, "secret-openid-never-expose");
         account("d", A, "DIRECT");
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> ops = mock(ValueOperations.class);

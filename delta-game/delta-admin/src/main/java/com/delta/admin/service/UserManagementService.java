@@ -240,12 +240,14 @@ public class UserManagementService {
         jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=?", id);
         jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", id);
         jdbc.update("DELETE FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=?", id);
+        jdbc.update("DELETE FROM wechat_role_notice_recipient WHERE user_type='USER' AND user_id=?", id);
         jdbc.update("UPDATE user_profile_review SET status='CANCELLED',updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND status='PENDING'", id);
         jdbc.update("DELETE FROM user_game_info WHERE user_id=?", id);
         if(player!=null){
             long pid = player.getId();
             jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=?", pid);
             jdbc.update("DELETE FROM wechat_notice_recipient WHERE user_type='PLAYER' AND user_id=?", pid);
+            jdbc.update("DELETE FROM wechat_role_notice_recipient WHERE user_type='PLAYER' AND user_id=?", pid);
             jdbc.update("DELETE FROM player_account WHERE player_id=?", pid);
             jdbc.update("UPDATE player_homepage_revision SET payload='{}' WHERE player_id=?", pid);
             jdbc.update("UPDATE player SET status='FROZEN',is_online=0,openid=?,real_name='',phone='',nickname='已注销打手',avatar='',cover_image='',album_images='',story='',voice_url='',introduction='',proof_images='',deleted=1 WHERE id=?",

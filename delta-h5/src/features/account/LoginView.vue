@@ -28,9 +28,11 @@ const heading = ref<HTMLHeadingElement>()
 
 const qrImage = ref('')
 const qrStatus = ref<WechatQrStatus['status'] | ''>('')
+let pollGeneration = 0
 let qrPollTimer: number | undefined
 
 function stopQrPoll() {
+  ++pollGeneration
   if (qrPollTimer) {
     window.clearInterval(qrPollTimer)
     qrPollTimer = undefined
@@ -136,28 +138,38 @@ async function wechat() {
   if (!consent.value || busy.value) return
   busy.value = true; error.value = ''; feedback.value = ''
   stopQrPoll()
+  const generation = pollGeneration
   try {
     const returnPath = '/pages/login/index?redirect=' + encodeURIComponent(target.value)
     if (insideWechat) {
       const result = await startWechatLogin(returnPath, invite.value)
+      if (generation !== pollGeneration) return
       location.assign(wechatAuthorizeUrl(result.authorizeUrl))
       return
     }
     const result = await startWechatQrLogin(returnPath, invite.value)
     if (result.mode === 'OPEN_WEB' && result.authorizeUrl) {
+      if (generation !== pollGeneration) return
       location.assign(wechatAuthorizeUrl(result.authorizeUrl))
       return
     }
     if (!result.scanId || !result.pollSecret || !result.qrUrl) {
       throw new Error('二维码生成失败，请重试')
     }
+    if (generation !== pollGeneration) return
     const { default: QRCode } = await import('qrcode')
-    qrImage.value = await QRCode.toDataURL(result.qrUrl, { width: 220, margin: 1 })
+    const image = await QRCode.toDataURL(result.qrUrl, { width: 220, margin: 1 })
+    if (generation !== pollGeneration) return
+    qrImage.value = image
     qrStatus.value = 'PENDING'
     const scanId = result.scanId, pollSecret = result.pollSecret
+    let polling = false
     qrPollTimer = window.setInterval(async () => {
+      if (polling || generation !== pollGeneration) return
+      polling = true
       try {
         const res = await pollWechatQrStatus(scanId, pollSecret)
+        if (generation !== pollGeneration) return
         qrStatus.value = res.status
         if (res.status === 'CONFIRMED' && res.ticket) {
           stopQrPoll()
@@ -169,9 +181,10 @@ async function wechat() {
           stopQrPoll()
         }
       } catch {
+        if (generation !== pollGeneration) return
         stopQrPoll()
         qrStatus.value = 'EXPIRED'
-      }
+      } finally { polling = false }
     }, 2000)
   } catch (e) {
     error.value = e instanceof Error ? e.message : '微信登录暂不可用'

@@ -82,6 +82,8 @@ python deploy/qa/check_collaboration_rules.py
 ### 本地 QA 与公开入口
 使用显式 D 盘 QA_OUTPUT、QA_TEMP。公开入口探针只读指定地址；Token 文件仅用于对应认证模式，勿把凭据放入 URL。具体环境变量见 [1.45.0 运维手册](https://github.com/zhz520/cangshuo-detla/blob/v1.45.0/docs/OPERATIONS.md)。
 
+V020 发版和回切必须核对[微信身份与通知分叉门禁](../deploy/migration/README.md#v020-微信身份回退到-1500)。
+
 ## 2. 分支与版本
 
 - 功能分支：`codex/<功能简述>`。

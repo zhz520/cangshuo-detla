@@ -23,15 +23,21 @@ public class WechatQrLoginController {
     private static final String OPEN_WEB_COOKIE = "__Host-delta_wechat_qr_oauth";
     private static final String MOBILE_COOKIE = "__Host-delta_wechat_qr_mobile";
 
+    private static final String CONFIRM_COOKIE = "__Host-delta_wechat_scan_proof";
     private final WechatQrLoginService service;
+    private final com.delta.common.security.service.RateLimitService limits;
+    private final jakarta.servlet.http.HttpServletRequest request;
+    private void limit(String scope, int count) { limits.check("wx-qr:" + scope + ":" + request.getRemoteAddr(), count, 60); }
 
     public record StartRequest(String returnTo, String invite) {}
-    public record ScanConfirmRequest(@NotBlank String scanId, @NotBlank String confirmToken) {}
+    public record ScanConfirmRequest(@NotBlank String scanId) {}
+    public record ScanPollRequest(@NotBlank String scanId, @NotBlank String pollSecret) {}
 
     @PostMapping("/start")
     public R<Map<String, Object>> start(@RequestBody(required = false) StartRequest body,
                                         HttpServletResponse response) {
         noStore(response);
+        limit("start", 30);
         var result = service.start(body == null ? null : body.returnTo(), body == null ? null : body.invite());
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("mode", result.mode());
@@ -53,7 +59,7 @@ public class WechatQrLoginController {
                                 @CookieValue(name = OPEN_WEB_COOKIE, required = false) String browserState,
                                 HttpServletResponse response) throws Exception {
         noStore(response);
-        cookie(response, OPEN_WEB_COOKIE, "", Duration.ZERO);
+        limit("callback", 60);
         String redirect;
         try {
             redirect = service.completeOpenWeb(code, state, browserState);
@@ -63,17 +69,18 @@ public class WechatQrLoginController {
         response.sendRedirect(redirect);
     }
 
-    @GetMapping("/status")
-    public R<Map<String, Object>> status(@RequestParam String scanId,
-                                         @RequestParam String pollSecret,
+    @PostMapping("/status")
+    public R<Map<String, Object>> status(@Valid @RequestBody ScanPollRequest body,
                                          HttpServletResponse response) {
         noStore(response);
-        return R.ok(service.pollStatus(scanId, pollSecret));
+        limit("poll", 240);
+        return R.ok(service.pollStatus(body.scanId(), body.pollSecret()));
     }
 
     @GetMapping("/mobile-auth")
     public R<Map<String, String>> mobileAuth(@RequestParam String scanId, HttpServletResponse response) {
         noStore(response);
+        limit("mobile", 30);
         WechatWebLoginService.Authorization auth = service.startMobileAuth(scanId);
         cookie(response, MOBILE_COOKIE, auth.state(), Duration.ofMinutes(5));
         return R.ok(Map.of("authorizeUrl", auth.url()));
@@ -85,21 +92,30 @@ public class WechatQrLoginController {
                                @CookieValue(name = MOBILE_COOKIE, required = false) String browserState,
                                HttpServletResponse response) throws Exception {
         noStore(response);
-        cookie(response, MOBILE_COOKIE, "", Duration.ZERO);
-        String redirect = service.completeMobileAuth(code, state, browserState);
+        limit("callback", 60);
+        String redirect = service.completeMobileAuth(code, state, browserState,
+                value -> cookie(response, CONFIRM_COOKIE, value, Duration.ofMinutes(3)));
         response.sendRedirect(redirect);
     }
 
     @PostMapping("/confirm")
-    public R<Map<String, String>> confirm(@Valid @RequestBody ScanConfirmRequest body, HttpServletResponse response) {
+    public R<Map<String, String>> confirm(@Valid @RequestBody ScanConfirmRequest body,
+            @CookieValue(name = CONFIRM_COOKIE, required = false) String proof, HttpServletResponse response) {
         noStore(response);
-        return R.ok(service.confirmScan(body.scanId(), body.confirmToken()));
+        limit("decision", 45);
+        var result = service.confirmScan(body.scanId(), proof);
+        cookie(response, CONFIRM_COOKIE, "", Duration.ZERO);
+        return R.ok(result);
     }
 
     @PostMapping("/cancel")
-    public R<Map<String, String>> cancel(@Valid @RequestBody ScanConfirmRequest body, HttpServletResponse response) {
+    public R<Map<String, String>> cancel(@Valid @RequestBody ScanConfirmRequest body,
+            @CookieValue(name = CONFIRM_COOKIE, required = false) String proof, HttpServletResponse response) {
         noStore(response);
-        return R.ok(service.cancelScan(body.scanId(), body.confirmToken()));
+        limit("decision", 45);
+        var result = service.cancelScan(body.scanId(), proof);
+        cookie(response, CONFIRM_COOKIE, "", Duration.ZERO);
+        return R.ok(result);
     }
 
     private static void cookie(HttpServletResponse response, String name, String value, Duration duration) {

@@ -46,6 +46,8 @@ class WechatIdentityServiceTest {
         var db = new JdbcDataSource();
         db.setURL("jdbc:h2:mem:wechat-bind-" + UUID.randomUUID() + ";MODE=MySQL;NON_KEYWORDS=USER;DB_CLOSE_DELAY=-1");
         jdbc = new JdbcTemplate(db);
+        jdbc.execute("CREATE TABLE sys_config(config_key VARCHAR(128) PRIMARY KEY,config_value VARCHAR(128))");
+        jdbc.update("INSERT INTO sys_config VALUES('wechat.official.app_id',?)", APP);
         transaction = new TransactionTemplate(new DataSourceTransactionManager(db));
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,openid VARCHAR(64),phone VARCHAR(20),auth_version BIGINT,deleted INT)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
@@ -60,7 +62,7 @@ class WechatIdentityServiceTest {
         jdbc.execute("CREATE TABLE guest_user_link(registered_user_id BIGINT)");
         jdbc.execute("CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY,app_id VARCHAR(64) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,unionid VARCHAR(128),UNIQUE(app_id,openid),UNIQUE(app_id,user_id))");
         jdbc.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR(16) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,PRIMARY KEY(user_type,user_id))");
-        jdbc.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR(64),user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
+        jdbc.execute("CREATE TABLE wechat_role_notice_recipient(app_id VARCHAR(64),user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         jdbc.update("INSERT INTO `user` VALUES(1,'oa-legacy','',0,0),(2,'h5:13800000002','13800000002',0,0)");
         jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid) VALUES(?,1,'wechat-source-01'),(?,2,'wechat-previous-01')", APP, APP);
         jdbc.update("INSERT INTO wechat_official_binding(user_type,user_id,openid) VALUES('USER',1,'wechat-source-01'),('USER',2,'wechat-previous-01'),('PLAYER',2,'wechat-previous-01')");
@@ -72,6 +74,19 @@ class WechatIdentityServiceTest {
         loginStore = new WechatLoginIdentityStore(jdbc);
         service = new WechatIdentityService(jdbc, users, mock(UserMapper.class), mock(CrossModuleMapper.class),
                 mock(InviteController.class), loginStore, tokens, loginPolicy, new DataSourceTransactionManager(db));
+    }
+
+    @Test void websiteAppReplacementNeverRevokesALegacyOfficialLogin() {
+        loginStore.save("website-app", 2L, "wechat-source-01", null, true);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER'", Integer.class)).isEqualTo(2);
+        assertThat(loginStore.findOwner(APP, "wechat-source-01", false)).isEqualTo(1L);
+    }
+
+    @Test void firstLoginFromUnverifiedAppAlwaysRequiresIndependentPhoneProof() {
+        jdbc.update("UPDATE wechat_login_identity SET unionid='fixture-union' WHERE user_id=2");
+        assertThat(service.signIfBound("another-app","fixture-new","fixture-union","","")).isNull();
+        assertThat(service.findWechatAccount("another-app","fixture-new","fixture-union")).isNull();
+        verifyNoInteractions(tokens);
     }
 
     @Test void confirmedIdentityOnlyMergeKeepsOriginalPhoneAccountAndReplacesWechat() {
@@ -92,7 +107,7 @@ class WechatIdentityServiceTest {
     }
 
     @Test void detachRevokesBothNewLoginIdentityAndLegacyUserBindingWithoutBreakingNotices() {
-        jdbc.update("INSERT INTO wechat_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,'USER',2,'wechat-previous-01')", APP);
+        jdbc.update("INSERT INTO wechat_role_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,'USER',2,'wechat-previous-01')", APP);
         when(loginPolicy.phoneEnabled()).thenReturn(true);
         when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
 
@@ -101,7 +116,7 @@ class WechatIdentityServiceTest {
         assertThat(loginStore.hasAny(2L)).isFalse();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER' AND user_id=2", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='PLAYER' AND user_id=2", Integer.class)).isEqualTo(1);
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient WHERE app_id=? AND user_type='USER' AND user_id=2", Integer.class, APP)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE app_id=? AND user_type='USER' AND user_id=2", Integer.class, APP)).isEqualTo(1);
     }
 
     @Test void historicalOrderBlocksMergeWithoutChangingEitherBinding() {
@@ -209,7 +224,7 @@ class WechatIdentityServiceTest {
     }
 
     @Test void cannotUnbindTheOnlyAvailablePrimaryLoginAndDetachPreservesNotifications() {
-        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'USER',2,'wechat-previous-01')", APP);
+        jdbc.update("INSERT INTO wechat_role_notice_recipient VALUES(?,'USER',2,'wechat-previous-01')", APP);
         when(users.getOne(any())).thenReturn(user(2L, "oa-existing", "13800000002"));
         assertThatThrownBy(() -> transaction.executeWithoutResult(s -> service.detach(2L)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("未开放手机号登录");
@@ -217,21 +232,23 @@ class WechatIdentityServiceTest {
         transaction.executeWithoutResult(s -> service.detach(2L));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_login_identity WHERE user_id=2", Integer.class)).isZero();
         // 解绑登录微信绝不能影响公众号通知订阅
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=2", Integer.class)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE user_type='USER' AND user_id=2", Integer.class)).isEqualTo(1);
     }
 
     @Test void playerOrAdminNotificationBindingNeverBlocksUserWechatLogin() {
-        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'PLAYER',99,'oa-player-only')", APP);
-        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'ADMIN',88,'oa-player-only')", APP);
+        jdbc.update("INSERT INTO wechat_role_notice_recipient VALUES(?,'PLAYER',99,'oa-player-only')", APP);
+        jdbc.update("INSERT INTO wechat_role_notice_recipient VALUES(?,'ADMIN',88,'oa-player-only')", APP);
         assertThatCode(() -> service.checkAvailableOpenidForUser(APP, "oa-player-only", 2L))
                 .doesNotThrowAnyException();
     }
 
-    @Test void unionidMatchesExistingUserAcrossOpenWebAndOfficialApps() {
+    @Test void verifiedSecondAppBindingCanSubsequentlySignInWithoutSms() {
         jdbc.update("UPDATE wechat_login_identity SET unionid='union-shared-01' WHERE user_id=2");
         when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
         when(tokens.createToken(eq(2L), any(com.delta.common.enums.UserTypeEnum.class))).thenReturn("web-qr-jwt");
 
+        // Existing same-app binding represents the completed phone verification/link.
+        jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid,unionid) VALUES('wx-open-web-app',2,'web-openid-99','union-shared-01')");
         var result = transaction.execute(s -> service.signIfBound("wx-open-web-app", "web-openid-99", "union-shared-01", "", ""));
         assertThat(result).isNotNull();
         assertThat(result.userId()).isEqualTo(2L);

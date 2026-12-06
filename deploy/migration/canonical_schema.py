@@ -31,8 +31,8 @@ REVIEW_FLAG_SHA256 = "5f5c1c45c0436dc3eaa4bbb8f7502c98c9ca4c17d2a62213a964426a71
 LEGAL_DEFAULTS_MARKER = "-- V010: reviewed default legal documents"
 # The V010 data-only suffix is reviewed and pinned independently of the generated registry.
 LEGAL_DEFAULTS_SHA256 = "8458e859ad376bcc312b0a74cb056120c32ddafbc78ee01f7f25d278cbe2c9c2"
-V020_DECOUPLE_MARKER = "-- V020: reviewed index swap, login/notice backfill, and complete legal documents"
-V020_DECOUPLE_SHA256 = "751c331937707437d8dad29a4b5253187142199258da510955610fe2c5e8e6f4"
+V020_DECOUPLE_MARKER = "-- V020: reviewed additive login/notice backfill and complete legal documents"
+V020_DECOUPLE_SHA256 = "3ee852f25c27c317200d79b3511b46c5dbed66ca923c0d64f2604b088b410d9a"
 CHAT_REMIND_DEFAULT = """INSERT INTO sys_config(config_key,config_name,config_value,value_type,config_group,remark)
 SELECT 'chat.sms_remind.enabled','启用聊天短信提醒','true','boolean','短信配置','控制会话内的短信提醒，不影响登录验证码及其他短信通知'
 WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key='chat.sms_remind.enabled');"""
@@ -236,7 +236,6 @@ def contract(root=ROOT):
             sql, sep, v020_suffix = sql.partition("\n" + V020_DECOUPLE_MARKER + "\n")
             if not sep or hashlib.sha256(v020_suffix.strip().encode("utf-8")).hexdigest() != V020_DECOUPLE_SHA256:
                 raise ValueError("unreviewed V020 decouple/legal backfill: " + file)
-            objects.pop(("I", "wechat_notice_recipient", "app_id"), None)
         body = re.sub(r"(?m)^--[^\n]*\n|^SET NAMES utf8mb4;\s*", "", sql).strip()
         if file.endswith("V009__order_operations.sql"):
             if not body.endswith(CHAT_REMIND_DEFAULT):

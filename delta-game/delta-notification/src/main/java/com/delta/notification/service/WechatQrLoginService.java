@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * 电脑浏览器及微信外手机浏览器扫码登录服务：
- * 1) OPEN_WEB：若已配置微信开放平台网站应用，走官方 qrconnect (snsapi_login) 并支持 UnionID 关联同一账号；
+ * 1) OPEN_WEB：若已配置微信开放平台网站应用，走官方 qrconnect (snsapi_login) ；跨应用首次关联走手机号验证；
  * 2) BRIDGE_QR：未配网站应用时自动使用服务号跨端确认扫码，手机微信扫码授权后须显式点击「确认登录」才向电脑端签发一次性票据。
  */
 @Slf4j
@@ -29,7 +29,6 @@ public class WechatQrLoginService {
     private static final String OPEN_WEB_STATE = "wechat:qr:openweb:";
     private static final String SCAN_SESSION = "wechat:qr:scan:";
     private static final String MOBILE_STATE = "wechat:qr:mobile:";
-    private static final String CONFIRM_PROOF = "wechat:qr:confirm:";
     private static final int SCAN_TTL_SECONDS = 180;
 
     private final WebLoginPolicy policy;
@@ -61,7 +60,7 @@ public class WechatQrLoginService {
         String appId = webLogin.appId();
         String scanId = nonce();
         String pollSecret = nonce();
-        Map<String, String> session = new HashMap<>();
+        Map<String, String> session = new LinkedHashMap<>();
         session.put("status", "PENDING");
         session.put("pollSecret", pollSecret);
         session.put("returnTo", target);
@@ -114,7 +113,7 @@ public class WechatQrLoginService {
         }
         String status = session.getOrDefault("status", "PENDING");
         Map<String, Object> result = new LinkedHashMap<>();
-        result.put("status", status);
+        result.put("status", "CONFIRMING".equals(status) ? "SCANNED" : status);
         if ("CONFIRMED".equals(status)) {
             Map<String, String> consumed = asMap(redis.getAndDelete(SCAN_SESSION + scanId));
             if (consumed == null || !sameHex(pollSecret, consumed.get("pollSecret")) || consumed.get("ticket") == null) {
@@ -142,7 +141,7 @@ public class WechatQrLoginService {
             throw new BusinessException(410, "该二维码已被使用或已取消，请在电脑端刷新");
         }
         String state = nonce();
-        redis.set(MOBILE_STATE + state, Map.of("scanId", scanId, "appId", webLogin.appId()), 5, TimeUnit.MINUTES);
+        redis.set(MOBILE_STATE + state, new LinkedHashMap<>(Map.of("scanId", scanId, "appId", webLogin.appId())), 5, TimeUnit.MINUTES);
         String redirect = webLogin.origin() + "/api/user/auth/wechat/qr/mobile-callback";
         String scope = policy.wechatUserinfoEnabled() ? "snsapi_userinfo" : "snsapi_base";
         String url = "https://open.weixin.qq.com/connect/oauth2/authorize?appid=" + encode(webLogin.appId())
@@ -152,7 +151,7 @@ public class WechatQrLoginService {
     }
 
     /** 手机微信授权回调：仅进入 SCANNED 待确认状态并签发手机端一次性 confirmToken，绝不在 GET 中确认登录。 */
-    public String completeMobileAuth(String code, String state, String browserState) {
+    public String completeMobileAuth(String code, String state, String browserState, java.util.function.Consumer<String> browserProof) {
         if (!sameHex(state, browserState)) {
             return mobileErrorUrl("授权校验已失效，请重新扫描电脑端二维码");
         }
@@ -161,8 +160,9 @@ public class WechatQrLoginService {
             return mobileErrorUrl("登录二维码已过期，请在电脑端刷新后重扫");
         }
         String scanId = mobileClaim.get("scanId");
-        Map<String, String> session = asMap(redis.get(SCAN_SESSION + scanId));
-        if (session == null || !webLogin.appId().equals(session.get("appId"))) {
+        Object initial = redis.get(SCAN_SESSION + scanId);
+        Map<String, String> session = asMap(initial);
+        if (session == null || !"PENDING".equals(session.get("status")) || !webLogin.appId().equals(session.get("appId"))) {
             return mobileErrorUrl("登录二维码已过期，请在电脑端刷新后重扫");
         }
         if (code == null || code.isBlank() || code.length() > 256) {
@@ -175,13 +175,12 @@ public class WechatQrLoginService {
             proof.put("confirmToken", confirmToken);
             proof.put("appId", webLogin.appId());
             WechatWebLoginService.attachProfile(proof, profile);
-            redis.set(CONFIRM_PROOF + scanId, proof, 120, TimeUnit.SECONDS);
-
+            session.putAll(proof);
             session.put("status", "SCANNED");
-            redis.set(SCAN_SESSION + scanId, session, 120, TimeUnit.SECONDS);
-            String nickParam = profile.nickname() == null || profile.nickname().isBlank()
-                    ? "" : "&nick=" + encode(profile.nickname());
-            return webLogin.origin() + "/login/wechat-scan?sid=" + scanId + "&confirm=" + confirmToken + nickParam;
+            if (!redis.replaceKeepingExpiry(SCAN_SESSION + scanId, initial, session))
+                return mobileErrorUrl("登录二维码状态已变化，请重新扫码");
+            browserProof.accept(confirmToken);
+            return webLogin.origin() + "/login/wechat-scan?sid=" + scanId + "&ready=1";
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return mobileErrorUrl("微信授权被中断，请重新扫码");
@@ -199,33 +198,29 @@ public class WechatQrLoginService {
         if (!policy.wechatEnabled()) {
             throw new BusinessException(403, "微信登录暂不可用");
         }
-        Map<String, String> proof = asMap(redis.get(CONFIRM_PROOF + scanId));
-        if (proof == null || !webLogin.appId().equals(proof.get("appId"))
-                || !sameHex(confirmToken, proof.get("confirmToken"))) {
-            throw new BusinessException(410, "确认凭据已失效，请重新扫描电脑端二维码");
-        }
-        Map<String, String> consumedProof = asMap(redis.getAndDelete(CONFIRM_PROOF + scanId));
-        if (consumedProof == null || !sameHex(confirmToken, consumedProof.get("confirmToken"))) {
-            throw new BusinessException(410, "确认凭据已使用，请勿重复提交");
-        }
-        Map<String, String> session = asMap(redis.get(SCAN_SESSION + scanId));
-        if (session == null || !webLogin.appId().equals(session.get("appId"))
-                || !"SCANNED".equals(session.get("status"))) {
-            throw new BusinessException(410, "登录二维码已失效，请在电脑端刷新");
-        }
+        Object initial = redis.get(SCAN_SESSION + scanId);
+        Map<String, String> session = asMap(initial);
+        if (session == null || !"SCANNED".equals(session.get("status"))
+                || !webLogin.appId().equals(session.get("appId"))
+                || !sameHex(confirmToken, session.get("confirmToken"))) throw new BusinessException(410, "确认凭据已失效");
         Map<String, String> loginClaim = new HashMap<>();
-        loginClaim.put("appId", consumedProof.get("appId"));
-        loginClaim.put("openid", consumedProof.get("openid"));
+        loginClaim.put("appId", session.get("appId"));
+        loginClaim.put("openid", session.get("openid"));
         loginClaim.put("returnTo", session.getOrDefault("returnTo", "/pages/login/index"));
         loginClaim.put("invite", session.getOrDefault("invite", ""));
-        if (consumedProof.containsKey("unionid")) loginClaim.put("unionid", consumedProof.get("unionid"));
-        if (consumedProof.containsKey("nickname")) loginClaim.put("nickname", consumedProof.get("nickname"));
-        if (consumedProof.containsKey("headimgurl")) loginClaim.put("headimgurl", consumedProof.get("headimgurl"));
+        if (session.containsKey("unionid")) loginClaim.put("unionid", session.get("unionid"));
+        if (session.containsKey("nickname")) loginClaim.put("nickname", session.get("nickname"));
+        if (session.containsKey("headimgurl")) loginClaim.put("headimgurl", session.get("headimgurl"));
 
-        String ticket = webLogin.mintLoginTicket(loginClaim);
-        session.put("status", "CONFIRMED");
-        session.put("ticket", ticket);
-        redis.set(SCAN_SESSION + scanId, session, 90, TimeUnit.SECONDS);
+        session.remove("confirmToken");
+        session.put("status", "CONFIRMING");
+        if (!redis.replaceKeepingExpiry(SCAN_SESSION + scanId, initial, session))
+            throw new BusinessException(410, "扫码会话已处理，请重新扫码");
+        Map<String,String> confirmed = new LinkedHashMap<>(session);
+        confirmed.put("status", "CONFIRMED");
+        confirmed.put("ticket", webLogin.mintLoginTicket(loginClaim));
+        if (!redis.replaceKeepingExpiry(SCAN_SESSION + scanId, session, confirmed))
+            throw new BusinessException(410, "扫码会话已过期，请重新扫码");
         return Map.of("status", "CONFIRMED");
     }
 
@@ -233,15 +228,15 @@ public class WechatQrLoginService {
         if (!validHex(scanId) || !validHex(confirmToken)) {
             throw new BusinessException(400, "取消参数无效");
         }
-        Map<String, String> proof = asMap(redis.get(CONFIRM_PROOF + scanId));
-        if (proof != null && sameHex(confirmToken, proof.get("confirmToken"))) {
-            redis.delete(CONFIRM_PROOF + scanId);
-            Map<String, String> session = asMap(redis.get(SCAN_SESSION + scanId));
-            if (session != null && webLogin.appId().equals(session.get("appId"))) {
-                session.put("status", "CANCELLED");
-                redis.set(SCAN_SESSION + scanId, session, 60, TimeUnit.SECONDS);
-            }
-        }
+        Object initial = redis.get(SCAN_SESSION + scanId);
+        Map<String, String> session = asMap(initial);
+        if (session == null || !"SCANNED".equals(session.get("status"))
+                || !webLogin.appId().equals(session.get("appId"))
+                || !sameHex(confirmToken, session.get("confirmToken"))) throw new BusinessException(410, "确认凭据已失效");
+        session.put("status", "CANCELLED");
+        session.remove("confirmToken");
+        if (!redis.replaceKeepingExpiry(SCAN_SESSION + scanId, initial, session))
+            throw new BusinessException(410, "扫码会话已处理，请重新扫码");
         return Map.of("status", "CANCELLED");
     }
 
@@ -261,7 +256,7 @@ public class WechatQrLoginService {
     @SuppressWarnings("unchecked")
     private static Map<String, String> asMap(Object value) {
         if (!(value instanceof Map<?, ?> raw)) return null;
-        return new HashMap<>((Map<String, String>) raw);
+        return new LinkedHashMap<>((Map<String, String>) raw);
     }
 
     private static boolean validHex(String value) {

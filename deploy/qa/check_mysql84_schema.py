@@ -210,13 +210,14 @@ def verify(connector, image=IMAGE):
             assert_equal(f.sql(legal_complete, db), "3")
             f.sql(increment, db, reject="delta_guard_no_successors", stage="do not replay an earlier step")
             # Only our isolated fixture simulates a V009 installation with mixed legal content.
-            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017','mysql/V018','mysql/V019'); "
+            f.sql("DELETE FROM schema_migrations WHERE id IN ('mysql/V011','mysql/V012','mysql/V013','mysql/V014','mysql/V015','mysql/V016','mysql/V017','mysql/V018','mysql/V019','mysql/V020'); "
                   "ALTER TABLE `order` DROP INDEX idx_order_hall_created, COMMENT=''; "
                   "ALTER TABLE chat_session DROP INDEX idx_chat_session_peer_recent, COMMENT=''; "
                   "ALTER TABLE `user` COMMENT=''; ALTER TABLE product COMMENT=''; "
                   "ALTER TABLE payment COMMENT=''; ALTER TABLE `transaction` COMMENT=''; "
                   "ALTER TABLE order_settlement_ledger COMMENT=''; "
-                  "DROP TABLE media_asset, product_addon, order_batch; "
+                  "DROP TABLE media_asset, product_addon, order_batch, wechat_login_identity, wechat_role_notice_recipient, user_profile_review; "
+                  "DELETE FROM sys_config WHERE config_key='migration.v020.wechat_backfilled'; "
                   "ALTER TABLE `order` DROP INDEX idx_order_batch_no, DROP COLUMN addon_info, "
                   "DROP COLUMN addon_amount, DROP COLUMN preferred_time, DROP COLUMN batch_no; "
                   "ALTER TABLE category DROP COLUMN icon_radius_enabled, DROP COLUMN icon_radius; "
@@ -366,6 +367,24 @@ def verify(connector, image=IMAGE):
                          "17.50\t1")
             assert_equal(f.sql("SELECT price,revision FROM product_addon WHERE name='fixture-addon'", db), "7.50\t1")
             print("PASS: V019 required at startup, additive upgrade and replay preserve commerce rows", flush=True)
+            validate(db, "V020__wechat_login_decouple_and_legal.sql", exact=False)
+            f.sql("INSERT INTO sys_config(config_key,config_value) VALUES ('wechat.official.app_id','fixture-v020') "
+                  "ON DUPLICATE KEY UPDATE config_value='fixture-v020'; "
+                  "INSERT INTO wechat_official_binding(user_type,user_id,openid) VALUES('USER',8801,'fixture-login'),('USER',8802,'fixture-notice'); "
+                  "INSERT INTO wechat_notice_recipient VALUES('managed-test','CS',8803,'fixture-staff')", db)
+            v020 = schema.render(step_id="mysql/V020")
+            f.sql(v020, db, stage="V020 additive role recipients")
+            f.sql("DELETE FROM wechat_login_identity WHERE user_id=8801; "
+                  "DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=8801; "
+                  "DELETE FROM wechat_role_notice_recipient WHERE app_id='fixture-v020' AND user_id=8802; "
+                  "INSERT INTO wechat_role_notice_recipient VALUES('fixture-v020','PLAYER',8804,'fixture-login')", db)
+            f.sql(v020, db, stage="V020 replay after independent revocations")
+            assert_equal(f.sql("SELECT (SELECT COUNT(*) FROM wechat_login_identity WHERE user_id=8801),"
+                               "(SELECT COUNT(*) FROM wechat_login_identity WHERE user_id=8802),"
+                               "(SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE user_id=8802),"
+                               "(SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE openid='fixture-login'),"
+                               "(SELECT COUNT(*) FROM wechat_role_notice_recipient WHERE app_id='managed-test' AND user_id=8803)", db),
+                         "0\t1\t0\t2\t1")
             print("PASS: V014 defaults and replay preserve category settings and customer override", flush=True)
             print("PASS: V013 on business user, required at startup, historical defaults and both opt-outs preserved on replay",
                   flush=True)

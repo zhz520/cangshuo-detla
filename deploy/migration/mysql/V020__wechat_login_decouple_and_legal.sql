@@ -3,10 +3,10 @@ SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS `wechat_login_identity` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '登录身份ID',
-  `app_id` VARCHAR(64) NOT NULL COMMENT '微信应用AppID（服务号或开放平台网站应用）',
+  `app_id` VARCHAR(64) COLLATE utf8mb4_0900_bin NOT NULL COMMENT '微信应用AppID（服务号或开放平台网站应用）',
   `user_id` BIGINT NOT NULL COMMENT '用户ID',
-  `openid` VARCHAR(128) NOT NULL COMMENT '该应用下的OpenID',
-  `unionid` VARCHAR(128) NULL COMMENT '微信开放平台UnionID',
+  `openid` VARCHAR(128) COLLATE utf8mb4_0900_bin NOT NULL COMMENT '该应用下的OpenID',
+  `unionid` VARCHAR(128) COLLATE utf8mb4_0900_bin NULL COMMENT '微信开放平台UnionID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
@@ -35,15 +35,17 @@ CREATE TABLE IF NOT EXISTS `user_profile_review` (
   KEY `idx_user_profile_review_user_status` (user_id, status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='wechat_notice_recipient' AND index_name='uk_wechat_notice_app_role_openid'), 'DO 0',
-  'ALTER TABLE `wechat_notice_recipient` ADD UNIQUE KEY `uk_wechat_notice_app_role_openid` (`app_id`, `user_type`, `openid`)');
-PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
+CREATE TABLE IF NOT EXISTS `wechat_role_notice_recipient` (
+  `app_id` VARCHAR(64) COLLATE utf8mb4_0900_bin NOT NULL,
+  `user_type` VARCHAR(16) NOT NULL,
+  `user_id` BIGINT NOT NULL,
+  `openid` VARCHAR(128) COLLATE utf8mb4_0900_bin NOT NULL,
+  PRIMARY KEY (app_id, user_type, user_id),
+  UNIQUE KEY `uk_wechat_role_recipient_openid` (app_id, user_type, openid)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- V020: reviewed index swap, login/notice backfill, and complete legal documents
-SET @delta_v020_drop = IF(EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='wechat_notice_recipient' AND index_name='app_id'),
-  'ALTER TABLE `wechat_notice_recipient` DROP INDEX `app_id`', 'DO 0');
-PREPARE delta_step FROM @delta_v020_drop; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;
-
+-- V020: reviewed additive login/notice backfill and complete legal documents
+START TRANSACTION;
 SET @delta_v020_done = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='migration.v020.wechat_backfilled' LIMIT 1), '');
 
 SET @delta_v020_login_app = COALESCE((SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='wechat.official.app_id' LIMIT 1), '');
@@ -52,19 +54,31 @@ SELECT @delta_v020_login_app, b.user_id, b.openid
 FROM wechat_official_binding b
 WHERE @delta_v020_done <> '1' AND b.user_type = 'USER' AND @delta_v020_login_app <> '' AND b.openid <> '';
 
-SET @delta_v020_notice_app = COALESCE(
-  (SELECT NULLIF(TRIM(a.app_id), '') FROM wechat_notice_sender s JOIN wechat_mp_account a ON a.id=s.account_id WHERE s.id=1 AND a.enabled=1 LIMIT 1),
-  (SELECT NULLIF(TRIM(config_value), '') FROM sys_config WHERE config_key='wechat.official.app_id' LIMIT 1),
-  'legacy'
-);
-INSERT IGNORE INTO wechat_notice_recipient(app_id, user_type, user_id, openid)
-SELECT @delta_v020_notice_app, b.user_type, b.user_id, b.openid
-FROM wechat_official_binding b
-WHERE @delta_v020_done <> '1' AND b.openid <> '';
+INSERT INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
+SELECT app_id, user_type, user_id, openid FROM wechat_notice_recipient
+WHERE @delta_v020_done <> '1';
+
+SET @delta_sender_mode = COALESCE((SELECT mode FROM wechat_notice_sender WHERE id=1),'AUTO');
+SET @delta_open_count = (SELECT COUNT(*) FROM wechat_mp_account WHERE enabled=1 AND account_mode='OPEN_PLATFORM');
+SET @delta_direct = (SELECT app_id FROM wechat_mp_account WHERE enabled=1 AND account_mode='DIRECT'
+  AND COALESCE(app_secret_encrypted,'')<>'' ORDER BY is_default DESC,created_at,id LIMIT 1);
+SET @delta_v020_notice_app = CASE
+  WHEN @delta_sender_mode='MANUAL' THEN (SELECT a.app_id FROM wechat_notice_sender s JOIN wechat_mp_account a ON a.id=s.account_id
+    WHERE s.id=1 AND a.enabled=1 AND a.account_mode='DIRECT' AND COALESCE(a.app_secret_encrypted,'')<>'')
+  WHEN @delta_sender_mode='AUTO' AND @delta_open_count<>1 AND @delta_direct IS NOT NULL THEN @delta_direct
+  WHEN @delta_sender_mode='AUTO' AND @delta_open_count=0 AND @delta_direct IS NULL
+    AND NOT EXISTS(SELECT 1 FROM wechat_mp_account WHERE app_id=@delta_v020_login_app AND enabled=0)
+    THEN NULLIF(@delta_v020_login_app,'')
+  ELSE NULL END;
+INSERT IGNORE INTO wechat_role_notice_recipient(app_id, user_type, user_id, openid)
+SELECT @delta_v020_notice_app,b.user_type,b.user_id,b.openid FROM wechat_official_binding b
+WHERE @delta_v020_done <> '1' AND @delta_v020_notice_app IS NOT NULL AND b.openid<>'';
 
 INSERT INTO sys_config(config_key, config_name, config_value, value_type, config_group, remark)
 SELECT 'migration.v020.wechat_backfilled', 'V020微信身份回填标记', '1', 'STRING', 'system', '一次性回填完成标记，防止重跑V020复活已解绑记录'
-WHERE NOT EXISTS (SELECT 1 FROM sys_config WHERE config_key = 'migration.v020.wechat_backfilled');
+WHERE @delta_v020_done <> '1'
+ON DUPLICATE KEY UPDATE config_value='1';
+COMMIT;
 
 SET @delta_v020_legal_blank = REPLACE('~p{White_Space}+|&(?:nbsp|#0*160|#x0*a0);|</?(?:p|div|span|strong|b|em|i|u|s|strike|h[1-4]|blockquote)~p{White_Space}*>|<br~p{White_Space}*/?>', '~', CHAR(92 USING utf8mb4));
 
@@ -75,7 +89,7 @@ WHERE config_key = 'user_agreement'
   AND CAST(config_key AS BINARY) = CAST('user_agreement' AS BINARY)
   AND (
     config_value IS NULL
-    OR config_value LIKE '%本页为通用说明，尚未列出本站完整的%'
+    OR CAST(config_value AS BINARY) = CAST('<h2>服务与运营者</h2><p>本页为通用说明，尚未列出本站完整的经营信息和服务条款。站点的实际运营者、联系方式，以及由其他经营者提供服务时的相关信息，请查阅本站公开的经营资料。</p><h2>下单与履约</h2><p>本站提供电竞服务浏览和下单入口。下单前请核对商品说明、所选规格、服务内容和结算页显示的应付金额。支付方式以结算时可用的渠道为准；订单详情可用于查看订单状态和服务进度。</p><h2>售后与争议</h2><p>需要取消、退款或反馈服务问题时，可查看订单详情中的相应入口，或通过本站公布的客服渠道联系运营者。请保留订单和沟通记录。可先与经营者协商，也可依法投诉、申请调解或通过其他法定途径解决争议。本说明不限制消费者依法享有的权利。</p>' AS BINARY)
     OR (OCTET_LENGTH(config_value) <= 16384 AND OCTET_LENGTH(REGEXP_REPLACE(LOWER(config_value), @delta_v020_legal_blank COLLATE utf8mb4_general_ci, '', 1, 0, 'c')) = 0)
   );
 INSERT INTO content_config(config_key, config_value, remark)
@@ -89,7 +103,7 @@ WHERE config_key = 'privacy_policy'
   AND CAST(config_key AS BINARY) = CAST('privacy_policy' AS BINARY)
   AND (
     config_value IS NULL
-    OR config_value LIKE '%本页为通用说明，尚未列出本站完整的%'
+    OR CAST(config_value AS BINARY) = CAST('<h2>个人信息处理者</h2><p>本页为通用说明，尚未列出本站完整的个人信息处理规则。实际处理者名称、联系和权利申请方式，请查阅本站运营者核实后公布的说明。</p><h2>处理目的、方式与范围</h2><p>选择手机号登录时，站点接收您填写的手机号，并按所选方式验证身份。若启用且您选择微信登录，站点使用微信授权结果识别或绑定账号。下单时，站点接收所选商品及您提交的必要订单资料，用于生成订单、提供服务及处理售后。游客下单时，填写的手机号和查单凭证信息用于验证查单身份。发起投诉或联系客服时，您主动提交的说明和材料用于处理相应请求。</p><h2>保存期限与第三方</h2><p>各类信息的实际保存期限、确定标准和到期处理方式，由运营者在本站正式隐私政策中说明。若启用短信、微信授权或第三方支付等服务，具体服务提供者、涉及的信息、处理目的和方式，以本站核实后公布的资料及对应服务页面为准。通用模板不代表本站启用了全部服务。</p><h2>您的权利</h2><p>您可使用本站提供的账户管理功能管理账号，也可通过运营者公开的权利申请渠道，依法请求查阅、复制、更正、删除个人信息、撤回同意或咨询与投诉。使用账户注销入口前，请阅读页面提示。</p>' AS BINARY)
     OR (OCTET_LENGTH(config_value) <= 16384 AND OCTET_LENGTH(REGEXP_REPLACE(LOWER(config_value), @delta_v020_legal_blank COLLATE utf8mb4_general_ci, '', 1, 0, 'c')) = 0)
   );
 INSERT INTO content_config(config_key, config_value, remark)

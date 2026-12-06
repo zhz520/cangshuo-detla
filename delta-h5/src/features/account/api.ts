@@ -34,13 +34,13 @@ export const exchangeWechatTicket = (ticket: string) => post<TicketResult>('/wec
 export const startWechatQrLogin = (returnTo: string, invite?: string) =>
   post<WechatQrStart>('/wechat/qr/start', { returnTo, invite })
 export const pollWechatQrStatus = (scanId: string, pollSecret: string) =>
-  request<WechatQrStatus>(base + '/wechat/qr/status', { query: { scanId, pollSecret } })
+  post<WechatQrStatus>('/wechat/qr/status', { scanId, pollSecret })
 export const startWechatQrMobileAuth = (scanId: string) =>
   request<{ authorizeUrl: string }>(base + '/wechat/qr/mobile-auth', { query: { scanId } })
-export const confirmWechatQrScan = (scanId: string, confirmToken: string) =>
-  post<{ status: string }>('/wechat/qr/confirm', { scanId, confirmToken })
-export const cancelWechatQrScan = (scanId: string, confirmToken: string) =>
-  post<{ status: string }>('/wechat/qr/cancel', { scanId, confirmToken })
+export const confirmWechatQrScan = (scanId: string) =>
+  post<{ status: string }>('/wechat/qr/confirm', { scanId })
+export const cancelWechatQrScan = (scanId: string) =>
+  post<{ status: string }>('/wechat/qr/cancel', { scanId })
 const userAuth = (token?: string) => token ? { role: 'user' as const, token } : {}
 export type ProfileEdits = { nickname:string; avatar:string; bio:string; publicShowReviews:boolean; publicShowFollows:boolean }
 export type ProfileReview = {

@@ -384,7 +384,7 @@
     {
       "id": "mysql/V020",
       "file": "deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql",
-      "sha256": "a1b39e6b958b5d8e6e69849d805b5962be70d0321cf79500955c8ede479c05a4"
+      "sha256": "9525ad9838aa561523099481891c005df7b1248e119195663b0ea9a93999ab3c"
     }
   ],
   "legacyDisposition": "deploy/migration/mysql/history.json"

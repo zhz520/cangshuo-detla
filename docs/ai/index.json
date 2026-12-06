@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.50.0",
-  "inputDigest": "sha256:0a9a3ec93a9e1ee2c169e39e0070b2a37b7228b1e3cc4dc21d0f200adc781309",
+  "inputDigest": "sha256:f082d26c7d09927e976f943497f3bc2c7f20a07e5f7ead49a2d8c2f1e808e43c",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -12,7 +12,7 @@
     "migrations": 46,
     "backendTests": 208,
     "adminTests": 106,
-    "h5Tests": 91
+    "h5Tests": 92
   },
   "modules": [
     {
@@ -282,7 +282,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 142,
+      "mainJavaCount": 144,
       "controllers": [
         {
           "name": "ChatController",
@@ -861,7 +861,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 59,
+      "mainJavaCount": 58,
       "controllers": [
         {
           "name": "PlayerAccountController",
@@ -2342,6 +2342,7 @@
       "delta-h5/e2e/proof-motion.pw.ts",
       "delta-h5/e2e/public-home-bootstrap.pw.ts",
       "delta-h5/e2e/public-user-identity.pw.ts",
+      "delta-h5/e2e/qr-consent-1510.pw.ts",
       "delta-h5/e2e/reference-layout.pw.ts",
       "delta-h5/e2e/regulated.pw.ts",
       "delta-h5/e2e/remaining.pw.ts",
@@ -2626,6 +2627,6 @@
   "contracts": {
     "endpoints": 641,
     "operations": 641,
-    "schemas": 425
+    "schemas": 426
   }
 }

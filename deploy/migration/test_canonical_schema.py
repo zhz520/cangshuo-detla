@@ -55,6 +55,15 @@ class CanonicalSchemaTest(unittest.TestCase):
         fresh_tail = render_apply(fresh_only=True)
         self.assertEqual(sql.count(fresh_tail), 1)
         other = sql.replace(data, "", 1).replace(normalize, "", 1).replace(fresh_tail, "", 1)
+        v020 = (schema.ROOT / schema.DIR / schema.STEPS[19]).read_text("utf-8")
+        approved = v020.split(schema.V020_DECOUPLE_MARKER, 1)[1].strip()
+        self.assertEqual(other.count(approved), 1)
+        self.assertEqual(re.findall(r"(?im)^UPDATE (\w+)", approved), ["content_config", "content_config"])
+        self.assertNotRegex(v020, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|ALTER)\b")
+        self.assertNotIn("config_value LIKE", approved)
+        self.assertIn("FROM wechat_notice_recipient", approved)
+        self.assertNotRegex(approved, r"(?i)(?:INTO|UPDATE) wechat_notice_recipient\b")
+        other = other.replace(approved, "", 1)
         self.assertNotRegex(other, r"(?im)^\s*(?:DROP|TRUNCATE|DELETE|REPLACE|UPDATE|USE|CREATE DATABASE)\b")
         self.assertNotIn("ON DUPLICATE KEY UPDATE", other)
         self.assertNotIn("delta_guard_adoption_scope", sql)
@@ -212,10 +221,9 @@ class CanonicalSchemaTest(unittest.TestCase):
         self.assertNotRegex(raw, r"(?im)^\s*(?:INSERT|UPDATE|DELETE|DROP|TRUNCATE)\s")
 
     def test_v019_only_adds_commerce_structure(self):
-        step = schema.plan()[-1]
-        self.assertEqual(step["id"], "mysql/V019")
+        step = next(step for step in schema.plan() if step["id"] == "mysql/V019")
         sql = schema.render(step_id=step["id"])
-        self.assertEqual(sql, schema.render(latest_only=True))
+        self.assertEqual(schema.render(step_id="mysql/V020"), schema.render(latest_only=True))
         self.assertIn("'mysql/V018'))=18", sql)
         raw = (schema.ROOT / step["file"]).read_text("utf-8")
         self.assertNotRegex(raw, r"(?im)^\s*(?:INSERT|UPDATE|DELETE|DROP|TRUNCATE)\s")

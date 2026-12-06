@@ -29,6 +29,13 @@ public class RedisService {
     public <T> void setCacheObject(String key, T value, Long timeout, TimeUnit unit) { redisTemplate.opsForValue().set(tenantKeys.key(key), value, timeout, unit); }
     public void deleteObject(String key) { redisTemplate.delete(tenantKeys.key(key)); }
 
+    /** Compare the stored session and retain its original expiry; never recreate an expired key. */
+    public boolean replaceKeepingExpiry(String key, Object expected, Object next) {
+        var cas = new org.springframework.data.redis.core.script.DefaultRedisScript<Long>(
+                "if redis.call('get',KEYS[1])==ARGV[1] then redis.call('set',KEYS[1],ARGV[2],'KEEPTTL'); return 1 end; return 0", Long.class);
+        return Long.valueOf(1).equals(redisTemplate.execute(cas, java.util.List.of(tenantKeys.key(key)), expected, next));
+    }
+
     public boolean tryLock(String key, long timeout, TimeUnit unit) {
         String namespaced = tenantKeys.key(key);
         String owner=java.util.UUID.randomUUID().toString();

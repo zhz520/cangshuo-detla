@@ -8,8 +8,7 @@ import UiIcon from '../../shared/UiIcon.vue'
 const route = useRoute()
 const insideWechat = inWechat(navigator.userAgent)
 const sid = computed(() => (typeof route.query.sid === 'string' && /^[a-f0-9]{32}$/.test(route.query.sid) ? route.query.sid : ''))
-const confirmToken = computed(() => (typeof route.query.confirm === 'string' && /^[a-f0-9]{32}$/.test(route.query.confirm) ? route.query.confirm : ''))
-const nickname = computed(() => (typeof route.query.nick === 'string' ? route.query.nick.trim() : ''))
+const ready = computed(() => route.query.ready === '1')
 const initialError = computed(() => (typeof route.query.error === 'string' ? route.query.error.trim() : ''))
 
 const busy = ref(false)
@@ -31,11 +30,11 @@ async function authorize() {
 }
 
 async function confirmLogin() {
-  if (!sid.value || !confirmToken.value || busy.value) return
+  if (!sid.value || !ready.value || busy.value) return
   busy.value = true
   error.value = ''
   try {
-    await confirmWechatQrScan(sid.value, confirmToken.value)
+    await confirmWechatQrScan(sid.value)
     done.value = 'CONFIRMED'
   } catch (err) {
     error.value = err instanceof Error ? err.message : '确认登录失败，请重新扫描电脑端二维码'
@@ -45,11 +44,11 @@ async function confirmLogin() {
 }
 
 async function cancelLogin() {
-  if (!sid.value || !confirmToken.value || busy.value) return
+  if (!sid.value || !ready.value || busy.value) return
   busy.value = true
   error.value = ''
   try {
-    await cancelWechatQrScan(sid.value, confirmToken.value)
+    await cancelWechatQrScan(sid.value)
     done.value = 'CANCELLED'
   } catch (err) {
     error.value = err instanceof Error ? err.message : '操作失败'
@@ -67,8 +66,8 @@ async function cancelLogin() {
       <p v-if="done === 'CONFIRMED'">已确认登录，请返回电脑或外部浏览器继续操作。</p>
       <p v-else-if="done === 'CANCELLED'">已取消本次外部浏览器登录授权。</p>
       <p v-else-if="!insideWechat">请使用手机微信「扫一扫」扫描电脑端或外部浏览器的登录二维码。</p>
-      <p v-else-if="confirmToken">
-        {{ nickname ? `微信账号「${nickname}」` : '当前微信账号' }}正在授权外部浏览器登录，请确认是本人操作。
+      <p v-else-if="ready">
+        当前微信账号正在授权外部浏览器登录，请确认是本人操作。
       </p>
       <p v-else-if="sid">即将验证当前微信身份，用于授权外部浏览器登录本站点。</p>
       <p v-else>二维码参数无效或已过期，请在外部浏览器刷新二维码后重扫。</p>
@@ -77,7 +76,7 @@ async function cancelLogin() {
     <p v-if="error" role="alert">{{ error }}</p>
 
     <div v-if="!done && insideWechat && sid" class="access-body scan-actions">
-      <template v-if="confirmToken">
+      <template v-if="ready">
         <button type="button" class="button primary" :disabled="busy" @click="confirmLogin">
           {{ busy ? '正在确认…' : '确认登录' }}
         </button>

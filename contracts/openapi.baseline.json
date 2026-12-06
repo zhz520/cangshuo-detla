@@ -4522,6 +4522,34 @@
         }
       }
     },
+    "/user/auth/wechat/qr/status" : {
+      "post" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "status",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScanPollRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user/auth/wechat/qr/start" : {
       "post" : {
         "tags" : [ "wechat-qr-login-controller" ],
@@ -4553,6 +4581,14 @@
       "post" : {
         "tags" : [ "wechat-qr-login-controller" ],
         "operationId" : "confirm",
+        "parameters" : [ {
+          "name" : "__Host-delta_wechat_scan_proof",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4581,6 +4617,14 @@
       "post" : {
         "tags" : [ "wechat-qr-login-controller" ],
         "operationId" : "cancel",
+        "parameters" : [ {
+          "name" : "__Host-delta_wechat_scan_proof",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11552,7 +11596,7 @@
     "/user/identity/status" : {
       "get" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "status",
+        "operationId" : "status_1",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11798,39 +11842,6 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RSecurityStatus"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/user/auth/wechat/qr/status" : {
-      "get" : {
-        "tags" : [ "wechat-qr-login-controller" ],
-        "operationId" : "status_1",
-        "parameters" : [ {
-          "name" : "scanId",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "pollSecret",
-          "in" : "query",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RMapStringObject"
                 }
               }
             }
@@ -30717,13 +30728,9 @@
           "scanId" : {
             "type" : "string",
             "minLength" : 1
-          },
-          "confirmToken" : {
-            "type" : "string",
-            "minLength" : 1
           }
         },
-        "required" : [ "confirmToken", "scanId" ]
+        "required" : [ "scanId" ]
       },
       "ReviewDecision" : {
         "type" : "object",
@@ -30789,6 +30796,20 @@
             "format" : "date-time"
           }
         }
+      },
+      "ScanPollRequest" : {
+        "type" : "object",
+        "properties" : {
+          "scanId" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "pollSecret" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "pollSecret", "scanId" ]
       }
     },
     "securitySchemes" : {

@@ -37,6 +37,8 @@ class WechatQrLoginServiceTest {
         when(redis.get(anyString())).thenAnswer(inv -> cache.get(inv.getArgument(0)));
         when(redis.getAndDelete(anyString())).thenAnswer(inv -> cache.remove(inv.getArgument(0)));
         doAnswer(inv -> { cache.remove(inv.getArgument(0)); return true; }).when(redis).delete(anyString());
+        when(redis.replaceKeepingExpiry(anyString(), any(), any())).thenAnswer(i ->
+                cache.replace((String)i.getArgument(0), (Object)i.getArgument(1), (Object)i.getArgument(2)));
         service = new WechatQrLoginService(policy, official, webLogin, redis);
     }
 
@@ -61,9 +63,11 @@ class WechatQrLoginServiceTest {
                 .thenReturn(new WechatProfileSyncService.WechatProfile("openid-scan-1", "union-scan-1", "扫码玩家", "https://thirdwx.qlogo.cn/a/132"));
 
         // GET callback transitions ONLY to SCANNED (never CONFIRMED!)
-        String confirmUrl = service.completeMobileAuth("wx-code-1", mobileAuth.state(), mobileAuth.state());
-        assertThat(confirmUrl).contains("/login/wechat-scan?sid=" + started.scanId() + "&confirm=");
-        String confirmToken = confirmUrl.split("confirm=", 2)[1].split("&", 2)[0];
+        var cookie = new java.util.concurrent.atomic.AtomicReference<String>();
+        String confirmUrl = service.completeMobileAuth("wx-code-1", mobileAuth.state(), mobileAuth.state(), cookie::set);
+        String confirmToken = cookie.get();
+        assertThat(confirmToken).matches("[0-9a-f]{32}");
+        assertThat(confirmUrl).endsWith("?sid=" + started.scanId() + "&ready=1").doesNotContain(confirmToken, started.pollSecret());
         assertThat(service.pollStatus(started.scanId(), started.pollSecret()))
                 .containsEntry("status", "SCANNED")
                 .doesNotContainKey("ticket");

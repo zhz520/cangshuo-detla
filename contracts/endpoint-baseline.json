@@ -3554,7 +3554,7 @@
   {
     "controller": "WechatQrLoginController",
     "handler": "status",
-    "method": "GET",
+    "method": "POST",
     "path": "/user/auth/wechat/qr/status"
   },
   {

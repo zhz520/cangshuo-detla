@@ -3223,7 +3223,11 @@ export interface SaveSku {
 
 export interface ScanConfirmRequest {
   scanId: string
-  confirmToken: string
+}
+
+export interface ScanPollRequest {
+  scanId: string
+  pollSecret: string
 }
 
 export interface SecurityBinding {

@@ -66,6 +66,12 @@ public final class PlayerLevelIconCodec {
         }
         boolean local = url.startsWith("/file/") && uri.getRawQuery() == null && uri.getRawFragment() == null;
         boolean external = "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null && uri.getRawUserInfo() == null;
+        if (local && !com.delta.common.file.OwnedImagePath.valid(url)
+                && !(com.delta.common.tenant.TenantContext.currentIdOrNull() == null
+                && url.matches("/file/[A-Za-z0-9_-]{1,96}\\.(?i:png|jpe?g|gif|webp)")))
+            throw new BusinessException(400, "自定义图标须属于当前站点");
+        if (external && uri.getPath().startsWith("/file/"))
+            throw new BusinessException(400, "站点上传图片必须使用本站相对地址");
         if (!local && !external) throw new BusinessException(400, "自定义图标地址必须是公开文件或 HTTPS 图片");
         String rawPath = uri.getRawPath().toLowerCase(Locale.ROOT);
         String path = uri.getPath().toLowerCase(Locale.ROOT);

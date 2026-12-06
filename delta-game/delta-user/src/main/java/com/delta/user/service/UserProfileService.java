@@ -98,12 +98,6 @@ public class UserProfileService {
     }
 
     private static boolean isSafeAvatarPath(String avatar) {
-        if (avatar.isEmpty()) return true;
-        if (!avatar.matches("/file/.{1,500}")) return false;
-        String lower = avatar.toLowerCase(Locale.ROOT);
-        return !lower.contains("..") && !lower.contains(".private")
-                && !lower.contains("%2e") && !lower.contains("%2f") && !lower.contains("%5c")
-                && !lower.contains("?") && !lower.contains("#") && !lower.contains(";")
-                && avatar.chars().noneMatch(c -> c < 32 || c == 127);
+        return avatar.isEmpty() || com.delta.common.file.OwnedImagePath.valid(avatar);
     }
 }

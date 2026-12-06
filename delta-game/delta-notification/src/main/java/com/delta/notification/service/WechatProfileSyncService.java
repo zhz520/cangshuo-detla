@@ -9,10 +9,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
+import com.delta.common.net.PublicNetworkAddress;
+import okhttp3.Call;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import java.net.Proxy;
+import java.util.concurrent.TimeUnit;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -28,23 +30,23 @@ public class WechatProfileSyncService {
 
     private static final int MAX_AVATAR_BYTES = 2 * 1024 * 1024;
     private static final Pattern ALLOWED_HOST = Pattern.compile("^(?:thirdwx|wx|[a-z0-9-]+)\\.qlogo\\.cn$");
-    private static final Pattern DEFAULT_NICKNAME = Pattern.compile("^(?:用户\\d{4,}|微信用户|游客[\\w-]*)$");
 
     private final JdbcTemplate jdbc;
     private final UserService users;
     private final FileService files;
-    private final HttpClient http;
+    private final Call.Factory http;
 
     @Autowired
     public WechatProfileSyncService(JdbcTemplate jdbc, UserService users,
                                     @Autowired(required = false) FileService files) {
-        this(jdbc, users, files, HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(4))
-                .followRedirects(HttpClient.Redirect.NEVER)
+        this(jdbc, users, files, new OkHttpClient.Builder()
+                .dns(PublicNetworkAddress::resolvePublic).proxy(Proxy.NO_PROXY)
+                .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
+                .callTimeout(4, TimeUnit.SECONDS).connectTimeout(4, TimeUnit.SECONDS)
                 .build());
     }
 
-    WechatProfileSyncService(JdbcTemplate jdbc, UserService users, FileService files, HttpClient http) {
+    WechatProfileSyncService(JdbcTemplate jdbc, UserService users, FileService files, Call.Factory http) {
         this.jdbc = jdbc;
         this.users = users;
         this.files = files;
@@ -53,6 +55,10 @@ public class WechatProfileSyncService {
 
     /** 非破坏性同步：仅当昵称为默认占位或头像为空/默认占位时填充，任何外部失败均静默降级不阻断登录。 */
     public void applyIfEligible(Long userId, String nickname, String headimgurl) {
+        applyIfEligible(userId, nickname, headimgurl, false);
+    }
+
+    void applyIfEligible(Long userId, String nickname, String headimgurl, boolean freshlyRegistered) {
         if (userId == null) return;
         String cleanNick = sanitizeNickname(nickname);
         String cleanUrl = sanitizeAvatarUrl(headimgurl);
@@ -61,32 +67,31 @@ public class WechatProfileSyncService {
         User current = users.getById(userId);
         if (current == null || Integer.valueOf(1).equals(current.getIsGuest())) return;
 
-        String nextNick = shouldFillNickname(current.getNickname()) ? cleanNick : "";
+        String nextNick = (freshlyRegistered || current.getNickname() == null || current.getNickname().isBlank()) ? cleanNick : "";
         String nextAvatar = "";
         if (!cleanUrl.isEmpty() && shouldFillAvatar(current.getAvatar())) {
             nextAvatar = downloadAndStoreAvatar(cleanUrl);
         }
         if (nextNick.isEmpty() && nextAvatar.isEmpty()) return;
 
-        if (!nextNick.isEmpty() && !nextAvatar.isEmpty()) {
-            jdbc.update("UPDATE `user` SET nickname=?, avatar=? WHERE id=? AND deleted=0", nextNick, nextAvatar, userId);
-        } else if (!nextNick.isEmpty()) {
-            jdbc.update("UPDATE `user` SET nickname=? WHERE id=? AND deleted=0", nextNick, userId);
-        } else {
-            jdbc.update("UPDATE `user` SET avatar=? WHERE id=? AND deleted=0", nextAvatar, userId);
+        // A pre-existing nonblank nickname may be a user's own choice, even when it looks generated.
+        if (!nextNick.isEmpty()) {
+            jdbc.update("UPDATE `user` SET nickname=? WHERE id=? AND deleted=0 AND COALESCE(nickname,'')=?",
+                    nextNick, userId, current.getNickname() == null ? "" : current.getNickname());
+        }
+        if (!nextAvatar.isEmpty()) {
+            jdbc.update("UPDATE `user` SET avatar=? WHERE id=? AND deleted=0 AND COALESCE(avatar,'')=?",
+                    nextAvatar, userId, current.getAvatar() == null ? "" : current.getAvatar());
         }
     }
 
     String downloadAndStoreAvatar(String httpsUrl) {
         if (files == null || httpsUrl == null || httpsUrl.isBlank()) return "";
-        try {
-            HttpRequest req = HttpRequest.newBuilder(URI.create(httpsUrl))
-                    .timeout(Duration.ofSeconds(4))
-                    .GET()
-                    .build();
-            HttpResponse<byte[]> resp = http.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            if (resp.statusCode() != 200) return "";
-            byte[] body = resp.body();
+        String checkedUrl = sanitizeAvatarUrl(httpsUrl);
+        if (checkedUrl.isEmpty()) return "";
+        try (var resp = http.newCall(new Request.Builder().url(checkedUrl).build()).execute()) {
+            if (resp.code() != 200 || resp.body() == null || resp.body().contentLength() > MAX_AVATAR_BYTES) return "";
+            byte[] body = resp.body().byteStream().readNBytes(MAX_AVATAR_BYTES + 1);
             if (body == null || body.length < 16 || body.length > MAX_AVATAR_BYTES) return "";
             String ext = sniffImageExtension(body);
             if (ext == null) return "";
@@ -94,18 +99,10 @@ public class WechatProfileSyncService {
             if (stored == null || stored.isBlank()) return "";
             int idx = stored.indexOf("/file/");
             return idx >= 0 ? stored.substring(idx) : (stored.startsWith("/upload/") ? stored : "");
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return "";
         } catch (Exception ex) {
             log.debug("微信头像本地转存跳过: reason={}", ex.getClass().getSimpleName());
             return "";
         }
-    }
-
-    static boolean shouldFillNickname(String existing) {
-        if (existing == null || existing.isBlank()) return true;
-        return DEFAULT_NICKNAME.matcher(existing.trim()).matches();
     }
 
     static boolean shouldFillAvatar(String existing) {
@@ -125,9 +122,6 @@ public class WechatProfileSyncService {
     public static String sanitizeAvatarUrl(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String trimmed = raw.trim();
-        if (trimmed.startsWith("http://")) {
-            trimmed = "https://" + trimmed.substring(7);
-        }
         try {
             URI uri = URI.create(trimmed);
             if (!"https".equalsIgnoreCase(uri.getScheme())) return "";

@@ -90,20 +90,16 @@ public class UserProfileReviewService {
             String oldPendingAvatar = (Boolean) row.get("hasAvatar") ? (String) row.get("avatar") : null;
             String mergedAvatar = requestedAvatar != null ? requestedAvatar : oldPendingAvatar;
 
-            jdbc.update("""
-                    UPDATE user_profile_review
-                    SET current_nickname=?,current_avatar=?,requested_nickname=?,requested_avatar=?,
-                        created_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP
-                    WHERE id=? AND status='PENDING'
-                    """, currentNickname, currentAvatar, mergedNickname, mergedAvatar, reviewId);
-
+            // The staff decision names the exact proposal they saw, not a mutable slot.
+            jdbc.update("UPDATE user_profile_review SET status='CANCELLED',reviewed_at=CURRENT_TIMESTAMP WHERE id=? AND status='PENDING'", reviewId);
             if (requestedAvatar != null && oldPendingAvatar != null
                     && !oldPendingAvatar.isBlank()
                     && !Objects.equals(oldPendingAvatar, requestedAvatar)
                     && !Objects.equals(oldPendingAvatar, currentAvatar)) {
                 detachIfUnused(oldPendingAvatar, requestedAvatar);
             }
-            return;
+            requestedAvatar = mergedAvatar;
+            requestedNickname = mergedNickname;
         }
 
         jdbc.update("""
@@ -115,6 +111,7 @@ public class UserProfileReviewService {
 
     @Transactional(rollbackFor = Exception.class)
     public void cancelPending(long userId) {
+        jdbc.queryForList("SELECT id FROM `user` WHERE id=? FOR UPDATE", Long.class, userId);
         var rows = jdbc.query("""
                 SELECT r.id,r.requested_avatar,u.avatar AS active_avatar
                 FROM user_profile_review r
@@ -159,7 +156,7 @@ public class UserProfileReviewService {
         }
         if (!kw.isEmpty()) {
             String like = "%" + kw + "%";
-            if (kw.matches("\\d{1,19}")) {
+            if (kw.matches("\\d{1,18}") || (kw.matches("\\d{19}") && kw.compareTo(Long.toString(Long.MAX_VALUE)) <= 0)) {
                 where.append(" AND (r.user_id=? OR r.current_nickname LIKE ? OR r.requested_nickname LIKE ? OR u.phone LIKE ?)");
                 params.add(Long.parseLong(kw));
                 params.add(like);
@@ -184,7 +181,7 @@ public class UserProfileReviewService {
 
         List<Object> queryParams = new ArrayList<>(params);
         queryParams.add(size);
-        queryParams.add((page - 1) * size);
+        queryParams.add((long) (page - 1) * size);
         var records = jdbc.query("""
                 SELECT r.id,r.user_id,u.phone,r.current_nickname,r.current_avatar,
                        r.requested_nickname,r.requested_avatar,r.status,
@@ -213,6 +210,9 @@ public class UserProfileReviewService {
         if (note.length() > 255) throw new BusinessException(400, "审核备注不能超过255字");
         if (!approved && note.isEmpty()) note = DEFAULT_REJECT_NOTE;
 
+        var owners = jdbc.queryForList("SELECT user_id FROM user_profile_review WHERE id=?", Long.class, reviewId);
+        if (owners.isEmpty()) throw new BusinessException(404, "资料审核记录不存在");
+        jdbc.queryForList("SELECT id FROM `user` WHERE id=? FOR UPDATE", Long.class, owners.get(0));
         var rows = jdbc.query("""
                 SELECT id,user_id,requested_nickname,requested_avatar,status
                 FROM user_profile_review WHERE id=? FOR UPDATE
@@ -242,6 +242,8 @@ public class UserProfileReviewService {
             String activeAvatar = users.get(0)[1];
             String nextNickname = record.getRequestedNickname();
             String nextAvatar = record.getRequestedAvatar();
+            if (nextAvatar != null && !nextAvatar.isEmpty() && !com.delta.common.file.OwnedImagePath.valid(nextAvatar))
+                throw new BusinessException(400, "待审头像不属于当前站点");
             var filter = moderation.getIfAvailable();
             if (filter != null && nextNickname != null && filter.containsSensitiveWord(nextNickname)) {
                 throw new BusinessException(400, "申请昵称命中敏感词，请驳回该申请");
@@ -271,7 +273,7 @@ public class UserProfileReviewService {
             return;
         }
 
-        String activeAvatar = jdbc.query("SELECT avatar FROM `user` WHERE id=?",
+        String activeAvatar = jdbc.query("SELECT COALESCE(avatar, '') AS avatar FROM `user` WHERE id=?",
                 (rs, i) -> rs.getString("avatar"), record.getUserId()).stream().findFirst().orElse(null);
         jdbc.update("""
                 UPDATE user_profile_review

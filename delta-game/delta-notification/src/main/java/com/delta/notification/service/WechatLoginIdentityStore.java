@@ -20,15 +20,6 @@ public class WechatLoginIdentityStore {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
-    public Long findOwnerByUnionid(String unionid, boolean lock) {
-        if (blank(unionid)) return null;
-        List<Long> rows = jdbc.queryForList(
-                "SELECT user_id FROM wechat_login_identity WHERE unionid=? ORDER BY id ASC LIMIT 1"
-                        + (lock ? " FOR UPDATE" : ""),
-                Long.class, unionid);
-        return rows.isEmpty() ? null : rows.get(0);
-    }
-
     public String findOpenid(String appId, Long userId, boolean lock) {
         if (blank(appId) || userId == null) return "";
         List<String> rows = jdbc.queryForList(
@@ -47,7 +38,7 @@ public class WechatLoginIdentityStore {
     public void save(String appId, Long userId, String openid, String unionid, boolean replaceUserBinding) {
         if (replaceUserBinding) {
             jdbc.update("DELETE FROM wechat_login_identity WHERE app_id=? AND user_id=?", appId, userId);
-            revokeLegacyUserLogin(userId, null);
+            revokeOfficialAppLogin(appId, userId);
         }
         jdbc.update(
                 "INSERT INTO wechat_login_identity(app_id, user_id, openid, unionid) VALUES(?, ?, ?, ?)",
@@ -66,8 +57,10 @@ public class WechatLoginIdentityStore {
         int updated = jdbc.update(
                 "UPDATE wechat_login_identity SET user_id=?, unionid=COALESCE(NULLIF(?, ''), unionid) WHERE app_id=? AND user_id=? AND openid=?",
                 targetUserId, blank(unionid) ? "" : unionid.trim(), appId, sourceUserId, openid);
-        revokeLegacyUserLogin(sourceUserId, openid);
-        revokeLegacyUserLogin(targetUserId, null);
+        if (updated == 1) {
+            revokeOfficialAppLogin(appId, sourceUserId);
+            revokeOfficialAppLogin(appId, targetUserId);
+        }
         return updated;
     }
 
@@ -75,7 +68,7 @@ public class WechatLoginIdentityStore {
     public void deleteAllForUser(Long userId) {
         if (userId == null) return;
         jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=?", userId);
-        revokeLegacyUserLogin(userId, null);
+        jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", userId);
     }
 
     public void deleteIfUserDeleted(String appId, String openid, Long deletedUserId) {
@@ -86,17 +79,15 @@ public class WechatLoginIdentityStore {
             jdbc.update(
                     "DELETE FROM wechat_login_identity WHERE app_id=? AND user_id=? AND openid=? AND EXISTS (SELECT 1 FROM `user` WHERE id=? AND deleted=1)",
                     appId, deletedUserId, openid, deletedUserId);
-            revokeLegacyUserLogin(deletedUserId, openid);
+            revokeOfficialAppLogin(appId, deletedUserId);
         }
     }
 
-    private void revokeLegacyUserLogin(Long userId, String openid) {
-        if (userId != null) {
-            jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", userId);
-        }
-        if (!blank(openid)) {
-            jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND openid=?", openid);
-        }
+    // The 1.50 USER row represents only the legacy official app, never an OPEN_WEB identity.
+    private void revokeOfficialAppLogin(String appId, Long userId) {
+        jdbc.update("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=? "
+                + "AND EXISTS (SELECT 1 FROM sys_config WHERE config_key='wechat.official.app_id' AND TRIM(config_value)=?)",
+                userId, appId);
     }
 
     private static boolean blank(String value) {

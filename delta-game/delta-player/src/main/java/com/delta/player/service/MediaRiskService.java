@@ -1,5 +1,7 @@
 package com.delta.player.service;
 
+import com.delta.common.net.PublicNetworkAddress;
+
 import com.alibaba.fastjson2.JSON;
 import com.delta.player.dto.PlayerHomepageRequest;
 import com.delta.system.service.SysConfigService;
@@ -24,7 +26,7 @@ public class MediaRiskService {
     private static final MediaType JSON_TYPE = MediaType.get("application/json");
     private static final int MAX_RESPONSE_BYTES = 10_000;
     private static final OkHttpClient GATEWAY = new OkHttpClient.Builder()
-            .dns(MediaGatewayAddress::resolvePublic)
+            .dns(PublicNetworkAddress::resolvePublic)
             .proxy(Proxy.NO_PROXY)
             .followRedirects(false)
             .followSslRedirects(false)
@@ -50,7 +52,7 @@ public class MediaRiskService {
             var url = HttpUrl.get(endpoint);
             if (!url.isHttps() || !url.username().isEmpty() || !url.password().isEmpty() || url.fragment() != null)
                 throw new IllegalArgumentException();
-            MediaGatewayAddress.checkLiteral(url.host());
+            PublicNetworkAddress.checkLiteral(url.host());
             // OkHttp's DNS hook supplies the validated addresses to the same TLS connection.
             var request = new Request.Builder().url(url).header("Authorization", "Bearer " + token)
                     .post(RequestBody.create(JSON.toJSONString(Map.of("text",text,"profile",body)), JSON_TYPE))
