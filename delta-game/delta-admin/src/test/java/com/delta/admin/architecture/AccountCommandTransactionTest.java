@@ -112,7 +112,7 @@ class AccountCommandTransactionTest {
             assertThat(ddl.find()).isTrue();
             jdbc.execute(ddl.group().replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"));
         }
-        if (!MYSQL) jdbc.execute("CREATE TABLE IF NOT EXISTS wechat_login_identity(app_id VARCHAR(64),user_id BIGINT,openid VARCHAR(128),legacy_phone_guard CHAR(64))");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS wechat_login_identity(app_id VARCHAR(64),user_id BIGINT,openid VARCHAR(128),legacy_phone_guard CHAR(64))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS payment(user_id BIGINT,biz_type VARCHAR(32),status VARCHAR(32),paid_at DATETIME)");
         oldPhone = phone(); newPhone = phone(); openid = "h5:" + oldPhone;
         jdbc.update("INSERT INTO `user`(openid,phone,auth_version) VALUES(?,?,3)",openid,oldPhone);
