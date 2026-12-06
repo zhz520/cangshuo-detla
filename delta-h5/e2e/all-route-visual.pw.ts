@@ -14,6 +14,12 @@ async function inspectExit(page:Page, name:string) {
   if(top){
     const target=name==='catalog'?'首页':'分类'
     await page.getByTestId('tabbar').getByRole('link',{name:target,exact:true}).click()
+  }else if(['conversation','conversation-by-order','player-conversation','player-conversation-by-order'].includes(name)){
+    const to=name.startsWith('player-')?'player-messages':'messages'
+    const back=page.getByRole('link',{name:'返回消息',exact:true})
+    await expect(back).toHaveCount(1)
+    await back.click()
+    await expect(page.locator('.shell')).toHaveAttribute('data-view',to)
   }else await page.getByRole('button',{name:'返回',exact:true}).click()
   await expect(page.locator('.shell')).not.toHaveAttribute('data-view',name)
   const screen=main.locator(':scope > .screen')

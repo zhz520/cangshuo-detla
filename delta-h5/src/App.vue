@@ -127,6 +127,11 @@ if (!import.meta.env.SSR) {
   }, { immediate: true, flush: 'post' })
 }
 const {motion,pendingTab,notice,returnTo,tabTarget,selectTab,clear}=useTabPresentation(router,()=>!!session.tokens.player)
+function leaveConversation(event: MouseEvent) {
+  if(event.defaultPrevented||event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return
+  event.preventDefault()
+  void returnTo(conversationBackLink.value)
+}
 const catalog=useCatalogRetention(router,()=>!Object.values(session.tokens).some(Boolean))
 watch(()=>session.tokens,()=>{clear();catalog.identityChanged()},{deep:true,flush:'sync'})
 function visible(){if(document.visibilityState==='visible')void refreshTheme()}
@@ -161,7 +166,9 @@ onUnmounted(()=>{
   <div class="shell" ref="shellElement" :data-view="currentRoute.name" :class="{ 'has-tabs': hasTabbar }" :style="navigationStyle">
     <a class="skip-link" href="#content">跳到内容</a>
     <header class="topbar">
-      <RouterLink v-if="!hasTabbar && conversationBackLink" class="back" aria-label="返回消息" :to="conversationBackLink"><UiIcon name="header-back"/></RouterLink>
+      <RouterLink v-if="!hasTabbar && conversationBackLink" :to="conversationBackLink" custom v-slot="{ href }">
+        <a class="back" aria-label="返回消息" :href="href" @click="leaveConversation"><UiIcon name="header-back"/></a>
+      </RouterLink>
       <button v-else-if="!hasTabbar" type="button" class="back" aria-label="返回" @click="back"><UiIcon name="header-back"/></button>
       <h1>{{ currentRoute.name==='home'?'首页':currentRoute.name==='players'?'打手':title }}</h1>
       <div id="store-header-actions" class="header-actions"></div>
