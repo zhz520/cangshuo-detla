@@ -4,7 +4,7 @@ WORKDIR /src
 COPY . .
 ARG SOURCE_DATE_EPOCH=946684800
 RUN --mount=type=cache,target=/root/.m2/repository \
-    mvn -B -ntp -Dmaven.test.skip=true -Dproject.build.outputTimestamp="$SOURCE_DATE_EPOCH" -pl delta-admin -am package \
+    mvn -B -ntp --settings .mvn/ci-settings.xml -Dmaven.test.skip=true -Dproject.build.outputTimestamp="$SOURCE_DATE_EPOCH" -pl delta-admin -am package \
     && mkdir /delivery && cp delta-admin/target/delta-admin.jar /delivery/app.jar \
     && java -Djarmode=tools -jar /delivery/app.jar extract --layers --launcher --destination /delivery/layers
 

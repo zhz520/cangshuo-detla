@@ -35,7 +35,7 @@ def verify_execution(reports, receipts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", default=IMAGE)
-    parser.add_argument("--settings", type=Path, default=ROOT / ".github/maven-settings.xml")
+    parser.add_argument("--settings", type=Path, default=ROOT / "delta-game/.mvn/ci-settings.xml")
     parser.add_argument("--maven-repo", type=Path, help="optional prepared offline Maven repository")
     args = parser.parse_args()
     mvn = shutil.which("mvn.cmd" if os.name == "nt" else "mvn")

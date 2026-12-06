@@ -1,5 +1,6 @@
 **
 !pom.xml
+!.mvn/ci-settings.xml
 !delta-*/pom.xml
 !delta-*/src/main/**
 **/.env*

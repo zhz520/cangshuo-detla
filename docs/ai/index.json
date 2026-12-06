@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.48.0",
-  "inputDigest": "sha256:5d653a977a571b7f3582e016dcc82c0f5a7efe6d5b6d48881bdaf641e60aae39",
+  "inputDigest": "sha256:ce9cc0160c312ee364fe06f5efa84b9e46371f0bad25b98120fe23875dc25177",
   "counts": {
     "modules": 19,
     "controllers": 131,
@@ -726,7 +726,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 70,
+      "mainJavaCount": 71,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",

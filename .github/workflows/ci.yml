@@ -110,7 +110,7 @@ jobs:
           COMMERCE_TEST_MYSQL: '1'
           TEST_MYSQL_PORT: '3306'
         run: |
-          mvn --batch-mode --settings ../.github/maven-settings.xml -pl delta-admin -am verify
+          mvn --batch-mode --settings .mvn/ci-settings.xml -pl delta-admin -am verify
           # ArchUnit prunes violations it no longer observes. Do not ship an older
           # allowance that would silently let the same controller dependency return.
           test -z "$(git status --porcelain -- delta-admin/archunit_store)"
@@ -148,7 +148,7 @@ jobs:
           ORDER_REFUND_TEST_MYSQL: '1'
           TEST_MYSQL_PORT: '3306'
         run: >-
-          mvn --batch-mode --settings ../.github/maven-settings.xml -pl delta-admin -am
+          mvn --batch-mode --settings .mvn/ci-settings.xml -pl delta-admin -am
           -Dtest=WorkbenchIntegrationTest,AdminWithdrawConcurrencyTest,OrderRefundWorkflowTest
           -Dsurefire.failIfNoSpecifiedTests=false test
       - name: Validate installer, shared release and rollback

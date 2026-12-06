@@ -4,6 +4,7 @@ import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.order.dto.CreateOrderRequest;
 import com.delta.order.dto.OrderQuote;
+import com.delta.order.service.OrderPricingService;
 import com.delta.product.entity.Product;
 import com.delta.product.enums.ProductLimitTypeEnum;
 import com.delta.system.service.SysConfigService;
@@ -68,6 +69,15 @@ record PendingOrderCheckout(Long userId, Long adminId) {
                 throw new BusinessException(limitType.getExceededMessage());
             }
         }
+    }
+
+    OrderQuote quoteForCreation(OrderPricingService pricing, CreateOrderRequest req, boolean batch) {
+        OrderQuote quote = (req.getAddonIds() == null || req.getAddonIds().isEmpty())
+                ? pricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true,req.getQuantity())
+                : pricing.quote(req.getProductId(),req.getDesignatedPlayerId(),req.getPlayerLevelId(),userId,req.getCouponId(),req.getSkuId(),true,req.getQuantity(),req.getAddonIds());
+        if (batch && quote.isFlashSale())
+            throw new BusinessException(400, "秒杀商品暂不支持合并结算，请单独下单");
+        return quote;
     }
 
     BigDecimal acceptedPrice(CreateOrderRequest req, OrderQuote quote) {

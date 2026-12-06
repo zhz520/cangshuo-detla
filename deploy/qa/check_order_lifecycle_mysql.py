@@ -477,7 +477,7 @@ def main():
     parser.add_argument("--maven", type=Path, default=Path("D:/CodexData/tools/maven-3.9.9/apache-maven-3.9.9/bin/mvn.cmd") if TASK_TEMP else None)
     parser.add_argument("--maven-repo", type=Path, default=Path("D:/CodexData/cache/maven-cangshuo-detla") if TASK_TEMP else None)
     parser.add_argument("--jdk", type=Path, default=Path("D:/CodexData/tools/jdk17/jdk-17.0.21+9") if TASK_TEMP else None)
-    parser.add_argument("--settings", type=Path, default=ROOT / ".github/maven-settings.xml",
+    parser.add_argument("--settings", type=Path, default=ROOT / "delta-game/.mvn/ci-settings.xml",
                         help="credential-free offline repository/mirror settings inside worktree or task temp")
     args = parser.parse_args()
     if args.verify_compile_only and (not args.reuse_compile or args.run or args.observer_only or args.memory_plan or args.prepare_only or args.two_phase):
