@@ -2484,6 +2484,18 @@
     "path": "/order/{orderId}/reward"
   },
   {
+    "controller": "RewardController",
+    "handler": "payWechatH5",
+    "method": "POST",
+    "path": "/order/{orderId}/reward/wechat/h5"
+  },
+  {
+    "controller": "RewardController",
+    "handler": "payWechatOfficial",
+    "method": "POST",
+    "path": "/order/{orderId}/reward/wechat/official"
+  },
+  {
     "controller": "PayController",
     "handler": "balancePay",
     "method": "POST",

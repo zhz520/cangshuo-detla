@@ -162,7 +162,7 @@ async function quit() {
 <style scoped>
 .workbench { display: grid; gap: var(--ui-space-4); min-width: 0; }
 .entry-card { display: grid; justify-items: center; text-align: center; gap: var(--ui-space-3); padding: var(--ui-space-6) var(--ui-space-4); border-radius: var(--ui-radius-lg); }
-.entry-badge { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 18px; background: var(--ui-subtle); color: var(--text); }
+.entry-badge { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; background: transparent; color: var(--text); }
 .entry-copy h2 { font-size: 1.15rem; font-weight: 700; }
 .entry-copy p { margin-block-start: 4px; font-size: .875rem; color: var(--muted); }
 .entry-cta, .apply-btn { width: 100%; border-radius: var(--ui-radius-pill); min-height: 46px; }

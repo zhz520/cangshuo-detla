@@ -41,6 +41,9 @@ public class PlayerDirectoryService {
     public PublicPlayerVO view(Player player) {
         PublicPlayerVO vo=PublicPlayerVO.from(player);
         vo.setLevelName(levels.name(player.getLevel()));
+        var icon = levels.iconOf(player.getLevel());
+        vo.setLevelIconPreset(icon == null ? "" : icon.iconPreset());
+        vo.setLevelIconUrl(icon == null ? "" : icon.iconUrl());
         var level=levels.getById(player.getLevel());
         java.math.BigDecimal rate=player.getPriceIncreaseRate();
         vo.setPriceIncreaseRate(rate!=null&&rate.signum()>=0?rate:

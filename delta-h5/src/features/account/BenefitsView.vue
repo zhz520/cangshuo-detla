@@ -59,8 +59,8 @@ const currentRank=computed(()=>Number(data.value?.member?.tier?.rank??0))
 const discountPercentText=computed(()=>discount.value<1?((1-discount.value)*100).toFixed(0)+'% 立减':'尊享会员')
 const memberPerks=computed(()=>[
   { icon:'svc-tag', title:'下单专享折扣', desc: discount.value<1 ? `全场下单自动享 ${(discount.value*10).toFixed(1)} 折优惠` : '累计消费升级即可解锁全站折扣' },
-  { icon:'menu-member', title:'专属身份铭牌', desc: `${data.value?.member?.tier?.name||'当前等级'}徽章在订单与个人主页尊享展示` },
-  { icon:'menu-wallet', title:'阶梯充赠礼遇', desc: '充值中心多档尊享充赠，畅玩更省心' },
+  { icon:'svc-member', title:'专属身份铭牌', desc: `${data.value?.member?.tier?.name||'当前等级'}徽章在订单与个人主页尊享展示` },
+  { icon:'svc-wallet', title:'阶梯充赠礼遇', desc: '充值中心多档尊享充赠，畅玩更省心' },
   { icon:'header-headset', title:'优先服务响应', desc: '专属客服通道与高优先级订单保障' }
 ])
 const couponStates:Record<string,string>={AVAILABLE:'可使用',LOCKED:'待支付',USED:'已使用',EXPIRED:'已过期'}
@@ -238,7 +238,7 @@ async function mutate(path:string,body:object={},message:string){
   background: color-mix(in srgb, var(--accent) 3%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--line) 82%, transparent);
 }
-.perk-icon { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.perk-icon { display: inline-flex; align-items: center; justify-content: flex-start; width: 22px; height: 22px; color: var(--accent); background: transparent; }
 .perk-item strong { font-size: .86rem; font-weight: 700; }
 .perk-item small { font-size: .75rem; color: var(--muted); line-height: 1.45; }
 .tier-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

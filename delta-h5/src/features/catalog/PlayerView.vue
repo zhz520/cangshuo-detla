@@ -13,6 +13,7 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import MediaImage from '../../shared/MediaImage.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import PlayerLevelIcon from '../../components/player/PlayerLevelIcon.vue'
 import UiIcon from '../../shared/UiIcon.vue'
 import { useStorefrontSite } from '../../app/site'
 import PlayerFollow from './PlayerFollow.vue'
@@ -70,7 +71,7 @@ async function chat(){
           <p class="presence-pill" :class="{ online: state === '在线' }">
             <i class="presence" :class="{ online: state === '在线' }" aria-hidden="true"></i>
             <span>{{ state || '状态未知' }}</span>
-            <span v-if="data.levelName" class="presence-sep">· {{ data.levelName }}</span>
+            <span v-if="data.levelName" class="presence-sep">· <PlayerLevelIcon :preset="data.levelIconPreset" :url="data.levelIconUrl" :size="14" /> {{ data.levelName }}</span>
           </p>
         </div>
         <div class="profile-head">

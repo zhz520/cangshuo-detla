@@ -21,11 +21,12 @@ export type HomeFlashSale = SaleWindow & {
 export const getFlashSale=(id:string,signal?:AbortSignal,token='')=>request<ProductFlashSale>('/product/flash-sale/active',{query:{productId:positiveId(id)},signal,token,role:'user'})
 export const getHomeFlashSales=(signal?:AbortSignal)=>request<{serverNow:number;items:HomeFlashSale[]}>('/product/flash-sale/home',{signal})
 export type PlayerFilter = { level?: string; keyword?: string }
+export type PublicPlayerCard = PublicPlayerVO & { levelIconPreset?: string; levelIconUrl?: string }
 export const getPlayers = (pageNum: number, signal?: AbortSignal, filter:PlayerFilter={}) =>
-  request<PagePublicPlayerVO>('/app/players', { query: { pageNum, pageSize: 12, level:filter.level||undefined, keyword:filter.keyword||undefined }, signal })
-export const getPlayerCategories=()=>request<Array<{id:number;name:string}>>('/app/players/categories')
+  request<PagePublicPlayerVO & { records?: PublicPlayerCard[] }>('/app/players', { query: { pageNum, pageSize: 12, level:filter.level||undefined, keyword:filter.keyword||undefined }, signal })
+export const getPlayerCategories=()=>request<Array<{id:number;name:string;iconPreset?:string;iconUrl?:string}>>('/app/players/categories')
 export const getPlayer = (id: string, signal?:AbortSignal) =>
-  request<PublicPlayerVO>('/app/players/' + positiveId(id),{signal})
+  request<PublicPlayerCard>('/app/players/' + positiveId(id),{signal})
 
 export function records<T>(value: T[] | { records?: T[] } | undefined): T[] {
   return Array.isArray(value) ? value : Array.isArray(value?.records) ? value.records : []

@@ -141,6 +141,18 @@ public class SmsGatewayClient {
         }
     }
 
+    public URI authorityUri(String path) {
+        String origin = gatewayOrigin();
+        if (origin.isBlank() || path == null || !path.startsWith("/")) {
+            throw new BusinessException(503, "授权中心服务尚未接入");
+        }
+        return URI.create(origin + path);
+    }
+
+    public String currentInstanceId() {
+        return resolveInstanceId();
+    }
+
     /** Paid services share the instance credential, not the tenant's SMS switch. */
     public HttpRequest.Builder signedJsonRequest(URI endpoint, String raw) {
         String origin = gatewayOrigin(), instanceId = resolveInstanceId(), secret = gatewaySecret();
@@ -154,6 +166,20 @@ public class SmsGatewayClient {
                 .header("x-sms-nonce", nonce)
                 .header("x-sms-signature", sign(secret, "POST", endpoint.getRawPath(), timestamp, nonce, "", raw))
                 .POST(HttpRequest.BodyPublishers.ofString(raw, StandardCharsets.UTF_8));
+    }
+
+    /** Signed GET request sharing the instance credential with Authorize. */
+    public HttpRequest.Builder signedGetRequest(URI endpoint) {
+        String origin = gatewayOrigin(), instanceId = resolveInstanceId(), secret = gatewaySecret();
+        if (secret.isBlank() || !endpoint.toString().startsWith(origin + "/") || origin.isBlank())
+            throw new BusinessException(503, "授权中心服务尚未接入");
+        String timestamp = String.valueOf(System.currentTimeMillis()), nonce = UUID.randomUUID().toString();
+        return HttpRequest.newBuilder(endpoint)
+                .header("x-sms-instance", instanceId)
+                .header("x-sms-timestamp", timestamp)
+                .header("x-sms-nonce", nonce)
+                .header("x-sms-signature", sign(secret, "GET", endpoint.getRawPath(), timestamp, nonce, "", ""))
+                .GET();
     }
 
     /**

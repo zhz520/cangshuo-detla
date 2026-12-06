@@ -22,7 +22,8 @@ class BackgroundEntryPointTest {
             "NotificationDeliveryJobs.pollWechat", "NotificationDeliveryJobs.pollSms", "NotificationDeliveryJobs.pollEmail",
             "FlashSaleService.releaseExpired", "FlashSaleService.syncVisibility", "WxPaymentRecoveryTask.recover", "WithdrawNotifyTask.execute",
             "TeammateTimeoutTask.execute", "TeammateInviteTimeoutTask.execute", "StatisticsTask.execute",
-            "OrderAutoCompleteTask.execute", "OrderAutoCancelTask.execute", "PendingIncomeReleaseTask.run");
+            "OrderAutoCompleteTask.execute", "OrderAutoCancelTask.execute", "PendingIncomeReleaseTask.run",
+            "ChatComplianceAuditJob.tick");
     private static final Set<String> EVENTS = Set.of("EmailNotificationService.onBusinessEvent",
             "WxSubscribeMessageServiceImpl.sendAsync", "NotificationEventListener.onBusinessEvent",
             "NotificationEventListener.onOrderConfirmed");

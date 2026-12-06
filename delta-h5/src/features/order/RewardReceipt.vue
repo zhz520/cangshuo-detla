@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import {rewardStatus,type Receipt,type RewardRole} from './reward'
+import {rewardPayMethodLabel,rewardStatus,type Receipt,type RewardRole} from './reward'
 defineProps<{receipt:Receipt;role:RewardRole}>()
 </script>
 <template>
   <article class="stack receipt" aria-label="打赏回执">
-    <strong class="price">打赏 ¥{{ receipt.amount }} · {{ rewardStatus(receipt.status) }}</strong>
+    <strong class="price">{{ rewardPayMethodLabel(receipt.paymentMethod) }} ¥{{ receipt.amount }} · {{ rewardStatus(receipt.status) }}</strong>
     <p v-if="role==='player'">打手实收 ¥{{ receipt.income }} · 服务费 ¥{{ receipt.fee }}</p>
     <p v-if="receipt.remark" class="note">留言：{{ receipt.remark }}</p>
     <small v-if="receipt.orderNo" class="muted">订单号：{{ receipt.orderNo }}</small>

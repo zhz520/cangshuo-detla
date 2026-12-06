@@ -269,6 +269,7 @@ public class PayController {
                 }
                 case "RECHARGE" -> "余额充值";
                 case "PLAYER_DEPOSIT" -> "打手押金";
+                case "PLAYER_REWARD" -> "打手打赏";
                 default -> throw new RuntimeException("unsupported payment type");
             };
             PrepayWithRequestPaymentResponse response = WxPayPrepayService.jsapi(clients,

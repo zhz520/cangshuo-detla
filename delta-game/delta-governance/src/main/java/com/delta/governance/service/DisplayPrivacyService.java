@@ -23,7 +23,7 @@ public class DisplayPrivacyService {
     public Map<String, Object> current(Long userId) {
         var rows = jdbc.queryForList(
                 "SELECT spend_rank_visible,purchase_feed_consent,updated_at FROM display_privacy WHERE user_id=?", userId);
-        if (rows.isEmpty()) return Map.of("spendRankVisible", true, "spendRankPublicProfile", false,
+        if (rows.isEmpty()) return Map.of("spendRankVisible", true, "spendRankPublicProfile", true,
                 "purchaseFeedConsent", true);
         Map<String, Object> row = rows.get(0);
         int rankMode = number(row.get("spend_rank_visible"));
@@ -56,7 +56,7 @@ public class DisplayPrivacyService {
         if (updated == 0) {
             try {
                 jdbc.update("INSERT INTO display_privacy(user_id,spend_rank_visible,purchase_feed_consent) VALUES(?,?,?)",
-                        userId, rankMode == null || rankMode == -1 ? MASKED : rankMode, feedMode == null ? 1 : feedMode);
+                        userId, rankMode == null ? PUBLIC_PROFILE : (rankMode == -1 ? MASKED : rankMode), feedMode == null ? 1 : feedMode);
             } catch (DuplicateKeyException race) {
                 updateExisting(userId, rankMode, feedMode);
             }

@@ -144,6 +144,49 @@ public class WxPayPrepayService {
         return payment;
     }
 
+    Payment createPlayerRewardPayment(IService<Payment> payments, Long orderId, Long userId, BigDecimal amount, WechatPayScene scene, String wxAppId) {
+        accounts.lockUser(userId);
+        com.delta.common.utils.Money.positive(amount);
+        String targetAppId = normalizedAppId(wxAppId);
+        var pending = payments.list(new LambdaQueryWrapper<Payment>()
+                .eq(Payment::getUserId, userId)
+                .eq(Payment::getOrderId, orderId)
+                .eq(Payment::getBizType, "PLAYER_REWARD")
+                .eq(Payment::getStatus, "PAYING")
+                .last("FOR UPDATE"));
+        var otherScenes = pending.stream().filter(item ->
+                !scene.payMethod().equals(item.getPayMethod()) || !targetAppId.equals(item.getWxAppId())
+                        || amount.compareTo(item.getAmount()) != 0).toList();
+        if (!otherScenes.isEmpty()) {
+            var clients = wxPayConfiguration.getClients();
+            if (clients == null) throw new BusinessException(503, "暂时无法确认原打赏支付状态，请稍后重试");
+            for (Payment item : otherScenes) {
+                var resolution = queries.resolvePendingPayment(payments, item, clients, true);
+                if (resolution == WxPayQueryService.PendingPaymentResolution.PAID)
+                    throw new BusinessException(409, "该订单已完成打赏，请刷新状态");
+                if (resolution == WxPayQueryService.PendingPaymentResolution.PROCESSING)
+                    throw new BusinessException(409, "原打赏支付正在处理中，请稍后刷新");
+            }
+        }
+        for (Payment item : pending) {
+            if (scene.payMethod().equals(item.getPayMethod()) && targetAppId.equals(item.getWxAppId())
+                    && amount.compareTo(item.getAmount()) == 0) {
+                return item;
+            }
+        }
+        Payment payment = new Payment();
+        payment.setPaymentNo(IdGenerator.nextPaymentNo());
+        payment.setOrderId(orderId);
+        payment.setUserId(userId);
+        payment.setBizType("PLAYER_REWARD");
+        payment.setAmount(amount);
+        payment.setPayMethod(scene.payMethod());
+        payment.setWxAppId(targetAppId);
+        payment.setStatus("PAYING");
+        payments.save(payment);
+        return payment;
+    }
+
     private String normalizedAppId(String appId) {
         if(appId==null || appId.isBlank()) throw new BusinessException(400,"微信支付 AppID 未配置");
         return appId.trim();

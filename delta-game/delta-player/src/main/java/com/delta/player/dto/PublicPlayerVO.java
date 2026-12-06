@@ -12,6 +12,8 @@ public class PublicPlayerVO {
     private String avatar;
     private Integer level;
     private String levelName;
+    private String levelIconPreset;
+    private String levelIconUrl;
     private BigDecimal priceIncreaseRate;
     private String introduction;
     private String coverImage;

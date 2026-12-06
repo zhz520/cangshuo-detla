@@ -6331,6 +6331,80 @@
         }
       }
     },
+    "/order/{orderId}/reward/wechat/official" : {
+      "post" : {
+        "tags" : [ "reward-controller" ],
+        "operationId" : "payWechatOfficial",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/order/{orderId}/reward/wechat/h5" : {
+      "post" : {
+        "tags" : [ "reward-controller" ],
+        "operationId" : "payWechatH5",
+        "parameters" : [ {
+          "name" : "orderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PayRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/order/{orderId}/refunds" : {
       "get" : {
         "tags" : [ "refund-controller" ],
@@ -20655,6 +20729,12 @@
             "format" : "int32",
             "maximum" : 120,
             "minimum" : 3
+          },
+          "paymentMethods" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
         "required" : [ "captchaAttempts", "captchaRefreshSeconds", "captchaSeconds", "feePercent", "maxAmount", "minAmount", "pairDailyLimit", "playerDailyLimit", "rewardEnabled", "userDailyLimit", "validDays" ]
@@ -20910,6 +20990,12 @@
           },
           "withdrawDepositAmount" : {
             "type" : "number"
+          },
+          "iconPreset" : {
+            "type" : "string"
+          },
+          "iconUrl" : {
+            "type" : "string"
           },
           "deleted" : {
             "type" : "integer",
@@ -22556,6 +22642,9 @@
             "type" : "string"
           },
           "status" : {
+            "type" : "string"
+          },
+          "paymentMethod" : {
             "type" : "string"
           },
           "createdAt" : {
@@ -27897,6 +27986,12 @@
             "format" : "int32"
           },
           "levelName" : {
+            "type" : "string"
+          },
+          "levelIconPreset" : {
+            "type" : "string"
+          },
+          "levelIconUrl" : {
             "type" : "string"
           },
           "priceIncreaseRate" : {

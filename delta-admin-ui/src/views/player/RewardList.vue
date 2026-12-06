@@ -23,9 +23,9 @@
       <el-table-column prop="rewardNo" label="打赏编号" min-width="220" />
       <el-table-column prop="orderNo" label="来源订单" min-width="190" />
       <el-table-column prop="userId" label="客户ID" width="85" /><el-table-column prop="playerId" label="打手ID" width="85" />
-      <el-table-column prop="amount" label="打赏金额" width="100" /><el-table-column prop="fee" label="服务费" width="90" /><el-table-column prop="income" label="打手实收" width="100" />
+      <el-table-column prop="amount" label="打赏金额" width="100" /><el-table-column label="支付方式" width="105"><template #default="{row}"><el-tag size="small" :type="isWechatMethod(row.paymentMethod)?'success':'info'">{{ payMethodText(row.paymentMethod) }}</el-tag></template></el-table-column><el-table-column prop="fee" label="服务费" width="90" /><el-table-column prop="income" label="打手实收" width="100" />
       <el-table-column prop="remark" label="留言" min-width="150" show-overflow-tooltip />
-      <el-table-column label="状态" width="120"><template #default="{row}"><el-tag :type="row.status==='REVERSAL_PENDING'?'warning':row.status==='REVERSED'?'info':'success'">{{ statuses[row.status] || '待核对' }}</el-tag></template></el-table-column>
+      <el-table-column label="状态" width="125"><template #default="{row}"><el-tag :type="statusTag(row.status)">{{ statuses[row.status] || '待核对' }}</el-tag></template></el-table-column>
       <el-table-column prop="pendingRecovery" label="待追回" width="100" /><el-table-column prop="createdAt" label="时间" min-width="170" />
       <el-table-column label="操作" width="100" :fixed="isCompact ? false : 'right'"><template #default="{row}"><el-button link @click="show(row)">详情</el-button><el-button v-if="canReverse(row)" link type="danger" :disabled="reversing" @click="reverse(row)">{{ row.status==='REVERSAL_PENDING'?'重试冲正':'冲正' }}</el-button></template></el-table-column>
     </el-table>
@@ -45,8 +45,11 @@ let sequence=0
 const { isCompact } = useResponsive()
 
 const query=reactive({pageNum:1,pageSize:20,userId:'',playerId:'',orderNo:'',status:''}),dates=ref([]),records=ref([]),total=ref(0),loading=ref(false),visible=ref(false),selected=ref(null)
-const statuses={PAID:'已到账',REVERSAL_PENDING:'待追回',REVERSED:'已冲正'}
-const detailFields={rewardNo:'打赏编号',orderNo:'来源订单',userId:'客户ID',playerId:'打手ID',amount:'打赏金额',feePercent:'服务费比例（%）',fee:'服务费',income:'打手实收',remark:'打赏留言',userBalanceBefore:'客户打赏前余额',userBalanceAfter:'客户打赏后余额',playerBalanceBefore:'打手到账前余额',playerBalanceAfter:'打手到账后余额',reversalUserBalanceBefore:'客户冲正前余额',reversalUserBalanceAfter:'客户冲正后余额',reversalPlayerBalanceBefore:'打手冲正前余额',reversalPlayerBalanceAfter:'打手冲正后余额',pendingRecovery:'待追回金额',reversalReason:'冲正原因',reversalAdminId:'冲正管理员',reversedAt:'冲正完成时间',createdAt:'打赏时间'}
+const statuses={PAID:'已到账',REVERSAL_PENDING:'待追回',REVERSAL_REFUNDING:'原路退款中',REVERSAL_REFUND_FAILED:'退款失败',REVERSED:'已冲正'}
+const isWechatMethod=m=>!!m&&String(m).toUpperCase()!=='BALANCE'
+const payMethodText=m=>isWechatMethod(m)?'微信支付':'余额支付'
+const statusTag=s=>s==='REVERSAL_PENDING'||s==='REVERSAL_REFUNDING'?'warning':s==='REVERSAL_REFUND_FAILED'?'danger':s==='REVERSED'?'info':'success'
+const detailFields={rewardNo:'打赏编号',orderNo:'来源订单',paymentMethod:'支付方式',userId:'客户ID',playerId:'打手ID',amount:'打赏金额',feePercent:'服务费比例（%）',fee:'服务费',income:'打手实收',remark:'打赏留言',userBalanceBefore:'客户打赏前余额',userBalanceAfter:'客户打赏后余额',playerBalanceBefore:'打手到账前余额',playerBalanceAfter:'打手到账后余额',reversalUserBalanceBefore:'客户冲正前余额',reversalUserBalanceAfter:'客户冲正后余额',reversalPlayerBalanceBefore:'打手冲正前余额',reversalPlayerBalanceAfter:'打手冲正后余额',pendingRecovery:'待追回金额',reversalReason:'冲正原因',reversalAdminId:'冲正管理员',reversedAt:'冲正完成时间',createdAt:'打赏时间'}
 onMounted(load)
 function search(){query.pageNum=1;load()}
 async function load(){
@@ -56,7 +59,7 @@ async function load(){
   }finally{if(seq===sequence)loading.value=false}
 }
 function show(row){selected.value=row;visible.value=true}
-const canReverse=row=>can('finance.manage')&&!isDemoSession()&&['PAID','REVERSAL_PENDING'].includes(row.status)
+const canReverse=row=>can('finance.manage')&&!isDemoSession()&&['PAID','REVERSAL_PENDING','REVERSAL_REFUND_FAILED'].includes(row.status)
 // 冲正确认后再次核对操作会话和资金权限；待追回不视为已扣回打手收益。
 async function reverse(row){
   if(reversing.value||!canReverse(row))return
@@ -68,6 +71,7 @@ async function reverse(row){
     const {data}=await reverseReward(row.id,reason)
     if(!sameStaffSession(token,getToken()))return
     if(data.status==='REVERSAL_PENDING')ElMessage.warning('已记录待追回，未发生扣款')
+    else if(data.status==='REVERSAL_REFUNDING')ElMessage.success('已扣回打手收益，正在发起微信原路退款')
     else if(data.status==='REVERSED')ElMessage.success('冲正完成')
     else ElMessage.warning('冲正结果待核对')
     await load()

@@ -27,13 +27,16 @@
       </div>
       <Pagination :total="total" v-model:page="query.pageNum" v-model:limit="query.pageSize" @pagination="fetchData" />
     </el-card>
-    <BannerPlaybackSettings :images="previewImages" />
+    <BannerPlaybackSettings :images="previewImages" @config-change="onBannerConfig" />
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑' : '新增'" width="500px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
         <el-form-item label="图片" prop="imageUrl">
           <div class="upload-field">
             <ImageUpload poster v-model="form.imageUrl" />
-            <div class="link-tip">图片请适配当前轮播宽高比，主体居中并预留裁切空间。标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
+            <div class="link-tip ratio-guide">
+              <strong>完整显示最佳比例：</strong>{{ bannerRatioHint }}
+            </div>
+            <div class="link-tip">标题、副标题和按钮只用于无障碍描述与跳转，不再叠加到轮播图上。</div>
           </div>
         </el-form-item>
         <el-form-item label="主标题"><el-input v-model="form.title" maxlength="100" placeholder="仅用于无障碍描述，不叠加到图片" /></el-form-item>
@@ -61,6 +64,27 @@ import ImageUpload from '@/components/ImageUpload.vue'
 import {thumbnailUrl} from '@/utils/image'
 const { container, view } = useGridListView('list')
 const loading = ref(false), list = ref([]), total = ref(0)
+const bannerCfg = reactive({ aspectRatio: '2.35/1', imageFit: 'cover' })
+const BANNER_RATIO_PRESETS = {
+  '2.35/1': { label: '2.35:1', size: '1410×600 px（最低 940×400 px）' },
+  '16/9': { label: '16:9', size: '1600×900 px（最低 960×540 px）' },
+  '2/1': { label: '2:1', size: '1440×720 px（最低 960×480 px）' },
+  '3/1': { label: '3:1', size: '1500×500 px（最低 1080×360 px）' },
+  '4/3': { label: '4:3', size: '1200×900 px（最低 800×600 px）' }
+}
+const bannerRatioHint = computed(() => {
+  if (bannerCfg.imageFit === 'auto') {
+    return '当前为「按原图高度自适应」模式，任意横图均可完整无裁切显示（推荐宽度 ≥ 1200 px，同组轮播建议保持相同宽高比）。'
+  }
+  const spec = BANNER_RATIO_PRESETS[bannerCfg.aspectRatio] || BANNER_RATIO_PRESETS['2.35/1']
+  const fitText = bannerCfg.imageFit === 'contain' ? '完整显示（无裁切）' : bannerCfg.imageFit === 'fill' ? '拉伸铺满' : '铺满裁切'
+  return `当前容器宽高比为 ${spec.label}（${fitText}），推荐上传 ${spec.label} 横图，建议分辨率 ${spec.size}，可实现完整无裁切、无留边显示。`
+})
+function onBannerConfig(cfg) {
+  if (!cfg) return
+  if (cfg.aspectRatio) bannerCfg.aspectRatio = cfg.aspectRatio
+  if (cfg.imageFit) bannerCfg.imageFit = cfg.imageFit
+}
 const previewImages = computed(() => list.value.filter(row => row.status === 1 && row.imageUrl).map(row => row.imageUrl))
 const query = reactive({ pageNum: 1, pageSize: 10 })
 const rules = { imageUrl: [{ required: true, message: '请上传图片', trigger: 'change' }], linkValue: [{ validator: (_rule, value, done) => {

@@ -4,6 +4,13 @@
     <el-form v-if="form" :disabled="saving||!canEdit" :label-position="isCompact?'top':'right'" label-width="210px" class="rules-form">
       <h3>打赏规则</h3>
       <el-form-item label="开启打赏"><el-switch v-model="form.rewardEnabled" /></el-form-item>
+      <el-form-item label="允许打赏支付方式">
+        <el-checkbox-group v-model="form.paymentMethods">
+          <el-checkbox value="BALANCE">余额支付</el-checkbox>
+          <el-checkbox value="WECHAT">微信支付</el-checkbox>
+        </el-checkbox-group>
+        <div class="tip" style="margin-left:0;width:100%">至少勾选一项；开启微信支付后，需确保站点已配置微信支付渠道（公众号/H5）。</div>
+      </el-form-item>
       <el-form-item label="最低打赏金额（元）"><el-input-number v-model="form.minAmount" :min="0.01" :max="10000" :precision="2" /></el-form-item>
       <el-form-item label="最高打赏金额（元）"><el-input-number v-model="form.maxAmount" :min="0.01" :max="10000" :precision="2" /></el-form-item>
       <el-form-item v-for="field in limits" :key="field.key" :label="field.label"><el-input-number v-elastic-count v-model="form[field.key]" :min="1" :max="field.max" :precision="0" /></el-form-item>
@@ -33,7 +40,7 @@ const limits=[{key:'validDays',label:'完成后可打赏天数',max:365},{key:'u
 onMounted(read)
 async function read(){
   const token=getToken();loading.value=true
-  try{const {data}=await getRewardGrabSettings();if(sameStaffSession(token,getToken()))form.value=data}
+  try{const {data}=await getRewardGrabSettings();if(sameStaffSession(token,getToken()))form.value={...data,paymentMethods:Array.isArray(data?.paymentMethods)&&data.paymentMethods.length?data.paymentMethods:['BALANCE']}}
   finally{loading.value=false}
 }
 // 写入打赏与接单风控配置后，只在原会话回读成功时确认保存完成。
@@ -43,6 +50,7 @@ async function save(){
   if(![value.minAmount,value.maxAmount,value.feePercent,value.captchaSeconds,value.captchaAttempts,value.captchaRefreshSeconds,...limits.map(f=>value[f.key])].every(Number.isFinite))
     return ElMessage.warning('请填全金额、次数与验证码设置')
   if(value.minAmount>value.maxAmount)return ElMessage.warning('最低金额不能高于最高金额')
+  if(value.rewardEnabled&&(!Array.isArray(value.paymentMethods)||!value.paymentMethods.length))return ElMessage.warning('请至少选择一种打赏支付方式')
   saving.value=true
   try{
     await saveRewardGrabSettings(value)

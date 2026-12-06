@@ -19,6 +19,10 @@ public class PlayerLevel extends BaseEntity {
     private java.math.BigDecimal priceIncreaseRate;
     /** 提现前需要补缴的押金金额；0 表示该等级无需提现押金。 */
     private java.math.BigDecimal withdrawDepositAmount;
+    @TableField(exist = false)
+    private String iconPreset;
+    @TableField(exist = false)
+    private String iconUrl;
     @TableLogic
     private Integer deleted;
 }

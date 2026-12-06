@@ -21,6 +21,7 @@ import { getPlayerCategories } from './api'
 import { usePublicResource } from '../../shared/useResource'
 import { rememberSharedMedia } from '../../shared/sharedMedia'
 import AvatarImage from '../../shared/AvatarImage.vue'
+import PlayerLevelIcon from '../../components/player/PlayerLevelIcon.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 
 const route=useRoute(),router=useRouter()
@@ -131,7 +132,7 @@ usePullRefresh(() => {
     <Teleport defer v-if="route.name==='players'" to="#store-header-actions"><button type="button" class="header-action" @click="toggleSearch" aria-label="搜索打手" :aria-expanded="searchOpen"><UiIcon name="header-search"/></button></Teleport>
     <nav v-if="levels?.length" aria-label="打手分组" class="level-strip">
       <button :aria-pressed="!level" @click="level='';submit()">全部打手</button>
-      <button v-for="lvl in levels" :key="lvl.id" :aria-pressed="String(lvl.id)===level" @click="level=String(lvl.id);submit()">{{lvl.name}}</button>
+      <button v-for="lvl in levels" :key="lvl.id" :aria-pressed="String(lvl.id)===level" @click="level=String(lvl.id);submit()"><PlayerLevelIcon :preset="lvl.iconPreset" :url="lvl.iconUrl" :size="15" />{{lvl.name}}</button>
     </nav>
     <form class="card player-filter" aria-label="打手筛选" @submit.prevent="submit">
       <GooeySearchBar
@@ -163,7 +164,7 @@ usePullRefresh(() => {
             <AvatarImage data-morph-cover class="directory-avatar" :src="player.avatar" :data-shared-media="'player:'+player.id" data-shared-end="card"/>
             <div class="player-copy"><strong>{{player.nickname}}<VerifiedPlayerBadge/></strong>
               <small v-if="player.avgRating!=null || player.orderCount!=null || player.gameLevel"><span v-if="player.avgRating!=null"><UiIcon name="svc-star" :size="14"/> {{player.avgRating}}</span><span v-if="player.orderCount!=null">{{player.orderCount}} 单</span><span v-if="player.gameLevel">{{player.gameLevel}}</span></small>
-              <div v-if="player.levelName||player.skillTags||player.serviceTypes||player.voiceUrl" class="tags"><span v-if="player.levelName">{{player.levelName}}</span><span v-for="tag in [...new Set([...playerLabels(player.skillTags),...playerLabels(player.serviceTypes),...(player.voiceUrl?['语音介绍']:[])])].filter(tag=>tag!==player.levelName)" :key="tag">{{tag}}</span></div>
+              <div v-if="player.levelName||player.skillTags||player.serviceTypes||player.voiceUrl" class="tags"><span v-if="player.levelName" class="level-tag-pill"><PlayerLevelIcon :preset="player.levelIconPreset" :url="player.levelIconUrl" :size="14" />{{player.levelName}}</span><span v-for="tag in [...new Set([...playerLabels(player.skillTags),...playerLabels(player.serviceTypes),...(player.voiceUrl?['语音介绍']:[])])].filter(tag=>tag!==player.levelName)" :key="tag">{{tag}}</span></div>
             </div>
           </RouterLink>
           <div class="roster-actions"><small v-if="player.isOnline!=null" :class="{online:Number(player.isOnline)===1}">{{Number(player.isOnline)!==1?'离线':player.canOrder===false?'忙碌':'在线'}}</small>

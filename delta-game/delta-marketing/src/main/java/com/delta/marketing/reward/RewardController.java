@@ -28,6 +28,15 @@ public class RewardController {
     public R<RewardReceipt> pay(@PathVariable Long orderId,@Valid @RequestBody PayRequest body) {
         return R.ok(RewardReceipt.from(rewards.pay(orderId,SecurityUtils.getUserId(),body.amount(),body.requestId(),body.remark())));
     }
+    @PostMapping("/order/{orderId}/reward/wechat/official") @PreAuthorize("hasRole('USER')")
+    public R<Map<String,String>> payWechatOfficial(@PathVariable Long orderId,@Valid @RequestBody PayRequest body) {
+        return R.ok(rewards.prepareWechatOfficial(orderId,SecurityUtils.getUserId(),body.amount(),body.requestId(),body.remark()));
+    }
+    @PostMapping("/order/{orderId}/reward/wechat/h5") @PreAuthorize("hasRole('USER')")
+    public R<Map<String,String>> payWechatH5(@PathVariable Long orderId,@Valid @RequestBody PayRequest body, jakarta.servlet.http.HttpServletRequest request) {
+        String ip = request == null ? "127.0.0.1" : Objects.toString(request.getRemoteAddr(), "127.0.0.1");
+        return R.ok(rewards.prepareWechatH5(orderId,SecurityUtils.getUserId(),body.amount(),body.requestId(),body.remark(),ip));
+    }
     @GetMapping("/user/rewards/eligible-orders") @PreAuthorize("hasRole('USER')")
     public R<List<Map<String,Object>>> eligible(@RequestParam Long playerId) {return R.ok(rewards.eligibleOrders(playerId,SecurityUtils.getUserId()));}
     @GetMapping("/user/rewards") @PreAuthorize("hasRole('USER')")

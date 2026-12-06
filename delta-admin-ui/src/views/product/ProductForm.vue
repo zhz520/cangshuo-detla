@@ -47,8 +47,8 @@
               <div class="upload-field">
                 <ImageUpload poster v-model="form.coverImage" />
                 <div class="upload-guide">
-                  <strong>封面构图建议</strong>
-                  <span class="form-tip">商品封面推荐 16:9（建议 1600×900，最低 960×540），主体留在中间安全区；详情图默认 16:9 居中裁切，可单独设置。</span>
+                  <strong>商品封面推荐 16:9（建议 1600×900，最低 960×540）</strong>
+                  <span class="form-tip">{{ coverRatioHint }}</span>
                 </div>
               </div>
             </el-form-item>
@@ -59,7 +59,7 @@
                   <el-button circle type="danger" size="small" class="img-del" @click="imageList.splice(idx, 1)">×</el-button>
                 </div>
                 <ImageUpload poster v-model="newImage" @update:model-value="onImageAdd" />
-                <div class="form-tip" style="flex-basis:100%">最多 9 张；使用裁切时建议四边预留约 5% 安全区。</div>
+                <div class="form-tip" style="flex-basis:100%">详情图默认 16:9 居中裁切，可单独设置。当前最佳完整显示比例：{{ detailRatioHint }}（最多 9 张）。</div>
               </div>
             </el-form-item>
             <el-form-item label="详情图展示">
@@ -254,6 +254,43 @@ const form = reactive({
 })
 const realSales = ref(isEdit.value ? null : 0)
 const pricePreview = computed(() => previewHike(form, realSales.value))
+const MEDIA_RATIO_GUIDES = {
+  '16:9': { ratio: '16:9', size: '1600×900 px（最低 960×540 px）' },
+  '1:1': { ratio: '1:1', size: '1080×1080 px（最低 720×720 px）' },
+  '4:3': { ratio: '4:3', size: '1440×1080 px（最低 960×720 px）' },
+  '3:4': { ratio: '3:4', size: '1080×1440 px（最低 720×960 px）' },
+  '9:16': { ratio: '9:16', size: '1080×1920 px（最低 720×1280 px）' }
+}
+function parseMediaSetting(raw) {
+  if (!raw) return null
+  if (typeof raw === 'object') return raw
+  try { return JSON.parse(raw) } catch { return null }
+}
+const coverRatioHint = computed(() => {
+  const cfg = parseMediaSetting(form.cardMedia) || parseMediaSetting(site.productCardMedia)
+  if (cfg?.mode === 'original') {
+    return '当前卡片为原图自适应模式（完整不裁切，建议宽度 ≥ 1080 px）；分类列表视图为 1:1 缩略图，请将核心主体置于画面居中。'
+  }
+  if (cfg?.mode === 'custom' && cfg.ratio && MEDIA_RATIO_GUIDES[cfg.ratio]) {
+    const g = MEDIA_RATIO_GUIDES[cfg.ratio]
+    return `当前卡片自定义比例 ${g.ratio}，推荐上传 ${g.ratio} 图片（建议 ${g.size}）完整无裁切显示；分类列表为 1:1 居中安全区。`
+  }
+  return '首页网格卡片为 16:9（推荐 1600×900 px，最低 960×540 px，可完整无裁切显示），分类列表为 1:1 正方形裁切，请把主体放在画面居中 1:1 安全区。'
+})
+const detailRatioHint = computed(() => {
+  const cfg = parseMediaSetting(form.detailMedia) || parseMediaSetting(site.productDetailMedia)
+  if (cfg?.mode === 'original') {
+    return '当前详情图为原图自适应模式，任意比例均可完整无裁切显示（推荐宽度 ≥ 1080 px，多图建议保持一致比例）'
+  }
+  if (cfg?.mode === 'contain') {
+    return '当前为完整显示（不裁切），推荐 16:9（1600×900 px）以填满容器无留白'
+  }
+  if (cfg?.mode === 'custom' && cfg.ratio && MEDIA_RATIO_GUIDES[cfg.ratio]) {
+    const g = MEDIA_RATIO_GUIDES[cfg.ratio]
+    return `当前详情图比例 ${g.ratio}，推荐上传 ${g.ratio} 图片（建议 ${g.size}）实现完整无裁切显示`
+  }
+  return '默认展示比例 16:9，推荐上传 16:9 横图（建议 1600×900 px，最低 960×540 px）实现完整无裁切显示；底部缩略图为 1:1 预览'
+})
 const activities = ref([]), activitiesLoading = ref(false), activitiesError = ref(''), moreActivities = ref(false)
 const activityPageSize = 100
 let activitiesReady = false

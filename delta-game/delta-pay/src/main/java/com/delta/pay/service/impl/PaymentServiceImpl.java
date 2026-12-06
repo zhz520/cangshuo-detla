@@ -58,6 +58,18 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Payment createPlayerRewardPayment(Long orderId, Long userId, BigDecimal amount, WechatPayScene scene, String wxAppId) {
+        return prepay.createPlayerRewardPayment(this, orderId, userId, amount, scene, wxAppId);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refundPlayerReward(Long paymentId, BigDecimal amount, String reason) {
+        refunds.refundPlayerReward(this, paymentId, amount, reason);
+    }
+
+    @Override
     public boolean verifyPlayerDepositPayment(String paymentNo, Long userId) {
         return accounts.verifyPlayerDepositPayment(this, paymentNo, userId);
     }

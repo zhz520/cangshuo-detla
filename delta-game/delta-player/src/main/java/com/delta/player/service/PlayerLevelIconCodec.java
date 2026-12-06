@@ -1,0 +1,160 @@
+package com.delta.player.service;
+
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.TypeReference;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.delta.common.exception.BusinessException;
+import com.delta.common.redis.service.RedisService;
+import com.delta.system.entity.ContentConfig;
+import com.delta.system.service.ContentConfigService;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+
+/** 打手等级分类图标（16 种内置图标 + 自定义图片地址），存储在 content_config 内部键中（零数据库迁移）。 */
+public final class PlayerLevelIconCodec {
+    public static final String ICONS_CONTENT_KEY = "player_level_icons";
+    private static final String CACHE_KEY = "player:level:icons:v1";
+
+    public static final List<String> BUILTIN_PRESETS = List.of(
+            "crown", "diamond", "shield", "sword",
+            "flame", "lightning", "star", "wings",
+            "lotus", "dragon", "phoenix", "trident",
+            "gem", "medal", "trophy", "spark"
+    );
+    private static final Set<String> ALLOWED_PRESETS = Set.of(
+            "crown", "diamond", "shield", "sword",
+            "flame", "lightning", "star", "wings",
+            "lotus", "dragon", "phoenix", "trident",
+            "gem", "medal", "trophy", "spark",
+            "custom"
+    );
+
+    public record IconMeta(String iconPreset, String iconUrl) {}
+
+    private PlayerLevelIconCodec() {}
+
+    public static String normalizePreset(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String key = raw.trim().toLowerCase(Locale.ROOT);
+        if (!ALLOWED_PRESETS.contains(key)) {
+            throw new BusinessException(400, "打手等级图标类型无效");
+        }
+        return key;
+    }
+
+    public static String normalizeUrl(String raw) {
+        if (raw == null || raw.isBlank()) return "";
+        String url = raw.trim();
+        if (url.length() > 512) throw new BusinessException(400, "自定义图标地址过长");
+        if (url.contains("<") || url.contains(">") || url.contains("\"") || url.contains("'")
+                || url.chars().anyMatch(c -> c < 32 || c == 127)) {
+            throw new BusinessException(400, "自定义图标地址包含非法字符");
+        }
+        if (url.startsWith("/file/.private/") || url.contains("..")) {
+            throw new BusinessException(400, "自定义图标地址不允许引用私有或相对路径");
+        }
+        if (!url.startsWith("/file/") && !url.startsWith("https://")) {
+            throw new BusinessException(400, "自定义图标地址必须以 /file/ 或 https:// 开头");
+        }
+        return url;
+    }
+
+    public static IconMeta normalize(String rawPreset, String rawUrl) {
+        String preset = normalizePreset(rawPreset);
+        String url = normalizeUrl(rawUrl);
+        if ("custom".equals(preset)) {
+            if (url.isEmpty()) throw new BusinessException(400, "选择自定义图标时请先上传或填写图片地址");
+            return new IconMeta("custom", url);
+        }
+        if (preset.isEmpty() && !url.isEmpty()) {
+            return new IconMeta("custom", url);
+        }
+        return new IconMeta(preset, "");
+    }
+
+    public static Map<Integer, IconMeta> loadMap(ContentConfigService contents, RedisService redis) {
+        if (contents == null) return Map.of();
+        if (redis != null) {
+            try {
+                Object cached = redis.get(CACHE_KEY);
+                if (cached instanceof String json && !json.isBlank()) {
+                    return parseMap(json);
+                }
+            } catch (Exception ignored) {}
+        }
+        try {
+            ContentConfig row = contents.getOne(
+                    new LambdaQueryWrapper<ContentConfig>().eq(ContentConfig::getConfigKey, ICONS_CONTENT_KEY));
+            String json = row == null || row.getConfigValue() == null ? "{}" : row.getConfigValue();
+            if (redis != null) {
+                try { redis.set(CACHE_KEY, json, 10, TimeUnit.MINUTES); } catch (Exception ignored) {}
+            }
+            return parseMap(json);
+        } catch (Exception ignored) {
+            return Map.of();
+        }
+    }
+
+    public static void saveEntry(ContentConfigService contents, RedisService redis, Integer levelId, IconMeta meta) {
+        if (contents == null || levelId == null) return;
+        Map<String, IconMeta> map = new LinkedHashMap<>();
+        loadMap(contents, null).forEach((k, v) -> map.put(String.valueOf(k), v));
+        if (meta == null || (meta.iconPreset().isEmpty() && meta.iconUrl().isEmpty())) {
+            map.remove(String.valueOf(levelId));
+        } else {
+            map.put(String.valueOf(levelId), meta);
+        }
+        persistMap(contents, redis, map);
+    }
+
+    public static void removeEntry(ContentConfigService contents, RedisService redis, Integer levelId) {
+        saveEntry(contents, redis, levelId, null);
+    }
+
+    private static void persistMap(ContentConfigService contents, RedisService redis, Map<String, IconMeta> map) {
+        String json = JSON.toJSONString(map);
+        ContentConfig existing = contents.getOne(
+                new LambdaQueryWrapper<ContentConfig>().eq(ContentConfig::getConfigKey, ICONS_CONTENT_KEY));
+        if (existing == null) {
+            ContentConfig created = new ContentConfig();
+            created.setConfigKey(ICONS_CONTENT_KEY);
+            created.setRemark("打手等级图标配置（内部）");
+            created.setConfigValue(json);
+            contents.save(created);
+        } else {
+            existing.setConfigValue(json);
+            contents.updateById(existing);
+        }
+        if (redis != null) {
+            try { redis.delete(CACHE_KEY); } catch (Exception ignored) {}
+        }
+    }
+
+    private static Map<Integer, IconMeta> parseMap(String json) {
+        if (json == null || json.isBlank()) return Map.of();
+        try {
+            Map<String, IconMeta> raw = JSON.parseObject(json, new TypeReference<>() {});
+            if (raw == null || raw.isEmpty()) return Map.of();
+            Map<Integer, IconMeta> out = new LinkedHashMap<>();
+            raw.forEach((k, v) -> {
+                if (v == null) return;
+                try {
+                    int id = Integer.parseInt(k);
+                    String preset = v.iconPreset() == null ? "" : v.iconPreset().trim().toLowerCase(Locale.ROOT);
+                    String url = v.iconUrl() == null ? "" : v.iconUrl().trim();
+                    if (!preset.isEmpty() || !url.isEmpty()) {
+                        out.put(id, new IconMeta(preset, url));
+                    }
+                } catch (NumberFormatException ignored) {}
+            });
+            return out;
+        } catch (Exception ignored) {
+            return Map.of();
+        }
+    }
+}

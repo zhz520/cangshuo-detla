@@ -402,8 +402,8 @@ watch([active,target,canRemind],()=>{if(intent.value && (!active.value || (inten
   box-shadow: 0 2px 8px rgb(0 0 0 / .04); text-align: start;
 }
 .chat-card-icon {
-  display: grid; place-items: center; width: 38px; height: 38px;
-  border-radius: 12px; background: var(--ui-subtle); color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px;
+  background: transparent; color: var(--text); flex: none;
 }
 .chat-card-text { display: grid; gap: 2px; min-width: 0; }
 .chat-card-kind { font-size: .72rem; color: var(--muted); line-height: 1.25; }

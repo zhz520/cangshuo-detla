@@ -1676,6 +1676,8 @@ export interface PlayerLevel {
   grabCaptchaRequired?: number
   priceIncreaseRate?: number
   withdrawDepositAmount?: number
+  iconPreset?: string
+  iconUrl?: string
   deleted?: number
 }
 
@@ -1892,6 +1894,8 @@ export interface PublicPlayerVO {
   avatar?: string
   level?: number
   levelName?: string
+  levelIconPreset?: string
+  levelIconUrl?: string
   priceIncreaseRate?: number
   introduction?: string
   coverImage?: string
@@ -3145,6 +3149,7 @@ export interface RewardReceipt {
   feePercent?: number
   remark?: string
   status?: string
+  paymentMethod?: string
   createdAt?: string
 }
 
@@ -3177,6 +3182,7 @@ export interface Rules {
   captchaSeconds: number
   captchaAttempts: number
   captchaRefreshSeconds: number
+  paymentMethods?: string[]
 }
 
 export interface SaveAddon {

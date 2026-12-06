@@ -65,8 +65,12 @@ public class ContentConfigController {
         return R.ok();
     }
 
+    private static final String PLAYER_LEVEL_ICONS_KEY = "player_level_icons";
+
     private static boolean isInternal(String key) {
-        return key != null && EFFECTS_CONTENT_KEY.equalsIgnoreCase(key.trim());
+        if (key == null) return false;
+        String trimmed = key.trim();
+        return EFFECTS_CONTENT_KEY.equalsIgnoreCase(trimmed) || PLAYER_LEVEL_ICONS_KEY.equalsIgnoreCase(trimmed);
     }
 
     private static void requireEditable(String key) {

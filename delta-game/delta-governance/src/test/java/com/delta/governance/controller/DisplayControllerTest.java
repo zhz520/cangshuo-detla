@@ -30,29 +30,36 @@ class DisplayControllerTest {
         jdbc.update("INSERT INTO product(id,status) VALUES (9,1)");
         jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),paid_at TIMESTAMP,user_id BIGINT,biz_type VARCHAR(20) DEFAULT 'ORDER')");
         jdbc.execute("CREATE TABLE display_privacy(user_id BIGINT PRIMARY KEY,spend_rank_visible INT,purchase_feed_consent INT,updated_at TIMESTAMP)");
+        jdbc.execute("CREATE TABLE sys_config(config_key VARCHAR(64), config_value VARCHAR(255))");
         configs = mock(SysConfigService.class);
         controller = new DisplayController(new DisplayService(jdbc, configs, new com.delta.common.membership.CustomerMembershipQuery(jdbc)));
     }
 
     @Test
-    void rankingMasksNamesAndUsesNetPaidAmount() {
+    void rankingDefaultsToPublicProfileAndMasksWhenUserDowngrades() {
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(1,'小明','',0),(2,'小红','',0)");
         jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,1,'陪玩','PAID',CURRENT_TIMESTAMP),(11,2,'陪玩','PAID',CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount,paid_at) VALUES(1,10,'PAID',100,20,CURRENT_TIMESTAMP),(2,11,'PAID',50,0,CURRENT_TIMESTAMP)");
+        jdbc.update("INSERT INTO display_privacy VALUES(2,1,1,CURRENT_TIMESTAMP)");
         when(configs.getConfigValue("display.spend_rank.enabled", "false")).thenReturn("true");
 
         var result = controller.spending(20).getData();
 
         assertThat(result.get("enabled")).isEqualTo(true);
-        assertThat((java.util.List<?>) result.get("items")).hasSize(2);
-        assertThat(((java.util.Map<?,?>) ((java.util.List<?>) result.get("items")).get(0)).get("nickname")).isEqualTo("小**");
-        assertThat(((java.util.Map<?,?>) ((java.util.List<?>) result.get("items")).get(0)).keySet().stream()
-                .map(String::valueOf)).containsExactlyInAnyOrder("nickname", "spend", "anonymous");
+        var items = (java.util.List<?>) result.get("items");
+        assertThat(items).hasSize(2);
+        var first = (java.util.Map<?, ?>) items.get(0);
+        assertThat(first.get("nickname")).isEqualTo("小明");
+        assertThat(first.get("anonymous")).isEqualTo(false);
+        assertThat(first.get("userId")).isEqualTo("1");
+        var second = (java.util.Map<?, ?>) items.get(1);
+        assertThat(second.get("nickname")).isEqualTo("小**");
+        assertThat(second.keySet().stream().map(String::valueOf))
+                .containsExactlyInAnyOrder("nickname", "spend", "anonymous");
     }
 
     @Test
     void onlyExplicitProfileConsentLinksAnActiveAccount() {
-        jdbc.execute("CREATE TABLE sys_config(config_key VARCHAR(32), config_value VARCHAR(255))");
         jdbc.update("INSERT INTO sys_config VALUES('membership.enabled','true')");
         jdbc.update("INSERT INTO `user`(id,nickname,avatar,is_guest) VALUES(9007199254740993,'小明','/file/.private/a.png',0)");
         jdbc.update("INSERT INTO `order`(id,user_id,product_name,status,created_at) VALUES(10,9007199254740993,'陪玩','PAID',CURRENT_TIMESTAMP)");
@@ -88,7 +95,7 @@ class DisplayControllerTest {
         var items = (java.util.List<?>) controller.spending(20).getData().get("items");
 
         assertThat(items).hasSize(1);
-        assertThat(((java.util.Map<?,?>) items.get(0)).get("nickname")).isEqualTo("小**");
+        assertThat(((java.util.Map<?,?>) items.get(0)).get("nickname")).isEqualTo("小红");
     }
 
     @Test

@@ -87,6 +87,7 @@
 - 请求沿用对应端的 API 层；纯 Vue H5 使用已有 integrations 和各 feature 的 API，不在展示组件另造请求。
 - 管理端权限三层：`meta.roles`、`meta.permission`、`meta.feature`；后端仍二次校验。
 - 主题必须覆盖默认、暗黑、拟态；不能只改一个页面。
+- 小图标无灰底约束：所有前端页面（H5 与管理端）的功能小图标、徽章图标与操作图标一律禁止添加灰色方块/圆角灰底背景；引用 `<UiIcon>` 或 SVG symbol 前必须先核实图标 ID 真实存在于 `store-icons.svg`。
 
 ## 6. 最容易漏的业务规则
 
@@ -118,6 +119,7 @@
 | P1-static-mime | JS/图片 200 但返回 HTML | 公网状态码、Content-Type、实际内容 |
 | P1-doc-drift | 当前版本/计划写入多份文档后冲突 | `ai_context.py validate --strict` |
 | P1-ci-index | Windows/Linux 文件排序或大小写差异导致 `index.json` 过期 | `ai_context.py build --check`，POSIX 路径排序、最短包名 |
+| P1-win-ssh-tools | Windows 原生 `OpenSSH_for_Windows` 不支持 `ControlMaster` / `ControlPersist`（强行指定会直接退出 255），本机也无 `rsync`；挂 VPN 时长连接还可能因出口 IP 漂移被重置 | 下发发布命令或给 Codex 写提示词前先实测本机工具；用普通受控 SSH + 单次合并批量命令 + `ServerAliveInterval=15` + 宿主 `curl -C -`/自带传输脚本，并提前给宿主 IP 配 VPN 直连 |
 | P2-old-worktree | 在落后副本修改 | `git worktree list`、HEAD、分支、dirty |
 
 ## 8. 任务路由

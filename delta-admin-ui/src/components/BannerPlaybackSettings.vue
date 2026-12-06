@@ -22,11 +22,19 @@ import BannerPlaybackFields from './BannerPlaybackFields.vue'
 import LoadFeedback from './LoadFeedback.vue'
 
 defineProps({ images:Array })
+const emit = defineEmits(['config-change'])
 const allowed = computed(() => can('system.manage') && !isDemoSession())
 const rows = ref([]), saved = ref({}), loading = ref(false), saving = ref(false), error = ref('')
 const changes = computed(() => rows.value.filter(row => row.configValue !== saved.value[row.configKey]))
-function edit(row, value) { if (allowed.value && !saving.value) row.configValue = value }
-function reset() { rows.value.forEach(row => { row.configValue = saved.value[row.configKey] }) }
+function notifyConfig() {
+  const map = Object.fromEntries(rows.value.map(row => [row.configKey, row.configValue]))
+  emit('config-change', {
+    aspectRatio: map['site.banner_aspect_ratio'] || '2.35/1',
+    imageFit: map['site.banner_image_fit'] || 'cover'
+  })
+}
+function edit(row, value) { if (allowed.value && !saving.value) { row.configValue = value; notifyConfig() } }
+function reset() { rows.value.forEach(row => { row.configValue = saved.value[row.configKey] }); notifyConfig() }
 async function load() {
   if (!allowed.value || loading.value) return false
   loading.value = true
@@ -34,6 +42,7 @@ async function load() {
     const { data } = await getSysConfigList({silent:true})
     rows.value = data.filter(row => bannerKeys.has(row.configKey)).map(({id,configKey,configValue}) => ({id,configKey,configValue}))
     saved.value = Object.fromEntries(rows.value.map(row => [row.configKey,row.configValue]))
+    notifyConfig()
     error.value = ''
     return true
   } catch { error.value = '无法确认当前设置，请重新读取。'; return false }

@@ -11,6 +11,10 @@ public interface PaymentService extends IService<Payment> {
     java.util.List<Payment> createBatchBalancePayment(String batchNo, Long userId);
     /** 创建余额充值支付单，amount/rechargeBonus 取创建时的套餐快照。 */
     Payment createRechargePayment(String packageId, Long userId, WechatPayScene scene, String wxAppId);
+    /** 创建打手打赏微信支付单（bizType = PLAYER_REWARD）。 */
+    Payment createPlayerRewardPayment(Long orderId, Long userId, java.math.BigDecimal amount, WechatPayScene scene, String wxAppId);
+    /** 原路退还一笔已支付微信打赏单。 */
+    void refundPlayerReward(Long paymentId, java.math.BigDecimal amount, String reason);
     /** 创建打手入驻押金支付（金额来自 sys_config: player.deposit_amount），返回Payment含paymentNo */
     Payment createPlayerDepositPayment(Long userId, WechatPayScene scene, String wxAppId);
     /** 当前用户按押金策略和打手等级应缴纳的总押金。 */
