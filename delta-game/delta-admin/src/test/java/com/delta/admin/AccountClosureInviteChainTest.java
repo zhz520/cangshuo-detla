@@ -52,7 +52,7 @@ import static org.mockito.Mockito.when;
         "spring.datasource.type=com.zaxxer.hikari.HikariDataSource",
         "spring.main.allow-bean-definition-overriding=true"
 })
-@Sql(scripts = "/reward-schema.sql", config = @org.springframework.test.context.jdbc.SqlConfig(encoding = "UTF-8"))
+@Sql(scripts = {"/reward-schema.sql", "/account-closure-schema.sql"}, config = @org.springframework.test.context.jdbc.SqlConfig(encoding = "UTF-8"))
 class AccountClosureInviteChainTest {
     @Configuration
     @EnableAutoConfiguration(excludeName = "com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure")

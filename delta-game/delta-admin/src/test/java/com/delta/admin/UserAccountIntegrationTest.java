@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  "jwt.secret=test-only-key-012345678901234567890123456789012345678901234567890123456789","jwt.expiration=3600000"
 })
 @AutoConfigureMockMvc
-@Sql(scripts="/reward-schema.sql",config=@org.springframework.test.context.jdbc.SqlConfig(encoding="UTF-8"))
+@Sql(scripts={"/reward-schema.sql", "/account-closure-schema.sql"},config=@org.springframework.test.context.jdbc.SqlConfig(encoding="UTF-8"))
 class UserAccountIntegrationTest {
     @Configuration @EnableAutoConfiguration(excludeName="com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure")
     @MapperScan({"com.delta.user.mapper","com.delta.player.mapper","com.delta.common.mapper","com.delta.system.mapper"})
