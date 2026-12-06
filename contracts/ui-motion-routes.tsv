@@ -182,6 +182,7 @@ admin-pc	/withdraw	@/views/withdraw/WithdrawList.vue	function-page	admin	default
 customer	/	delta-h5/src/app/homeOutlet.ts#homeOutlet	function-page	user	default|neumorphism|dark	vue-h5	customer:/
 customer	/catalog	delta-h5/src/features/catalog/CatalogView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/catalog
 customer	/checkout/:id(\d+)	delta-h5/src/features/order/CheckoutView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/checkout/:id(\d+)
+customer	/checkout/cart	delta-h5/src/features/order/CartCheckoutView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/checkout/cart
 customer	/checkout/repeat/:id(\d+)	delta-h5/src/features/order/CheckoutView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/checkout/repeat/:id(\d+)
 customer	/complaints	delta-h5/src/features/order/ComplaintView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/complaints
 customer	/complaints/:id(\d+)	delta-h5/src/features/order/ComplaintView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/complaints/:id(\d+)
@@ -200,6 +201,7 @@ customer	/messages/by-order/:id(\d+)	delta-h5/src/features/chat/ConversationView
 customer	/orders	delta-h5/src/features/order/OrderListView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/orders
 customer	/orders/:id(\d+)	delta-h5/src/features/order/OrderView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/orders/:id(\d+)
 customer	/orders/:id(\d+)/pay	delta-h5/src/features/order/PaymentView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/orders/:id(\d+)/pay
+customer	/orders/batch/:batchNo/pay	delta-h5/src/features/order/BatchPaymentView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/orders/batch/:batchNo/pay
 customer	/orders/lookup	delta-h5/src/features/order/GuestLookupView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/orders/lookup
 customer	/players	delta-h5/src/features/catalog/PlayersView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/players
 customer	/players/:id(\d+)	delta-h5/src/features/catalog/PlayerView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/players/:id(\d+)

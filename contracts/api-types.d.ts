@@ -34,6 +34,16 @@ export interface ActivityInput {
   prizes?: PrizeInput[]
 }
 
+export interface Addon {
+  id?: number
+  name?: string
+  price?: number
+  description?: string
+  sortOrder?: number
+  enabled?: boolean
+  revision?: number
+}
+
 export interface Admin {
   createdAt?: string
   updatedAt?: string
@@ -152,8 +162,33 @@ export interface BatchCategoryRequest {
   categoryId?: number
 }
 
+export interface BatchCreateLine {
+  productId: number
+  skuId?: number
+  quantity?: number
+  addonIds?: number[]
+  designatedPlayerId?: number
+  playerLevelId?: number
+  specInfo?: string
+  noticeRevision?: string
+  expectedAmount: number
+  extraFields?: Record<string, string>
+}
+
 export interface BatchDelete {
   ids: number[]
+}
+
+export interface BatchDetail {
+  batchNo?: string
+  totalAmount?: number
+  itemCount?: number
+  status?: string
+  payMethod?: string
+  payDeadline?: string
+  paidAt?: string
+  createdAt?: string
+  orders?: Order[]
 }
 
 export interface BatchIdsRequest {
@@ -169,6 +204,25 @@ export interface BatchPriceRequest {
   ids?: number[]
   mode?: string
   value?: number
+}
+
+export interface BatchQuoteLine {
+  productId: number
+  skuId?: number
+  quantity?: number
+  addonIds?: number[]
+  designatedPlayerId?: number
+  playerLevelId?: number
+}
+
+export interface BatchQuoteRequest {
+  items: BatchQuoteLine[]
+}
+
+export interface BatchQuoteResponse {
+  items?: OrderQuote[]
+  totalAmount?: number
+  totalQuantity?: number
 }
 
 export interface BatchRejectRequest {
@@ -387,6 +441,13 @@ export interface Counts {
   failedEnqueuedInWindow?: number
 }
 
+export interface CreateBatchRequest {
+  items: BatchCreateLine[]
+  expectedTotalAmount: number
+  preferredTime?: string
+  remark?: string
+}
+
 export interface CreateOrderRequest {
   productId: number
   skuId?: number
@@ -401,6 +462,8 @@ export interface CreateOrderRequest {
   designatedPlayerId?: number
   playerLevelId?: number
   couponId?: number
+  addonIds?: number[]
+  preferredTime?: string
   extraFields?: Record<string, string>
 }
 
@@ -882,6 +945,10 @@ export interface Order {
   designatedPlayerId?: number
   playerId?: number
   csId?: number
+  addonInfo?: string
+  addonAmount?: number
+  preferredTime?: string
+  batchNo?: string
   status?: string
   payDeadline?: string
   assignTime?: string
@@ -968,6 +1035,8 @@ export interface OrderQuote {
   playerLevelId?: number
   playerLevelName?: string
   baseAmount?: number
+  addons?: SelectedAddon[]
+  addonAmount?: number
   priceIncreaseRate?: number
   priceIncreaseAmount?: number
   memberTier?: string
@@ -1733,6 +1802,7 @@ export interface Product {
   effectiveSales?: number
   skuRequired?: boolean
   skuStartingPrice?: number
+  addons?: PublishedAddon[]
   status?: number
   sortOrder?: number
   salesCount?: number
@@ -1884,6 +1954,14 @@ export interface PublicUserReview {
   playerNickname?: string
 }
 
+export interface PublishedAddon {
+  id?: number
+  name?: string
+  price?: number
+  description?: string
+  sortOrder?: number
+}
+
 export interface PublishedSku {
   id?: number
   name?: string
@@ -1966,6 +2044,18 @@ export interface RBatch {
   code?: number
   msg?: string
   data?: Batch
+}
+
+export interface RBatchDetail {
+  code?: number
+  msg?: string
+  data?: BatchDetail
+}
+
+export interface RBatchQuoteResponse {
+  code?: number
+  msg?: string
+  data?: BatchQuoteResponse
 }
 
 export interface RBatchResult {
@@ -2130,6 +2220,12 @@ export interface RListActivity {
   data?: Activity[]
 }
 
+export interface RListAddon {
+  code?: number
+  msg?: string
+  data?: Addon[]
+}
+
 export interface RListAdminReviewReference {
   code?: number
   msg?: string
@@ -2236,6 +2332,12 @@ export interface RListProduct {
   code?: number
   msg?: string
   data?: Product[]
+}
+
+export interface RListPublishedAddon {
+  code?: number
+  msg?: string
+  data?: PublishedAddon[]
 }
 
 export interface RListQuickReply {
@@ -3059,6 +3161,16 @@ export interface Rules {
   captchaRefreshSeconds: number
 }
 
+export interface SaveAddon {
+  id?: number
+  revision?: number
+  name: string
+  price: number
+  description?: string
+  sortOrder?: number
+  enabled: boolean
+}
+
 export interface SaveDynamicRequest {
   categoryId?: number
   savedFields?: Record<string, string>
@@ -3092,6 +3204,12 @@ export interface SecurityStatus {
   wechatAvailable?: boolean
   passwordSet?: boolean
   passwordLoginEnabled?: boolean
+}
+
+export interface SelectedAddon {
+  id?: number
+  name?: string
+  price?: number
 }
 
 export interface Selection {

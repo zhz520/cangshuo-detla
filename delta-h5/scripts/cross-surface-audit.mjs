@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { parse } from '@babel/parser'
 import { buildInventory } from '../../deploy/qa/theme-route-inventory.mjs'
 const areas=[
-  ['店铺与目录','home catalog product','/system/banner /system/notice /product/list /product/category /product/recommend-category /product/create /product/edit/:id /marketing/flash-sales /system/config','SysConfigController ProductController ProductSkuController'],
+  ['店铺与目录','home catalog product','/system/banner /system/notice /product/list /product/category /product/recommend-category /product/create /product/edit/:id /marketing/flash-sales /system/config','SysConfigController ProductController ProductSkuController ProductAddonController'],
   ['打手目录与展示','players player player-homepage','/player /player-level /system/player-layout /system/config','PlayerController SysConfigController'],
   ['会话与通知','messages conversation conversation-by-order inbox player-inbox player-messages player-conversation player-conversation-by-order','/chat/service /chat/quick-reply /chat/routing /chat/record /chat/record/:id /system/notice /system/sensitive-words /wechat/accounts','ChatController OfficialWechatController'],
   ['账号与身份','account account-home public-user-home login bind-phone wechat-notice account-security profile account-privacy identity services','/user/list /user/identity-review /privacy-requests /system/sms-account /system/identity-account /system/config /wechat/accounts','UserLoginPolicyController UserController PublicUserHomeController OfficialWechatController'],
@@ -11,7 +11,7 @@ const areas=[
   ['转盘抽奖与记录','lucky-wheel-records','/marketing/lucky-wheel','LuckyWheelController LuckyWheelAdminController'],
   ['租户展示与条款','display terms privacy about maintenance unavailable','/platform/themes /system/config /system/content /platform/updates','ContentConfigController ThemePublicController'],
   ['钱包及充值','wallet wallet-recharge','/system/recharge-packages /system/config /user/list','WalletController SysConfigController'],
-  ['下单、履约与支付','orders guest-lookup checkout-repeat checkout order order-payment','/order/list /product/form-fields /product/edit/:id /player-level /marketing/coupons /system/config /relay /replace /fulfillment-review','OrderController ProductSkuController SysConfigController'],
+  ['下单、履约与支付','orders guest-lookup checkout-cart checkout-repeat checkout order order-payment order-batch-payment','/order/list /product/form-fields /product/edit/:id /player-level /marketing/coupons /system/config /relay /replace /fulfillment-review','OrderController OrderBatchController ProductSkuController ProductAddonController SysConfigController'],
   ['售后与评价','complaints complaint-create complaint-detail review-create player-reviews','/complaint /refund /order/list /order/reviews /fulfillment-review','ComplaintController OrderController ReviewController'],
   ['工作人员入口与任务','staff work-tasks','/system/config /system/roles /system/admin /staff-shifts /dashboard','SysConfigController'],
   ['打手工作台与协同','player-home player-apply player-hall player-orders player-order player-progress team-candidates player-invites','/player /player-level /material-review /order/list /fulfillment-review /relay /replace /staff-shifts /system/reward-grab','PlayerWorkController PlayerController OrderController'],

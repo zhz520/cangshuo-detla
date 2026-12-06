@@ -30,6 +30,15 @@ watch(()=>[route.name,route.params.id,token.value],()=>{
 const {data:order,pending,error,reload}=useScopedResource(()=>route.name==='order'&&String(route.params.id)===id&&token.value?JSON.stringify([role.value,token.value]):'',
   signal=>getOrder(id,token.value,signal,role.value))
 const orderQuantity=computed(()=>Number((order.value as {quantity?:unknown}|undefined)?.quantity)||1)
+const orderAddons=computed(()=>{
+  try {
+    const raw=(order.value as {addonInfo?:string}|undefined)?.addonInfo
+    const list=raw?JSON.parse(raw):[]
+    return Array.isArray(list)?list.filter((x):x is {name:string;price?:number|string}=>Boolean(x&&typeof x.name==='string')):[]
+  } catch {return []}
+})
+const preferredTime=computed(()=>(order.value as {preferredTime?:string}|undefined)?.preferredTime || '')
+const batchNo=computed(()=>(order.value as {batchNo?:string}|undefined)?.batchNo || '')
 const details=computed(()=>{
   try {
     const fields=JSON.parse(order.value?.extraFields || '{}')
@@ -82,6 +91,9 @@ async function designate(){
       <p class="muted">订单号：{{ order.orderNo }}</p>
       <p v-if="order.specInfo">规格：{{ order.specInfo }}</p>
       <p v-if="orderQuantity > 1">购买数量：{{ orderQuantity }} 件</p>
+      <p v-if="orderAddons.length">附加服务：{{ orderAddons.map(a => a.name + (a.price != null ? '（+¥' + displayPrice(a.price) + '）' : '')).join('、') }}</p>
+      <p v-if="preferredTime">期望开黑时间：{{ preferredTime }}</p>
+      <p v-if="batchNo" class="muted">合并结算批次：{{ batchNo }}</p>
       <PriceBreakdown :price="order"/>
       <p v-if="order.playerName"><PublicUserLink class="order-player" :identity="role==='user' ? {userId:order.playerUserId} : undefined">
         <AvatarImage :src="order.playerAvatar" class="player-avatar" />接单员：{{ order.playerName }}<VerifiedPlayerBadge v-if="role==='user' && publicUserHome({userId:order.playerUserId})"/>

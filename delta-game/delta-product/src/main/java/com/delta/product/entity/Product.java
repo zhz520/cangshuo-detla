@@ -75,6 +75,9 @@ public class Product extends BaseEntity {
     private Boolean skuRequired;
     @TableField(exist=false)
     private BigDecimal skuStartingPrice;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    @TableField(exist = false)
+    private java.util.List<com.delta.product.service.ProductAddonService.PublishedAddon> addons;
     private Integer status;
     private Integer sortOrder;
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)

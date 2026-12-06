@@ -6,6 +6,8 @@ import com.delta.order.entity.Order;
 
 public interface OrderService extends IService<Order> {
     Order createOrder(Long userId, CreateOrderRequest request);
+    Order createBatchChildOrder(Long userId, CreateOrderRequest request, String batchNo);
+    void enrichOrderMetadata(java.util.List<Order> orders);
     Order createManualOrder(Long userId, CreateOrderRequest request, Long adminId);
     void cancelPendingByAdmin(Long orderId, Long adminId);
     void cancelOrder(Long orderId, Long userId);

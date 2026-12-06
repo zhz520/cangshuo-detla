@@ -5,6 +5,8 @@ import java.math.BigDecimal;
 
 @Data
 public class OrderQuote {
+    public record SelectedAddon(long id, String name, BigDecimal price) {}
+
     private Long productId;
     private String productName;
     private Long skuId;
@@ -20,6 +22,8 @@ public class OrderQuote {
     private Integer playerLevelId;
     private String playerLevelName;
     private BigDecimal baseAmount;
+    private java.util.List<SelectedAddon> addons;
+    private BigDecimal addonAmount;
     private BigDecimal priceIncreaseRate;
     private BigDecimal priceIncreaseAmount;
     private String memberTier;

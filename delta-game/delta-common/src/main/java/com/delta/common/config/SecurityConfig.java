@@ -67,7 +67,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/public/bootstrap").permitAll()
                 .requestMatchers(HttpMethod.GET, "/product/flash-sale/active", "/product/flash-sale/home").permitAll()
                 // 以上 product 接口供匿名访问（含首页热门推荐、热门分类 Tab）
-                .requestMatchers(HttpMethod.GET, "/app/product/list", "/app/product/{id}", "/app/product/{id}/skus").permitAll()
+                .requestMatchers(HttpMethod.GET, "/app/product/list", "/app/product/{id}", "/app/product/{id}/skus", "/app/product/{id}/addons").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/display/purchase-feed", "/app/display/spend-ranking").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/users/{id}/home", "/app/users/{id}/reviews", "/app/users/{id}/follows").permitAll()
                 .requestMatchers(HttpMethod.GET, "/app/players/*/reviewable-orders").hasRole("USER")
@@ -94,7 +94,7 @@ public class SecurityConfig {
                 .requestMatchers("/player/**").hasRole("PLAYER")
                 .requestMatchers("/pay/player-deposit", "/pay/player-deposit/h5", "/pay/player-deposit/official").hasAnyRole("USER","PLAYER")
                 .requestMatchers("/user/**", "/order/**", "/pay/recharge/**", "/pay/player-deposit").hasRole("USER")
-                .requestMatchers("/pay/balance/**").hasRole("USER")
+                .requestMatchers("/pay/balance/**", "/pay/batch/**").hasRole("USER")
                 .requestMatchers("/pay/h5/**", "/pay/wx/**").hasAnyRole("USER", "GUEST")
                 .requestMatchers("/product/**", "/app/product/**").hasRole("ADMIN")
                 // 聊天记录: 管理员和客服均可查看

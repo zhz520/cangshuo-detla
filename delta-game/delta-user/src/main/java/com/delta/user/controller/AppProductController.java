@@ -31,6 +31,8 @@ public class AppProductController {
     private final CategoryService categoryService;
     private final SysConfigService sysConfigService;
     private final com.delta.product.service.ProductSkuService skus;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.delta.product.service.ProductAddonService addons;
 
     /**
      * 商品列表（支持分类筛选、排序、分页）
@@ -64,6 +66,9 @@ public class AppProductController {
         product.setDetailMedia(ProductDetailMedia.readOverride(product.getDetailMedia()));
         product.setCardMedia(ProductDetailMedia.readOverride(product.getCardMedia()));
         skus.applyPublishedPrices(java.util.List.of(product));
+        if (addons != null) {
+            product.setAddons(addons.published(id));
+        }
         com.delta.product.service.ProductSkuService.prepareResponse(product, true, false);
         vo.setProduct(product);
         vo.setDetailMediaDefault(PublicSiteSettings.readProductDetailMedia(sysConfigService));

@@ -10,6 +10,9 @@ export function getProductDetail(id) {
 export const getProductSkus = id => request.get('/product/'+encodeURIComponent(id)+'/skus')
 /** @param {number|string} id @param {import('../../../contracts/api-types').SaveSku} data */
 export const saveProductSku = (id,data) => request.put('/product/'+encodeURIComponent(id)+'/skus',data,{silent:true})
+export const getProductAddons = id => request.get('/product/'+encodeURIComponent(id)+'/addons')
+export const saveProductAddon = (id,data) => request.put('/product/'+encodeURIComponent(id)+'/addons',data,{silent:true})
+export const deleteProductAddon = (id,addonId) => request.delete('/product/'+encodeURIComponent(id)+'/addons/'+encodeURIComponent(addonId),{silent:true})
 export function addProduct(data) {
   return request({ url: '/product', method: 'post', data })
 }

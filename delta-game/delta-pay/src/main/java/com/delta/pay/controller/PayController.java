@@ -305,6 +305,15 @@ public class PayController {
         return R.ok(paymentService.createBalancePayment(orderId, SecurityUtils.getUserId()));
     }
 
+    /** 跨商品合并结算批次余额一键支付：单事务原子扣款并逐单入账，保持财务对账一致。 */
+    @PostMapping("/batch/{batchNo}/balance")
+    public R<Map<String, Object>> batchBalancePay(@PathVariable String batchNo) {
+        Long userId = SecurityUtils.getUserId();
+        var payments = paymentService.createBatchBalancePayment(batchNo, userId);
+        BigDecimal total = payments.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return R.ok(Map.of("batchNo", batchNo, "paidCount", payments.size(), "totalAmount", total));
+    }
+
     /** 打手入驻押金支付（金额来自 sys_config: player.deposit_amount），返回支付参数及paymentNo供提交申请时校验 */
     @PostMapping("/player-deposit")
     public R<Map<String, Object>> playerDeposit() {

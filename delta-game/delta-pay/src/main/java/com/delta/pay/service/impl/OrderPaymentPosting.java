@@ -38,6 +38,7 @@ class OrderPaymentPosting {
     private final StringRedisTemplate redisTemplate;
     private final ApplicationEventPublisher eventPublisher;
     private final PaymentAccounts accounts;
+    @Autowired(required = false) private org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired(required = false) private TenantKeyEncoder tenantKeys;
 
     Payment createBalancePayment(IService<Payment> payments, Long orderId, Long userId) {
@@ -56,6 +57,69 @@ class OrderPaymentPosting {
                         WechatPayScene.OFFICIAL_ACCOUNT.payMethod(),WechatPayScene.H5.payMethod()))>0)
             throw new BusinessException(409,"订单已发起微信支付，请关闭该笔微信支付后再使用余额");
         return doBalancePay(payments, orderId, userId, order);
+    }
+
+    java.util.List<Payment> createBatchBalancePayment(IService<Payment> payments, String batchNo, Long userId) {
+        if (batchNo == null || !batchNo.matches("^[A-Za-z0-9_-]{8,64}$"))
+            throw new BusinessException(404, "合单批次不存在");
+        if (accounts.isGuestUser(userId))
+            throw new BusinessException(403, "游客订单仅支持在线微信支付");
+        accounts.lockUser(userId);
+        var rows = jdbc.queryForList(
+                "SELECT id, user_id, total_amount, status FROM order_batch WHERE batch_no=? FOR UPDATE",
+                batchNo);
+        if (rows.isEmpty()) throw new BusinessException(404, "合单批次不存在");
+        var row = rows.get(0);
+        if (!userId.equals(((Number) row.get("user_id")).longValue()))
+            throw new BusinessException(404, "合单批次不存在");
+        if (!OrderStatusEnum.PENDING_PAYMENT.name().equals(String.valueOf(row.get("status"))))
+            throw new BusinessException("该合单批次状态不允许支付");
+        java.util.List<Long> orderIds = jdbc.queryForList(
+                "SELECT id FROM `order` WHERE batch_no=? AND user_id=? ORDER BY id ASC FOR UPDATE",
+                Long.class, batchNo, userId);
+        if (orderIds.isEmpty()) throw new BusinessException("合单内无有效子订单");
+
+        java.util.List<Order> orders = new java.util.ArrayList<>(orderIds.size());
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        LocalDateTime now = LocalDateTime.now();
+        for (Long orderId : orderIds) {
+            Order order = orderService.getById(orderId);
+            if (order == null || !userId.equals(order.getUserId()))
+                throw new BusinessException(404, "子订单不存在");
+            if (!OrderStatusEnum.PENDING_PAYMENT.name().equals(order.getStatus()))
+                throw new BusinessException("批次内包含已支付或已取消的订单，请刷新后逐单处理");
+            if (order.getPayDeadline() != null && order.getPayDeadline().isBefore(now))
+                throw new BusinessException("批次内存在已超时订单，请重新下单");
+            com.delta.common.utils.Money.positive(order.getAmount());
+            if (payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId, orderId)
+                    .eq(Payment::getStatus, "PAYING")
+                    .in(Payment::getPayMethod, "WECHAT", WechatPayScene.MINIAPP.payMethod(),
+                            WechatPayScene.OFFICIAL_ACCOUNT.payMethod(), WechatPayScene.H5.payMethod())) > 0) {
+                throw new BusinessException(409, "批次内有订单已发起微信支付，请关闭后再使用余额合并支付");
+            }
+            orders.add(order);
+            totalAmount = totalAmount.add(order.getAmount());
+        }
+        BigDecimal batchTotal = (BigDecimal) row.get("total_amount");
+        if (batchTotal == null || totalAmount.compareTo(batchTotal) != 0)
+            throw new BusinessException("合单金额校验不一致，请刷新重试");
+
+        jdbc.queryForList("SELECT id FROM wallet WHERE user_id=? FOR UPDATE", userId);
+        Wallet wallet = walletService.getByUserId(userId);
+        if (wallet == null) throw new BusinessException("钱包不存在");
+        BigDecimal available = wallet.getBalance().subtract(wallet.getFrozenAmount());
+        if (available.compareTo(totalAmount) < 0) {
+            throw new BusinessException("余额不足");
+        }
+
+        java.util.List<Payment> created = new java.util.ArrayList<>(orders.size());
+        for (Order order : orders) {
+            created.add(doBalancePay(payments, order.getId(), userId, order));
+        }
+        LocalDateTime paidAt = LocalDateTime.now();
+        jdbc.update("UPDATE order_batch SET status=?, pay_method=?, paid_at=?, updated_at=? WHERE batch_no=?",
+                OrderStatusEnum.PAID.name(), "BALANCE", paidAt, paidAt, batchNo);
+        return created;
     }
 
     private Payment doBalancePay(IService<Payment> payments, Long orderId, Long userId, Order order) {

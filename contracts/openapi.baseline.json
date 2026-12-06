@@ -846,6 +846,68 @@
         }
       }
     },
+    "/product/{id}/addons" : {
+      "get" : {
+        "tags" : [ "product-addon-controller" ],
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListAddon"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "product-addon-controller" ],
+        "operationId" : "save_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveAddon"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/category" : {
       "put" : {
         "tags" : [ "category-controller" ],
@@ -975,7 +1037,7 @@
     "/player/account" : {
       "get" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -2574,7 +2636,7 @@
       },
       "put" : {
         "tags" : [ "reward-grab-settings-controller" ],
-        "operationId" : "save_2",
+        "operationId" : "save_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3122,7 +3184,7 @@
       },
       "put" : {
         "tags" : [ "player-directory-layout-controller" ],
-        "operationId" : "save_3",
+        "operationId" : "save_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3364,7 +3426,7 @@
       },
       "put" : {
         "tags" : [ "membership-admin-controller" ],
-        "operationId" : "save_4",
+        "operationId" : "save_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3748,7 +3810,7 @@
       },
       "put" : {
         "tags" : [ "email-notification-controller" ],
-        "operationId" : "save_5",
+        "operationId" : "save_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4213,7 +4275,7 @@
     "/user/game-info" : {
       "post" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "save_6",
+        "operationId" : "save_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5071,7 +5133,7 @@
     "/player/withdraw" : {
       "get" : {
         "tags" : [ "withdraw-controller" ],
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -6100,6 +6162,32 @@
         }
       }
     },
+    "/pay/batch/{batchNo}/balance" : {
+      "post" : {
+        "tags" : [ "pay-controller" ],
+        "operationId" : "batchBalancePay",
+        "parameters" : [ {
+          "name" : "batchNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pay/balance/{orderId}" : {
       "post" : {
         "tags" : [ "pay-controller" ],
@@ -6547,6 +6635,62 @@
         }
       }
     },
+    "/order/batch" : {
+      "post" : {
+        "tags" : [ "order-batch-controller" ],
+        "operationId" : "create_2",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateBatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RBatchDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/order/batch/quote" : {
+      "post" : {
+        "tags" : [ "order-batch-controller" ],
+        "operationId" : "quote",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchQuoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RBatchQuoteResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message/subscribe/report" : {
       "post" : {
         "tags" : [ "message-controller" ],
@@ -6665,7 +6809,7 @@
     "/guest/orders" : {
       "post" : {
         "tags" : [ "guest-checkout-controller" ],
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -6959,7 +7103,7 @@
     "/cs/product" : {
       "post" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "save_7",
+        "operationId" : "save_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7173,7 +7317,7 @@
     "/cs/complaint/create" : {
       "post" : {
         "tags" : [ "cs-complaint-controller" ],
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7201,7 +7345,7 @@
     "/cs/category" : {
       "post" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "save_8",
+        "operationId" : "save_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -7990,7 +8134,7 @@
       },
       "post" : {
         "tags" : [ "wechat-operations-controller" ],
-        "operationId" : "save_9",
+        "operationId" : "save_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -8887,7 +9031,7 @@
     "/admin/user" : {
       "post" : {
         "tags" : [ "admin-user-controller" ],
-        "operationId" : "create_4",
+        "operationId" : "create_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9060,7 +9204,7 @@
     "/admin/review" : {
       "post" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "create_5",
+        "operationId" : "create_6",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -9428,7 +9572,7 @@
     "/admin/player-level" : {
       "post" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "create_6",
+        "operationId" : "create_7",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10407,7 +10551,7 @@
       },
       "post" : {
         "tags" : [ "lucky-wheel-admin-controller" ],
-        "operationId" : "create_7",
+        "operationId" : "create_8",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10577,7 +10721,7 @@
     "/admin/flash-sales" : {
       "get" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10593,7 +10737,7 @@
       },
       "post" : {
         "tags" : [ "flash-sale-controller" ],
-        "operationId" : "create_8",
+        "operationId" : "create_9",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -10791,7 +10935,7 @@
     "/admin/coupons" : {
       "get" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10807,7 +10951,7 @@
       },
       "post" : {
         "tags" : [ "coupon-admin-controller" ],
-        "operationId" : "create_9",
+        "operationId" : "create_10",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -11188,7 +11332,7 @@
     "/user/game-info/list" : {
       "get" : {
         "tags" : [ "user-game-info-controller" ],
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11548,7 +11692,7 @@
     "/system/sensitive-word/list" : {
       "get" : {
         "tags" : [ "sensitive-word-controller" ],
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11588,7 +11732,7 @@
     "/system/recharge-packages" : {
       "get" : {
         "tags" : [ "recharge-package-controller" ],
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11606,7 +11750,7 @@
     "/system/quick-reply/list" : {
       "get" : {
         "tags" : [ "quick-reply-controller" ],
-        "operationId" : "list_9",
+        "operationId" : "list_10",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11665,7 +11809,7 @@
     "/system/operation-log/list" : {
       "get" : {
         "tags" : [ "operation-log-controller" ],
-        "operationId" : "list_10",
+        "operationId" : "list_11",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11705,7 +11849,7 @@
     "/system/notice/list" : {
       "get" : {
         "tags" : [ "notice-controller" ],
-        "operationId" : "list_11",
+        "operationId" : "list_12",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11774,7 +11918,7 @@
     "/system/content/list" : {
       "get" : {
         "tags" : [ "content-config-controller" ],
-        "operationId" : "list_12",
+        "operationId" : "list_13",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11872,7 +12016,7 @@
     "/system/config/list" : {
       "get" : {
         "tags" : [ "sys-config-controller" ],
-        "operationId" : "list_13",
+        "operationId" : "list_14",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11890,7 +12034,7 @@
     "/system/banner/list" : {
       "get" : {
         "tags" : [ "banner-controller" ],
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -11986,7 +12130,7 @@
     "/system/admin/list" : {
       "get" : {
         "tags" : [ "admin-controller" ],
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12150,7 +12294,7 @@
     "/product/list" : {
       "get" : {
         "tags" : [ "product-controller" ],
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12313,7 +12457,7 @@
     "/product/category/list" : {
       "get" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -12502,7 +12646,7 @@
     "/player/withdraw/list" : {
       "get" : {
         "tags" : [ "withdraw-controller" ],
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -12890,7 +13034,7 @@
     "/player/deposit/refund/list" : {
       "get" : {
         "tags" : [ "player-deposit-refund-controller" ],
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -12944,7 +13088,7 @@
     "/player/account/list" : {
       "get" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -13169,7 +13313,7 @@
     "/order/quote" : {
       "get" : {
         "tags" : [ "order-controller" ],
-        "operationId" : "quote",
+        "operationId" : "quote_1",
         "parameters" : [ {
           "name" : "productId",
           "in" : "query",
@@ -13217,6 +13361,17 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "addonIds",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
           }
         } ],
         "responses" : {
@@ -13346,6 +13501,32 @@
         }
       }
     },
+    "/order/batch/{batchNo}" : {
+      "get" : {
+        "tags" : [ "order-batch-controller" ],
+        "operationId" : "detail_9",
+        "parameters" : [ {
+          "name" : "batchNo",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RBatchDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/order/available-players" : {
       "get" : {
         "tags" : [ "user-player-controller" ],
@@ -13435,7 +13616,7 @@
     "/message/list" : {
       "get" : {
         "tags" : [ "message-controller" ],
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13631,7 +13812,7 @@
     "/cs/withdraw/{id}" : {
       "get" : {
         "tags" : [ "cs-withdraw-controller" ],
-        "operationId" : "detail_9",
+        "operationId" : "detail_10",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13658,7 +13839,7 @@
     "/cs/withdraw/list" : {
       "get" : {
         "tags" : [ "cs-withdraw-controller" ],
-        "operationId" : "list_22",
+        "operationId" : "list_23",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13699,7 +13880,7 @@
     "/cs/user/{id}" : {
       "get" : {
         "tags" : [ "cs-user-controller" ],
-        "operationId" : "detail_10",
+        "operationId" : "detail_11",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13726,7 +13907,7 @@
     "/cs/user/list" : {
       "get" : {
         "tags" : [ "cs-user-controller" ],
-        "operationId" : "list_23",
+        "operationId" : "list_24",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13777,7 +13958,7 @@
     "/cs/replace/list" : {
       "get" : {
         "tags" : [ "cs-replace-controller" ],
-        "operationId" : "list_24",
+        "operationId" : "list_25",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13836,7 +14017,7 @@
     "/cs/relay/list" : {
       "get" : {
         "tags" : [ "cs-relay-controller" ],
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -13971,7 +14152,7 @@
     "/cs/product/{id}" : {
       "get" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "detail_11",
+        "operationId" : "detail_12",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -13998,7 +14179,7 @@
     "/cs/product/list" : {
       "get" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14039,7 +14220,7 @@
     "/cs/player/{id}" : {
       "get" : {
         "tags" : [ "cs-player-controller" ],
-        "operationId" : "detail_12",
+        "operationId" : "detail_13",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -14127,7 +14308,7 @@
     "/cs/player/list" : {
       "get" : {
         "tags" : [ "cs-player-controller" ],
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14241,7 +14422,7 @@
     "/cs/order/{id}" : {
       "get" : {
         "tags" : [ "cs-order-controller" ],
-        "operationId" : "detail_13",
+        "operationId" : "detail_14",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -14323,7 +14504,7 @@
     "/cs/order/list" : {
       "get" : {
         "tags" : [ "cs-order-controller" ],
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14473,7 +14654,7 @@
     "/cs/deposit-refunds/list" : {
       "get" : {
         "tags" : [ "cs-deposit-refund-controller" ],
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14531,7 +14712,7 @@
     "/cs/complaint/{id}" : {
       "get" : {
         "tags" : [ "cs-complaint-controller" ],
-        "operationId" : "detail_14",
+        "operationId" : "detail_15",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -14593,7 +14774,7 @@
     "/cs/complaint/list" : {
       "get" : {
         "tags" : [ "cs-complaint-controller" ],
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14735,7 +14916,7 @@
     "/cs/category/list" : {
       "get" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -15137,7 +15318,7 @@
     "/app/product/{id}" : {
       "get" : {
         "tags" : [ "app-product-controller" ],
-        "operationId" : "detail_15",
+        "operationId" : "detail_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -15188,10 +15369,37 @@
         }
       }
     },
+    "/app/product/{id}/addons" : {
+      "get" : {
+        "tags" : [ "product-addon-controller" ],
+        "operationId" : "published_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RListPublishedAddon"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/app/product/list" : {
       "get" : {
         "tags" : [ "app-product-controller" ],
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -15241,7 +15449,7 @@
     "/app/players" : {
       "get" : {
         "tags" : [ "public-player-controller" ],
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -15371,7 +15579,7 @@
     "/app/players/{id}" : {
       "get" : {
         "tags" : [ "public-player-controller" ],
-        "operationId" : "detail_16",
+        "operationId" : "detail_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -15526,7 +15734,7 @@
     "/admin/withdraw/list" : {
       "get" : {
         "tags" : [ "admin-withdraw-controller" ],
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -15760,7 +15968,7 @@
     "/admin/user/list" : {
       "get" : {
         "tags" : [ "admin-user-controller" ],
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -16027,7 +16235,7 @@
     "/admin/settlements" : {
       "get" : {
         "tags" : [ "settlement-ledger-controller" ],
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -16090,7 +16298,7 @@
     "/admin/rewards" : {
       "get" : {
         "tags" : [ "reward-controller" ],
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -16195,7 +16403,7 @@
     "/admin/review/list" : {
       "get" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -16353,7 +16561,7 @@
     "/admin/recommend-category/list" : {
       "get" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -16371,7 +16579,7 @@
     "/admin/privacy/requests" : {
       "get" : {
         "tags" : [ "privacy-controller" ],
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -16485,7 +16693,7 @@
     "/admin/player/list" : {
       "get" : {
         "tags" : [ "admin-player-controller" ],
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -16592,7 +16800,7 @@
     "/admin/player-level/list" : {
       "get" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -16646,7 +16854,7 @@
     "/admin/platform/themes" : {
       "get" : {
         "tags" : [ "theme-controller" ],
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -16753,7 +16961,7 @@
     "/admin/order/{id}" : {
       "get" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "detail_17",
+        "operationId" : "detail_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -17132,7 +17340,7 @@
     "/admin/order/list" : {
       "get" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -17453,7 +17661,7 @@
         "tags" : [ "media-library-controller" ],
         "summary" : "列出租户已索引图片",
         "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -17528,7 +17736,7 @@
         "tags" : [ "media-library-controller" ],
         "summary" : "列出租户已索引图片",
         "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -17645,7 +17853,7 @@
     "/admin/invites" : {
       "get" : {
         "tags" : [ "invite-admin-controller" ],
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -17663,7 +17871,7 @@
     "/admin/identity/applications" : {
       "get" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -17998,7 +18206,7 @@
     "/admin/category-field/list" : {
       "get" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [ {
           "name" : "categoryId",
           "in" : "query",
@@ -18370,10 +18578,45 @@
         }
       }
     },
+    "/product/{id}/addons/{addonId}" : {
+      "delete" : {
+        "tags" : [ "product-addon-controller" ],
+        "operationId" : "delete_15",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "addonId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/product/category/{id}" : {
       "delete" : {
         "tags" : [ "category-controller" ],
-        "operationId" : "delete_15",
+        "operationId" : "delete_16",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18400,7 +18643,7 @@
     "/player/account/{id}" : {
       "delete" : {
         "tags" : [ "player-account-controller" ],
-        "operationId" : "delete_16",
+        "operationId" : "delete_17",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18427,7 +18670,7 @@
     "/cs/category/{id}" : {
       "delete" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "delete_17",
+        "operationId" : "delete_18",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18454,7 +18697,7 @@
     "/admin/wechat/accounts/{id}" : {
       "delete" : {
         "tags" : [ "wechat-operations-controller" ],
-        "operationId" : "delete_18",
+        "operationId" : "delete_19",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18553,7 +18796,7 @@
     "/admin/recommend-category/{id}" : {
       "delete" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "delete_19",
+        "operationId" : "delete_20",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18582,7 +18825,7 @@
         "tags" : [ "media-library-controller" ],
         "summary" : "删除媒体",
         "description" : "扫描不完整或锁定时拒绝；确认被引用时可 force=true 重新提交。",
-        "operationId" : "delete_20",
+        "operationId" : "delete_21",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -18671,7 +18914,7 @@
     "/admin/category-field/{id}" : {
       "delete" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "delete_21",
+        "operationId" : "delete_22",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -19253,6 +19496,13 @@
           },
           "skuStartingPrice" : {
             "type" : "number"
+          },
+          "addons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublishedAddon"
+            },
+            "readOnly" : true
           },
           "status" : {
             "type" : "integer",
@@ -21785,6 +22035,20 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "addonIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "preferredTime" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
           "extraFields" : {
             "type" : "object",
             "additionalProperties" : {
@@ -21906,6 +22170,18 @@
           "csId" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "addonInfo" : {
+            "type" : "string"
+          },
+          "addonAmount" : {
+            "type" : "number"
+          },
+          "preferredTime" : {
+            "type" : "string"
+          },
+          "batchNo" : {
+            "type" : "string"
           },
           "status" : {
             "type" : "string"
@@ -26171,6 +26447,15 @@
           "baseAmount" : {
             "type" : "number"
           },
+          "addons" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SelectedAddon"
+            }
+          },
+          "addonAmount" : {
+            "type" : "number"
+          },
           "priceIncreaseRate" : {
             "type" : "number"
           },
@@ -29515,6 +29800,366 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SmsDeliveryRecord"
+            }
+          }
+        }
+      },
+      "PublishedAddon" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "SaveAddon" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 80,
+            "minLength" : 0
+          },
+          "price" : {
+            "type" : "number",
+            "maximum" : 100000.0,
+            "minimum" : 0.0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 9999,
+            "minimum" : 0
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "enabled", "name", "price" ]
+      },
+      "BatchCreateLine" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skuId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "addonIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "designatedPlayerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "playerLevelId" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "specInfo" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "noticeRevision" : {
+            "type" : "string",
+            "pattern" : "^[a-f0-9]{64}$"
+          },
+          "expectedAmount" : {
+            "type" : "number",
+            "maximum" : 1000000,
+            "minimum" : 0.01
+          },
+          "extraFields" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "expectedAmount", "productId" ]
+      },
+      "CreateBatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BatchCreateLine"
+            },
+            "maxItems" : 20,
+            "minItems" : 1
+          },
+          "expectedTotalAmount" : {
+            "type" : "number",
+            "maximum" : 10000000,
+            "minimum" : 0.01
+          },
+          "preferredTime" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "remark" : {
+            "type" : "string",
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "expectedTotalAmount", "items" ]
+      },
+      "BatchDetail" : {
+        "type" : "object",
+        "properties" : {
+          "batchNo" : {
+            "type" : "string"
+          },
+          "totalAmount" : {
+            "type" : "number"
+          },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "payMethod" : {
+            "type" : "string"
+          },
+          "payDeadline" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "paidAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "orders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Order"
+            }
+          }
+        }
+      },
+      "RBatchDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BatchDetail"
+          }
+        }
+      },
+      "BatchQuoteLine" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "skuId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "quantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "addonIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          },
+          "designatedPlayerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "playerLevelId" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "productId" ]
+      },
+      "BatchQuoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BatchQuoteLine"
+            },
+            "maxItems" : 20,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "items" ]
+      },
+      "BatchQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OrderQuote"
+            }
+          },
+          "totalAmount" : {
+            "type" : "number"
+          },
+          "totalQuantity" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RBatchQuoteResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BatchQuoteResponse"
+          }
+        }
+      },
+      "SelectedAddon" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          }
+        }
+      },
+      "Addon" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "RListAddon" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Addon"
+            }
+          }
+        }
+      },
+      "RListPublishedAddon" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "msg" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublishedAddon"
             }
           }
         }

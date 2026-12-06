@@ -41,6 +41,28 @@ public class OrderViewService {
             order.setPlayerAvatar(crossModuleMapper.selectPlayerAvatar(order.getPlayerId()));
         }
         fillCs(order);
+        fillMetadata(order);
+    }
+
+    public void fillMetadata(Order order) {
+        if (order == null || order.getId() == null) return;
+        try {
+            List<Map<String, Object>> rows = jdbc.queryForList(
+                    "SELECT addon_info, addon_amount, preferred_time, batch_no FROM `order` WHERE id=?",
+                    order.getId());
+            if (rows != null && !rows.isEmpty()) {
+                Map<String, Object> row = rows.get(0);
+                Object info = row.get("addon_info");
+                if (info != null) order.setAddonInfo(String.valueOf(info));
+                Object amt = row.get("addon_amount");
+                if (amt instanceof java.math.BigDecimal bd) order.setAddonAmount(bd);
+                Object pt = row.get("preferred_time");
+                if (pt != null) order.setPreferredTime(String.valueOf(pt));
+                Object bn = row.get("batch_no");
+                if (bn != null) order.setBatchNo(String.valueOf(bn));
+            }
+        } catch (org.springframework.dao.DataAccessException ignored) {
+        }
     }
 
     public Integer playerLevel(long playerId) {

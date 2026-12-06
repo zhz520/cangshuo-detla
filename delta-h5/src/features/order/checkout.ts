@@ -11,6 +11,11 @@ export interface FormField {
   required?: number
 }
 // 报价是服务端计算的当前购买方案快照，包含规格、数量、选人、优惠及适用的秒杀时限。
+export interface SelectedAddon {
+  id: number | string
+  name: string
+  price: number | string
+}
 export interface Quote {
   productId: number | string
   productName: string
@@ -27,6 +32,8 @@ export interface Quote {
   playerLevelId?: number | string
   playerLevelName?: string
   baseAmount?: number | string
+  addons?: SelectedAddon[]
+  addonAmount?: number | string
   priceIncreaseRate?: number | string
   memberTier?: string
   couponName?: string
@@ -52,7 +59,7 @@ export interface PurchasePolicy {
 }
 export const getPurchasePolicy = (signal?: AbortSignal) => request<PurchasePolicy>('/system/config/site', { signal })
 export const getCheckoutProduct = (id: string, signal: AbortSignal) =>
-  request<PurchaseRules & { categoryId?: string | number }>('/product/' + positiveId(id), { signal })
+  request<PurchaseRules & { categoryId?: string | number; coverImage?: string; name?: string }>('/product/' + positiveId(id), { signal })
 export const getFormFields = (categoryId: string | number, signal: AbortSignal) =>
   request<FormField[]>('/product/category/' + positiveId(categoryId) + '/form-fields', { signal })
 export const getCheckoutCoupons = (token: string, signal: AbortSignal) =>
@@ -69,10 +76,97 @@ export const getSavedForms = (categoryId:string|number,token:string,signal:Abort
   request<SavedForm[]>('/user/game-info/list/'+positiveId(categoryId),{role:'user',token,signal})
 export const saveForm = (categoryId:string, label:string, savedFields:Record<string,string>,token:string,signal:AbortSignal) =>
   request('/user/game-info/dynamic',{role:'user',token,method:'POST',signal,body:{categoryId:positiveId(categoryId),label,savedFields}})
-export const getQuote = (productId: string, couponId: string, token: string, signal: AbortSignal, selection:PlayerSelection={},skuId='',quantity=1) =>
-  request<Quote>('/order/quote', { query: { productId: positiveId(productId), couponId: couponId ? positiveId(couponId) : undefined, ...selection,quantity,skuId:skuId?positiveId(skuId):undefined }, role: 'user', token, signal })
-export const createOrder = (token: string, body: PlayerSelection & { productId: string; amount: string; extraFields: Record<string, string>; couponId?: string; specInfo?: string; skuId?:string; flashActivityId?:string; quantity:number; noticeRevision?:string }) =>
+export const getQuote = (
+  productId: string,
+  couponId: string,
+  token: string,
+  signal: AbortSignal,
+  selection: PlayerSelection = {},
+  skuId = '',
+  quantity = 1,
+  addonIds: string[] = [],
+) =>
+  request<Quote>('/order/quote', {
+    query: {
+      productId: positiveId(productId),
+      couponId: couponId ? positiveId(couponId) : undefined,
+      ...selection,
+      quantity,
+      skuId: skuId ? positiveId(skuId) : undefined,
+      addonIds: addonIds.length ? addonIds.map(positiveId).join(',') : undefined,
+    },
+    role: 'user',
+    token,
+    signal,
+  })
+export const createOrder = (
+  token: string,
+  body: PlayerSelection & {
+    productId: string
+    amount: string
+    extraFields: Record<string, string>
+    couponId?: string
+    specInfo?: string
+    skuId?: string
+    flashActivityId?: string
+    quantity: number
+    noticeRevision?: string
+    addonIds?: string[]
+    preferredTime?: string
+  },
+) =>
   request<Order>('/order', { method: 'POST', role: 'user', token, body })
+
+export interface BatchQuoteLineInput {
+  productId: string
+  skuId?: string
+  quantity: number
+  addonIds?: string[]
+  designatedPlayerId?: string
+  playerLevelId?: string
+}
+
+export interface BatchQuoteResult {
+  items: Quote[]
+  totalAmount: number | string
+  totalQuantity: number
+}
+
+export interface BatchCreateLineInput extends BatchQuoteLineInput {
+  specInfo?: string
+  noticeRevision?: string
+  expectedAmount: string
+  extraFields?: Record<string, string>
+}
+
+export interface OrderBatchDetail {
+  batchNo: string
+  totalAmount: number | string
+  itemCount: number
+  status: string
+  payMethod?: string
+  payDeadline?: string
+  paidAt?: string
+  createdAt?: string
+  orders: Order[]
+}
+
+export const getBatchQuote = (token: string, items: BatchQuoteLineInput[], signal?: AbortSignal) =>
+  request<BatchQuoteResult>('/order/batch/quote', { method: 'POST', role: 'user', token, signal, body: { items } })
+
+export const createOrderBatch = (
+  token: string,
+  body: { items: BatchCreateLineInput[]; expectedTotalAmount: string; preferredTime?: string; remark?: string },
+) => request<OrderBatchDetail>('/order/batch', { method: 'POST', role: 'user', token, body })
+
+export const getOrderBatch = (batchNo: string, token: string, signal?: AbortSignal) =>
+  request<OrderBatchDetail>('/order/batch/' + encodeURIComponent(batchNo), { role: 'user', token, signal })
+
+export const payOrderBatchByBalance = (batchNo: string, token: string) =>
+  request<{ batchNo: string; paidCount: number; totalAmount: number | string }>(
+    '/pay/batch/' + encodeURIComponent(batchNo) + '/balance',
+    { method: 'POST', role: 'user', token },
+  )
 
 export function money(value: number | string) {
   const raw = String(value)

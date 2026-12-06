@@ -32,6 +32,10 @@ public class CreateOrderRequest {
     private Integer playerLevelId;
     @Positive
     private Long couponId;
+    @Size(max=20)
+    private java.util.List<@NotNull @Positive Long> addonIds;
+    @Size(max=120)
+    private String preferredTime;
     @Size(max=50)
     private java.util.Map<String, String> extraFields;
 }

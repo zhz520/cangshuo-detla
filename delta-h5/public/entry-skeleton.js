@@ -11,8 +11,8 @@
     chat:['/messages/:id','/messages/by-order/:id','/work/player/messages/:id','/work/player/messages/by-order/:id','/pages/chat/room','/pages-player/chat/room'],
     records:['/orders','/account/lucky-wheel-records','/complaints','/work/player/orders','/work/player/hall','/work/tasks','/work/player/invites','/pages/order/list','/pages-player/order/list','/pages-player/hall/index','/pages/workbench/index','/pages/complaint/list','/pages-player/invite/list'],
     order:['/orders/:id','/work/player/orders/:id','/pages/order/detail','/pages-player/order/detail'],
-    checkout:['/checkout/:id','/checkout/repeat/:id','/pages/order/create'],
-    payment:['/orders/:id/pay','/pages/order/pay','/wallet/recharge','/pages/wallet/recharge'],
+    checkout:['/checkout/:id','/checkout/cart','/checkout/repeat/:id','/pages/order/create'],
+    payment:['/orders/:id/pay','/orders/batch/:batchNo/pay','/pages/order/pay','/wallet/recharge','/pages/wallet/recharge'],
     money:['/wallet','/work/player/earnings','/work/player/earnings/detail','/work/player/withdraw/history','/pages/wallet/index','/pages-player/earnings/index','/pages-player/earnings/detail','/pages-player/withdraw/list'],
     document:['/legal/terms','/legal/privacy','/legal/about','/complaints/:id','/work/player/withdraw/history/:id','/pages/agreement/user','/pages/agreement/privacy','/pages/agreement/about','/pages/complaint/detail','/pages-player/withdraw/detail'],
     form:['/login','/login/bind-phone','/orders/lookup','/account/profile','/account/identity','/reviews/new','/complaints/new','/work/player/homepage','/work/player/apply','/work/player/orders/:id/progress','/work/player/accounts/edit','/work/player/withdraw','/work/player/deposit/refund','/pages/login/index','/pages/login/bind-phone','/pages/order/lookup','/pages/mine/profile','/pages/mine/identity','/pages/review/create','/pages/complaint/create','/pages-player/profile/introduction','/pages-player/apply/index','/pages-player/order/progress','/pages-player/account/edit','/pages-player/withdraw/index','/pages-player/deposit/refund'],
@@ -26,7 +26,7 @@
   const layouts=new Map(Object.entries(families).flatMap(([kind,paths])=>paths.map(path=>[path,kind])))
   function layoutFor(path){
     const clean=path.replace(/^\/?#\//,'/').split(/[?#]/,1)[0].replace(/\/+$/,'') || '/'
-    return layouts.get(clean.replace(/\/\d+(?=\/|$)/g,'/:id')) || 'unavailable'
+    return layouts.get(clean.replace(/\/\d+(?=\/|$)/g,'/:id').replace(/^\/orders\/batch\/[^/]+\/pay$/,'/orders/batch/:batchNo/pay')) || 'unavailable'
   }
   const el=(type,cls,...kids)=>{
     const n=document.createElement(type); n.className='sk-'+cls;n.append(...kids);return n

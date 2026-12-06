@@ -53,9 +53,11 @@ const cases:Record<string,string> = {
   maintenance:'服务暂时停止',
   orders:'登录查看我的订单',
   'guest-lookup':'查单码',
+  'checkout-cart':'登录后合并结算',
   'checkout-repeat':'登录后再次下单',
   checkout:'登录后下单',
   order:'登录查看订单',
+  'order-batch-payment':'登录后支付合单',
   'order-payment':'登录后支付',
   complaints:'登录查看投诉',
   'complaint-create':'登录查看投诉',
@@ -97,7 +99,7 @@ function registered(){
       ['name','path','component','meta'].includes(p.name.getText()) ||
       (home && p.name.getText()==='beforeEnter' && ts.isIdentifier(p.initializer) && p.initializer.text==='enterHome')
     )), 'Review new router record: '+name)
-    const url=path==='/:pathMatch(.*)*'?'/matrix/unknown/not-registered':path.replace(':id(\\d+)','17')
+    const url=path==='/:pathMatch(.*)*'?'/matrix/unknown/not-registered':path.replace(':id(\\d+)','17').replace(':batchNo','B202612060001')
     assert(!url.includes(':')&&cases[name], 'Add sample: '+name+' '+path)
     return {name,path,marker:cases[name]!,url:url+(['review-create','complaint-create'].includes(name)?'?orderId=17':'')}
   })

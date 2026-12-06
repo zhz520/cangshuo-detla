@@ -72,6 +72,18 @@ public class Order {
     /** 归属客服；为空表示公共池。通过兼容查询填充，避免旧库与测试夹具依赖新列。 */
     @TableField(exist = false)
     private Long csId;
+    /** 下单时快照的附加服务 JSON。通过兼容查询填充。 */
+    @TableField(exist = false)
+    private String addonInfo;
+    /** 附加服务加价总额。通过兼容查询填充。 */
+    @TableField(exist = false)
+    private BigDecimal addonAmount;
+    /** 买家期望开黑/预约时段。通过兼容查询填充。 */
+    @TableField(exist = false)
+    private String preferredTime;
+    /** 合并结算批次号。通过兼容查询填充。 */
+    @TableField(exist = false)
+    private String batchNo;
     private String status;
     private LocalDateTime payDeadline;
     private LocalDateTime assignTime;

@@ -134,6 +134,11 @@
         <el-descriptions-item v-if="!isH5" label="状态"><el-tag :type="orderTagType(detail.status)" size="small">{{ orderStatusLabel(detail.status) }}</el-tag></el-descriptions-item>
         <el-descriptions-item label="商品">{{ detail.productName }}</el-descriptions-item>
         <el-descriptions-item label="规格">{{ detail.specInfo || '-' }}</el-descriptions-item>
+        <el-descriptions-item v-if="parsedAddons(detail).length" label="附加服务">
+          {{ parsedAddons(detail).map(a => a.name + (a.price != null ? ' +¥' + Number(a.price).toFixed(2) : '')).join('、') }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="detail.preferredTime" label="期望开黑时间">{{ detail.preferredTime }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.batchNo" label="合并结算批次">{{ detail.batchNo }}</el-descriptions-item>
         <el-descriptions-item v-if="!isH5" label="金额">¥{{ detail.amount }}</el-descriptions-item>
         <el-descriptions-item v-if="Number(detail.memberDiscountAmount) > 0" label="会员优惠">{{ detail.memberTier || '会员' }}：-¥{{ Number(detail.memberDiscountAmount).toFixed(2) }}</el-descriptions-item>
         <el-descriptions-item v-if="Number(detail.couponDiscountAmount) > 0" label="优惠券">{{ detail.couponName || '优惠券' }}：-¥{{ Number(detail.couponDiscountAmount).toFixed(2) }}</el-descriptions-item>
@@ -490,6 +495,15 @@ async function handleRefund(row) {
   await fn(row.id)
   ElMessage.success('退款已提交')
   fetchData()
+}
+function parsedAddons(row) {
+  if (!row?.addonInfo) return []
+  try {
+    const list = typeof row.addonInfo === 'string' ? JSON.parse(row.addonInfo) : row.addonInfo
+    return Array.isArray(list) ? list.filter(item => item && typeof item.name === 'string') : []
+  } catch (_) {
+    return []
+  }
 }
 const route = useRoute()
 const isH5 = computed(() => isH5Path(route.path))

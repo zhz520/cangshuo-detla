@@ -2,28 +2,23 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import {
   DRIP_REST_OFFSET,
-  DRIP_REST_RADIUS,
   DRIP_RETRACT_DUR_SEC,
   DRIP_RISE_DUR_SEC,
   dripCancelRetract,
   dripContentSettle,
   dripDropY,
-  dripNeckPath,
   dripPillJelly,
 } from '../../../contracts/island-drip-refresh'
 import { currentPullRefresh } from './usePullRefresh'
 
 const THRESHOLD_PULL = 0.68
-const PILL_CX = 80
-const PILL_CY = 18
-const PILL_BOT = 32
-const REST_Y = PILL_BOT + DRIP_REST_OFFSET * 0.75
+const PILL_CY = 0
+const REST_Y = Math.min(28, DRIP_REST_OFFSET * 0.48)
 
 type Mode = 'idle' | 'drag' | 'retract' | 'released' | 'merging'
 const mode = ref<Mode>('idle')
 const pull = ref(0)
-const dropYPos = ref(PILL_CY)
-const dropRadius = ref(8)
+const offsetY = ref(0)
 const pillScaleX = ref(1)
 const pillScaleY = ref(1)
 const contentShift = ref(0)
@@ -33,7 +28,7 @@ let startY = 0
 let startX = 0
 let tracking = false
 let startPull = 0
-let hangY = PILL_CY
+let hangY = 0
 let modeTs = 0
 let retractFrom = 0
 let raf = 0
@@ -54,22 +49,22 @@ function animateLoop() {
   if (mode.value === 'retract') {
     const p = dripCancelRetract(retractFrom, s)
     pull.value = p
-    dropYPos.value = PILL_CY + 24 * Math.pow(p, 1.2)
-    dropRadius.value = 6 + 3 * p
+    offsetY.value = 34 * p
+    pillScaleX.value = 1
+    pillScaleY.value = 1
     if (s >= DRIP_RETRACT_DUR_SEC || p <= 0.002) {
-      mode.value = 'idle'; pull.value = 0; contentShift.value = 0; statusLabel.value = ''
+      mode.value = 'idle'; pull.value = 0; offsetY.value = 0; contentShift.value = 0; statusLabel.value = ''
       return
     }
   } else if (mode.value === 'released' || mode.value === 'merging') {
     const isMerge = mode.value === 'merging'
-    dropYPos.value = dripDropY(s, hangY, REST_Y, PILL_CY, isMerge, s)
-    dropRadius.value = isMerge ? 9 : Math.min(DRIP_REST_RADIUS * 0.72, 9 + 4 * Math.min(1, s / 0.22))
+    offsetY.value = Math.max(0, dripDropY(s, hangY, REST_Y, PILL_CY, isMerge, s))
     const jelly = dripPillJelly(startPull, s, isMerge ? s : -1)
     pillScaleX.value = jelly.sx
     pillScaleY.value = jelly.sy
     contentShift.value = dripContentSettle(startPull, s, isMerge, s) * 0.45
     if (isMerge && s >= DRIP_RISE_DUR_SEC) {
-      mode.value = 'idle'; pull.value = 0; pillScaleX.value = 1; pillScaleY.value = 1; contentShift.value = 0; statusLabel.value = ''
+      mode.value = 'idle'; pull.value = 0; offsetY.value = 0; pillScaleX.value = 1; pillScaleY.value = 1; contentShift.value = 0; statusLabel.value = ''
       return
     }
   }
@@ -83,7 +78,7 @@ async function triggerRefresh() {
   mode.value = 'released'
   modeTs = performance.now() / 1000
   startPull = pull.value
-  hangY = dropYPos.value
+  hangY = offsetY.value
   statusLabel.value = '正在刷新…'
   if (!reduced()) {
     cancelAnimationFrame(raf)
@@ -96,7 +91,7 @@ async function triggerRefresh() {
     statusLabel.value = ''
   } finally {
     if (reduced()) {
-      mode.value = 'idle'; pull.value = 0; statusLabel.value = ''
+      mode.value = 'idle'; pull.value = 0; offsetY.value = 0; statusLabel.value = ''
     } else {
       mode.value = 'merging'
       modeTs = performance.now() / 1000
@@ -109,7 +104,7 @@ async function triggerRefresh() {
 function cancelDrag() {
   if (!tracking) return
   tracking = false
-  mode.value = 'idle'; pull.value = 0; statusLabel.value = ''
+  mode.value = 'idle'; pull.value = 0; offsetY.value = 0; statusLabel.value = ''
   pillScaleX.value = 1; pillScaleY.value = 1
 }
 function onTouchStart(e: TouchEvent) {
@@ -130,13 +125,12 @@ function onTouchMove(e: TouchEvent) {
   if (window.scrollY > 1) { cancelDrag(); return }
   if (e.cancelable) e.preventDefault()
   mode.value = 'drag'
-  const p = Math.min(1.2, Math.pow(dy / 140, 0.86))
+  const p = Math.min(1.15, Math.pow(dy / 140, 0.86))
   pull.value = p
-  dropYPos.value = PILL_CY + 28 * Math.pow(p, 1.2)
-  dropRadius.value = 7 + 3.2 * p
-  pillScaleX.value = 1 - 0.035 * p
-  pillScaleY.value = 1 + 0.03 * p
-  contentShift.value = 34 * p
+  offsetY.value = 34 * p
+  pillScaleX.value = 1 + 0.025 * Math.min(1, p)
+  pillScaleY.value = 1 - 0.02 * Math.min(1, p)
+  contentShift.value = 28 * p
   statusLabel.value = p >= THRESHOLD_PULL ? '松开刷新' : '下拉刷新'
 }
 function onTouchEnd() {
@@ -151,7 +145,7 @@ function onTouchEnd() {
     modeTs = performance.now() / 1000
     statusLabel.value = ''
     if (reduced()) {
-      mode.value = 'idle'; pull.value = 0; contentShift.value = 0
+      mode.value = 'idle'; pull.value = 0; offsetY.value = 0; contentShift.value = 0
     } else {
       cancelAnimationFrame(raf)
       raf = requestAnimationFrame(animateLoop)
@@ -173,33 +167,31 @@ onBeforeUnmount(() => {
   window.removeEventListener('touchcancel', cancelDrag)
 })
 
-const neckD = computed(() => mode.value === 'drag' || mode.value === 'retract'
-  ? dripNeckPath(PILL_CX, PILL_BOT, dropYPos.value, dropRadius.value, pull.value) : '')
 const active = computed(() => mode.value !== 'idle')
+const progress = computed(() => Math.max(0, Math.min(1, pull.value / THRESHOLD_PULL)))
+const pillStyle = computed(() => ({
+  transform: `translate3d(-50%, ${offsetY.value.toFixed(1)}px, 0) scale(${pillScaleX.value.toFixed(3)}, ${pillScaleY.value.toFixed(3)})`,
+  opacity: mode.value === 'drag' ? Math.min(1, Math.max(0.28, progress.value * 1.15)) : 1,
+}))
+const dashOffset = computed(() => (44 * (1 - (mode.value === 'released' ? 0.72 : progress.value))).toFixed(2))
 </script>
 
 <template>
-  <div v-if="active" class="island-drip-host" aria-live="polite">
-    <svg class="island-drip-svg" width="160" height="110" viewBox="0 0 160 110" aria-hidden="true">
-      <defs>
-        <filter id="delta-island-goo" color-interpolation-filters="sRGB">
-          <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
-          <feColorMatrix in="blur" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 28 -11" result="goo" />
-          <feComposite in="SourceGraphic" in2="goo" operator="atop" />
-        </filter>
-      </defs>
-      <g filter="url(#delta-island-goo)">
-        <rect
-          :x="PILL_CX - 34 * pillScaleX"
-          :y="6"
-          :width="68 * pillScaleX"
-          :height="24 * pillScaleY"
-          rx="12"
-          class="drip-ink"
-        />
-        <path v-if="neckD" :d="neckD" class="drip-ink" />
-        <circle :cx="PILL_CX" :cy="dropYPos" :r="dropRadius" class="drip-ink" />
-      </g>
+  <div v-if="active" class="island-drip-host" :class="'is-' + mode" :style="pillStyle" aria-live="polite">
+    <svg class="web-refresh-ring" width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="2" />
+      <circle
+        cx="10"
+        cy="10"
+        r="7"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.1"
+        stroke-linecap="round"
+        stroke-dasharray="44"
+        :stroke-dashoffset="dashOffset"
+        :transform="mode === 'released' ? 'rotate(-90 10 10)' : `rotate(${(-90 + progress * 220).toFixed(1)} 10 10)`"
+      />
     </svg>
     <span v-if="statusLabel" class="drip-caption">{{ statusLabel }}</span>
   </div>
@@ -207,16 +199,37 @@ const active = computed(() => mode.value !== 'idle')
 
 <style scoped>
 .island-drip-host {
-  position: fixed; top: max(4px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
-  z-index: 60; pointer-events: none; display: grid; justify-items: center;
+  position: fixed;
+  top: calc(max(6px, env(safe-area-inset-top)) + 48px);
+  left: 50%;
+  z-index: 60;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 11px;
+  border-radius: var(--ui-radius-pill, 999px);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  box-shadow: 0 8px 24px rgb(15 23 42 / .10), 0 1px 3px rgb(15 23 42 / .06);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  will-change: transform, opacity;
 }
-.island-drip-svg { display: block; overflow: visible; }
-.drip-ink { fill: var(--accent); }
+.web-refresh-ring { flex: none; display: block; }
+.island-drip-host.is-released .web-refresh-ring { animation: web-refresh-orbit .85s linear infinite; }
 .drip-caption {
-  margin-top: -12px; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600;
-  color: var(--on-accent); background: var(--accent); box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 30%, transparent);
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+@keyframes web-refresh-orbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .island-drip-svg { visibility: hidden; }
+  .island-drip-host.is-released .web-refresh-ring { animation: none; }
 }
 </style>

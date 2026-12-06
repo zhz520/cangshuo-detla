@@ -23,6 +23,8 @@ import CollectionButton from './CollectionButton.vue'
 import { localTables as vLocalTables } from '../../shared/localTables'
 import { contactURL, getPurchasePolicy } from '../order/checkout'
 import OrderQuantity from './OrderQuantity.vue'
+import AnimatedPrice from '../../shared/AnimatedPrice.vue'
+import type { ProductAddon } from './addons'
 import { inQuantityRange,purchaseNotice,quantityBounds,salesToShow,stageNotice } from './purchaseRules'
 const OrderNotice=defineAsyncComponent(()=>import('./OrderNotice.vue'))
 const route=useRoute(),router=useRouter(),session=useSession()
@@ -33,7 +35,18 @@ const { data, pending, error, reload:refresh } = useScopedResource(()=>id.value,
 const item = computed(() => data.value?.product ?? data.value)
 const sku=useScopedResource(()=>id.value,s=>readEntrySkus(id.value,s))
 const chosenSku=ref('')
-watch(id,()=>{chosenSku.value=''})
+const chosenAddons=ref<string[]>([])
+watch(id,()=>{chosenSku.value='';chosenAddons.value=[]})
+const availableAddons=computed<ProductAddon[]>(()=>{
+  const raw=(item.value as {addons?:unknown}|undefined)?.addons
+  return Array.isArray(raw)?raw.filter((a):a is ProductAddon=>Boolean(a&&typeof a==='object'&&'id' in a&&'name' in a)):[]
+})
+const selectedAddonItems=computed(()=>availableAddons.value.filter(a=>chosenAddons.value.includes(String(a.id))))
+const addonSum=computed(()=>selectedAddonItems.value.reduce((sum,a)=>sum+(Number(a.price)||0),0))
+function toggleAddon(addonId:string|number){
+  const key=String(addonId)
+  chosenAddons.value=chosenAddons.value.includes(key)?chosenAddons.value.filter(x=>x!==key):[...chosenAddons.value,key]
+}
 const availableSkus=computed(()=>sku.data.value?.items.filter(s=>Number(s.stock)>=quantityBounds(item.value).min)??[])
 // Only list/recommend responses contain skuStartingPrice. On detail use the published catalog,
 // not the product's base price; checkout still requests its own authoritative quote.
@@ -83,8 +96,17 @@ const flash=useProductFlashSale(()=>id.value,()=>session.tokens.user,()=>route.q
 const checkoutQuery=computed(()=>{
   const activityId=flash.active.value ? flash.data.value?.id : undefined
   return activityId != null ? {flash:String(activityId)} : {
-    ...(player.value?{player:player.value}:{}),...(chosenSku.value?{sku:chosenSku.value}:{}),...(quantity.value!==1?{qty:String(quantity.value)}:{})
+    ...(player.value?{player:player.value}:{}),
+    ...(chosenSku.value?{sku:chosenSku.value}:{}),
+    ...(quantity.value!==1?{qty:String(quantity.value)}:{}),
+    ...(chosenAddons.value.length?{addons:chosenAddons.value.join(',')}:{}),
   }
+})
+const liveTotal=computed(()=>{
+  const unitRaw=sku.data.value?.required?(selectedSku.value?unitSkuPrice(selectedSku.value):undefined):(item.value?.currentPrice ?? item.value?.price)
+  const unit=Number(unitRaw)
+  if(!Number.isFinite(unit)||unit<=0)return undefined
+  return (unit*quantity.value+addonSum.value).toFixed(2)
 })
 const checkoutTarget=computed(()=>({name:'checkout',params:{id:id.value},query:checkoutQuery.value}))
 const notice=computed(()=>purchaseNotice(item.value))
@@ -154,6 +176,7 @@ async function share(){
         </div>
         <div v-if="item" class="product-metrics">
           <p v-if="flash.active.value" class="price">秒杀 ¥{{displayPrice(flash.data.value?.price)||'—'}}<small> · 剩余 {{remaining??'—'}} 份</small></p>
+          <p v-else-if="liveTotal && addonSum > 0" class="price"><AnimatedPrice :value="liveTotal" /></p>
           <p v-else-if="sku.data.value?.required && selectedSku" class="price">¥{{displayPrice(unitSkuPrice(selectedSku))||'结算时获取报价'}}</p>
           <p v-else-if="sku.data.value?.required && startingPrice!=null" class="price">¥{{displayPrice(startingPrice)}} 起</p>
           <p v-else-if="sku.data.value && !sku.data.value.required && (item.currentPrice ?? item.price) != null" class="price">¥{{displayPrice(item.currentPrice ?? item.price)||'—'}}</p>
@@ -200,6 +223,27 @@ async function share(){
           </select>
         </label>
       </section>
+      <section v-if="!flash.active.value && availableAddons.length && policy.data.value?.order_purchase_enabled==='true'" class="card stack" aria-label="附加服务">
+        <h2>可选附加服务</h2>
+        <div class="addon-grid" role="group" aria-label="选择附加服务">
+          <button
+            v-for="addon in availableAddons"
+            :key="addon.id"
+            type="button"
+            class="addon-chip"
+            :class="{ active: chosenAddons.includes(String(addon.id)) }"
+            :aria-pressed="chosenAddons.includes(String(addon.id))"
+            @click="toggleAddon(addon.id)"
+          >
+            <span class="sel-check" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3.5 8.5l3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" /></svg></span>
+            <div class="addon-chip-head">
+              <strong>{{ addon.name }}</strong>
+              <span>+¥{{ displayPrice(addon.price) }}</span>
+            </div>
+            <small v-if="addon.description">{{ addon.description }}</small>
+          </button>
+        </div>
+      </section>
       <section v-if="!flash.active.value && skuReady && policy.data.value?.order_purchase_enabled==='true'" class="card">
         <OrderQuantity v-model="quantity" :bounds="bounds" />
       </section>
@@ -225,7 +269,7 @@ async function share(){
             <a v-if="external" class="button" :href="external" rel="noreferrer"><UiIcon name="header-headset"/>客服</a>
             <CustomerServiceButton v-else :product-id="id" label="客服" with-icon/>
           </template>
-          <ProductCart :line="{product:id,sku:chosenSku,player:flash.active.value?'':player,title:item.name||'服务',spec:selectedSku?.name||'',qty:quantity,cover:hero||''}"
+          <ProductCart :line="{product:id,sku:chosenSku,player:flash.active.value?'':player,title:item.name||'服务',spec:selectedSku?.name||'',qty:quantity,cover:hero||'',addons:chosenAddons,addonNames:selectedAddonItems.map(a=>a.name)}"
             :checkout-enabled="policy.data.value?.order_purchase_enabled==='true'"
             :addable="(!player||!!session.tokens.user) && policy.data.value?.order_purchase_enabled==='true' && skuReady && !flash.active.value && !flash.blocked.value"/>
         </div>
@@ -285,21 +329,51 @@ async function share(){
 .product-detail section > h2 { font-size: var(--ui-font-section); }
 .sku-tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
 .sku-tier-card {
-  display: grid; gap: 2px; padding: 10px 12px; border-radius: var(--ui-radius-md);
-  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
-  background: var(--ui-subtle); color: var(--text); text-align: start; cursor: pointer;
-  transition: border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+  display: grid; gap: 2px; padding: 10px 12px; border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: var(--surface); color: var(--text); text-align: start; cursor: pointer;
+  transition: transform 120ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
 }
+.sku-tier-card:active:not(:disabled) { transform: scale(.97); }
 .sku-tier-card strong { font-size: .85rem; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
 .sku-tier-card span { font-size: .875rem; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; }
 .sku-tier-card small { font-size: .72rem; color: var(--muted); }
 .sku-tier-card.active {
-  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   border-color: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
 }
 .sku-tier-card:disabled { opacity: .48; cursor: not-allowed; }
 .sku-select-row { font-size: .8125rem; color: var(--muted); }
+.addon-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 8px; }
+.addon-chip {
+  position: relative;
+  display: grid; gap: 3px; padding: 11px 12px; border-radius: 13px;
+  border: 1px solid color-mix(in srgb, var(--line) 78%, transparent);
+  background: var(--surface); color: var(--text); text-align: start; cursor: pointer;
+  transition: transform 120ms ease, border-color 180ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.addon-chip:active { transform: scale(.97); }
+.sel-check {
+  position: absolute; top: 7px; right: 7px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--accent); color: var(--on-accent, #fff);
+  opacity: 0; transform: scale(0); pointer-events: none;
+  transition: transform 260ms cubic-bezier(.34, 1.56, .64, 1), opacity 180ms ease;
+}
+.addon-chip.active .sel-check { opacity: 1; transform: scale(1); }
+.addon-chip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-inline-end: 18px; }
+.addon-chip strong { font-size: .85rem; font-weight: 650; }
+.addon-chip-head span { font-size: .82rem; font-weight: 750; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.addon-chip small { font-size: .74rem; color: var(--muted); line-height: 1.35; }
+.addon-chip.active {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sku-tier-card, .addon-chip, .sel-check { transition: none; }
+  .sku-tier-card:active, .addon-chip:active { transform: none; }
+}
 dl, dd { margin: 0; }
 dl { display: grid; gap: var(--ui-space-1); }
 dl div { display: grid; grid-template-columns: minmax(5.75rem,auto) minmax(0,1fr); align-items: baseline; gap: var(--ui-space-2); padding-block: var(--ui-space-2); font-size: .875rem; }

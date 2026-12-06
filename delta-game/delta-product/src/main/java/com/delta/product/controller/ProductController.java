@@ -32,6 +32,8 @@ public class ProductController {
     private final RecommendCategoryService recommendCategoryService;
     private final CategoryService categoryService;
     private final com.delta.product.service.ProductSkuService skus;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.delta.product.service.ProductAddonService addons;
 
     public record BatchStatusRequest(List<Long> ids, Integer status) {}
     public record BatchCategoryRequest(List<Long> ids, Long categoryId) {}
@@ -128,6 +130,9 @@ public class ProductController {
         }
         sanitizeCardMedia(product);
         skus.applyPublishedPrices(List.of(product));
+        if (addons != null && Integer.valueOf(1).equals(product.getStatus())) {
+            product.setAddons(addons.published(id));
+        }
         boolean staff = isPrivilegedRequest();
         if (staff) skus.applyAdminEffectiveSales(product);
         com.delta.product.service.ProductSkuService.prepareResponse(product, true, staff);

@@ -29,6 +29,13 @@ record PendingOrderDraft(Order order, int payDeadlineMinutes) {
         if(label!=null&&!label.isBlank())order.setSpecInfo(com.alibaba.fastjson2.JSON.toJSONString(label));
         order.setAmount(serverPrice);
         order.setBaseAmount(quote.getBaseAmount());
+        if (quote.getAddons() != null && !quote.getAddons().isEmpty()) {
+            order.setAddonInfo(com.alibaba.fastjson2.JSON.toJSONString(quote.getAddons()));
+        }
+        order.setAddonAmount(quote.getAddonAmount() != null ? quote.getAddonAmount() : BigDecimal.ZERO);
+        if (req.getPreferredTime() != null && !req.getPreferredTime().isBlank()) {
+            order.setPreferredTime(req.getPreferredTime().trim());
+        }
         order.setPriceIncreaseRate(quote.getPriceIncreaseRate());
         order.setPriceIncreaseAmount(quote.getPriceIncreaseAmount());
         order.setMemberTier(quote.getMemberTier());

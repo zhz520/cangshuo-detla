@@ -1530,6 +1530,12 @@
     "path": "/app/product/{id}"
   },
   {
+    "controller": "ProductAddonController",
+    "handler": "published",
+    "method": "GET",
+    "path": "/app/product/{id}/addons"
+  },
+  {
     "controller": "ProductSkuController",
     "handler": "published",
     "method": "GET",
@@ -2328,6 +2334,24 @@
     "path": "/order/available-players"
   },
   {
+    "controller": "OrderBatchController",
+    "handler": "create",
+    "method": "POST",
+    "path": "/order/batch/"
+  },
+  {
+    "controller": "OrderBatchController",
+    "handler": "quote",
+    "method": "POST",
+    "path": "/order/batch/quote"
+  },
+  {
+    "controller": "OrderBatchController",
+    "handler": "detail",
+    "method": "GET",
+    "path": "/order/batch/{batchNo}"
+  },
+  {
     "controller": "ComplaintController",
     "handler": "create",
     "method": "POST",
@@ -2464,6 +2488,12 @@
     "handler": "balancePay",
     "method": "POST",
     "path": "/pay/balance/{orderId}"
+  },
+  {
+    "controller": "PayController",
+    "handler": "batchBalancePay",
+    "method": "POST",
+    "path": "/pay/batch/{batchNo}/balance"
   },
   {
     "controller": "PayController",
@@ -3010,6 +3040,24 @@
     "handler": "detail",
     "method": "GET",
     "path": "/product/{id}"
+  },
+  {
+    "controller": "ProductAddonController",
+    "handler": "list",
+    "method": "GET",
+    "path": "/product/{id}/addons"
+  },
+  {
+    "controller": "ProductAddonController",
+    "handler": "save",
+    "method": "PUT",
+    "path": "/product/{id}/addons"
+  },
+  {
+    "controller": "ProductAddonController",
+    "handler": "delete",
+    "method": "DELETE",
+    "path": "/product/{id}/addons/{addonId}"
   },
   {
     "controller": "ProductSkuController",

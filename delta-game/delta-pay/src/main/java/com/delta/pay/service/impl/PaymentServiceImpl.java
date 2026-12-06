@@ -74,6 +74,12 @@ public class PaymentServiceImpl extends ServiceImpl<PaymentMapper, Payment> impl
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
+    public java.util.List<Payment> createBatchBalancePayment(String batchNo, Long userId) {
+        return posting.createBatchBalancePayment(this, batchNo, userId);
+    }
+
+    @Override
     @Transactional(rollbackFor=Exception.class, isolation=org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public void handleWxPayV3Notify(String jsonData, String serial, String nonce, String timestamp, String signature) {
         callbacks.handleWxPayV3Notify(this, jsonData, serial, nonce, timestamp, signature);

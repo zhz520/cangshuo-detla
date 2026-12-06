@@ -32,6 +32,7 @@ public class CustomerOrderQueries {
                 .eq(status != null && !status.isEmpty(), Order::getStatus, status)
                 .orderByDesc(Order::getCreatedAt);
         Page<Order> page = orderService.page(new Page<>(query.getPageNum(), query.getPageSize()), wrapper);
+        orderService.enrichOrderMetadata(page.getRecords());
         fillPlayerInfo(page.getRecords());
         return R.ok(page);
     }
@@ -40,6 +41,7 @@ public class CustomerOrderQueries {
         Order order = orderService.getById(id);
         requireOwner(order);
         if (order != null) {
+            orderService.enrichOrderMetadata(List.of(order));
             fillPlayerInfo(List.of(order));
             if (order.getUserId() != null) {
                 order.setUserNickname(crossModuleMapper.selectUserNickname(order.getUserId()));

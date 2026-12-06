@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.47.0",
-  "inputDigest": "sha256:f31b1f99555112efaa8d9a3d7392cf5de6b88eb97088614f6a352590498b301d",
+  "inputDigest": "sha256:5d653a977a571b7f3582e016dcc82c0f5a7efe6d5b6d48881bdaf641e60aae39",
   "counts": {
     "modules": 19,
-    "controllers": 129,
-    "adminViews": 106,
+    "controllers": 131,
+    "adminViews": 107,
     "adminRoutes": 83,
-    "h5Pages": 67,
+    "h5Pages": 69,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 197,
+    "backendTests": 198,
     "adminTests": 106,
-    "h5Tests": 90
+    "h5Tests": 91
   },
   "modules": [
     {
@@ -155,6 +155,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerDirectoryIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PlayerIdentityNameServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PresentationIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/ProductAddonAndBatchOrderTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ProductNoticeTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ProductSkuIntegrationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/PublicBootstrapIntegrationTest.java",
@@ -725,7 +726,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 68,
+      "mainJavaCount": 70,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -741,6 +742,11 @@
           "name": "FlashSaleController",
           "file": "delta-game/delta-order/src/main/java/com/delta/order/controller/FlashSaleController.java",
           "endpoints": 6
+        },
+        {
+          "name": "OrderBatchController",
+          "file": "delta-game/delta-order/src/main/java/com/delta/order/controller/OrderBatchController.java",
+          "endpoints": 3
         },
         {
           "name": "OrderController",
@@ -785,7 +791,7 @@
         {
           "name": "PayController",
           "file": "delta-game/delta-pay/src/main/java/com/delta/pay/controller/PayController.java",
-          "endpoints": 15
+          "endpoints": 16
         }
       ],
       "tests": []
@@ -904,7 +910,7 @@
         "delta-common",
         "delta-product"
       ],
-      "mainJavaCount": 37,
+      "mainJavaCount": 39,
       "controllers": [
         {
           "name": "CategoryController",
@@ -915,6 +921,11 @@
           "name": "CategoryFormFieldController",
           "file": "delta-game/delta-product/src/main/java/com/delta/product/controller/CategoryFormFieldController.java",
           "endpoints": 1
+        },
+        {
+          "name": "ProductAddonController",
+          "file": "delta-game/delta-product/src/main/java/com/delta/product/controller/ProductAddonController.java",
+          "endpoints": 4
         },
         {
           "name": "ProductController",
@@ -1234,6 +1245,7 @@
       "delta-admin-ui/src/views/player/RewardList.vue",
       "delta-admin-ui/src/views/product/CategoryFieldList.vue",
       "delta-admin-ui/src/views/product/CategoryList.vue",
+      "delta-admin-ui/src/views/product/ProductAddonEditor.vue",
       "delta-admin-ui/src/views/product/ProductForm.vue",
       "delta-admin-ui/src/views/product/ProductList.vue",
       "delta-admin-ui/src/views/product/ProductSkuEditor.vue",
@@ -1795,16 +1807,19 @@
           "deleteCategory",
           "deleteCategoryField",
           "deleteProduct",
+          "deleteProductAddon",
           "deleteRecommendCategory",
           "getAllCategories",
           "getCategoryFieldList",
           "getCategoryList",
           "getCategoryTree",
+          "getProductAddons",
           "getProductDetail",
           "getProductList",
           "getProductSkus",
           "getRecommendCategories",
           "getRecommendCategoryList",
+          "saveProductAddon",
           "saveProductSku",
           "updateCategory",
           "updateCategoryField",
@@ -2186,6 +2201,7 @@
       "/account/wechat-notifications",
       "/catalog",
       "/checkout/:id(\\\\d+)",
+      "/checkout/cart",
       "/checkout/repeat/:id(\\\\d+)",
       "/complaints",
       "/complaints/:id(\\\\d+)",
@@ -2204,6 +2220,7 @@
       "/orders",
       "/orders/:id(\\\\d+)",
       "/orders/:id(\\\\d+)/pay",
+      "/orders/batch/:batchNo/pay",
       "/orders/lookup",
       "/players",
       "/players/:id(\\\\d+)",
@@ -2251,6 +2268,7 @@
       "delta-h5/e2e/category-icon-size.pw.ts",
       "delta-h5/e2e/center-modal.pw.ts",
       "delta-h5/e2e/choice-sheet-viewport.pw.ts",
+      "delta-h5/e2e/commerce-1480.pw.ts",
       "delta-h5/e2e/commerce-rules-1380.pw.ts",
       "delta-h5/e2e/deep-account-chat.pw.ts",
       "delta-h5/e2e/deep-catalog.pw.ts",
@@ -2576,8 +2594,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 619,
-    "operations": 619,
-    "schemas": 405
+    "endpoints": 627,
+    "operations": 627,
+    "schemas": 419
   }
 }

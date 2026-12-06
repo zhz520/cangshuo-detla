@@ -30,6 +30,8 @@ public class OrderPricingService {
     private final CouponRedemptionService couponRedemption;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private FlashSaleService flashSale;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.delta.product.service.ProductAddonService addons;
     private final com.delta.product.service.ProductSkuService skus;
 
     public OrderQuote quote(Long productId,Long playerId,Integer levelId) {
@@ -50,6 +52,11 @@ public class OrderPricingService {
 
     public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId,Long skuId,
                            boolean lockSku,Integer requestedQuantity) {
+        return quote(productId,playerId,levelId,userId,couponId,skuId,lockSku,requestedQuantity,null);
+    }
+
+    public OrderQuote quote(Long productId,Long playerId,Integer levelId,Long userId,Long couponId,Long skuId,
+                           boolean lockSku,Integer requestedQuantity,List<Long> addonIds) {
         if(productId==null || productId<=0 || playerId!=null&&playerId<=0 || levelId!=null&&levelId<=0)
             throw new BusinessException(400,"请选择有效的商品和打手");
         if(playerId!=null && levelId!=null) throw new BusinessException(400,"指定打手和指定等级不能同时选择");
@@ -58,8 +65,8 @@ public class OrderPricingService {
         var offer = flashSale == null ? null : flashSale.offer(productId, userId);
         int quantity = ProductRules.requireQuantity(product, requestedQuantity, offer != null);
         if (offer != null) {
-            if (playerId != null || levelId != null || couponId != null || skuId != null)
-                throw new BusinessException(400, "秒杀商品不支持指定打手、等级、规格或优惠券叠加");
+            if (playerId != null || levelId != null || couponId != null || skuId != null || (addonIds != null && !addonIds.isEmpty()))
+                throw new BusinessException(400, "秒杀商品不支持指定打手、等级、规格、附加服务或优惠券叠加");
             BigDecimal flashPrice = offer.price();
             OrderQuote quote = new OrderQuote();
             quote.setProductId(productId);
@@ -67,6 +74,8 @@ public class OrderPricingService {
             quote.setQuantity(quantity);
             quote.setUnitPrice(flashPrice);
             quote.setBaseAmount(flashPrice);
+            quote.setAddons(List.of());
+            quote.setAddonAmount(BigDecimal.ZERO);
             quote.setFlashSale(true);
             quote.setFlashActivityId(offer.activityId());
             quote.setFlashEndsAtMs(offer.endsAtMs());
@@ -85,6 +94,13 @@ public class OrderPricingService {
         var sku=skus.purchasable(productId,skuId,lockSku);
         if (sku != null && sku.stock() < quantity)
             throw new BusinessException(409, "当前规格库存不足，请减少购买数量");
+        var selectedAddons = addons == null
+                ? (addonIds != null && !addonIds.isEmpty() ? throwMissingAddons() : java.util.List.<com.delta.product.service.ProductAddonService.Addon>of())
+                : addons.purchasable(productId, addonIds);
+        BigDecimal addonAmount = selectedAddons.stream()
+                .map(com.delta.product.service.ProductAddonService.Addon::price)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(2, RoundingMode.HALF_UP);
         long effectiveSales = Boolean.TRUE.equals(product.getPriceHikeEnabled()) ? ProductEffectiveSales.forProduct(jdbc, productId) : 0;
         BigDecimal currentUnitPrice = Money.positive(ProductRules.currentUnitPrice(product,
                 sku == null ? product.getPrice() : sku.price(), effectiveSales));
@@ -99,7 +115,8 @@ public class OrderPricingService {
         BigDecimal rate = rate(config);
         BigDecimal extra=base.multiply(rate).movePointLeft(2).setScale(2,RoundingMode.HALF_UP);
 
-        BigDecimal gross=Money.positive(base.add(extra));
+        BigDecimal preDiscount=Money.positive(base.add(addonAmount).add(extra));
+        BigDecimal gross=preDiscount;
         String memberTier=null;
         BigDecimal memberRate=BigDecimal.ONE;
         BigDecimal memberDiscount=BigDecimal.ZERO;
@@ -111,7 +128,7 @@ public class OrderPricingService {
             memberRate=selected.discountRate();
             memberDiscount=gross.multiply(BigDecimal.ONE.subtract(memberRate)).setScale(2,RoundingMode.HALF_UP);
             gross=Money.positive(gross.subtract(memberDiscount));
-            memberDiscount=Money.positive(base.add(extra)).subtract(gross);
+            memberDiscount=preDiscount.subtract(gross);
         }
         Long usedCoupon=null;
         String couponName=null;
@@ -127,6 +144,8 @@ public class OrderPricingService {
         quote.setQuantity(quantity);
         quote.setUnitPrice(currentUnitPrice);
         if(sku!=null){ quote.setSkuId(sku.id()); quote.setSkuName(sku.name()); }
+        quote.setAddons(selectedAddons.stream().map(a -> new OrderQuote.SelectedAddon(a.id(), a.name(), a.price())).toList());
+        quote.setAddonAmount(addonAmount);
         quote.setDesignatedPlayerId(playerId);quote.setPlayerLevelId(levelId);
         quote.setPlayerLevelName(config==null?null:config.getLevelName());
         quote.setBaseAmount(base);quote.setPriceIncreaseRate(rate);quote.setPriceIncreaseAmount(extra);
@@ -134,6 +153,10 @@ public class OrderPricingService {
         quote.setCouponId(usedCoupon);quote.setCouponName(couponName);quote.setCouponDiscountAmount(couponDiscount);
         quote.setAmount(gross);
         return quote;
+    }
+
+    private static java.util.List<com.delta.product.service.ProductAddonService.Addon> throwMissingAddons() {
+        throw new BusinessException(409, "所选附加服务暂不可用，请刷新重试");
     }
 
     private PlayerPriceConfig availablePlayer(long id){

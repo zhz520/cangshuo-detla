@@ -8,6 +8,7 @@ public interface PaymentService extends IService<Payment> {
 
     Payment createWxPayment(Long orderId, Long userId, WechatPayScene scene, String wxAppId);
     Payment createBalancePayment(Long orderId, Long userId);
+    java.util.List<Payment> createBatchBalancePayment(String batchNo, Long userId);
     /** 创建余额充值支付单，amount/rechargeBonus 取创建时的套餐快照。 */
     Payment createRechargePayment(String packageId, Long userId, WechatPayScene scene, String wxAppId);
     /** 创建打手入驻押金支付（金额来自 sys_config: player.deposit_amount），返回Payment含paymentNo */

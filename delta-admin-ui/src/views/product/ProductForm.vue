@@ -211,7 +211,8 @@
         </div>
       </el-form>
       <ProductSkuEditor v-if="isEdit && detailReady" :key="route.params.id" :product-id="String(route.params.id)" />
-      <p v-else-if="!isEdit" class="inline-tip">保存商品后，可在编辑页设置规格、价格和库存。</p>
+      <ProductAddonEditor v-if="isEdit && detailReady" :key="'addon-' + route.params.id" :product-id="String(route.params.id)" />
+      <p v-else-if="!isEdit" class="inline-tip">保存商品后，可在编辑页设置规格、库存和附加服务。</p>
     </el-card>
   </div>
 </template>
@@ -226,6 +227,7 @@ import { ElMessage } from 'element-plus'
 import ImageUpload from '@/components/ImageUpload.vue'
 import RichTextEditor from '@/components/RichTextEditor.vue'
 import ProductSkuEditor from './ProductSkuEditor.vue'
+import ProductAddonEditor from './ProductAddonEditor.vue'
 import ProductDetailMediaEditor from '@/components/ProductDetailMediaEditor.vue'
 import { useSiteStore } from '@/stores/site'
 import { thumbnailUrl } from '@/utils/image'
