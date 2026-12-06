@@ -23,7 +23,7 @@ class ScheduledTaskStatisticsSqlTest {
                 "refund_amount DECIMAL(12,2),commission_rate DECIMAL(5,4),status VARCHAR(24),complete_time TIMESTAMP," +
                 "created_at TIMESTAMP,updated_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE payment(id BIGINT AUTO_INCREMENT PRIMARY KEY,order_id BIGINT,amount DECIMAL(12,2)," +
-                "refund_amount DECIMAL(12,2),status VARCHAR(24),paid_at TIMESTAMP)");
+                "refund_amount DECIMAL(12,2),status VARCHAR(24),paid_at TIMESTAMP,biz_type VARCHAR(20) DEFAULT 'ORDER')");
         jdbc.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,created_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE complaint(id BIGINT PRIMARY KEY,created_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE statistics_daily(id BIGINT AUTO_INCREMENT PRIMARY KEY,stat_date DATE NOT NULL," +
@@ -39,6 +39,8 @@ class ScheduledTaskStatisticsSqlTest {
                 "DATEADD('DAY',-1,CURRENT_TIMESTAMP),DATEADD('DAY',-1,CURRENT_TIMESTAMP))");
         jdbc.update("INSERT INTO payment(order_id,amount,refund_amount,status,paid_at) " +
                 "VALUES(10,10,1,'PAID',DATEADD('DAY',-1,CURRENT_TIMESTAMP))");
+        jdbc.update("INSERT INTO payment(order_id,amount,refund_amount,status,paid_at,biz_type) " +
+                "VALUES(10,20,0,'PAID',DATEADD('DAY',-1,CURRENT_TIMESTAMP),'PLAYER_REWARD')");
         jdbc.update("INSERT INTO player VALUES(2,DATEADD('DAY',-1,CURRENT_TIMESTAMP))");
         jdbc.update("INSERT INTO complaint VALUES(1,DATEADD('DAY',-1,CURRENT_TIMESTAMP))");
 

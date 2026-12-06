@@ -115,19 +115,19 @@ public interface ScheduledTaskMapper {
             "AND DATE(complete_time)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COUNT(*) FROM `order` WHERE status='CANCELLED' AND DATE(updated_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COALESCE(SUM(GREATEST(p.amount-COALESCE(p.refund_amount,0),0)),0) " +
-            "FROM payment p WHERE p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
+            "FROM payment p WHERE p.biz_type<>'PLAYER_REWARD' AND p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COALESCE(SUM(GREATEST(p.amount-COALESCE(p.refund_amount,0),0)*COALESCE(o.commission_rate,0)),0) " +
             "FROM payment p JOIN `order` o ON o.id=p.order_id " +
-            "WHERE p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
+            "WHERE p.biz_type='ORDER' AND p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COALESCE(SUM(GREATEST(p.amount-COALESCE(p.refund_amount,0),0) * " +
             "(1-COALESCE(o.commission_rate,0))),0) FROM payment p JOIN `order` o ON o.id=p.order_id " +
-            "WHERE p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
+            "WHERE p.biz_type='ORDER' AND p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COUNT(*) FROM player WHERE DATE(created_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COUNT(DISTINCT player_id) FROM `order` WHERE player_id IS NOT NULL " +
             "AND DATE(updated_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COUNT(*) FROM complaint WHERE DATE(created_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "(SELECT COALESCE(SUM(GREATEST(p.amount-COALESCE(p.refund_amount,0),0)) / NULLIF(COUNT(DISTINCT p.order_id),0),0) " +
-            "FROM payment p WHERE p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
+            "FROM payment p WHERE p.biz_type<>'PLAYER_REWARD' AND p.status IN ('PAID','REFUNDED') AND DATE(p.paid_at)=DATE_SUB(CURDATE(), INTERVAL 1 DAY)), " +
             "NOW() ON DUPLICATE KEY UPDATE " +
             "new_user_count=VALUES(new_user_count),active_user_count=VALUES(active_user_count)," +
             "new_order_count=VALUES(new_order_count),completed_order_count=VALUES(completed_order_count)," +

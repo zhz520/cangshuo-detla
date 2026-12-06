@@ -52,7 +52,7 @@ class OrderPaymentPosting {
             throw new BusinessException("订单已超时，请重新下单");
 
         com.delta.common.utils.Money.positive(order.getAmount());
-        if(payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,orderId).eq(Payment::getStatus,"PAYING")
+        if(payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,orderId).eq(Payment::getBizType,"ORDER").eq(Payment::getStatus,"PAYING")
                 .in(Payment::getPayMethod,"WECHAT",WechatPayScene.MINIAPP.payMethod(),
                         WechatPayScene.OFFICIAL_ACCOUNT.payMethod(),WechatPayScene.H5.payMethod()))>0)
             throw new BusinessException(409,"订单已发起微信支付，请关闭该笔微信支付后再使用余额");
@@ -93,6 +93,7 @@ class OrderPaymentPosting {
                 throw new BusinessException("批次内存在已超时订单，请重新下单");
             com.delta.common.utils.Money.positive(order.getAmount());
             if (payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId, orderId)
+                    .eq(Payment::getBizType, "ORDER")
                     .eq(Payment::getStatus, "PAYING")
                     .in(Payment::getPayMethod, "WECHAT", WechatPayScene.MINIAPP.payMethod(),
                             WechatPayScene.OFFICIAL_ACCOUNT.payMethod(), WechatPayScene.H5.payMethod())) > 0) {

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.49.0",
-  "inputDigest": "sha256:41fe4671a111d1fee4464afe73469f25ecc62e4967cc39ee34dcb8b9e86374b4",
+  "inputDigest": "sha256:135b857355f1266d5e93db59499130cf393653e2ab2fe14502336d36f13562fb",
   "counts": {
     "modules": 19,
     "controllers": 132,
@@ -10,7 +10,7 @@
     "h5Pages": 69,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 201,
+    "backendTests": 203,
     "adminTests": 106,
     "h5Tests": 91
   },
@@ -166,6 +166,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/RefundDecisionAuthorizationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ReviewMySqlConcurrencyTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/RewardGrabIntegrationTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/RewardRollbackDrillTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/ScheduledTaskStatisticsSqlTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SensitiveWordControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/SensitiveWordModerationServiceTest.java",
@@ -253,6 +254,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/pay/controller/PaymentKeyStorePathTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/WxPaymentRecoveryTaskTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/PlayerDepositOverpaymentTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/PlayerRewardRefundBoundaryTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/RepeatedRefundNotificationTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/pay/service/impl/WxPaymentSecurityTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/platform/AuthorityInteropTest.java",
@@ -788,7 +790,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 30,
+      "mainJavaCount": 31,
       "controllers": [
         {
           "name": "BatchPaymentController",

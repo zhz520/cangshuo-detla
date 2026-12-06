@@ -13,6 +13,8 @@ import com.delta.common.utils.Money;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderService;
 import com.delta.pay.service.TransactionService;
+import com.delta.pay.entity.Payment;
+import com.delta.pay.service.RewardPaymentHook;
 import com.delta.player.entity.*;
 import com.delta.player.service.*;
 import com.delta.system.service.*;
@@ -29,7 +31,7 @@ import java.util.*;
 @Service
 @lombok.extern.slf4j.Slf4j
 @RequiredArgsConstructor
-public class RewardService extends ServiceImpl<RewardMapper,Reward> {
+public class RewardService extends ServiceImpl<RewardMapper,Reward> implements RewardPaymentHook {
     private final OrderService orders;
     private final PlayerService players;
     private final UserService users;
@@ -130,6 +132,51 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         notifyAfterCommit(new BusinessEvent(this,"打赏到账","PLAYER",order.getPlayerId(),orderId,"收到打赏，实收¥"+reward.getIncome()));
         return reward;
     }
+    @Override
+    public boolean onRewardPaid(Payment payment) {
+        // Never post a new WeChat reward on the compatibility version; use its original-route refund outbox.
+        return false;
+    }
+
+    @Override
+    public void onRewardRefundSucceeded(Payment payment) {
+        Reward reward = findRewardByPayment(payment);
+        if (reward == null || !Set.of("REVERSAL_REFUNDING", "REVERSAL_REFUND_FAILED").contains(reward.getStatus())) return;
+        reward.setStatus("REVERSED");
+        reward.setPendingRecovery(BigDecimal.ZERO);
+        reward.setReversedAt(LocalDateTime.now());
+        reward.setUpdatedAt(reward.getReversedAt());
+        if (!updateById(reward)) throw new IllegalStateException("打赏退款结果未保存");
+        notifyAfterCommit(new BusinessEvent(this, "打赏冲正", "USER", reward.getUserId(), reward.getOrderId(), "异常打赏已原路退回微信"));
+        notifyAfterCommit(new BusinessEvent(this, "打赏冲正", "PLAYER", reward.getPlayerId(), reward.getOrderId(), "异常打赏已冲正扣回"));
+    }
+
+    @Override
+    public void onRewardRefundFailed(Payment payment) {
+        Reward reward = findRewardByPayment(payment);
+        if (reward == null || !"REVERSAL_REFUNDING".equals(reward.getStatus())) return;
+        reward.setStatus("REVERSAL_REFUND_FAILED");
+        reward.setUpdatedAt(LocalDateTime.now());
+        if (!updateById(reward)) throw new IllegalStateException("打赏退款结果未保存");
+    }
+
+    private Reward findRewardByPayment(Payment payment) {
+        if (payment == null || !"PLAYER_REWARD".equals(payment.getBizType()) || payment.getPaymentNo() == null
+                || payment.getOrderId() == null || payment.getUserId() == null) return null;
+        return getOne(new LambdaQueryWrapper<Reward>()
+                .eq(Reward::getRewardNo, rewardNoFor(payment.getPaymentNo()))
+                .eq(Reward::getOrderId, payment.getOrderId())
+                .eq(Reward::getUserId, payment.getUserId())
+                .eq(Reward::getPaymentMethod, payment.getPayMethod())
+                .eq(Reward::getAmount, payment.getAmount())
+                .last("FOR UPDATE"));
+    }
+
+    private static String rewardNoFor(String paymentNo) {
+        String base = "RW" + (paymentNo == null ? "" : paymentNo);
+        return base.length() > 40 ? base.substring(0, 40) : base;
+    }
+
     private LambdaQueryWrapper<Reward> daily(LocalDateTime start,LocalDateTime end) {
         // Include reversed records, so reversal cannot be used to evade daily limits.
         return new LambdaQueryWrapper<Reward>().ge(Reward::getCreatedAt,start).lt(Reward::getCreatedAt,end);
@@ -161,7 +208,9 @@ public class RewardService extends ServiceImpl<RewardMapper,Reward> {
         Wallet wallet=wallets.getByUserId(snapshot.getUserId());
         PlayerWallet pw=playerWallets.getByPlayerId(snapshot.getPlayerId());
         Reward reward=getOne(new LambdaQueryWrapper<Reward>().eq(Reward::getId,id).last("FOR UPDATE"));
-        if("REVERSED".equals(reward.getStatus())) return reward;
+        if("REVERSED".equals(reward.getStatus()) || "REVERSAL_REFUNDING".equals(reward.getStatus())) return reward;
+        if (reward.getPaymentMethod() != null && !"BALANCE".equalsIgnoreCase(reward.getPaymentMethod()))
+            throw new BusinessException(409, "微信打赏原路退款须在支持发起退款的版本处理");
         if(wallet==null || pw==null) throw new BusinessException("钱包不存在，暂不能冲正");
         String before=reward.getStatus();reward.setReversalReason(reason);reward.setReversalAdminId(adminId);reward.setUpdatedAt(LocalDateTime.now());
         if(pw.getBalance().compareTo(reward.getIncome())<0) {

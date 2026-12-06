@@ -32,6 +32,12 @@ class PaymentRefunds {
     private final ApplicationEventPublisher eventPublisher;
     private final PaymentAccounts accounts;
     private final OrderPaymentPosting posting;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.delta.pay.service.RewardPaymentHook> rewardHookProvider;
+
+    private com.delta.pay.service.RewardPaymentHook rewardHook() {
+        return rewardHookProvider == null ? null : rewardHookProvider.getIfAvailable();
+    }
 
     void refundPlayerDeposit(IService<Payment> payments, Long paymentId, Long userId, BigDecimal amount, String reason) {
         if (paymentId == null || userId == null) throw new BusinessException(400, "押金退款参数不完整");
@@ -76,7 +82,7 @@ class PaymentRefunds {
         BigDecimal refundAmount=(BigDecimal)request.get("amount");
         com.delta.common.utils.Money.positive(refundAmount);
         Payment payment=accounts.lockPayment(payments, ((Number)paymentId).longValue());
-        if(payment.getOrderId()==null || !payment.getOrderId().equals(((Number)request.get("order_id")).longValue()))
+        if(!"ORDER".equals(payment.getBizType()) || payment.getOrderId()==null || !payment.getOrderId().equals(((Number)request.get("order_id")).longValue()))
             throw new BusinessException(409,"退款申请与支付订单不一致");
         if("REFUNDED".equals(payment.getStatus())) return;
         if("REFUNDING".equals(payment.getStatus())) {
@@ -102,12 +108,28 @@ class PaymentRefunds {
             // This row is a durable outbox. External calls happen only after the DB transaction commits.
             payment.setStatus("REFUNDING");
         } else throw new BusinessException("支付方式无效");
-        payments.updateById(payment);if(refreshOrder) updateRefundOrder(payments, payment);
+        if (!payments.updateById(payment)) throw new IllegalStateException("退款状态未保存");
+        if(refreshOrder) updateRefundOrder(payments, payment);
+    }
+
+    void refundPlayerReward(IService<Payment> payments, Long paymentId, BigDecimal amount, String reason) {
+        if (paymentId == null) throw new BusinessException(400, "打赏退款参数不完整");
+        com.delta.common.utils.Money.positive(amount);
+        Payment payment = accounts.lockPayment(payments, paymentId);
+        if (!"PLAYER_REWARD".equals(payment.getBizType()) || !PaymentAccounts.isWechatPayment(payment))
+            throw new BusinessException(400, "非微信打赏支付单");
+        if (amount.compareTo(payment.getAmount()) != 0) throw new BusinessException(400, "打赏须按原支付单整笔原路退款");
+        if ("REFUNDED".equals(payment.getStatus())) return;
+        if ("REFUNDING".equals(payment.getStatus())) return;
+        if (!"PAID".equals(payment.getStatus())) {
+            throw new BusinessException(409, "该打赏支付单当前状态不支持退款");
+        }
+        processRefund(payments, payment, amount, reason, false);
     }
 
     private void updateRefundOrder(IService<Payment> payments, Payment payment) {
-        if(payment.getOrderId()==null) return;
-        if(payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,payment.getOrderId()).eq(Payment::getStatus,"PAID").ne(Payment::getId,payment.getId()))>0) return;
+        if(payment.getOrderId()==null || !"ORDER".equals(payment.getBizType())) return;
+        if(payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,payment.getOrderId()).eq(Payment::getBizType,"ORDER").eq(Payment::getStatus,"PAID").ne(Payment::getId,payment.getId()))>0) return;
         Order order=orderService.getById(payment.getOrderId());if(order==null) return;
         String next="REFUNDED".equals(payment.getStatus())?"REFUNDED":"REFUNDING";
         String previous=order.getStatus();if(next.equals(previous)) return;
@@ -127,17 +149,22 @@ class PaymentRefunds {
         Payment payment=accounts.lockPayment(payments, candidate.getId());
         validateRefundNotification(payment,refundNo,transactionId,amount);
         if("REFUNDED".equals(payment.getStatus())) return;
-        boolean depositFailed = "PLAYER_DEPOSIT".equals(payment.getBizType()) && "REFUND_FAILED".equals(payment.getStatus());
-        if(!"REFUNDING".equals(payment.getStatus()) && !depositFailed) throw new BusinessException("退款状态不允许处理");
-        if(depositFailed && status != com.wechat.pay.java.service.refund.model.Status.SUCCESS) return;
+        boolean retryableFailed = ("PLAYER_DEPOSIT".equals(payment.getBizType()) || "PLAYER_REWARD".equals(payment.getBizType()))
+                && "REFUND_FAILED".equals(payment.getStatus());
+        if(!"REFUNDING".equals(payment.getStatus()) && !retryableFailed) throw new BusinessException("退款状态不允许处理");
+        if(retryableFailed && status != com.wechat.pay.java.service.refund.model.Status.SUCCESS) return;
         if(status==com.wechat.pay.java.service.refund.model.Status.SUCCESS) {
             payment.setStatus("REFUNDED");payment.setRefundTime(LocalDateTime.now());payments.updateById(payment);updateRefundOrder(payments, payment);
             syncDepositRefund(payments, payment, null);
+            var hook = rewardHook();
+            if ("PLAYER_REWARD".equals(payment.getBizType()) && hook != null) hook.onRewardRefundSucceeded(payment);
         } else if(status==com.wechat.pay.java.service.refund.model.Status.CLOSED || status==com.wechat.pay.java.service.refund.model.Status.ABNORMAL) {
             payment.setStatus("REFUND_FAILED");payments.updateById(payment);
             boolean closed = status == com.wechat.pay.java.service.refund.model.Status.CLOSED;
             syncDepositRefund(payments, payment, closed ? PaymentService.DEPOSIT_REFUND_CLOSED : "渠道退款异常，请在商户平台处理原退款单");
-            if (!"PLAYER_DEPOSIT".equals(payment.getBizType()))
+            var hook = rewardHook();
+            if ("PLAYER_REWARD".equals(payment.getBizType()) && hook != null) hook.onRewardRefundFailed(payment);
+            if ("ORDER".equals(payment.getBizType()))
                 eventPublisher.publishEvent(new BusinessEvent(payments,"ORDER_REFUND_FAILED","USER",payment.getUserId(),
                         payment.getOrderId(),"微信退款失败或关闭，请维护人员核查后重试"));
             log.error("微信退款需人工核查: paymentId={}, status={}",payment.getId(),status);

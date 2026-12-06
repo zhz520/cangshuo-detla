@@ -174,8 +174,8 @@ class CustomerMembershipReadTest {
         jdbc.execute("INSERT INTO `order`(id,user_id,player_id,cs_id,deleted) VALUES(21,7,3,5,0),(22,7,4,6,0),(23,7,4,NULL,0),(24,8,3,NULL,0),(25,7,3,NULL,1)");
         jdbc.execute("CREATE TABLE order_player(order_id BIGINT, player_id BIGINT, role VARCHAR(16), status VARCHAR(16))");
         jdbc.execute("INSERT INTO order_player VALUES(22,3,'TEAMMATE','ACCEPTED'),(23,3,'TEAMMATE','INVITED')");
-        jdbc.execute("CREATE TABLE payment(order_id BIGINT, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16))");
-        jdbc.update("INSERT INTO payment VALUES(21,?,100,'REFUNDED'),(21,5000,0,'PENDING')", payment);
+        jdbc.execute("CREATE TABLE payment(order_id BIGINT, biz_type VARCHAR(20), amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16))");
+        jdbc.update("INSERT INTO payment VALUES(21,'ORDER',?,100,'REFUNDED'),(21,'ORDER',5000,0,'PENDING'),(21,'PLAYER_REWARD',5000,0,'PAID')", payment);
         return ds;
     }
 

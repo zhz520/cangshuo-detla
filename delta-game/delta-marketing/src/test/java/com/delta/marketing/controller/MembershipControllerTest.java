@@ -31,7 +31,7 @@ class MembershipControllerTest {
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
         jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
-        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),biz_type VARCHAR(20) DEFAULT 'ORDER')");
         configs = mock(SysConfigService.class);
         controller = new MembershipController(new MembershipService(jdbc, configs));
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
@@ -42,7 +42,7 @@ class MembershipControllerTest {
     @Test
     void netSpendSelectsTheHighestReachedTier() {
         jdbc.update("INSERT INTO `order` VALUES(1,7)");
-        jdbc.update("INSERT INTO payment VALUES(1,1,'PAID',600,50)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount) VALUES(1,1,'PAID',600,50)");
         when(configs.getConfigValue("membership.enabled", "false")).thenReturn("true");
         when(configs.getConfigValue(eq("membership.tiers"), anyString())).thenReturn(
                 "[{\"code\":\"NORMAL\",\"name\":\"普通\",\"minSpend\":0,\"discountRate\":1},{\"code\":\"SILVER\",\"name\":\"白银\",\"minSpend\":500,\"discountRate\":0.98}]");

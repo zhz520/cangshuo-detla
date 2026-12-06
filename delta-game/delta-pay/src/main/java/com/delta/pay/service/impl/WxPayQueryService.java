@@ -32,7 +32,7 @@ class WxPayQueryService {
     boolean closeWxPayment(IService<Payment> payments, Long orderId,Long userId) {
         Order order=orderService.getById(orderId);
         if(order==null || !userId.equals(order.getUserId())) throw new BusinessException(404,"订单不存在");
-        var pending=payments.list(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,orderId).eq(Payment::getStatus,"PAYING")
+        var pending=payments.list(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,orderId).eq(Payment::getBizType,"ORDER").eq(Payment::getStatus,"PAYING")
                 .in(Payment::getPayMethod,"WECHAT",WechatPayScene.MINIAPP.payMethod(),
                         WechatPayScene.OFFICIAL_ACCOUNT.payMethod(),WechatPayScene.H5.payMethod()).last("FOR UPDATE"));
         if(pending.isEmpty()) return true;

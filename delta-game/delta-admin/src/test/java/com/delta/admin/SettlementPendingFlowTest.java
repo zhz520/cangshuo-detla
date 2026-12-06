@@ -109,7 +109,7 @@ class SettlementPendingFlowTest {
         DriverManagerDataSource dataSource = database();
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY, amount DECIMAL(12,2), status VARCHAR(20), settled INT)");
-        jdbc.execute("CREATE TABLE payment(order_id BIGINT, status VARCHAR(20), refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE payment(order_id BIGINT, biz_type VARCHAR(20), status VARCHAR(20), refund_amount DECIMAL(12,2))");
         jdbc.execute("CREATE TABLE player_income_settlement(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT, player_id BIGINT, role VARCHAR(20), amount DECIMAL(12,2), reversed_amount DECIMAL(12,2), status VARCHAR(20), release_at TIMESTAMP, released_at TIMESTAMP, attempts INT, last_error VARCHAR(255), next_attempt_at TIMESTAMP, remark VARCHAR(255), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.execute("CREATE TABLE IF NOT EXISTS refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
         jdbc.execute("CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_share DECIMAL(12,2),recovered DECIMAL(12,2),remaining DECIMAL(12,2),updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(order_id,player_id))");
@@ -117,7 +117,7 @@ class SettlementPendingFlowTest {
         jdbc.execute("CREATE TABLE IF NOT EXISTS refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(32))");
         jdbc.execute("CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(12,2),club_refund DECIMAL(12,2),player_refund DECIMAL(12,2),cs_refund DECIMAL(12,2),updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         jdbc.update("INSERT INTO `order` VALUES(100,100,'CONFIRMED',1)");
-        jdbc.update("INSERT INTO payment VALUES(100,'REFUNDED',40)");
+        jdbc.update("INSERT INTO payment VALUES(100,'ORDER','REFUNDED',40),(100,'PLAYER_REWARD','REFUNDED',10)");
         jdbc.update("INSERT INTO player_income_settlement(order_id,player_id,role,amount,reversed_amount,status,release_at,next_attempt_at) VALUES(100,1,'PRIMARY',80,0,'PENDING',DATEADD('HOUR',72,CURRENT_TIMESTAMP),DATEADD('HOUR',72,CURRENT_TIMESTAMP))");
         jdbc.update("INSERT INTO order_settlement_ledger VALUES(100,100,20,80,0,NULL)");
         PlayerWallet wallet = new PlayerWallet();

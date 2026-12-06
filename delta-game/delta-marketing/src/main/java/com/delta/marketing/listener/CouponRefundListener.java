@@ -19,7 +19,7 @@ public class CouponRefundListener {
         if (!"ORDER_REFUNDED".equals(event.getEventType()) || event.getOrderId() == null) return;
         Long orderId = event.getOrderId();
         var rows = jdbc.queryForList("SELECT o.amount,COALESCE(SUM(p.refund_amount),0) refunded FROM `order` o " +
-                "LEFT JOIN payment p ON p.order_id=o.id WHERE o.id=? GROUP BY o.id,o.amount", orderId);
+                "LEFT JOIN payment p ON p.order_id=o.id AND p.biz_type='ORDER' WHERE o.id=? GROUP BY o.id,o.amount", orderId);
         if (rows.isEmpty()) return;
         BigDecimal amount = (BigDecimal) rows.get(0).get("amount");
         BigDecimal refunded = (BigDecimal) rows.get(0).get("refunded");

@@ -34,7 +34,7 @@ public class DisplayService {
                         "SUM(COALESCE(p.amount,0)-COALESCE(p.refund_amount,0)) spend " +
                         "FROM payment p JOIN `order` o ON o.id=p.order_id JOIN `user` u ON u.id=o.user_id " +
                         "LEFT JOIN display_privacy dp ON dp.user_id=u.id " +
-                        "WHERE p.status IN ('PAID','REFUNDED') AND p.paid_at>=? AND COALESCE(u.is_guest,0)=0 " +
+                        "WHERE p.biz_type='ORDER' AND p.status IN ('PAID','REFUNDED') AND p.paid_at>=? AND COALESCE(u.is_guest,0)=0 " +
                         "AND u.status=1 AND u.deleted=0 AND COALESCE(dp.spend_rank_visible,1) IN (1,2) " +
                         "GROUP BY u.id,u.nickname,u.avatar,dp.spend_rank_visible HAVING spend>0 ORDER BY spend DESC,u.id ASC LIMIT ?",
                 (rs, i) -> new RankRow(rs.getLong("id"), rs.getString("nickname"), rs.getString("avatar"),

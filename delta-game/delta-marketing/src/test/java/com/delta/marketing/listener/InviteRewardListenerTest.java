@@ -20,7 +20,7 @@ class InviteRewardListenerTest {
         JdbcTemplate jdbc = new JdbcTemplate(ds);
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,status INT DEFAULT 1,deleted INT DEFAULT 0)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT,amount DECIMAL(12,2))");
-        jdbc.execute("CREATE TABLE payment(order_id BIGINT,status VARCHAR(20),refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE payment(order_id BIGINT,biz_type VARCHAR(20),status VARCHAR(20),refund_amount DECIMAL(12,2))");
         jdbc.execute("CREATE TABLE invite_relation(id BIGINT PRIMARY KEY,inviter_id BIGINT,invitee_id BIGINT,status VARCHAR(16),UNIQUE(invitee_id))");
         jdbc.execute("CREATE TABLE invite_reward(id BIGINT AUTO_INCREMENT PRIMARY KEY,inviter_id BIGINT,invitee_id BIGINT,order_id BIGINT,amount DECIMAL(12,2),status VARCHAR(16),UNIQUE(invitee_id))");
         jdbc.execute("CREATE TABLE invite_reward_debt(id BIGINT AUTO_INCREMENT PRIMARY KEY,reward_id BIGINT,inviter_id BIGINT,amount DECIMAL(12,2),status VARCHAR(16),created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,recovered_at TIMESTAMP NULL,UNIQUE(reward_id))");
@@ -92,7 +92,7 @@ class InviteRewardListenerTest {
         jdbc.update("INSERT INTO invite_relation VALUES(1,1,7,'REWARDED')");
         jdbc.update("INSERT INTO invite_reward(inviter_id,invitee_id,order_id,amount,status) VALUES(1,7,100,10,'PAID')");
         jdbc.update("INSERT INTO wallet(user_id,balance) VALUES(1,3.00)");
-        jdbc.update("INSERT INTO payment VALUES(100,'REFUNDED',100.00)");
+        jdbc.update("INSERT INTO payment VALUES(100,'ORDER','REFUNDED',100.00)");
 
         new InviteRewardRefundListener(jdbc).onOrderRefunded(
                 new BusinessEvent(this, "ORDER_REFUNDED", "USER", 7L, 100L, "全额退款"));
@@ -112,7 +112,7 @@ class InviteRewardListenerTest {
         jdbc.update("INSERT INTO invite_relation VALUES(1,1,7,'REWARDED')");
         jdbc.update("INSERT INTO invite_reward(inviter_id,invitee_id,order_id,amount,status) VALUES(1,7,100,10,'PAID')");
         jdbc.update("INSERT INTO wallet(user_id,balance) VALUES(1,0.00)");
-        jdbc.update("INSERT INTO payment VALUES(100,'REFUNDED',100.00)");
+        jdbc.update("INSERT INTO payment VALUES(100,'ORDER','REFUNDED',100.00)");
 
         new InviteRewardRefundListener(jdbc).onOrderRefunded(
                 new BusinessEvent(this, "ORDER_REFUNDED", "USER", 7L, 100L, "全额退款"));

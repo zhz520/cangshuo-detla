@@ -112,7 +112,7 @@ class PlayerDirectoryIntegrationTest {
         jdbc.update("UPDATE player SET review_count=1 WHERE id=1");
         jdbc.update("DELETE FROM sys_config WHERE config_key IN ('site_logo','membership.enabled')");
         jdbc.update("INSERT INTO sys_config(config_key,config_value) VALUES('site_logo','/logo.png')");
-        jdbc.execute("CREATE TABLE IF NOT EXISTS payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL)");
+        jdbc.execute("CREATE TABLE IF NOT EXISTS payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL,biz_type VARCHAR(20) DEFAULT 'ORDER')");
         var actor = new com.delta.system.entity.Admin();
         actor.setId(1L);
         actor.setStatus(1);

@@ -90,7 +90,7 @@ public class CustomerMembershipQuery {
                 LEFT JOIN (
                     SELECT o.user_id, SUM(COALESCE(p.amount,0)-COALESCE(p.refund_amount,0)) AS net
                     FROM `order` o JOIN payment p ON p.order_id=o.id
-                    WHERE o.user_id IN (:ids) AND p.status IN ('PAID','REFUNDED')
+                    WHERE o.user_id IN (:ids) AND p.biz_type='ORDER' AND p.status IN ('PAID','REFUNDED')
                     GROUP BY o.user_id
                 ) s ON s.user_id=u.id
                 WHERE u.id IN (:ids) AND u.deleted=0 AND COALESCE(u.is_guest,0)=0

@@ -27,7 +27,7 @@ public class SettlementRecoveryService {
   long id=event.getOrderId();var orders=jdbc.queryForList("SELECT amount,settled FROM `order` WHERE id=? FOR UPDATE",id);
   if(orders.isEmpty()||!("1".equals(String.valueOf(orders.get(0).get("settled")))||Boolean.TRUE.equals(orders.get(0).get("settled"))))return;
   BigDecimal amount=(BigDecimal)orders.get(0).get("amount");if(amount.signum()<=0)throw new BusinessException("订单结算金额异常");
-  BigDecimal refunded=jdbc.queryForObject("SELECT COALESCE(SUM(refund_amount),0) FROM payment WHERE order_id=? AND status='REFUNDED'",BigDecimal.class,id).min(amount);
+  BigDecimal refunded=jdbc.queryForObject("SELECT COALESCE(SUM(refund_amount),0) FROM payment WHERE order_id=? AND biz_type='ORDER' AND status='REFUNDED'",BigDecimal.class,id).min(amount);
   if(refunded.signum()<=0)return;
   Map<Long,Map<String,Object>> settlements=new HashMap<>();
   try {

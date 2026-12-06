@@ -288,7 +288,7 @@ class PublicUserHomeIntegrationTest {
             db.execute("CREATE TABLE player_follow(user_id BIGINT,player_id BIGINT,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
             db.execute("CREATE TABLE sys_config(config_key VARCHAR(64),config_value VARCHAR(512))");
             db.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
-            db.execute("CREATE TABLE payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL)");
+            db.execute("CREATE TABLE payment(order_id BIGINT,status VARCHAR(20),amount DECIMAL,refund_amount DECIMAL,biz_type VARCHAR(20) DEFAULT 'ORDER')");
             db.update("INSERT INTO `user`(id,nickname,avatar,created_at,openid,status,deleted,is_guest,phone,password) VALUES(?,?,?,TIMESTAMP '2026-11-23 14:22:54','fixture-openid',1,0,0,'fixture-phone','fixture-password')",
                     Long.parseLong(ID), primary ? "甲 13900000000" : "乙",
                     primary ? PUBLIC_AVATAR : "/file/site-a/2026/11/20/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.png");

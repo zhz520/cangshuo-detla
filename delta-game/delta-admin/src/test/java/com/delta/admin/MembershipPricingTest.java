@@ -25,9 +25,9 @@ class MembershipPricingTest {
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
         jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
-        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),biz_type VARCHAR(20) DEFAULT 'ORDER')");
         jdbc.update("INSERT INTO `order` VALUES(1,7)");
-        jdbc.update("INSERT INTO payment VALUES(1,1,'PAID',600,50)");
+        jdbc.update("INSERT INTO payment(id,order_id,status,amount,refund_amount) VALUES(1,1,'PAID',600,50)");
         ProductService products = mock(ProductService.class);
         Product product = new Product();
         product.setId(11L); product.setName("测试商品"); product.setStatus(1); product.setPrice(new BigDecimal("100.00"));
@@ -63,7 +63,7 @@ class MembershipPricingTest {
         jdbc.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,deleted INT DEFAULT 0,is_guest INT DEFAULT 0,manual_membership_level_id BIGINT)");
         jdbc.update("INSERT INTO `user`(id) VALUES(7)");
         jdbc.execute("CREATE TABLE `order`(id BIGINT PRIMARY KEY,user_id BIGINT)");
-        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2))");
+        jdbc.execute("CREATE TABLE payment(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(20),amount DECIMAL(12,2),refund_amount DECIMAL(12,2),biz_type VARCHAR(20) DEFAULT 'ORDER')");
         ProductService products = mock(ProductService.class);
         Product product = new Product();
         product.setId(11L); product.setName("测试商品"); product.setStatus(1); product.setPrice(new BigDecimal("100.00"));

@@ -40,6 +40,8 @@ class WxPayCallbackService {
     private final PaymentAccounts accounts;
     private final PaymentRefunds refunds;
     private final OrderPaymentPosting posting;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.beans.factory.ObjectProvider<com.delta.pay.service.RewardPaymentHook> rewardHookProvider;
 
     /** 由当前租户的渠道客户端验签解密，再交给锁单与幂等入账逻辑。 */
     void handleWxPayV3Notify(IService<Payment> payments, String jsonData, String serial, String nonce, String timestamp, String signature) {
@@ -100,7 +102,7 @@ class WxPayCallbackService {
                 || transaction.getAmount().getTotal()==null || transaction.getAmount().getTotal()!=com.delta.common.utils.Money.cents(payment.getAmount())
                 || transactionId==null || transactionId.isBlank())
             throw new BusinessException("支付通知与本地支付单不一致");
-        if("PAID".equals(payment.getStatus()) || ("PLAYER_DEPOSIT".equals(payment.getBizType())
+        if("PAID".equals(payment.getStatus()) || (java.util.Set.of("PLAYER_DEPOSIT", "PLAYER_REWARD").contains(payment.getBizType())
                 && java.util.Set.of("REFUNDING", "REFUNDED", "REFUND_FAILED").contains(payment.getStatus()))) {
             if(!transactionId.equals(payment.getWxTransactionId())) throw new BusinessException("支付交易号不一致");
             return;
@@ -112,7 +114,7 @@ class WxPayCallbackService {
             Order local=orderService.getById(payment.getOrderId());
             if(local==null || !local.getUserId().equals(payment.getUserId()) || local.getAmount().compareTo(payment.getAmount())!=0)
                 throw new BusinessException("订单状态或金额不匹配，等待支付对账处理");
-            if(java.util.Set.of("CANCELLED","REFUNDING","REFUNDED").contains(local.getStatus()) || payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,payment.getOrderId()).eq(Payment::getStatus,"PAID"))>0) {
+            if(java.util.Set.of("CANCELLED","REFUNDING","REFUNDED").contains(local.getStatus()) || payments.count(new LambdaQueryWrapper<Payment>().eq(Payment::getOrderId,payment.getOrderId()).eq(Payment::getBizType,"ORDER").eq(Payment::getStatus,"PAID"))>0) {
                 payment.setStatus("PAID");payment.setWxTransactionId(transactionId);payment.setPaidAt(LocalDateTime.now());payments.updateById(payment);
                 refunds.processRefund(payments, payment,payment.getAmount(),"迟到或重复支付自动原路退款",false);return;
             }
@@ -121,7 +123,7 @@ class WxPayCallbackService {
                 refunds.processRefund(payments, payment,payment.getAmount(),"订单已超过支付期限，自动原路退款",false);return;
             }
             if(!OrderStatusEnum.PENDING_PAYMENT.name().equals(local.getStatus())) throw new BusinessException("订单状态异常，等待支付对账处理");
-        } else if(!java.util.Set.of("RECHARGE","PLAYER_DEPOSIT").contains(payment.getBizType())) throw new BusinessException("支付业务类型无效");
+        } else if(!java.util.Set.of("RECHARGE","PLAYER_DEPOSIT","PLAYER_REWARD").contains(payment.getBizType())) throw new BusinessException("支付业务类型无效");
 
         if("PLAYER_DEPOSIT".equals(payment.getBizType())) {
             BigDecimal required=accounts.playerDepositRequiredAmount(payment.getUserId());
@@ -141,7 +143,7 @@ class WxPayCallbackService {
         payment.setStatus("PAID");
         payment.setWxTransactionId(transactionId);
         payment.setPaidAt(LocalDateTime.now());
-        payments.updateById(payment);
+        if (!payments.updateById(payment)) throw new IllegalStateException("支付结果未保存");
 
         if ("PLAYER_DEPOSIT".equals(payment.getBizType())) {
             // Keep the legacy player field pointing at the latest confirmed receipt;
@@ -153,6 +155,17 @@ class WxPayCallbackService {
 
         if ("RECHARGE".equals(payment.getBizType())) {
             creditRecharge(payment);
+            return;
+        }
+
+        if ("PLAYER_REWARD".equals(payment.getBizType())) {
+            var hook = rewardHookProvider == null ? null : rewardHookProvider.getIfAvailable();
+            boolean settled = hook != null && hook.onRewardPaid(payment);
+            if (!settled) {
+                refunds.processRefund(payments, payment, payment.getAmount(), "打赏已入账或不可用，自动原路退款", false);
+                log.warn("微信打赏不可入账自动退款: paymentId={}, orderId={}, userId={}",
+                        payment.getId(), payment.getOrderId(), payment.getUserId());
+            }
             return;
         }
 

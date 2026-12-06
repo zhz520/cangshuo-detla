@@ -49,6 +49,7 @@ public class WxPayPrepayService {
 
         Payment paidPayment = payments.getOne(new LambdaQueryWrapper<Payment>()
                 .eq(Payment::getOrderId, orderId)
+                .eq(Payment::getBizType, "ORDER")
                 .eq(Payment::getStatus, "PAID")
                 .last("LIMIT 1"));
         if (paidPayment != null) {
@@ -57,6 +58,7 @@ public class WxPayPrepayService {
 
         Payment existingPayment = payments.getOne(new LambdaQueryWrapper<Payment>()
                 .eq(Payment::getOrderId, orderId)
+                .eq(Payment::getBizType, "ORDER")
                 .eq(Payment::getStatus, "PAYING")
                 .eq(Payment::getPayMethod, scene.payMethod())
                 .eq(Payment::getWxAppId, normalizedAppId(wxAppId)));
