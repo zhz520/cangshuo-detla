@@ -35,6 +35,7 @@ class WechatIdentityServiceTest {
     final com.delta.user.service.WebLoginPolicy loginPolicy = mock(com.delta.user.service.WebLoginPolicy.class);
     JdbcTemplate jdbc;
     TransactionTemplate transaction;
+    final UserMapper userMapper = mock(UserMapper.class);
     WechatLoginIdentityStore loginStore;
     WechatIdentityService service;
     final Map<String,String> confirm = Map.of("appId", APP, "source","1","sourceVersion","0","target","2",
@@ -72,7 +73,7 @@ class WechatIdentityServiceTest {
         when(users.getById(1L)).thenReturn(source);
         when(users.getById(2L)).thenReturn(target);
         loginStore = new WechatLoginIdentityStore(jdbc);
-        service = new WechatIdentityService(jdbc, users, mock(UserMapper.class), mock(CrossModuleMapper.class),
+        service = new WechatIdentityService(jdbc, users, userMapper, mock(CrossModuleMapper.class),
                 mock(InviteController.class), loginStore, tokens, loginPolicy, new DataSourceTransactionManager(db));
     }
 
@@ -80,6 +81,16 @@ class WechatIdentityServiceTest {
         loginStore.save("website-app", 2L, "wechat-source-01", null, true);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE user_type='USER'", Integer.class)).isEqualTo(2);
         assertThat(loginStore.findOwner(APP, "wechat-source-01", false)).isEqualTo(1L);
+    }
+
+    @Test void missingOriginalPhonePreventsSelfServiceRelinkAndDetachEvenWithAnExistingSession() {
+        jdbc.update("UPDATE wechat_login_identity SET legacy_phone_guard='BLOCKED' WHERE user_id=2");
+        when(userMapper.manualWechatRecoveryRequired(2L)).thenReturn(1);
+        when(users.getOne(any())).thenReturn(user(2L, "h5:fixture", "13800000002"));
+        assertThatThrownBy(() -> service.detach(2L)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> service.attachToExisting(2L, "0", "another-app", "other", "", "", "")).isInstanceOf(BusinessException.class);
+        assertThat(loginStore.findOwner(APP,"wechat-previous-01",false)).isEqualTo(2L);
+        verifyNoInteractions(tokens);
     }
 
     @Test void historicalUserBindingRequiresOriginalPhoneAndCannotIssueTwice() {

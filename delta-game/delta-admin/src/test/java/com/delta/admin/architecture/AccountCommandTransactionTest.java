@@ -112,6 +112,7 @@ class AccountCommandTransactionTest {
             assertThat(ddl.find()).isTrue();
             jdbc.execute(ddl.group().replace("CREATE TABLE", "CREATE TABLE IF NOT EXISTS"));
         }
+        if (!MYSQL) jdbc.execute("CREATE TABLE IF NOT EXISTS wechat_login_identity(app_id VARCHAR(64),user_id BIGINT,openid VARCHAR(128),legacy_phone_guard CHAR(64))");
         jdbc.execute("CREATE TABLE IF NOT EXISTS payment(user_id BIGINT,biz_type VARCHAR(32),status VARCHAR(32),paid_at DATETIME)");
         oldPhone = phone(); newPhone = phone(); openid = "h5:" + oldPhone;
         jdbc.update("INSERT INTO `user`(openid,phone,auth_version) VALUES(?,?,3)",openid,oldPhone);
@@ -154,6 +155,14 @@ class AccountCommandTransactionTest {
         order.verify(limits).check("user-password-ip:127.0.0.1",50,600);
         order.verify(limits).check("user-password-phone:"+oldPhone,10,600);
         order.verify(otp).verifyLoginCaptcha("local","1234","127.0.0.1");order.verify(tokens).createToken(id,UserTypeEnum.USER);
+    }
+
+    @Test void oldSessionCannotClaimHistoricalAccountWithANewPhoneAlone() {
+        jdbc.update("UPDATE `user` SET phone='' WHERE id=?",id);
+        jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid,legacy_phone_guard) VALUES('fixture-manual',?,?,'BLOCKED')",id,openid);
+        assertThat(users.bindPhone(Map.of("phone",newPhone,"requestId","new","code","2")).getCode()).isEqualTo(409);
+        verifyNoInteractions(otp);
+        assertThat(jdbc.queryForObject("SELECT phone FROM `user` WHERE id=?",String.class,id)).isEmpty();
     }
 
     @Test void bindUsesBothScopedProofsAndRollsBackPlayerSyncOnUserConflict() {

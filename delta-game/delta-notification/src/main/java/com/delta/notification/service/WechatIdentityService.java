@@ -96,7 +96,12 @@ public class WechatIdentityService {
         if (originalPhoneRequired(app, openid)) throw new BusinessException(409, "请先通过微信登录验证原账号手机号");
     }
 
+    private void requireSelfService(Long id) {
+        if (mapper.manualWechatRecoveryRequired(id) > 0) throw new BusinessException(409, "该历史账号须先由客服核实原账号归属");
+    }
+
     private WechatWebLoginService.Completion sign(User user) {
+        requireSelfService(user.getId());
         return new WechatWebLoginService.Completion(
                 tokens.createToken(user.getId(), com.delta.common.enums.UserTypeEnum.USER), user.getId(),
                 user.getNickname(), user.getAvatar(), true, null, null);
@@ -201,6 +206,7 @@ public class WechatIdentityService {
             target = lockAccount(targetId);
             if (sourceId != null) source = lockAccount(sourceId);
         }
+        requireSelfService(targetId);
         if (!Objects.equals(proof.get("phone"), target.getPhone()) || !Objects.equals(proof.get("targetVersion"), version(target)))
             throw changed();
         rejectUnverifiedLegacy(appId, openid);
@@ -222,6 +228,7 @@ public class WechatIdentityService {
     public User attachToExisting(Long id, String expectedVersion, String appId, String openid, String unionid,
                                  String nickname, String headimgurl) {
         User user = lockAccount(id);
+        requireSelfService(id);
         if (!Objects.equals(expectedVersion, version(user))) throw changed();
         Long owner = loginStore.findOwner(appId, openid, true);
         rejectUnverifiedLegacy(appId, openid);
@@ -251,6 +258,7 @@ public class WechatIdentityService {
     @Transactional(rollbackFor = Exception.class)
     public void detach(Long id) {
         User user = lockAccount(id);
+        requireSelfService(id);
         if (!hasPhone(user)) throw new BusinessException(409, "请先绑定手机号，再解绑微信");
         if (!loginPolicy.phoneEnabled()) throw new BusinessException(409, "当前站点未开放手机号登录，暂不能解绑微信");
         loginStore.deleteAllForUser(id);
