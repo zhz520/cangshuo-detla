@@ -64,6 +64,8 @@ class WechatQrLoginServiceTest {
 
         // GET callback transitions ONLY to SCANNED (never CONFIRMED!)
         var cookie = new java.util.concurrent.atomic.AtomicReference<String>();
+        service.completeMobileAuth(null, mobileAuth.state(), mobileAuth.state(), cookie::set);
+        assertThat(cookie.get()).isNull();
         String confirmUrl = service.completeMobileAuth("wx-code-1", mobileAuth.state(), mobileAuth.state(), cookie::set);
         String confirmToken = cookie.get();
         assertThat(confirmToken).matches("[0-9a-f]{32}");
@@ -94,6 +96,7 @@ class WechatQrLoginServiceTest {
 
         when(official.exchangeOpenWebOAuth("wx-web-app", "openweb-code", true))
                 .thenReturn(new WechatProfileSyncService.WechatProfile("web-openid-1", "union-shared-1", "电脑玩家", "https://thirdwx.qlogo.cn/b/132"));
+        service.completeOpenWeb(null, started.cookieState(), started.cookieState());
         String redirect = service.completeOpenWeb("openweb-code", started.cookieState(), started.cookieState());
         assertThat(redirect).contains("wechat_ticket=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     }

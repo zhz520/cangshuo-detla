@@ -49,7 +49,6 @@ public class WechatWebLoginController {
                          @CookieValue(name = OAUTH_COOKIE, required = false) String browserState,
                          HttpServletResponse response) throws Exception {
         noStore(response);
-        cookie(response, "", Duration.ZERO);
         String redirect;
         try {
             redirect = service.complete(code, state, browserState);

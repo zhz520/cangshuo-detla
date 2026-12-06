@@ -75,12 +75,10 @@ public class WechatQrLoginService {
         if (!sameHex(state, browserState)) {
             throw new BusinessException(400, "微信扫码授权未完成，请重新扫码");
         }
+        if (code == null || code.isBlank() || code.length() > 256) return webLogin.failureRedirect();
         Map<String, String> claim = asMap(redis.getAndDelete(OPEN_WEB_STATE + state));
         if (claim == null || !policy.openWebQrEnabled() || !webLogin.openWebAppId().equals(claim.get("appId"))) {
             return webLogin.failureRedirect();
-        }
-        if (code == null || code.isBlank() || code.length() > 256) {
-            return failureRedirect(claim.get("returnTo"));
         }
         try {
             var profile = officialWechat.exchangeOpenWebOAuth(claim.get("appId"), code, policy.wechatUserinfoEnabled());
@@ -155,6 +153,9 @@ public class WechatQrLoginService {
         if (!sameHex(state, browserState)) {
             return mobileErrorUrl("授权校验已失效，请重新扫描电脑端二维码");
         }
+        if (code == null || code.isBlank() || code.length() > 256) {
+            return mobileErrorUrl("微信授权未完成，请重新扫码");
+        }
         Map<String, String> mobileClaim = asMap(redis.getAndDelete(MOBILE_STATE + state));
         if (mobileClaim == null || !policy.wechatEnabled() || !webLogin.appId().equals(mobileClaim.get("appId"))) {
             return mobileErrorUrl("登录二维码已过期，请在电脑端刷新后重扫");
@@ -164,9 +165,6 @@ public class WechatQrLoginService {
         Map<String, String> session = asMap(initial);
         if (session == null || !"PENDING".equals(session.get("status")) || !webLogin.appId().equals(session.get("appId"))) {
             return mobileErrorUrl("登录二维码已过期，请在电脑端刷新后重扫");
-        }
-        if (code == null || code.isBlank() || code.length() > 256) {
-            return mobileErrorUrl("微信授权未完成，请重新扫码");
         }
         try {
             var profile = officialWechat.exchangeWebLoginOAuth(webLogin.appId(), code, policy.wechatUserinfoEnabled());

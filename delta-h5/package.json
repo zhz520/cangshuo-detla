@@ -1,7 +1,7 @@
 {
   "name": "delta-h5",
   "description": "Static browser app. npm packages are build inputs; only the verified dist/ tree is deployed.",
-  "version": "1.50.0",
+  "version": "1.51.0",
   "private": true,
   "type": "module",
   "engines": {

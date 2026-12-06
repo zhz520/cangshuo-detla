@@ -70,9 +70,9 @@ public class WechatWebLoginService {
     public String complete(String code, String state, String browserState) throws Exception {
         if (!sameBrowser(state, browserState))
             throw new BusinessException(400, "微信授权未完成，请重新登录");
-        var claim = checked(redis.getAndDelete(STATE + state));
         if (code == null || code.isBlank() || code.length() > 256)
-            return failureRedirect(claim);
+            return failureRedirect();
+        var claim = checked(redis.getAndDelete(STATE + state));
         WechatProfileSyncService.WechatProfile profile;
         try {
             profile = officialWechat.exchangeWebLoginOAuth(claim.get("appId"), code, policy.wechatUserinfoEnabled());

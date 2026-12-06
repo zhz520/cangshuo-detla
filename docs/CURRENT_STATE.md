@@ -1,5 +1,7 @@
 # 当前状态
 
+**1.51.0 候选，尚未上线。** 520 真机扫码与通知须经负责人签收，之后才迁共享组并签发计划。Authorize 0.9.20。
+
 **[1.50.0 正式版](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.50.0)（`dd9dfbe7`）已上线五户。** [CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47636577162)、[冻结](https://github.com/zhz520/cangshuo-detla/actions/runs/47635668465)双绿。公网和源站各 15/15，财务 60/60，零 MySQL DDL。
 
 共享计划 `a57e45b2-5762-4a32-8073-807ba0163e69` 成功。520 19:15、共享组 20:15 的调度策略读取成功，审查默认关闭。Delta 回退 1.49.1，Authorize 0.9.20 回退 0.9.19；旧对象按已验证清单裁剪。
