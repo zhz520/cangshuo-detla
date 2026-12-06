@@ -3504,6 +3504,48 @@
     "path": "/user/auth/wechat/phone/confirm"
   },
   {
+    "controller": "WechatQrLoginController",
+    "handler": "openWebCallback",
+    "method": "GET",
+    "path": "/user/auth/wechat/qr/callback"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "cancel",
+    "method": "POST",
+    "path": "/user/auth/wechat/qr/cancel"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "confirm",
+    "method": "POST",
+    "path": "/user/auth/wechat/qr/confirm"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "mobileAuth",
+    "method": "GET",
+    "path": "/user/auth/wechat/qr/mobile-auth"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "mobileCallback",
+    "method": "GET",
+    "path": "/user/auth/wechat/qr/mobile-callback"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "start",
+    "method": "POST",
+    "path": "/user/auth/wechat/qr/start"
+  },
+  {
+    "controller": "WechatQrLoginController",
+    "handler": "status",
+    "method": "GET",
+    "path": "/user/auth/wechat/qr/status"
+  },
+  {
     "controller": "WechatWebLoginController",
     "handler": "security",
     "method": "GET",

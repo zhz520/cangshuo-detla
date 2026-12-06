@@ -1,8 +1,8 @@
 package com.delta.admin;
 
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
-import com.delta.notification.service.OfficialWechatService;
 import com.delta.notification.service.WechatIdentityService;
+import com.delta.notification.service.WechatLoginIdentityStore;
 import com.delta.common.exception.BusinessException;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.security.service.TokenService;
@@ -17,8 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.util.Map;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -29,14 +29,15 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class WechatIdentityServiceTest {
+    static final String APP = "wx-login-app";
     final UserService users = mock(UserService.class);
     final TokenService tokens = mock(TokenService.class);
     final com.delta.user.service.WebLoginPolicy loginPolicy = mock(com.delta.user.service.WebLoginPolicy.class);
-    final OfficialWechatService officialWechat = mock(OfficialWechatService.class);
     JdbcTemplate jdbc;
     TransactionTemplate transaction;
+    WechatLoginIdentityStore loginStore;
     WechatIdentityService service;
-    final Map<String,String> confirm = Map.of("source","1","sourceVersion","0","target","2",
+    final Map<String,String> confirm = Map.of("appId", APP, "source","1","sourceVersion","0","target","2",
             "targetVersion","0","phone","13800000002","openid","wechat-source-01","targetWechat","wechat-previous-01");
 
     @BeforeEach void setup() {
@@ -57,14 +58,18 @@ class WechatIdentityServiceTest {
         jdbc.execute("CREATE TABLE invite_relation(inviter_id BIGINT,invitee_id BIGINT)");
         jdbc.execute("CREATE TABLE chat_session(id1 BIGINT,id2 BIGINT)");
         jdbc.execute("CREATE TABLE guest_user_link(registered_user_id BIGINT)");
-        jdbc.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(user_type,user_id),UNIQUE(openid))");
+        jdbc.execute("CREATE TABLE wechat_login_identity(id BIGINT AUTO_INCREMENT PRIMARY KEY,app_id VARCHAR(64) NOT NULL,user_id BIGINT NOT NULL,openid VARCHAR(128) NOT NULL,unionid VARCHAR(128),UNIQUE(app_id,openid),UNIQUE(app_id,user_id))");
+        jdbc.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR(64),user_type VARCHAR(16),user_id BIGINT,openid VARCHAR(128),PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         jdbc.update("INSERT INTO `user` VALUES(1,'oa-legacy','',0,0),(2,'h5:13800000002','13800000002',0,0)");
-        jdbc.update("INSERT INTO wechat_official_binding VALUES('USER',1,'wechat-source-01'),('USER',2,'wechat-previous-01')");
+        jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid) VALUES(?,1,'wechat-source-01'),(?,2,'wechat-previous-01')", APP, APP);
         var source = user(1L, "oa-legacy", "");
         var target = user(2L, "h5:13800000002", "13800000002");
         when(users.getOne(any())).thenReturn(source, target);
+        when(users.getById(1L)).thenReturn(source);
+        when(users.getById(2L)).thenReturn(target);
+        loginStore = new WechatLoginIdentityStore(jdbc);
         service = new WechatIdentityService(jdbc, users, mock(UserMapper.class), mock(CrossModuleMapper.class),
-                mock(InviteController.class), officialWechat, tokens, loginPolicy, new DataSourceTransactionManager(db));
+                mock(InviteController.class), loginStore, tokens, loginPolicy, new DataSourceTransactionManager(db));
     }
 
     @Test void confirmedIdentityOnlyMergeKeepsOriginalPhoneAccountAndReplacesWechat() {
@@ -74,7 +79,7 @@ class WechatIdentityServiceTest {
         var result = transaction.execute(s -> service.merge(confirm));
         assertThat(result.userId()).isEqualTo(2L);
         assertThat(result.token()).isEqualTo("signed-result");
-        assertThat(jdbc.queryForList("SELECT openid FROM wechat_official_binding WHERE user_id=2",String.class))
+        assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity WHERE user_id=2",String.class))
                 .containsExactly("wechat-source-01");
         assertThat(jdbc.queryForObject("SELECT deleted FROM `user` WHERE id=1",Integer.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT user_id FROM `order` WHERE id=10",Long.class)).isEqualTo(2L);
@@ -85,7 +90,7 @@ class WechatIdentityServiceTest {
     @Test void historicalOrderBlocksMergeWithoutChangingEitherBinding() {
         jdbc.update("INSERT INTO `order` VALUES(10,1)");
         assertThatThrownBy(() -> transaction.execute(s -> service.merge(confirm))).isInstanceOf(BusinessException.class);
-        assertThat(jdbc.queryForList("SELECT openid FROM wechat_official_binding ORDER BY user_id",String.class))
+        assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity ORDER BY user_id",String.class))
                 .containsExactly("wechat-source-01","wechat-previous-01");
         assertThat(jdbc.queryForObject("SELECT user_id FROM `order` WHERE id=10",Long.class)).isEqualTo(1L);
         verifyNoInteractions(tokens);
@@ -95,7 +100,7 @@ class WechatIdentityServiceTest {
         jdbc.update("INSERT INTO wallet VALUES(1,0,2)");
         assertThatThrownBy(() -> transaction.execute(s -> service.merge(confirm)))
                 .isInstanceOfSatisfying(BusinessException.class, blocked -> assertThat(blocked.getCode()).isEqualTo(422));
-        assertThat(jdbc.queryForList("SELECT openid FROM wechat_official_binding ORDER BY user_id", String.class))
+        assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity ORDER BY user_id", String.class))
                 .containsExactly("wechat-source-01", "wechat-previous-01");
         assertThat(jdbc.queryForObject("SELECT frozen_amount FROM wallet WHERE user_id=1", java.math.BigDecimal.class))
                 .isEqualByComparingTo("2");
@@ -111,40 +116,41 @@ class WechatIdentityServiceTest {
         assertThat(result.userId()).isEqualTo(1L);
         assertThat(jdbc.queryForObject("SELECT phone FROM `user` WHERE id=1", String.class)).isEqualTo(unused);
         assertThat(jdbc.queryForObject("SELECT user_id FROM `order` WHERE id=10", Long.class)).isEqualTo(1L);
-        assertThat(jdbc.queryForList("SELECT openid FROM wechat_official_binding ORDER BY user_id", String.class))
+        assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity ORDER BY user_id", String.class))
                 .containsExactly("wechat-source-01", "wechat-previous-01");
     }
 
     @Test void targetBindingChangedAfterOtpCannotBeOverwrittenByOldConfirmation() {
-        jdbc.update("UPDATE wechat_official_binding SET openid='wechat-new-01' WHERE user_id=2");
+        jdbc.update("UPDATE wechat_login_identity SET openid='wechat-new-01' WHERE user_id=2");
         assertThatThrownBy(() -> transaction.execute(s -> service.merge(confirm))).isInstanceOf(BusinessException.class);
-        assertThat(jdbc.queryForList("SELECT openid FROM wechat_official_binding ORDER BY user_id", String.class))
+        assertThat(jdbc.queryForList("SELECT openid FROM wechat_login_identity ORDER BY user_id", String.class))
                 .containsExactly("wechat-source-01", "wechat-new-01");
         verifyNoInteractions(tokens);
     }
 
     @Test void personalCenterReturnsPendingSourceWithoutMovingBindings() {
-        jdbc.update("DELETE FROM wechat_official_binding WHERE user_id=2");
+        jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=2");
         when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
         when(users.getById(1L)).thenReturn(user(1L, "oa-legacy", ""));
-        var pending = transaction.execute(s -> service.attachToExisting(2L, "0", "wechat-source-01"));
+        var pending = transaction.execute(s -> service.attachToExisting(2L, "0", APP, "wechat-source-01", "", "", ""));
         assertThat(pending.getId()).isEqualTo(1L);
-        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_official_binding", Long.class)).containsExactly(1L);
-        verifyNoInteractions(tokens, officialWechat);
+        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_login_identity", Long.class)).containsExactly(1L);
+        verifyNoInteractions(tokens);
     }
 
     @Test void personalCenterCannotTakeWechatFromAnotherPhoneBoundAccount() {
-        jdbc.update("DELETE FROM wechat_official_binding WHERE user_id=2");
+        jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=2");
         when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
         when(users.getById(1L)).thenReturn(user(1L, "oa-legacy", "13800000001"));
-        assertThatThrownBy(() -> transaction.execute(s -> service.attachToExisting(2L, "0", "wechat-source-01")))
+        assertThatThrownBy(() -> transaction.execute(s -> service.attachToExisting(2L, "0", APP, "wechat-source-01", "", "", "")))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("其他正式账号");
-        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_official_binding", Long.class)).containsExactly(1L);
+        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_login_identity", Long.class)).containsExactly(1L);
     }
 
     @Test void concurrentConfirmedTakeoversCanOnlyMoveWechatOnce() throws Exception {
         jdbc.update("INSERT INTO `user` VALUES(3,'h5:13800000003','13800000003',0,0)");
-        jdbc.update("DELETE FROM wechat_official_binding WHERE user_id=2");
+        when(users.getById(3L)).thenReturn(user(3L, "h5:13800000003", "13800000003"));
+        jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=2");
         jdbc.update("INSERT INTO wallet VALUES(1,0,0)");
         var first = new HashMap<>(confirm); first.put("targetWechat", "");
         var other = new HashMap<>(first); other.put("target", "3"); other.put("phone", "13800000003");
@@ -165,7 +171,7 @@ class WechatIdentityServiceTest {
                     () -> tryTransfer(first, ready), () -> tryTransfer(other, ready)), 10, TimeUnit.SECONDS);
             assertThat(java.util.List.of(transfers.get(0).get(), transfers.get(1).get()))
                     .containsExactlyInAnyOrder(true, false);
-            assertThat(jdbc.queryForList("SELECT user_id FROM wechat_official_binding", Long.class)).hasSize(1).allMatch(id -> id == 2L || id == 3L);
+            assertThat(jdbc.queryForList("SELECT user_id FROM wechat_login_identity", Long.class)).hasSize(1).allMatch(id -> id == 2L || id == 3L);
             verify(tokens, times(1)).createToken(anyLong(), any(com.delta.common.enums.UserTypeEnum.class));
         } finally { executor.shutdownNow(); }
     }
@@ -182,35 +188,50 @@ class WechatIdentityServiceTest {
     @Test void noPhoneMeansNoUnbind() {
         assertThatThrownBy(() -> transaction.executeWithoutResult(s -> service.detach(1L)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("先绑定手机号");
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding",Integer.class)).isEqualTo(2);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_login_identity",Integer.class)).isEqualTo(2);
     }
 
-    @Test void cannotUnbindTheOnlyAvailablePrimaryLogin() {
+    @Test void cannotUnbindTheOnlyAvailablePrimaryLoginAndDetachPreservesNotifications() {
+        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'USER',2,'wechat-previous-01')", APP);
         when(users.getOne(any())).thenReturn(user(2L, "oa-existing", "13800000002"));
         assertThatThrownBy(() -> transaction.executeWithoutResult(s -> service.detach(2L)))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("未开放手机号登录");
-        verifyNoInteractions(officialWechat);
         when(loginPolicy.phoneEnabled()).thenReturn(true);
         transaction.executeWithoutResult(s -> service.detach(2L));
-        verify(officialWechat).removeBinding("USER", 2L);
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_login_identity WHERE user_id=2", Integer.class)).isZero();
+        // 解绑登录微信绝不能影响公众号通知订阅
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient WHERE user_type='USER' AND user_id=2", Integer.class)).isEqualTo(1);
     }
 
-    @Test void checkAvailableOpenidForUserReportsPlayerRoleOccupation() {
-        jdbc.update("INSERT INTO wechat_official_binding VALUES('PLAYER', 99, 'oa-player-only')");
-        assertThatThrownBy(() -> service.checkAvailableOpenidForUser("oa-player-only", 2L))
-                .isInstanceOf(BusinessException.class)
-                .hasMessageContaining("打手端");
+    @Test void playerOrAdminNotificationBindingNeverBlocksUserWechatLogin() {
+        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'PLAYER',99,'oa-player-only')", APP);
+        jdbc.update("INSERT INTO wechat_notice_recipient VALUES(?,'ADMIN',88,'oa-player-only')", APP);
+        assertThatCode(() -> service.checkAvailableOpenidForUser(APP, "oa-player-only", 2L))
+                .doesNotThrowAnyException();
+    }
+
+    @Test void unionidMatchesExistingUserAcrossOpenWebAndOfficialApps() {
+        jdbc.update("UPDATE wechat_login_identity SET unionid='union-shared-01' WHERE user_id=2");
+        when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
+        when(tokens.createToken(eq(2L), any(com.delta.common.enums.UserTypeEnum.class))).thenReturn("web-qr-jwt");
+
+        var result = transaction.execute(s -> service.signIfBound("wx-open-web-app", "web-openid-99", "union-shared-01", "", ""));
+        assertThat(result).isNotNull();
+        assertThat(result.userId()).isEqualTo(2L);
+        assertThat(result.token()).isEqualTo("web-qr-jwt");
+        assertThat(jdbc.queryForObject("SELECT openid FROM wechat_login_identity WHERE app_id='wx-open-web-app' AND user_id=2", String.class))
+                .isEqualTo("web-openid-99");
     }
 
     @Test void deletedUserBindingIsAutomaticallyReleasedOnRebind() {
         jdbc.update("INSERT INTO `user` VALUES(9,'oa-closed','13800000009',0,1)");
-        jdbc.update("INSERT INTO wechat_official_binding VALUES('USER', 9, 'oa-closed')");
-        jdbc.update("DELETE FROM wechat_official_binding WHERE user_id=2");
+        jdbc.update("INSERT INTO wechat_login_identity(app_id,user_id,openid) VALUES(?, 9, 'oa-closed')", APP);
+        jdbc.update("DELETE FROM wechat_login_identity WHERE user_id=2");
         when(users.getOne(any())).thenReturn(user(2L, "h5:13800000002", "13800000002"));
-        var pending = transaction.execute(s -> service.attachToExisting(2L, "0", "oa-closed"));
+        var pending = transaction.execute(s -> service.attachToExisting(2L, "0", APP, "oa-closed", "", "", ""));
         assertThat(pending).isNull();
-        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_official_binding WHERE openid='oa-closed'", Long.class))
-                .isEmpty();
+        assertThat(jdbc.queryForList("SELECT user_id FROM wechat_login_identity WHERE openid='oa-closed'", Long.class))
+                .containsExactly(2L);
     }
 
     private static User user(long id,String openid,String phone) {

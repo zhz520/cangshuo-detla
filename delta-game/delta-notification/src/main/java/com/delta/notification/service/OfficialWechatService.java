@@ -78,11 +78,16 @@ public class OfficialWechatService {
  synchronized boolean deliver(){
   return queue.deliver(() -> platform.featureEnabled(FEATURE_ID), this::enabled, this::send);
  }
- // 开放平台收件人必须按当前发送号的 AppID 查找，不能拿其他公众号的 OpenID 投递。
+ // 所有模式（托管/直连/旧配置）的通知收件人统一按 (app_id, user_type, user_id) 存储在 wechat_notice_recipient，与登录身份彻底解耦。
+ private String effectiveNoticeAppId(WechatNotificationSender.Selection sender){
+  if(sender==null)return "legacy";
+  String appId=sender.appId()==null?"":sender.appId().trim();
+  return appId.isEmpty()?"legacy":appId;
+ }
  private List<String> recipient(WechatNotificationSender.Selection sender,Object type,Object id){
   if(!sender.ready())return List.of();
-  if(sender.managed())return jdbc.queryForList("SELECT openid FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",String.class,sender.appId(),type,id);
-  return jdbc.queryForList("SELECT openid FROM wechat_official_binding WHERE user_type=? AND user_id=?",String.class,type,id);
+  String appId=effectiveNoticeAppId(sender);
+  return jdbc.queryForList("SELECT openid FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",String.class,appId,type,id);
  }
  private boolean enabled(WechatNotificationSender.Selection sender){
   String setting=configs.getConfigValue("wechat.official.enabled","auto");
@@ -114,9 +119,9 @@ public class OfficialWechatService {
   if(result.getIntValue("errcode")!=0){
    int code=result.getIntValue("errcode");
    if(Set.of(40001,40014,42001).contains(code))accessTokens.remove(scope()+":"+sender.appId());
-   if(code==43004 && sender.managed()){
+   if(code==43004){
     jdbc.update("DELETE FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=? AND openid=?",
-      sender.appId(),row.get("user_type"),row.get("user_id"),bindings.get(0));
+      effectiveNoticeAppId(sender),row.get("user_type"),row.get("user_id"),bindings.get(0));
     throw new DeliveryError("RECIPIENT_NOT_SUBSCRIBED");
    }
    throw new DeliveryError("WECHAT_"+code);
@@ -182,39 +187,22 @@ public class OfficialWechatService {
       ||!sender.status().equals(claim.getString("sender")))throw new BusinessException(409,"通知发送公众号已变更，请重新绑定");
   if(sender.managed()){
    String openid=bindingOAuth.verifiedFollower(sender,code,accounts);
-   saveVerifiedRecipient(sender.appId(),type,id,openid);
+   saveVerifiedRecipient(effectiveNoticeAppId(sender),type,id,openid);
    wakeUnbound(type,id);
    return;
   }
   String openid=bindingOAuth.exchangeDirectCode(sender.appId(),"DIRECT".equals(sender.status())?accounts.directNotificationSecret(sender):
     configs.getConfigValue("wechat.official.app_secret","").trim(),code);
-  String lockKey="wechat:binding:openid:"+openid,lockValue=UUID.randomUUID().toString();
-  Boolean acquired=redis.opsForValue().setIfAbsent(namespaced(lockKey),lockValue,Duration.ofSeconds(15));
-  if(!Boolean.TRUE.equals(acquired))throw new BusinessException(409,"该微信正在绑定其他账号，请稍后刷新重试");
-  boolean synchronizationActive=TransactionSynchronizationManager.isSynchronizationActive();
-  if(synchronizationActive)TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization(){
-   @Override public void afterCompletion(int status){releaseBindingLock(lockKey,lockValue);}
-  });
-  try{
-   // Login, transfer and detach lock a USER before changing the shared binding row.
-   if ("USER".equals(type)) {
-    if (jdbc.queryForList("SELECT id FROM `user` WHERE id=? AND deleted=0 AND status=1 FOR UPDATE", Long.class, id).isEmpty())
-     throw new BusinessException(403,"账号暂不可用，请联系客服");
-    var current = jdbc.queryForList("SELECT openid FROM wechat_official_binding WHERE user_type='USER' AND user_id=? FOR UPDATE", String.class, id);
-    if (!current.isEmpty() && !current.get(0).equals(openid))
-     throw new BusinessException(409,"当前账号已绑定其他微信，请在账号安全中管理绑定");
-   }
-   saveBinding(type,id,openid);
-  }finally{
-   if(!synchronizationActive)releaseBindingLock(lockKey,lockValue);
-  }
+  saveVerifiedRecipient(effectiveNoticeAppId(sender),type,id,openid);
   wakeUnbound(type,id);
  }
  private void wakeUnbound(String type,Long id){
   jdbc.update("UPDATE wechat_notice_queue SET status='PENDING',attempts=0,next_at=CURRENT_TIMESTAMP WHERE user_type=? AND user_id=? AND status IN ('RETRY','FAILED') AND last_error IN ('RECIPIENT_NOT_BOUND','RECIPIENT_NOT_SUBSCRIBED') AND created_at>?",type,id,LocalDateTime.now().minusDays(1));
  }
  private void saveVerifiedRecipient(String appId,String type,Long id,String openid){
-  // Transactional delete + insert: a conflicting OpenID rolls back instead of stealing another recipient's binding.
+  // 按 (app_id, user_type, openid) 唯一约束：同一微信号可分别订阅不同角色通知，但同角色不可被不同账号共用。
+  Long used=jdbc.queryForObject("SELECT COUNT(*) FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND openid=? AND user_id<>?",Long.class,appId,type,openid,id);
+  if(used!=null&&used>0)throw new BusinessException(409,"该微信已在当前端绑定其他账号的通知，请先在原账号解除通知绑定");
   jdbc.update("DELETE FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",appId,type,id);
   try{
    jdbc.update("INSERT INTO wechat_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,?,?,?)",appId,type,id,openid);
@@ -225,44 +213,37 @@ public class OfficialWechatService {
   String type=canonicalUserType(rawType);
   var sender=senders.current();
   if(!sender.ready())throw new BusinessException(409,"请先选择通知发送公众号");
-  if(sender.managed())jdbc.update("DELETE FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",sender.appId(),type,id);
-  else removeBinding(type,id);
+  jdbc.update("DELETE FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",effectiveNoticeAppId(sender),type,id);
  }
  public String exchangeOpenid(String code)throws Exception{
   return exchangeOpenid(configs.getConfigValue("wechat.official.app_id","").trim(),code);
  }
  public String exchangeOpenid(String expectedAppId,String code)throws Exception{
+  return exchangeWebLoginOAuth(expectedAppId,code,false).openid();
+ }
+ public WechatProfileSyncService.WechatProfile exchangeWebLoginOAuth(String expectedAppId,String code,boolean fetchUserInfo)throws Exception{
   // Use only the credentials of the account that authorized this web login.
   String appId=configs.getConfigValue("wechat.official.app_id","").trim();
   String secret=configs.getConfigValue("wechat.official.app_secret","").trim();
   if(appId.isEmpty()||!appId.equals(expectedAppId)||secret.isEmpty()||"********".equals(secret))
    throw new BusinessException(409,"微信网页授权配置已变更，请重新登录");
-  return bindingOAuth.exchangeDirectCode(appId,secret,code);
+  return bindingOAuth.exchangeDirectOAuth(appId,secret,code,fetchUserInfo);
+ }
+ public WechatProfileSyncService.WechatProfile exchangeOpenWebOAuth(String expectedAppId,String code,boolean fetchUserInfo)throws Exception{
+  String appId=configs.getConfigValue("wechat.open_web.app_id","").trim();
+  String secret=configs.getConfigValue("wechat.open_web.app_secret","").trim();
+  if(appId.isEmpty()||!appId.equals(expectedAppId)||secret.isEmpty()||"********".equals(secret))
+   throw new BusinessException(409,"微信开放平台网站应用配置已变更，请重新扫码");
+  return bindingOAuth.exchangeDirectOAuth(appId,secret,code,fetchUserInfo);
  }
  void saveBinding(String rawType,Long id,String openid){
   String type=canonicalUserType(rawType);
-  Long used=jdbc.queryForObject("SELECT COUNT(*) FROM wechat_official_binding WHERE openid=? AND (user_type<>? OR user_id<>?)",Long.class,openid,type,id);
-  if(used!=null&&used>0)throw new BusinessException(409,"该微信已绑定其他账号，请先在原账号解除绑定");
-  jdbc.update("DELETE FROM wechat_official_binding WHERE user_type=? AND user_id=?",type,id);
-  try{
-   jdbc.update("INSERT INTO wechat_official_binding(user_type,user_id,openid) VALUES (?,?,?)",type,id,openid);
-  }catch(DuplicateKeyException error){
-   throw new BusinessException(409,"该微信或当前账号刚完成其他绑定，请刷新后重试");
-  }
+  saveVerifiedRecipient(effectiveNoticeAppId(senders.current()),type,id,openid);
  }
  @Transactional(rollbackFor=Exception.class)
  public void removeBinding(String rawType,Long id){
   String type=canonicalUserType(rawType);
-  if ("USER".equals(type)) {
-   var phones=jdbc.query("SELECT phone FROM `user` WHERE id=? AND deleted=0 FOR UPDATE",
-       (rs,n)->rs.getString("phone"),id);
-   if (phones.isEmpty() || phones.get(0)==null || !phones.get(0).matches("1[0-9]{10}"))
-    throw new BusinessException(409,"请先绑定手机号，再解绑微信");
-   var policy = new com.delta.user.service.WebLoginPolicy(configs);
-   if (policy.wechatEnabled() && (!policy.phoneEnabled() || !smsConfigured()))
-    throw new BusinessException(409,"手机验证码登录暂不可用，请先联系平台开启，再解绑微信");
-  }
-  jdbc.update("DELETE FROM wechat_official_binding WHERE user_type=? AND user_id=?",type,id);
+  jdbc.update("DELETE FROM wechat_notice_recipient WHERE app_id=? AND user_type=? AND user_id=?",effectiveNoticeAppId(senders.current()),type,id);
  }
  private boolean smsConfigured() {
   return smsGateway!=null && smsGateway.enabled() && "true".equalsIgnoreCase(configs.getConfigValue("sms.aliyun.otp_enabled","false"));

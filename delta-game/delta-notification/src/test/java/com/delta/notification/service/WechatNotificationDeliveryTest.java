@@ -45,7 +45,7 @@ class WechatNotificationDeliveryTest {
         db.execute("CREATE TABLE wechat_mp_template(account_id VARCHAR,role VARCHAR,scenario VARCHAR,template_id VARCHAR,fields_json VARCHAR,url VARCHAR,miniprogram_json VARCHAR,enabled INT,source VARCHAR DEFAULT 'LOCAL')");
         db.execute("CREATE TABLE wechat_mp_template_catalog(account_id VARCHAR,template_id VARCHAR,content TEXT,title VARCHAR,PRIMARY KEY(account_id,template_id))");
         db.execute("CREATE TABLE wechat_notice_sender(id INT PRIMARY KEY,mode VARCHAR,account_id VARCHAR)");
-        db.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR,user_type VARCHAR,user_id BIGINT,openid VARCHAR,PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,openid))");
+        db.execute("CREATE TABLE wechat_notice_recipient(app_id VARCHAR,user_type VARCHAR,user_id BIGINT,openid VARCHAR,PRIMARY KEY(app_id,user_type,user_id),UNIQUE(app_id,user_type,openid))");
         db.execute("CREATE TABLE wechat_official_binding(user_type VARCHAR,user_id BIGINT,openid VARCHAR)");
         db.execute("CREATE TABLE wechat_notice_queue(id VARCHAR PRIMARY KEY,dedupe_key VARCHAR UNIQUE,event_type VARCHAR,user_type VARCHAR,user_id BIGINT,order_id BIGINT,message VARCHAR,approval_operator VARCHAR,approval_epoch_ms BIGINT,status VARCHAR,attempts INT DEFAULT 0,last_error VARCHAR,next_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
         senders=new WechatNotificationSender(db,configs);
@@ -226,7 +226,8 @@ class WechatNotificationDeliveryTest {
         when(configs.getConfigValue("wechat.official.app_secret","")).thenReturn("legacy-fixture");
         when(configs.getConfigValue("wechat.official.templates.user","{}")).thenReturn("{\"new_order\":{\"templateId\":\"old-template\",\"fields\":{\"thing1\":\"message\"}}}");
         doReturn("direct-token").when(accounts).notificationToken(argThat(s->s!=null && s.status().equals("DIRECT")));
-        db.update("INSERT INTO wechat_official_binding VALUES('USER',7,'old-openid')");
+        bind("direct-app","old-openid");
+        bind("legacy-app","old-openid");
         assertThat(senders.current().status()).isEqualTo("DIRECT");
         assertThat(senders.current().candidates()).extracting(WechatNotificationSender.Candidate::id).containsExactly("d");
         enqueue();official.deliver();assertThat(urls.get(0)).endsWith("direct-token");
@@ -352,7 +353,7 @@ class WechatNotificationDeliveryTest {
         db.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,nickname VARCHAR)");
         db.execute("CREATE TABLE admin(id BIGINT PRIMARY KEY,nickname VARCHAR,username VARCHAR)");
         db.update("INSERT INTO `user`(id,nickname) VALUES(7,'测试用户')");
-        db.update("INSERT INTO wechat_official_binding VALUES('USER',7,'secret-openid-never-expose')");
+        db.update("INSERT INTO wechat_notice_recipient(app_id,user_type,user_id,openid) VALUES(?,?,?,?)", A, "USER", 7L, "secret-openid-never-expose");
         account("d", A, "DIRECT");
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> ops = mock(ValueOperations.class);

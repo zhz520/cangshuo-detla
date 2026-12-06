@@ -36,9 +36,11 @@ class WechatWebLoginServiceTest {
 
     @BeforeEach void initialize() throws Exception {
         when(policy.wechatEnabled()).thenReturn(true);
+        when(policy.wechatUserinfoEnabled()).thenReturn(true);
         when(policy.customerOrigin()).thenReturn("https://shop.example.com");
         when(configs.getConfigValue("wechat.official.app_id", "")).thenReturn("wx-test");
-        when(official.exchangeOpenid("wx-test", "test-code")).thenReturn(OPENID);
+        when(official.exchangeWebLoginOAuth(eq("wx-test"), eq("test-code"), anyBoolean()))
+                .thenReturn(new com.delta.notification.service.WechatProfileSyncService.WechatProfile(OPENID, "union-test-01", "微信测试昵称", "https://thirdwx.qlogo.cn/mmopen/test/132"));
         doAnswer(call -> {cache.put(call.getArgument(0), call.getArgument(1)); return null;})
                 .when(redis).set(anyString(), any(), anyLong(), any(TimeUnit.class));
         when(redis.get(anyString())).thenAnswer(call -> cache.get(call.getArgument(0)));
@@ -60,7 +62,7 @@ class WechatWebLoginServiceTest {
 
     String ticket() throws Exception {
         var auth = service.start("/pages/login/index?redirect=%2Fpages%2Fmine%2Findex", "", null);
-        assertThat(auth.url()).contains("scope=snsapi_base",
+        assertThat(auth.url()).contains("scope=snsapi_userinfo",
                 "redirect_uri=https%3A%2F%2Fshop.example.com%2Fapi%2Fuser%2Fauth%2Fwechat%2Fcallback");
         String callback = service.complete("test-code", auth.state(), auth.state());
         return callback.substring(callback.indexOf("wechat_ticket=") + "wechat_ticket=".length());
@@ -80,7 +82,7 @@ class WechatWebLoginServiceTest {
         service.complete("test-code", auth.state(), auth.state());
         assertThatThrownBy(() -> service.complete("test-code", auth.state(), auth.state()))
                 .isInstanceOf(BusinessException.class);
-        verify(official, times(1)).exchangeOpenid("wx-test", "test-code");
+        verify(official, times(1)).exchangeWebLoginOAuth("wx-test", "test-code", true);
     }
 
     @Test
@@ -103,7 +105,7 @@ class WechatWebLoginServiceTest {
         legacy.setOpenid("oa-legacy-fixture");
         legacy.setPhone("");
         legacy.setStatus(1);
-        when(identity.findWechatAccount(OPENID)).thenReturn(legacy);
+        when(identity.findWechatAccount("wx-test", OPENID, "union-test-01")).thenReturn(legacy);
         var pending = service.exchange(ticket());
         assertThat(pending.phoneBound()).isFalse();
         assertThat(pending.token()).isNull();
@@ -130,7 +132,7 @@ class WechatWebLoginServiceTest {
         User target = new User(); target.setId(7L); target.setPhone(PHONE); target.setAuthVersion(3L);
         User source = new User(); source.setId(42L); source.setOpenid("oa-test");
         when(identity.requireAccount(7L)).thenReturn(target);
-        when(identity.attachToExisting(7L, "3", OPENID)).thenReturn(source);
+        when(identity.attachToExisting(eq(7L), eq("3"), eq("wx-test"), eq(OPENID), anyString(), anyString(), anyString())).thenReturn(source);
         String oauth = accountTicket(7L);
         assertThatThrownBy(() -> service.bindExisting(8L, oauth)).isInstanceOf(BusinessException.class);
         var pending = service.bindExisting(7L, oauth);
@@ -160,7 +162,7 @@ class WechatWebLoginServiceTest {
     @Test void protectedLoginSourceCanStillVerifyAnUnusedPhoneOnTheSameTicket() throws Exception {
         User source = new User(); source.setId(42L);
         User target = new User(); target.setId(7L); target.setPhone(PHONE);
-        when(identity.findWechatAccount(OPENID)).thenReturn(source);
+        when(identity.findWechatAccount("wx-test", OPENID, "union-test-01")).thenReturn(source);
         when(identity.findPhoneAccount(PHONE)).thenReturn(target);
         doThrow(new BusinessException(422, "原微信账号受保护")).when(identity).checkTransferSource(anyMap());
         String ticket = service.exchange(ticket()).bindTicket();

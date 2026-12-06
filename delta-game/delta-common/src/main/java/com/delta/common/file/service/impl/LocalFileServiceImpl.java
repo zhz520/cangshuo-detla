@@ -38,6 +38,28 @@ public class LocalFileServiceImpl implements FileService {
     @Override
     public String uploadPoster(MultipartFile file) throws Exception { return upload(file, true); }
 
+    @Override
+    public String uploadImageBytes(byte[] bytes, String filename) throws Exception {
+        if (bytes == null || bytes.length == 0 || bytes.length > 2 * 1024 * 1024)
+            throw new com.delta.common.exception.BusinessException(400, "头像图片须在 2MB 以内");
+        String safeName = filename == null || filename.isBlank() ? "avatar.jpg" : filename;
+        return upload(new InMemoryImageFile(bytes, safeName), false);
+    }
+
+    private static final class InMemoryImageFile implements MultipartFile {
+        private final byte[] bytes;
+        private final String name;
+        InMemoryImageFile(byte[] bytes, String name) { this.bytes = bytes; this.name = name; }
+        @Override public String getName() { return "file"; }
+        @Override public String getOriginalFilename() { return name; }
+        @Override public String getContentType() { return "image/jpeg"; }
+        @Override public boolean isEmpty() { return bytes.length == 0; }
+        @Override public long getSize() { return bytes.length; }
+        @Override public byte[] getBytes() { return bytes; }
+        @Override public java.io.InputStream getInputStream() { return new java.io.ByteArrayInputStream(bytes); }
+        @Override public void transferTo(java.io.File dest) throws IOException { Files.write(dest.toPath(), bytes); }
+    }
+
     /** 按当前租户生成文件路径；图片校验和限额编码通过后才原子发布。 */
     private String upload(MultipartFile file, boolean poster) throws Exception {
         if(file==null || file.isEmpty() || file.getSize()>10*1024*1024)

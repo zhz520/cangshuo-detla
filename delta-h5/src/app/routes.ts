@@ -31,6 +31,7 @@ const routes: RouteRecordRaw[] = [
   { path: '/account', name: 'account', component: () => import('../features/account/AccountView.vue'), meta: { tab: 4, title: '我的' } },
   { path: '/login', name: 'login', component: () => import('../features/account/LoginView.vue'), meta: { title: '登录' } },
   { path: '/login/bind-phone', name: 'bind-phone', component: () => import('../features/account/PhoneBindingView.vue'), meta: { title: '绑定手机号' } },
+  { path: '/login/wechat-scan', name: 'wechat-scan', component: () => import('../features/account/WechatScanConfirmView.vue'), meta: { title: '微信扫码确认登录' } },
   { path: '/account/wechat-notifications', name: 'wechat-notice', component: () => import('../features/account/WechatNoticeView.vue'), meta: { title: '公众号消息通知' } },
   { path: '/account/security', name: 'account-security', component: () => import('../features/account/SecurityView.vue'), meta: { title: '账号与安全' } },
   { path: '/account/home', name: 'account-home', component: () => import('../features/account/UserHomeView.vue'), meta:{title:'个人主页'} },

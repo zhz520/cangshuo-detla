@@ -968,6 +968,13 @@ C	wechat_fan	nickname	varchar(128)|yes|-	deploy/migration/mysql/V001__baseline.s
 C	wechat_fan	openid	varchar(128)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_fan	subscribed	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_fan	tags_json	text|yes|-	deploy/migration/mysql/V001__baseline.sql
+C	wechat_login_identity	app_id	varchar(64)|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	created_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	id	bigint|no|auto	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	openid	varchar(128)|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	unionid	varchar(128)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	updated_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	wechat_login_identity	user_id	bigint|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	wechat_mass_send_task	account_id	varchar(36)|no|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_mass_send_task	approved_by	bigint|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	wechat_mass_send_task	content_json	text|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1365,6 +1372,11 @@ I	wechat_autoreply_rule	idx_wechat_autoreply_account	key|account_id,enabled,prio
 I	wechat_channel_qr	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_channel_qr	uk_wechat_qr_scene	unique|account_id,scene	deploy/migration/mysql/V001__baseline.sql
 I	wechat_fan	PRIMARY	unique|account_id,openid	deploy/migration/mysql/V001__baseline.sql
+I	wechat_login_identity	PRIMARY	unique|id	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	wechat_login_identity	idx_wechat_login_unionid	key|unionid	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	wechat_login_identity	idx_wechat_login_user	key|user_id	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	wechat_login_identity	uk_wechat_login_app_openid	unique|app_id,openid	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	wechat_login_identity	uk_wechat_login_app_user	unique|app_id,user_id	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 I	wechat_mass_send_task	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_mass_send_task	idx_wechat_mass_account	key|account_id,status,updated_at	deploy/migration/mysql/V001__baseline.sql
 I	wechat_material	PRIMARY	unique|account_id,media_id	deploy/migration/mysql/V001__baseline.sql
@@ -1386,7 +1398,7 @@ I	wechat_notice_queue	idx_wechat_notice_delivery	key|status,next_at	deploy/migra
 I	wechat_notice_queue	idx_wechat_notice_refund	key|order_id,refund_request_id	deploy/migration/mysql/V009__order_operations.sql
 I	wechat_notice_queue	uk_wechat_notice_dedupe	unique|dedupe_key	deploy/migration/mysql/V002__additions.sql
 I	wechat_notice_recipient	PRIMARY	unique|app_id,user_type,user_id	deploy/migration/mysql/V001__baseline.sql
-I	wechat_notice_recipient	app_id	unique|app_id,openid	deploy/migration/mysql/V001__baseline.sql
+I	wechat_notice_recipient	uk_wechat_notice_app_role_openid	unique|app_id,user_type,openid	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 I	wechat_notice_sender	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_official_binding	PRIMARY	unique|user_type,user_id	deploy/migration/mysql/V001__baseline.sql
 I	wechat_official_binding	uk_wechat_official_openid	unique|openid	deploy/migration/mysql/V002__additions.sql
@@ -1421,6 +1433,7 @@ R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8c
 R	schema_migrations	mysql/V017	6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691	deploy/migration/mysql/V017__media_asset.sql
 R	schema_migrations	mysql/V018	5e88da12840255abd366e27c972288ad33a18c8fff0e47052c3cc063e5a302f3	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 R	schema_migrations	mysql/V019	7e3a62b0ea78168e733c4202b27dd3b004213433e09dfcfcdc28e27a02c75452	deploy/migration/mysql/V019__product_addons_and_order_batches.sql
+R	schema_migrations	mysql/V020	ff281c03179a6f92fcf30b9c9fdc28a436a4c1611ef766038fcbbfca41ccc918	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
@@ -1513,6 +1526,7 @@ T	wechat_article_draft	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__
 T	wechat_autoreply_rule	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wechat_channel_qr	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wechat_fan	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
+T	wechat_login_identity	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 T	wechat_mass_send_task	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wechat_material	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wechat_menu_draft	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql

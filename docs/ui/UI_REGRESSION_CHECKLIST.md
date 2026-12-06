@@ -8,7 +8,7 @@
 | 模块 / 注册数 | 主要风险 | 具体回归动作 | 已有行为用例（源码） |
 | --- | --- | --- | --- |
 | 商城与打手目录 / 5 | P1 · 租户展示 / 购买入口 | 分类筛选、搜索、分页和返回位置；下架或停购不出现直购；规格售罄不可下单。主图、轮播和头像取真实媒体、不灰化，预览能退出。 | [audit-catalog](../../delta-h5/e2e/audit-catalog.pw.ts)、[storefront-controls](../../delta-h5/e2e/storefront-controls.pw.ts)、[storefront-entries](../../delta-h5/e2e/storefront-entries.pw.ts)、[sku](../../delta-h5/e2e/sku.pw.ts)、[proof-motion](../../delta-h5/e2e/proof-motion.pw.ts) |
-| 认证、个人资料与权益 / 19 | P0 · 身份与隐私 | 微信/手机号登录与绑定分开；核验前不提交，失败可重试；收藏与关注切换不串列表，注销须二次确认；实名材料不可公开。权益展示以服务端为准。 | [account-home](../../delta-h5/e2e/account-home.pw.ts)、[audit-accounts](../../delta-h5/e2e/audit-accounts.pw.ts)、[migration](../../delta-h5/e2e/migration.pw.ts)、[regulated](../../delta-h5/e2e/regulated.pw.ts)、[remaining](../../delta-h5/e2e/remaining.pw.ts)、[legacy-layout](../../delta-h5/e2e/legacy-layout.pw.ts) |
+| 认证、个人资料与权益 / 20 | P0 · 身份与隐私 | 微信/手机号登录与绑定分开；核验前不提交，失败可重试；收藏与关注切换不串列表，注销须二次确认；实名材料不可公开。权益展示以服务端为准。 | [account-home](../../delta-h5/e2e/account-home.pw.ts)、[audit-accounts](../../delta-h5/e2e/audit-accounts.pw.ts)、[migration](../../delta-h5/e2e/migration.pw.ts)、[regulated](../../delta-h5/e2e/regulated.pw.ts)、[remaining](../../delta-h5/e2e/remaining.pw.ts)、[legacy-layout](../../delta-h5/e2e/legacy-layout.pw.ts) |
 | 消息、会话与公告 / 8 | P1 · 角色与未读状态 | 客户/打手进入同一视图时各用自己的身份；检查私聊无权限、分页失败、按需标记已读；公开公告可展开，通知目标随角色变化。 | [audit-accounts](../../delta-h5/e2e/audit-accounts.pw.ts)、[migration](../../delta-h5/e2e/migration.pw.ts)、[parity](../../delta-h5/e2e/parity.pw.ts)、[remaining](../../delta-h5/e2e/remaining.pw.ts) |
 | 下单、订单与售后 / 14 | P0 · 资金 / 幂等 | 游客查单与绑定区分；报价变动重新确认，不确定的写入不自动重试；查看支付、指派、评价、投诉、退款的允许/拒绝状态与长内容。 | [audit-orders](../../delta-h5/e2e/audit-orders.pw.ts)、[remaining](../../delta-h5/e2e/remaining.pw.ts)、[migration](../../delta-h5/e2e/migration.pw.ts)、[regulated](../../delta-h5/e2e/regulated.pw.ts)、[sku](../../delta-h5/e2e/sku.pw.ts)、[parity](../../delta-h5/e2e/parity.pw.ts) |
 | 客户余额与充值 / 2 | P0 · 支付 | 余额和流水取客户读接口；选套餐前支付不可用，价格变化重选。二维码与流水到账不是同一状态；模拟数据不构成真实支付验收。 | [audit-orders](../../delta-h5/e2e/audit-orders.pw.ts)、[migration](../../delta-h5/e2e/migration.pw.ts)、[remaining](../../delta-h5/e2e/remaining.pw.ts) |
@@ -26,7 +26,7 @@
 | 模块 | 320 / 390 均设检查点 | 其余注册路由（未设本套视觉检查点） |
 | --- | --- | --- |
 | 商城与打手目录 | `product` | `home`、`catalog`、`players`、`player` |
-| 认证、个人资料与权益 | `library`、`terms` | `account`、`login`、`bind-phone`、`wechat-notice`、`account-security`、`account-home`、`public-user-home`、`profile`、`account-privacy`、`services`、`member`、`coupons`、`invites`、`display`、`identity`、`privacy`、`about` |
+| 认证、个人资料与权益 | `library`、`terms` | `account`、`login`、`bind-phone`、`wechat-scan`、`wechat-notice`、`account-security`、`account-home`、`public-user-home`、`profile`、`account-privacy`、`services`、`member`、`coupons`、`invites`、`display`、`identity`、`privacy`、`about` |
 | 消息、会话与公告 | `inbox` | `messages`、`conversation`、`conversation-by-order`、`player-inbox`、`player-messages`、`player-conversation`、`player-conversation-by-order` |
 | 下单、订单与售后 | `orders`、`checkout`、`order`、`order-payment`、`complaints`、`complaint-detail` | `lucky-wheel-records`、`guest-lookup`、`checkout-cart`、`checkout-repeat`、`order-batch-payment`、`complaint-create`、`review-create`、`player-reviews` |
 | 客户余额与充值 | `wallet`、`wallet-recharge` | — |

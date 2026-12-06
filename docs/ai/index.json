@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.50.0",
-  "inputDigest": "sha256:2d8563e8d1a62b1fcb2465d7554db0462a7e6a8a53b3d0539721d4318f66cf6e",
+  "inputDigest": "sha256:efd29bff38fa934a004b628be608e136f83ebae4dda323681e7cddf6f92acac0",
   "counts": {
     "modules": 19,
-    "controllers": 132,
+    "controllers": 133,
     "adminViews": 107,
     "adminRoutes": 83,
-    "h5Pages": 69,
+    "h5Pages": 70,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 205,
+    "backendTests": 207,
     "adminTests": 106,
     "h5Tests": 91
   },
@@ -648,7 +648,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 50,
+      "mainJavaCount": 54,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -696,6 +696,11 @@
           "endpoints": 23
         },
         {
+          "name": "WechatQrLoginController",
+          "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatQrLoginController.java",
+          "endpoints": 7
+        },
+        {
           "name": "WechatWebLoginController",
           "file": "delta-game/delta-notification/src/main/java/com/delta/notification/controller/WechatWebLoginController.java",
           "endpoints": 10
@@ -718,6 +723,8 @@
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatContentServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatNotificationDeliveryTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatOperationsServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatProfileSyncServiceTest.java",
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatQrLoginServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatTemplateProvisionerTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/WechatTemplateSetupJobsTest.java"
       ]
@@ -2225,6 +2232,7 @@
       "/legal/terms",
       "/login",
       "/login/bind-phone",
+      "/login/wechat-scan",
       "/maintenance",
       "/messages",
       "/messages/:id(\\\\d+)",
@@ -2606,8 +2614,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 631,
-    "operations": 631,
-    "schemas": 421
+    "endpoints": 638,
+    "operations": 638,
+    "schemas": 423
   }
 }

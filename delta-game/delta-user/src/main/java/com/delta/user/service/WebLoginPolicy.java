@@ -38,6 +38,31 @@ public class WebLoginPolicy {
         return enabled("auth.wechat.enabled", false) && wechatConfigured() && customerOrigin() != null;
     }
 
+    public boolean wechatUserinfoEnabled() {
+        return enabled("wechat.login.userinfo_enabled", true);
+    }
+
+    public boolean openWebQrConfigured() {
+        return !configs.getConfigValue("wechat.open_web.app_id", "").isBlank()
+                && !configs.getConfigValue("wechat.open_web.app_secret", "").isBlank()
+                && !"********".equals(configs.getConfigValue("wechat.open_web.app_secret", "").trim());
+    }
+
+    public boolean openWebQrEnabled() {
+        return enabled("wechat.open_web.enabled", false) && openWebQrConfigured() && customerOrigin() != null;
+    }
+
+    /** OPEN_WEB (微信开放平台网站应用 snsapi_login), BRIDGE_QR (服务号跨端确认扫码), or NONE. */
+    public String wechatQrMode() {
+        if (openWebQrEnabled()) return "OPEN_WEB";
+        if (wechatEnabled()) return "BRIDGE_QR";
+        return "NONE";
+    }
+
+    public boolean wechatQrEnabled() {
+        return !"NONE".equals(wechatQrMode());
+    }
+
     public boolean phoneEnabled() {
         // Preserve the legacy switch, except where it would remove the only primary fallback.
         return "PHONE".equals(primary()) || !wechatEnabled() || enabled("auth.phone.enabled", true);

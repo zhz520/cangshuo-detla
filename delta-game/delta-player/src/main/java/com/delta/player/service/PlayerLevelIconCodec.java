@@ -22,13 +22,15 @@ public final class PlayerLevelIconCodec {
     private static final String CACHE_KEY = "player:level:icons:v1";
 
     public static final List<String> BUILTIN_PRESETS = List.of(
-            "crown", "diamond", "shield", "sword",
+            "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
+            "jade_totem", "diamond", "shield", "sword",
             "flame", "lightning", "star", "wings",
             "lotus", "dragon", "phoenix", "trident",
             "gem", "medal", "trophy", "spark"
     );
     private static final Set<String> ALLOWED_PRESETS = Set.of(
-            "crown", "diamond", "shield", "sword",
+            "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
+            "jade_totem", "diamond", "shield", "sword",
             "flame", "lightning", "star", "wings",
             "lotus", "dragon", "phoenix", "trident",
             "gem", "medal", "trophy", "spark",

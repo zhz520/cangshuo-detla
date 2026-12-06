@@ -5,12 +5,12 @@
 
 | 指标 | 分子 / 分母 | 证据边界 |
 | --- | --- | --- |
-| 页面源码审查 | 69/69（100.0%） | 解析实际挂载路由、Vue 模板及动态/条件分支，验证引用闭包 |
+| 页面源码审查 | 70/70（100.0%） | 解析实际挂载路由、Vue 模板及动态/条件分支，验证引用闭包 |
 | 公共/业务子组件结构审查 | 64/64（100.0%） | 排除路由视图；包括应用壳。检查模板和调用关系，不等于所有状态均实测 |
-| 视觉合规（专项画面） | 0/69（0.0%） | 仅计本构建已实际看图、具名业务/恢复场景有截图和摘要；不计仅见登录守卫 |
-| 交互动效 | 0/69（0.0%） | 390px 从该页实际返回或点相邻 Tab，检查文档未重载、单一画面及动效结束；不等于该页每个弹框和手势均验 |
-| 其中页内或专项动效 | 0/69（0.0%） | 除通用导航矩阵以外，有具名弹层、共享元素、打断、焦点或受控组件专项交互断言的路由 |
-| 功能回归 | 0/69（0.0%） | 具体操作、权限或读回有断言并在本构建通过；不是线上实付或到账 |
+| 视觉合规（专项画面） | 0/70（0.0%） | 仅计本构建已实际看图、具名业务/恢复场景有截图和摘要；不计仅见登录守卫 |
+| 交互动效 | 0/70（0.0%） | 390px 从该页实际返回或点相邻 Tab，检查文档未重载、单一画面及动效结束；不等于该页每个弹框和手势均验 |
+| 其中页内或专项动效 | 0/70（0.0%） | 除通用导航矩阵以外，有具名弹层、共享元素、打断、焦点或受控组件专项交互断言的路由 |
+| 功能回归 | 0/70（0.0%） | 具体操作、权限或读回有断言并在本构建通过；不是线上实付或到账 |
 
 当前文件组合尚未签收；旧结果不计入分子。
 
@@ -30,8 +30,9 @@
 | 订单会话 · chat | [ConversationView.vue](../../delta-h5/src/features/chat/ConversationView.vue)<br>`/messages/by-order/:id(\d+)` | 重连实时消息、标为已读、结束会话、加载更早消息 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 通知与公告 · chat | [InboxView.vue](../../delta-h5/src/features/chat/InboxView.vue)<br>`/inbox` | 系统通知、平台公告、刷新通知、全部标为已读 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 我的 · account | [AccountView.vue](../../delta-h5/src/features/account/AccountView.vue)<br>`/account` | 设置、充值、全部订单、重新读取打手身份 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
-| 登录 · account | [LoginView.vue](../../delta-h5/src/features/account/LoginView.vue)<br>`/login` | 重试、微信快捷登录、忘记密码？、用户协议 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
+| 登录 · account | [LoginView.vue](../../delta-h5/src/features/account/LoginView.vue)<br>`/login` | 重试、刷新二维码、忘记密码？、用户协议 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 绑定手机号 · account | [PhoneBindingView.vue](../../delta-h5/src/features/account/PhoneBindingView.vue)<br>`/login/bind-phone` | 认证、个人资料与权益 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
+| 微信扫码确认登录 · account | [WechatScanConfirmView.vue](../../delta-h5/src/features/account/WechatScanConfirmView.vue)<br>`/login/wechat-scan` | 取消本次登录 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 公众号消息通知 · account | [WechatNoticeView.vue](../../delta-h5/src/features/account/WechatNoticeView.vue)<br>`/account/wechat-notifications` | 重新读取通知状态、登录后绑定、前往打手工作台、绑定当前微信 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 账号与安全 · account | [SecurityView.vue](../../delta-h5/src/features/account/SecurityView.vue)<br>`/account/security` | 验证并绑定手机号、解绑微信、绑定微信、当前密码 | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
 | 个人主页 · account | [UserHomeView.vue](../../delta-h5/src/features/account/UserHomeView.vue)<br>`/account/home` | 访客视角预览、编辑资料、打手工作台 › | 未签收 | 待验证 | 交互待验<br>业务待验 | 待验证 |
@@ -106,6 +107,7 @@
 | 我的 · <code>/account</code> | ProductCart.vue、UiIcon.vue、AvatarImage.vue、VerifiedPlayerBadge.vue、AccountUid.vue、MembershipBadge.vue、SettingsGroup.vue、SettingsRow.vue、CustomerServiceButton.vue、TechSupportFooter.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/account.json；与成功测试包一起查验。非真机帧率。 |
 | 登录 · <code>/login</code> | LoadFeedback.vue、UiIcon.vue、SmsForm.vue、PasswordForm.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/login.json；与成功测试包一起查验。非真机帧率。 |
 | 绑定手机号 · <code>/login/bind-phone</code> | SmsForm.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/bind-phone.json；与成功测试包一起查验。非真机帧率。 |
+| 微信扫码确认登录 · <code>/login/wechat-scan</code> | UiIcon.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/wechat-scan.json；与成功测试包一起查验。非真机帧率。 |
 | 公众号消息通知 · <code>/account/wechat-notifications</code> | UiIcon.vue、LoadFeedback.vue、ConfirmPrompt.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/wechat-notice.json；与成功测试包一起查验。非真机帧率。 |
 | 账号与安全 · <code>/account/security</code> | AccessEntry.vue、LoadFeedback.vue、ConfirmPrompt.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/account-security.json；与成功测试包一起查验。非真机帧率。 |
 | 个人主页 · <code>/account/home</code> | AccessEntry.vue、LoadFeedback.vue、AvatarImage.vue、VerifiedPlayerBadge.vue、MembershipBadge.vue、AccountUid.vue、HomePlayerCard.vue、AccountMembershipCard.vue、HomeActivity.vue | 共用启动占位与租户主题；正文/分页以各视图实际状态为准。非各主题均已人工逐页核对。 | P0 · 身份与隐私；[配置来源](BUSINESS_MAPPING.md)；真实第三方或写入不由游客矩阵签收。 | 冷入口采样 routes-guest/{width}/account-home.json；与成功测试包一起查验。非真机帧率。 |
@@ -175,7 +177,7 @@
 | [App.vue](../../delta-h5/src/App.vue) | AgeConfirmation.vue、IslandDripRefresh.vue、UiIcon.vue、CatalogScreen.vue、LoadFeedback.vue | — | `clientReady && gate==='open'`；`!hasTabbar && conversationBackLink`；`!hasTabbar`；`currentRoute.name==='catalog'`；`route.name==='catalog'\|\|catalog.retained.value`；`route.name==='catalog'`；`playerDirectory&&store.pending.value`；`playerDirectory&&store.error.value&&!store.data.value`；`playerDirectory&&directoryDisabled`；`route.name!=='catalog'`；`hasTabbar`；`tab!==null`；`link.label==='消息'&&unread.chat.value`；`link.label==='我的'&&mineDot`；`link.label==='订单'&&unread.badges.value.assigned` |
 | [CatalogScreen.vue](../../delta-h5/src/app/CatalogScreen.vue) | — | — | — |
 | [MembershipBadge.vue](../../delta-h5/src/components/membership/MembershipBadge.vue) | — | — | `hasBadge`；`iconUrl`；`showName && typeof tier?.name === 'string'` |
-| [PlayerLevelIcon.vue](../../delta-h5/src/components/player/PlayerLevelIcon.vue) | — | — | `customSrc`；`builtin` |
+| [PlayerLevelIcon.vue](../../delta-h5/src/components/player/PlayerLevelIcon.vue) | — | — | `customSrc`；`builtin`；`builtin.accent` |
 | [AccountMembershipCard.vue](../../delta-h5/src/features/account/AccountMembershipCard.vue) | UiIcon.vue | — | `details`；`details.discount`；`details.nextTier`；`details.progress != null`；`details.remaining != null` |
 | [AccountUid.vue](../../delta-h5/src/features/account/AccountUid.vue) | UiIcon.vue | — | — |
 | [AccountView.vue](../../delta-h5/src/features/account/AccountView.vue) | ProductCart.vue、UiIcon.vue、AvatarImage.vue、VerifiedPlayerBadge.vue、AccountUid.vue、MembershipBadge.vue、SettingsGroup.vue、SettingsRow.vue、CustomerServiceButton.vue、TechSupportFooter.vue | — | `route.name==='account'`；`badges.system`；`allowedPlayer && session.tokens.user`；`profile.data.value?.id != null \|\| (allowedPlayer && playerOnly())`；`profile.data.value?.id != null`；`allowedPlayer && playerOnly()`；`details?.discount`；`session.tokens.user && details?.tier.name`；`session.tokens.user && details?.nextTier && details.remaining != null`；`session.tokens.user && details?.progress != null && details.nextTier`；`session.tokens.user`；`showIdentityReminder`；`allowedPlayer`；`!session.tokens.user && session.tokens.player`；`orderBadge(tab.key)`；`!session.tokens.user`；`application.error.value \|\| playerProfile.error.value` |
@@ -187,7 +189,7 @@
 | [LegalView.vue](../../delta-h5/src/features/account/LegalView.vue) | LoadFeedback.vue | — | `copy` |
 | [LibraryView.vue](../../delta-h5/src/features/account/LibraryView.vue) | AccessEntry.vue、GridListToggle.vue、LoadFeedback.vue、AvatarImage.vue、MediaImage.vue | — | `!session.tokens.user`；`data?.records.length`；`tab==='follows'`；`tab==='follows' \|\| row.status===1`；`row.price!=null`；`remove?.id===row.id`；`page>1 \|\| Number(data?.pages)>1`；`issue` |
 | [LivingPostersCarousel.vue](../../delta-h5/src/features/account/LivingPostersCarousel.vue) | — | — | — |
-| [LoginView.vue](../../delta-h5/src/features/account/LoginView.vue) | LoadFeedback.vue、UiIcon.vue、SmsForm.vue、PasswordForm.vue | input:password L134；input:password L135；input:checkbox L145 | `active`；`!policy && !busy && !error`；`busy`；`error`；`!policy && error && !busy`；`policy?.reason`；`policy?.wechatEnabled && !insideWechat`；`feedback`；`method==='WECHAT'`；`method==='PHONE'`；`method==='PASSWORD'`；`method==='RESET'`；`alternatives.length`；`method!=='RESET'`；`policy && !policy.available` |
+| [LoginView.vue](../../delta-h5/src/features/account/LoginView.vue) | LoadFeedback.vue、UiIcon.vue、SmsForm.vue、PasswordForm.vue | input:password L233；input:password L234；input:checkbox L244 | `active`；`!policy && !busy && !error`；`busy`；`error`；`!policy && error && !busy`；`policy?.reason`；`feedback`；`method === 'WECHAT'`；`!insideWechat && qrImage`；`qrStatus === 'SCANNED'`；`qrStatus === 'CANCELLED'`；`qrStatus === 'EXPIRED'`；`method === 'PHONE'`；`method === 'PASSWORD'`；`method === 'RESET'`；`alternatives.length`；`method !== 'RESET'`；`policy && !policy.available` |
 | [PasswordForm.vue](../../delta-h5/src/features/account/PasswordForm.vue) | — | form L32；input:tel L33；input L34；input L38 | `image`；`error` |
 | [PhoneBindingView.vue](../../delta-h5/src/features/account/PhoneBindingView.vue) | SmsForm.vue | — | `!pending`；`confirmation`；`pending.accountBinding`；`targetWechatBound`；`pending.maskedPhone`；`error` |
 | [PrivacyView.vue](../../delta-h5/src/features/account/PrivacyView.vue) | AccessEntry.vue、LoadFeedback.vue | form L123；textarea L125 | `!session.tokens.user`；`data`；`check`；`check.blockers.length`；`hasOpen`；`!kind`；`issue`；`notice`；`!rows.length`；`row.created_at`；`row.reviewed_at`；`row.note`；`row.review_note`；`row.status === 'PENDING'` |
@@ -200,6 +202,7 @@
 | [TechSupportFooter.vue](../../delta-h5/src/features/account/TechSupportFooter.vue) | — | — | `text`；`href` |
 | [UserHomeView.vue](../../delta-h5/src/features/account/UserHomeView.vue) | AccessEntry.vue、LoadFeedback.vue、AvatarImage.vue、VerifiedPlayerBadge.vue、MembershipBadge.vue、AccountUid.vue、HomePlayerCard.vue、AccountMembershipCard.vue、HomeActivity.vue | — | `privateRoute && !session.tokens.user`；`privateRoute`；`owner`；`identity`；`managing`；`home?.verifiedPlayer === true`；`tier?.name`；`identity.bio`；`publicId`；`home?.joinedAt`；`home`；`home?.playerCard \|\| (managing && player.data.value?.registered && player.data.value.status==='ACTIVE')`；`managing && player.data.value?.registered && player.data.value.status==='ACTIVE'`；`home?.playerCard`；`player.error.value`；`member.data.value` |
 | [WechatNoticeView.vue](../../delta-h5/src/features/account/WechatNoticeView.vue) | UiIcon.vue、LoadFeedback.vue、ConfirmPrompt.vue | — | `status`；`busy && !status`；`error`；`error && token`；`!token && role === 'user'`；`!token && role === 'player'`；`!token`；`status.licensed === false`；`!status.enabled`；`status.templateReady === false`；`status.enabled && !status.bound && insideWechat`；`status.enabled && !status.bound && !insideWechat`；`status.bound`；`token && status && status.licensed !== false` |
+| [WechatScanConfirmView.vue](../../delta-h5/src/features/account/WechatScanConfirmView.vue) | UiIcon.vue | — | `done === 'CONFIRMED'`；`done === 'CANCELLED'`；`!insideWechat`；`confirmToken`；`sid`；`error`；`!done && insideWechat && sid` |
 | [CatalogView.vue](../../delta-h5/src/features/catalog/CatalogView.vue) | GooeySearchBar.vue、LoadFeedback.vue、CategoryIcon.vue、ProductCart.vue、GridListToggle.vue、ProductCards.vue | select·排序 L122 | `showSearch\|\|categoryError\|\|categoryPending`；`showSearch`；`categoryError \|\| categoryPending`；`roots.length`；`root.id`；`root.icon`；`children.length`；`child.id`；`child.icon`；`items.length`；`more` |
 | [CategoryIcon.vue](../../delta-h5/src/features/catalog/CategoryIcon.vue) | MediaImage.vue、UiIcon.vue | — | `category.icon`；`fallback` |
 | [CollectionButton.vue](../../delta-h5/src/features/catalog/CollectionButton.vue) | HeartBurstButton.vue、UiIcon.vue | — | `data && session.tokens.user`；`error && session.tokens.user`；`!session.tokens.user`；`compact`；`issue&&session.tokens.user` |

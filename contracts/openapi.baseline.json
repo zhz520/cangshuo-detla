@@ -4485,10 +4485,93 @@
         }
       }
     },
+    "/user/auth/wechat/qr/start" : {
+      "post" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "start",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/confirm" : {
+      "post" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "confirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScanConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/cancel" : {
+      "post" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "cancel",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ScanConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/user/auth/wechat/phone/confirm" : {
       "post" : {
         "tags" : [ "wechat-web-login-controller" ],
-        "operationId" : "confirm",
+        "operationId" : "confirm_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5059,7 +5142,7 @@
     "/player/work/{id}/start" : {
       "post" : {
         "tags" : [ "player-work-controller" ],
-        "operationId" : "start",
+        "operationId" : "start_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -5751,7 +5834,7 @@
     "/player/deposit/refund/{id}/cancel" : {
       "post" : {
         "tags" : [ "player-deposit-refund-controller" ],
-        "operationId" : "cancel",
+        "operationId" : "cancel_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -6548,7 +6631,7 @@
     "/order/{id}/confirm" : {
       "post" : {
         "tags" : [ "order-controller" ],
-        "operationId" : "confirm_1",
+        "operationId" : "confirm_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7258,7 +7341,7 @@
     "/cs/order/{id}/confirm" : {
       "post" : {
         "tags" : [ "cs-order-controller" ],
-        "operationId" : "confirm_2",
+        "operationId" : "confirm_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7641,7 +7724,7 @@
     "/common/wechat/binding/start" : {
       "post" : {
         "tags" : [ "official-wechat-controller" ],
-        "operationId" : "start_1",
+        "operationId" : "start_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -10229,7 +10312,7 @@
     "/admin/order/{id}/confirm" : {
       "post" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "confirm_3",
+        "operationId" : "confirm_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -11637,7 +11720,7 @@
     "/user/auth/wechat/start" : {
       "get" : {
         "tags" : [ "wechat-web-login-controller" ],
-        "operationId" : "start_2",
+        "operationId" : "start_3",
         "parameters" : [ {
           "name" : "returnTo",
           "in" : "query",
@@ -11681,6 +11764,131 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/status" : {
+      "get" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "status_1",
+        "parameters" : [ {
+          "name" : "scanId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pollSecret",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/mobile-callback" : {
+      "get" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "mobileCallback",
+        "parameters" : [ {
+          "name" : "code",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "__Host-delta_wechat_qr_mobile",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/mobile-auth" : {
+      "get" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "mobileAuth",
+        "parameters" : [ {
+          "name" : "scanId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/auth/wechat/qr/callback" : {
+      "get" : {
+        "tags" : [ "wechat-qr-login-controller" ],
+        "operationId" : "openWebCallback",
+        "parameters" : [ {
+          "name" : "code",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "__Host-delta_wechat_qr_oauth",
+          "in" : "cookie",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
           }
         }
       }
@@ -12018,7 +12226,7 @@
     "/system/maintenance/status" : {
       "get" : {
         "tags" : [ "project-status-controller" ],
-        "operationId" : "status_1",
+        "operationId" : "status_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -14058,7 +14266,7 @@
     "/cs/shift/status" : {
       "get" : {
         "tags" : [ "staff-shift-controller" ],
-        "operationId" : "status_2",
+        "operationId" : "status_3",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -30382,6 +30590,31 @@
             "$ref" : "#/components/schemas/ClosureCheck"
           }
         }
+      },
+      "StartRequest" : {
+        "type" : "object",
+        "properties" : {
+          "returnTo" : {
+            "type" : "string"
+          },
+          "invite" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ScanConfirmRequest" : {
+        "type" : "object",
+        "properties" : {
+          "scanId" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "confirmToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "confirmToken", "scanId" ]
       }
     },
     "securitySchemes" : {

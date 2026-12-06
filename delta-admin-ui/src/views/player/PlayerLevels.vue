@@ -12,10 +12,7 @@
           <el-table-column label="分类名称" min-width="200">
             <template #default="{ row }">
               <span class="level-name-cell">
-                <img v-if="row.iconPreset === 'custom' && row.iconUrl" :src="row.iconUrl" alt="" class="level-icon-img" />
-                <svg v-else-if="presetOf(row.iconPreset)" viewBox="0 0 24 24" class="level-icon-svg" :style="{ color: presetOf(row.iconPreset).color }" aria-hidden="true">
-                  <path :d="presetOf(row.iconPreset).path" fill="currentColor" />
-                </svg>
+                <PlayerLevelBadgeIcon :preset="row.iconPreset" :url="row.iconUrl" :size="20" />
                 <span>{{ row.name }}</span>
               </span>
             </template>
@@ -38,11 +35,11 @@
           <el-form-item label="启用"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
         </FormSection>
 
-        <FormSection title="等级图标" description="可从系统内置的 16 款专属徽章图标中直接选择，或上传自定义图片（建议 1:1 透明 PNG/SVG，128×128 px）。">
+        <FormSection title="等级图标" description="可从系统内置的 20 款专属鎏金/流光动效徽章中直接选择，或上传自定义图片（建议 1:1 透明 PNG/SVG，128×128 px）。">
           <el-form-item label="图标来源">
             <el-radio-group v-model="iconMode" @change="onIconModeChange">
               <el-radio value="none">不展示图标</el-radio>
-              <el-radio value="builtin">内置图标（16 款）</el-radio>
+              <el-radio value="builtin">内置动效图标（20 款）</el-radio>
               <el-radio value="custom">自定义图片</el-radio>
             </el-radio-group>
           </el-form-item>
@@ -57,9 +54,7 @@
                 :class="{ active: form.iconPreset === item.key }"
                 @click="form.iconPreset = item.key"
               >
-                <svg viewBox="0 0 24 24" class="level-icon-svg" :style="{ color: item.color }" aria-hidden="true">
-                  <path :d="item.path" fill="currentColor" />
-                </svg>
+                <PlayerLevelBadgeIcon :preset="item.key" :size="22" />
                 <span>{{ item.label }}</span>
               </button>
             </div>
@@ -74,10 +69,7 @@
 
           <el-form-item v-if="iconMode !== 'none'" label="效果预览">
             <div class="level-preview-chip">
-              <img v-if="iconMode === 'custom' && form.iconUrl" :src="form.iconUrl" alt="" class="level-icon-img" />
-              <svg v-else-if="presetOf(form.iconPreset)" viewBox="0 0 24 24" class="level-icon-svg" :style="{ color: presetOf(form.iconPreset).color }" aria-hidden="true">
-                <path :d="presetOf(form.iconPreset).path" fill="currentColor" />
-              </svg>
+              <PlayerLevelBadgeIcon :preset="iconMode === 'custom' ? 'custom' : form.iconPreset" :url="form.iconUrl" :size="20" />
               <span>{{ form.name.trim() || '等级名称预览' }}</span>
             </div>
           </el-form-item>
@@ -111,12 +103,13 @@ import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { toast, confirmAction } from '@/utils/feedback'
 import { playerLevelList, playerLevelCreate, playerLevelUpdate, playerLevelDelete } from '@/api/business'
-import { PLAYER_LEVEL_ICON_PRESETS, getPlayerLevelIconPreset } from '@/utils/player-level-icons'
+import { PLAYER_LEVEL_ICON_PRESETS } from '@/utils/player-level-icons'
 import PageHeader from '@/components/PageHeader.vue'
 import FormSection from '@/components/FormSection.vue'
 import AsyncState from '@/components/AsyncState.vue'
 import DataTable from '@/components/DataTable.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
+import PlayerLevelBadgeIcon from '@/components/PlayerLevelBadgeIcon.vue'
 
 const list = ref([]), loading = ref(false), visible = ref(false), saving = ref(false), original = ref(null)
 const iconMode = ref('none')
@@ -124,8 +117,6 @@ const form = reactive({
   id: null, name: '', sortOrder: 10, status: 1, grabCaptchaRequired: 1,
   priceIncreaseRate: 0, withdrawDepositAmount: 0, iconPreset: '', iconUrl: ''
 })
-
-const presetOf = key => getPlayerLevelIconPreset(key)
 
 onMounted(load)
 async function load() {

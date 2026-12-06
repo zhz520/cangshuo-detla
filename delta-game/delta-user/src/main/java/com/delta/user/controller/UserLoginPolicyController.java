@@ -27,7 +27,9 @@ public class UserLoginPolicyController {
         boolean phone = login.phoneEnabled();
         boolean password = login.passwordEnabled();
         boolean wechat = login.wechatEnabled();
-        boolean fallback = "WECHAT".equals(login.primary()) && !wechat;
+        String wechatQrMode = login.wechatQrMode();
+        boolean wechatQr = !"NONE".equals(wechatQrMode);
+        boolean fallback = "WECHAT".equals(login.primary()) && !wechat && !wechatQr;
         String primary = fallback ? "PHONE" : login.primary();
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -35,7 +37,9 @@ public class UserLoginPolicyController {
         result.put("phoneEnabled", phone);
         result.put("passwordEnabled", password);
         result.put("wechatEnabled", wechat);
-        result.put("available", phone || password || wechat);
+        result.put("wechatQrEnabled", wechatQr);
+        result.put("wechatQrMode", wechatQrMode);
+        result.put("available", phone || password || wechat || wechatQr);
         result.put("reason", fallback ? "微信登录暂不可用，已切换到手机号登录" : "");
         return R.ok(result);
     }

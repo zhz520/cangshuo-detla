@@ -49,6 +49,10 @@ final class ConfigValueRules {
             throw new BusinessException(400, "年龄确认开关无效");
         if("auth.primary_method".equals(key)&&!Set.of("PHONE","WECHAT").contains(value))
             throw new BusinessException(400,"网页主登录方式只能是 PHONE 或 WECHAT");
+        if("wechat.login.userinfo_enabled".equals(key)&&!Set.of("true","false").contains(value))
+            throw new BusinessException(400,"微信昵称头像同步开关无效");
+        if("wechat.open_web.enabled".equals(key)&&!Set.of("true","false").contains(value))
+            throw new BusinessException(400,"网站应用扫码登录开关无效");
         if("identity.prompt_mode".equals(key)&&!Set.of("OFF","REMIND","REQUIRED").contains(value))
             throw new BusinessException(400,"实名提醒方式只能是 OFF、REMIND 或 REQUIRED");
         if("membership.tiers".equals(key)) com.delta.common.membership.MembershipTierRules.parseStrict(value);

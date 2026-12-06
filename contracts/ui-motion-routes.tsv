@@ -194,6 +194,7 @@ customer	/legal/privacy	delta-h5/src/features/account/LegalView.vue	function-pag
 customer	/legal/terms	delta-h5/src/features/account/LegalView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/legal/terms
 customer	/login	delta-h5/src/features/account/LoginView.vue	function-page	anonymous	default|neumorphism|dark	vue-h5	customer:/login
 customer	/login/bind-phone	delta-h5/src/features/account/PhoneBindingView.vue	function-page	anonymous	default|neumorphism|dark	vue-h5	customer:/login/bind-phone
+customer	/login/wechat-scan	delta-h5/src/features/account/WechatScanConfirmView.vue	function-page	anonymous	default|neumorphism|dark	vue-h5	customer:/login/wechat-scan
 customer	/maintenance	delta-h5/src/shared/MaintenanceView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/maintenance
 customer	/messages	delta-h5/src/features/chat/ConversationListView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/messages
 customer	/messages/:id(\d+)	delta-h5/src/features/chat/ConversationView.vue	function-page	user	default|neumorphism|dark	vue-h5	customer:/messages/:id(\d+)

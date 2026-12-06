@@ -69,11 +69,46 @@ final class OfficialWechatBindingOAuth {
    return openid;
  }
  String exchangeDirectCode(String appId,String secret,String code)throws Exception{
+  return exchangeDirectOAuth(appId,secret,code,false).openid();
+ }
+
+ WechatProfileSyncService.WechatProfile exchangeDirectOAuth(String appId,String secret,String code,boolean fetchUserInfo)throws Exception{
   if(appId.isBlank()||secret.isBlank())throw new BusinessException(503,"公众号登录尚未配置");
   String url="https://api.weixin.qq.com/sns/oauth2/access_token?appid="+encode(appId)+"&secret="+encode(secret)+"&code="+encode(code)+"&grant_type=authorization_code";
   var response=http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(10)).GET().build(),HttpResponse.BodyHandlers.ofString());
-  JSONObject result=JSON.parseObject(response.body());String openid=result.getString("openid");
+  JSONObject result=JSON.parseObject(response.body());
+  String openid=result==null?null:result.getString("openid");
   if(response.statusCode()!=200||openid==null||!openid.matches("[A-Za-z0-9_-]{10,128}"))throw new BusinessException(400,"微信授权未完成，请重新操作");
-  return openid;
+  String unionid=validWechatId(result.getString("unionid"));
+  String accessToken=result.getString("access_token");
+  String scope=Objects.toString(result.getString("scope"),"");
+  String nickname="", headimgurl="";
+  if(fetchUserInfo && accessToken!=null && !accessToken.isBlank()
+    && (scope.contains("snsapi_userinfo") || scope.contains("snsapi_login"))){
+   try{
+    String infoUrl="https://api.weixin.qq.com/sns/userinfo?access_token="+encode(accessToken)+"&openid="+encode(openid)+"&lang=zh_CN";
+    var infoResp=http.send(HttpRequest.newBuilder(URI.create(infoUrl)).timeout(Duration.ofSeconds(6)).GET().build(),HttpResponse.BodyHandlers.ofString());
+    if(infoResp.statusCode()==200 && infoResp.body()!=null && infoResp.body().length()<=32768){
+     JSONObject info=JSON.parseObject(infoResp.body());
+     if(info!=null && info.getIntValue("errcode")==0){
+      nickname=WechatProfileSyncService.sanitizeNickname(info.getString("nickname"));
+      headimgurl=WechatProfileSyncService.sanitizeAvatarUrl(info.getString("headimgurl"));
+      String infoUnion=validWechatId(info.getString("unionid"));
+      if(!infoUnion.isEmpty()) unionid=infoUnion;
+     }
+    }
+   }catch(InterruptedException interrupted){
+    Thread.currentThread().interrupt();
+   }catch(Exception ignored){
+    // Userinfo enrichment is best-effort and must never block authentication.
+   }
+  }
+  return new WechatProfileSyncService.WechatProfile(openid,unionid,nickname,headimgurl);
+ }
+
+ private static String validWechatId(String value){
+  if(value==null) return "";
+  String trimmed=value.trim();
+  return trimmed.matches("[A-Za-z0-9_-]{10,128}") ? trimmed : "";
  }
 }

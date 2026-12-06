@@ -1,7 +1,15 @@
 import type { H5LoginRequest, LoginResponse, PasswordLoginRequest, PasswordResetRequest } from '../../../../contracts/api-types'
 import { positiveId, request, type Role } from '../../integrations/http'
 
-export type Policy = { primaryMethod?: string; phoneEnabled?: boolean; passwordEnabled?: boolean; wechatEnabled?: boolean; available?: boolean; reason?: string }
+export type Policy = {
+  primaryMethod?: string; phoneEnabled?: boolean; passwordEnabled?: boolean
+  wechatEnabled?: boolean; wechatQrEnabled?: boolean; wechatQrMode?: 'OPEN_WEB' | 'BRIDGE_QR' | 'NONE'
+  available?: boolean; reason?: string
+}
+export type WechatQrStart = {
+  mode: 'OPEN_WEB' | 'BRIDGE_QR'; authorizeUrl?: string; scanId?: string; pollSecret?: string; qrUrl?: string; expiresInSeconds?: number
+}
+export type WechatQrStatus = { status: 'PENDING' | 'SCANNED' | 'CONFIRMED' | 'CANCELLED' | 'EXPIRED'; ticket?: string }
 export type SmsStart = { phone: string; captchaId: string; captchaCode: string }
 export type SmsProof = { phone: string; requestId: string; code: string }
 // 微信换票或手机号绑定不一定直接登录：待绑手机号和待确认合并各有独立票据，不能当正式凭据使用。
@@ -23,6 +31,16 @@ export const resetPassword = (body: PasswordResetRequest) => post<void>('/reset-
 export const startWechatLogin = (returnTo: string, invite?: string) =>
   request<{ authorizeUrl: string }>(base + '/wechat/start', { query: { returnTo, invite } })
 export const exchangeWechatTicket = (ticket: string) => post<TicketResult>('/wechat/exchange', { ticket })
+export const startWechatQrLogin = (returnTo: string, invite?: string) =>
+  post<WechatQrStart>('/wechat/qr/start', { returnTo, invite })
+export const pollWechatQrStatus = (scanId: string, pollSecret: string) =>
+  request<WechatQrStatus>(base + '/wechat/qr/status', { query: { scanId, pollSecret } })
+export const startWechatQrMobileAuth = (scanId: string) =>
+  request<{ authorizeUrl: string }>(base + '/wechat/qr/mobile-auth', { query: { scanId } })
+export const confirmWechatQrScan = (scanId: string, confirmToken: string) =>
+  post<{ status: string }>('/wechat/qr/confirm', { scanId, confirmToken })
+export const cancelWechatQrScan = (scanId: string, confirmToken: string) =>
+  post<{ status: string }>('/wechat/qr/cancel', { scanId, confirmToken })
 const userAuth = (token?: string) => token ? { role: 'user' as const, token } : {}
 export type ProfileEdits = { nickname:string; avatar:string; bio:string; publicShowReviews:boolean; publicShowFollows:boolean }
 export type Profile = Partial<ProfileEdits> & { id:number|string; uid?:string; phone?:string }

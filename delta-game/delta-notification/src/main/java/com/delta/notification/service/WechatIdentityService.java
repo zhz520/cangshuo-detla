@@ -8,6 +8,7 @@ import com.delta.user.entity.User;
 import com.delta.user.mapper.UserMapper;
 import com.delta.user.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -20,6 +21,10 @@ import java.util.Objects;
 import static com.delta.notification.service.WechatWebLoginService.hasPhone;
 import static com.delta.notification.service.WechatWebLoginService.version;
 
+/**
+ * 网页微信登录身份服务（读写独立的 wechat_login_identity 表，彻底与公众号通知绑定解耦）。
+ * 支持按 (app_id, openid) 精确识别与跨应用 UnionID 自动关联，并在登录/绑定时按规则同步昵称和头像。
+ */
 @Service
 @RequiredArgsConstructor
 public class WechatIdentityService {
@@ -28,23 +33,40 @@ public class WechatIdentityService {
     private final UserMapper mapper;
     private final CrossModuleMapper identities;
     private final InviteController invites;
-    private final OfficialWechatService officialWechat;
+    private final WechatLoginIdentityStore loginStore;
     private final com.delta.common.security.service.TokenService tokens;
     private final com.delta.user.service.WebLoginPolicy loginPolicy;
     private final org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @Autowired(required = false)
+    private WechatProfileSyncService profileSync;
 
     @Transactional(rollbackFor = Exception.class)
-    public WechatWebLoginService.Completion signIfBound(String openid) {
-        Long id = bindingOwner(openid, false);
+    public WechatWebLoginService.Completion signIfBound(String appId, String openid, String unionid,
+                                                        String nickname, String headimgurl) {
+        Long id = resolveOwner(appId, openid, unionid, false);
         if (id == null) return null;
         User existing = users.getById(id);
         if (existing == null) {
-            cleanupDeletedUserBinding(openid, id);
+            loginStore.deleteIfUserDeleted(appId, openid, id);
             return null;
         }
         User account = lockAccount(id);
-        if (!Objects.equals(bindingOwner(openid, true), id)) throw changed();
-        return hasPhone(account) ? sign(account) : null;
+        Long lockedOwner = loginStore.findOwner(appId, openid, true);
+        if (lockedOwner == null) {
+            // Matched via UnionID across Official Account and Website QR App: bind this appId/openid seamlessly.
+            Long unionOwner = loginStore.findOwnerByUnionid(unionid, true);
+            if (!Objects.equals(unionOwner, id)) throw changed();
+            if (loginStore.findOpenid(appId, id, true).isEmpty()) {
+                loginStore.save(appId, id, openid, unionid, false);
+            }
+        } else if (!Objects.equals(lockedOwner, id)) {
+            throw changed();
+        } else {
+            loginStore.updateUnionidIfBlank(appId, openid, unionid);
+        }
+        if (!hasPhone(account)) return null;
+        syncProfile(account, nickname, headimgurl);
+        return sign(users.getById(id));
     }
 
     private WechatWebLoginService.Completion sign(User user) {
@@ -58,49 +80,28 @@ public class WechatIdentityService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public User findWechatAccount(String openid) {
-        Long id = bindingOwner(openid, false);
+    public User findWechatAccount(String appId, String openid, String unionid) {
+        Long id = resolveOwner(appId, openid, unionid, false);
         if (id == null) return null;
         User existing = users.getById(id);
         if (existing == null) {
-            cleanupDeletedUserBinding(openid, id);
+            loginStore.deleteIfUserDeleted(appId, openid, id);
             return null;
         }
         return requireUsable(existing);
     }
 
-    /** Pre-check cross-role openid occupation before consuming a bindTicket; auto-release bindings of soft-deleted users. */
+    /** 仅校验登录身份表 wechat_login_identity，绝不与打手/管理员/客服公众号通知绑定发生 409 冲突。 */
     @Transactional(rollbackFor = Exception.class)
-    public void checkAvailableOpenidForUser(String openid, Long allowedUserId) {
-        if (openid == null || openid.isBlank()) return;
-        var rows = jdbc.queryForList("SELECT user_type, user_id FROM wechat_official_binding WHERE openid=?", openid);
-        for (var row : rows) {
-            String type = Objects.toString(row.get("user_type"), "");
-            Long uid = row.get("user_id") instanceof Number n ? n.longValue() : null;
-            if ("USER".equals(type)) {
-                if (uid != null && Objects.equals(uid, allowedUserId)) continue;
-                if (uid != null && users.getById(uid) == null) {
-                    cleanupDeletedUserBinding(openid, uid);
-                    continue;
-                }
-                throw new BusinessException(409, "该微信已绑定其他用户账号，请先解绑后再试");
-            }
-            String roleName = switch (type) {
-                case "PLAYER" -> "打手端";
-                case "ADMIN" -> "管理后台";
-                case "CS" -> "客服端";
-                default -> "其他角色";
-            };
-            throw new BusinessException(409, "该微信当前已绑定" + roleName + "公众号通知，请先在对应端解除通知绑定后再试");
+    public void checkAvailableOpenidForUser(String appId, String openid, Long allowedUserId) {
+        if (appId == null || appId.isBlank() || openid == null || openid.isBlank()) return;
+        Long uid = loginStore.findOwner(appId, openid, false);
+        if (uid == null || Objects.equals(uid, allowedUserId)) return;
+        if (users.getById(uid) == null) {
+            loginStore.deleteIfUserDeleted(appId, openid, uid);
+            return;
         }
-    }
-
-    private void cleanupDeletedUserBinding(String openid, Long deletedUserId) {
-        if (deletedUserId == null) return;
-        Integer deleted = jdbc.queryForObject("SELECT COUNT(*) FROM `user` WHERE id=? AND deleted=1", Integer.class, deletedUserId);
-        if (deleted != null && deleted > 0) {
-            rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=? AND openid=? AND EXISTS (SELECT 1 FROM `user` WHERE id=? AND deleted=1)", deletedUserId, openid, deletedUserId);
-        }
+        throw new BusinessException(409, "该微信已绑定其他用户账号，请先解绑后再试");
     }
 
     public User findPhoneAccount(String phone) {
@@ -109,17 +110,18 @@ public class WechatIdentityService {
     }
 
     public boolean hasWechat(Long id) {
-        return !accountWechat(id, false).isEmpty();
+        return loginStore.hasAny(id);
     }
 
-    String accountWechat(Long id, boolean lock) {
-        var matches = jdbc.queryForList("SELECT openid FROM wechat_official_binding WHERE user_type='USER' AND user_id=?"
-                + (lock ? " FOR UPDATE" : ""), String.class, id);
-        return matches.isEmpty() ? "" : matches.get(0);
+    String accountWechat(String appId, Long id, boolean lock) {
+        return loginStore.findOpenid(appId, id, lock);
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public WechatWebLoginService.Completion bindNewPhone(Map<String,String> proof, String phone) {
+    public WechatWebLoginService.Completion bindNewPhone(Map<String, String> proof, String phone) {
+        String appId = proof.get("appId");
+        String openid = proof.get("openid");
+        String unionid = proof.getOrDefault("unionid", "");
         Long source = source(proof);
         User user = source == null ? null : lockAccount(source);
         verifySource(proof, user);
@@ -127,40 +129,43 @@ public class WechatIdentityService {
             if (findPhoneAccount(phone) != null) throw changed();
             if (user == null) {
                 user = users.registerNewPhone(phone);
-                setNewBinding(user.getId(), proof.get("openid"), false);
+                setNewBinding(appId, user.getId(), openid, unionid, false);
                 bindInvite(user.getId(), proof.get("invite"));
             } else {
                 mapper.releaseDeletedPhone(phone);
-                String openid = user.getOpenid();
-                identities.syncVerifiedIdentity(openid, openid, phone);
+                String legacyOpenid = user.getOpenid();
+                identities.syncVerifiedIdentity(legacyOpenid, legacyOpenid, phone);
                 rows("UPDATE `user` SET phone=?,auth_version=COALESCE(auth_version,0)+1 WHERE id=? AND deleted=0", phone, user.getId());
                 user.setPhone(phone);
+                loginStore.updateUnionidIfBlank(appId, openid, unionid);
             }
-            return sign(user);
+            syncProfile(user, proof.get("nickname"), proof.get("headimgurl"));
+            return sign(users.getById(user.getId()));
         } catch (DuplicateKeyException failure) {
             throw changed();
         }
     }
 
-    public void checkTransferSource(Map<String,String> proof) {
+    public void checkTransferSource(Map<String, String> proof) {
         Long sourceId = source(proof);
         if (sourceId == null) return;
         User source = requireAccount(sourceId);
         if (hasPhone(source) || !Objects.equals(proof.get("sourceVersion"), version(source))
-                || !Objects.equals(sourceId, bindingOwner(proof.get("openid"), false))) throw changed();
-        // Early feedback only. merge rechecks eligibility and ownership after taking locks.
+                || !Objects.equals(sourceId, loginStore.findOwner(proof.get("appId"), proof.get("openid"), false))) throw changed();
         assertIdentityOnly(source);
     }
 
-    // 按固定顺序锁定相关账号并复核绑定快照；只转移微信登录身份，不合并订单或资金。
+    // 按固定顺序锁定相关账号并复核绑定快照；只转移微信登录身份，不合并订单或资金，也不影响公众号通知。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public WechatWebLoginService.Completion merge(Map<String,String> proof) {
+    public WechatWebLoginService.Completion merge(Map<String, String> proof) {
+        String appId = proof.get("appId");
+        String openid = proof.get("openid");
+        String unionid = proof.getOrDefault("unionid", "");
         Long targetId = Long.valueOf(proof.get("target"));
         Long sourceId = source(proof);
         if (targetId.equals(sourceId)) throw changed();
         User source = null;
         User target;
-        // Stable row order for concurrent changes to either account.
         if (sourceId != null && sourceId < targetId) {
             source = lockAccount(sourceId);
             target = lockAccount(targetId);
@@ -171,56 +176,70 @@ public class WechatIdentityService {
         if (!Objects.equals(proof.get("phone"), target.getPhone()) || !Objects.equals(proof.get("targetVersion"), version(target)))
             throw changed();
         verifySource(proof, source);
-        if (!Objects.equals(proof.get("targetWechat"), accountWechat(targetId, true))) throw changed();
+        if (!Objects.equals(proof.get("targetWechat"), accountWechat(appId, targetId, true))) throw changed();
         if (source == null) {
-            setNewBinding(targetId, proof.get("openid"), true);
+            setNewBinding(appId, targetId, openid, unionid, true);
         } else {
             assertIdentityOnly(source);
-            rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", targetId);
-            if (rows("UPDATE wechat_official_binding SET user_id=? WHERE user_type='USER' AND user_id=? AND openid=?",
-                    targetId, sourceId, proof.get("openid")) != 1) throw changed();
-            // Keep the legacy row. It no longer has a web WeChat identity.
+            if (loginStore.transfer(appId, sourceId, targetId, openid, unionid) != 1) throw changed();
             touch(sourceId);
         }
         touch(targetId);
-        return sign(target);
+        syncProfile(target, proof.get("nickname"), proof.get("headimgurl"));
+        return sign(users.getById(targetId));
     }
 
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
-    public User attachToExisting(Long id, String expectedVersion, String openid) {
+    public User attachToExisting(Long id, String expectedVersion, String appId, String openid, String unionid,
+                                 String nickname, String headimgurl) {
         User user = lockAccount(id);
         if (!Objects.equals(expectedVersion, version(user))) throw changed();
-        Long owner = bindingOwner(openid, true);
-        if (Objects.equals(id, owner)) return hasPhone(user) ? null : user;
-        if (!hasPhone(user) || !accountWechat(id, true).isEmpty()) throw changed();
+        Long owner = loginStore.findOwner(appId, openid, true);
+        if (Objects.equals(id, owner)) {
+            loginStore.updateUnionidIfBlank(appId, openid, unionid);
+            syncProfile(user, nickname, headimgurl);
+            return hasPhone(user) ? null : user;
+        }
+        if (!hasPhone(user) || !accountWechat(appId, id, true).isEmpty()) throw changed();
         if (owner != null) {
             User source = users.getById(owner);
             if (source == null) {
-                cleanupDeletedUserBinding(openid, owner);
+                loginStore.deleteIfUserDeleted(appId, openid, owner);
             } else {
                 requireUsable(source);
                 if (hasPhone(source)) throw new BusinessException(409, "该微信已绑定其他正式账号，请联系客服");
-                return source; // No changes. SMS and explicit confirmation are required before transfer.
+                return source;
             }
         }
-        checkAvailableOpenidForUser(openid, id);
-        setNewBinding(id, openid, false);
-        // The current login method and credentials are unchanged; preserve this session.
+        checkAvailableOpenidForUser(appId, openid, id);
+        setNewBinding(appId, id, openid, unionid, false);
+        syncProfile(user, nickname, headimgurl);
         return null;
     }
 
+    /** 解绑网页微信登录仅删除 wechat_login_identity，绝不删除用户的公众号通知订阅。 */
     @Transactional(rollbackFor = Exception.class)
     public void detach(Long id) {
         User user = lockAccount(id);
         if (!hasPhone(user)) throw new BusinessException(409, "请先绑定手机号，再解绑微信");
         if (!loginPolicy.phoneEnabled()) throw new BusinessException(409, "当前站点未开放手机号登录，暂不能解绑微信");
-        officialWechat.removeBinding("USER", id);
+        loginStore.deleteAllForUser(id);
+    }
+
+    private void syncProfile(User user, String nickname, String headimgurl) {
+        if (profileSync == null || user == null) return;
+        profileSync.applyIfEligible(user.getId(), nickname, headimgurl);
+    }
+
+    private Long resolveOwner(String appId, String openid, String unionid, boolean lock) {
+        Long direct = loginStore.findOwner(appId, openid, lock);
+        if (direct != null) return direct;
+        return loginStore.findOwnerByUnionid(unionid, lock);
     }
 
     private void assertIdentityOnly(User source) {
         long id = source.getId();
         long chat = com.delta.common.chat.util.ChatParticipantId.encodeUser(id);
-        // Fail closed on any historical business relationship; never rewrite orders, balances or audit rows here.
         if (source.getOpenid() == null || !source.getOpenid().startsWith("oa-") || source.isPasswordSet()
                 || has("SELECT COUNT(*) FROM `order` WHERE user_id=?", id)
                 || has("SELECT COUNT(*) FROM payment WHERE user_id=?", id)
@@ -240,16 +259,18 @@ public class WechatIdentityService {
             throw new BusinessException(422, "原微信账号可能有业务记录或资产，不能转移。请使用未注册的手机号绑定原账号，或联系平台客服");
     }
 
-    private void setNewBinding(Long id, String openid, boolean replace) {
-        Long owner = bindingOwner(openid, true);
+    private void setNewBinding(String appId, Long id, String openid, String unionid, boolean replace) {
+        Long owner = loginStore.findOwner(appId, openid, true);
         if (owner != null) throw changed();
-        if (replace) rows("DELETE FROM wechat_official_binding WHERE user_type='USER' AND user_id=?", id);
-        officialWechat.saveBinding("USER", id, openid);
+        try {
+            loginStore.save(appId, id, openid, unionid, replace);
+        } catch (DuplicateKeyException error) {
+            throw changed();
+        }
     }
 
     private void bindInvite(Long userId, String code) {
         if (code == null || code.isBlank()) return;
-        // An invalid invite is optional. Run it after the registration transaction commits.
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
                     @Override public void afterCommit() {
@@ -261,14 +282,8 @@ public class WechatIdentityService {
                 });
     }
 
-    private Long bindingOwner(String openid, boolean lock) {
-        var matches = jdbc.queryForList("SELECT user_id FROM wechat_official_binding WHERE user_type='USER' AND openid=?"
-                + (lock ? " FOR UPDATE" : ""), Long.class, openid);
-        return matches.isEmpty() ? null : matches.get(0);
-    }
-
-    private void verifySource(Map<String,String> proof, User user) {
-        Long owner = bindingOwner(proof.get("openid"), true);
+    private void verifySource(Map<String, String> proof, User user) {
+        Long owner = loginStore.findOwner(proof.get("appId"), proof.get("openid"), true);
         if (user == null ? owner != null : !Objects.equals(owner, user.getId())
                 || hasPhone(user) || !Objects.equals(proof.get("sourceVersion"), version(user))) throw changed();
     }
@@ -283,8 +298,9 @@ public class WechatIdentityService {
         return user;
     }
 
-    private static Long source(Map<String,String> proof) {
-        return proof.get("source").isEmpty() ? null : Long.valueOf(proof.get("source"));
+    private static Long source(Map<String, String> proof) {
+        String raw = proof.getOrDefault("source", "");
+        return raw.isEmpty() ? null : Long.valueOf(raw);
     }
 
     private void touch(Long id) { rows("UPDATE `user` SET auth_version=COALESCE(auth_version,0)+1 WHERE id=?", id); }

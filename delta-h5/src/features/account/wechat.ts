@@ -2,7 +2,8 @@ import type { Role } from '../../integrations/http'
 
 export function wechatAuthorizeUrl(value: string): string {
   const url = new URL(value)
-  if (url.origin !== 'https://open.weixin.qq.com' || url.pathname !== '/connect/oauth2/authorize' || url.password || url.username)
+  const validPath = url.pathname === '/connect/oauth2/authorize' || url.pathname === '/connect/qrconnect'
+  if (url.origin !== 'https://open.weixin.qq.com' || !validPath || url.password || url.username)
     throw new Error('微信授权地址无效')
   return url.href
 }

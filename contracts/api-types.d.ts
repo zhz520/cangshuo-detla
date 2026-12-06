@@ -3216,6 +3216,11 @@ export interface SaveSku {
   enabled: boolean
 }
 
+export interface ScanConfirmRequest {
+  scanId: string
+  confirmToken: string
+}
+
 export interface SecurityBinding {
   bindTicket?: string
   maskedPhone?: string
@@ -3333,6 +3338,11 @@ export interface SmsSettings {
 export interface Snapshot {
   version?: string
   buildId?: string
+}
+
+export interface StartRequest {
+  returnTo?: string
+  invite?: string
 }
 
 export interface StatisticsDaily {

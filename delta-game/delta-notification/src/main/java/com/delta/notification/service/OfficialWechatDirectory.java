@@ -51,7 +51,8 @@ final class OfficialWechatDirectory {
  Map<String,Object> recipients(Supplier<String> customerOrigin, Supplier<String> staffOrigin){
   var sender=senders.current();
   List<Map<String,Object>> items;
-  if(sender.managed() && !sender.appId().isBlank()){
+  if(sender.ready()){
+   String appId=sender.appId()==null||sender.appId().isBlank()?"legacy":sender.appId().trim();
    items=jdbc.queryForList("""
      SELECT r.user_type AS userType,r.user_id AS userId,
             COALESCE(u.nickname,p.nickname,NULLIF(a.nickname,''),a.username,CONCAT(r.user_type,' #',r.user_id)) AS displayName
@@ -61,17 +62,7 @@ final class OfficialWechatDirectory {
      LEFT JOIN admin a ON r.user_type IN ('ADMIN','CS') AND a.id=r.user_id
      WHERE r.app_id=?
      ORDER BY r.user_type,r.user_id LIMIT 500
-     """,sender.appId());
-  }else if(sender.ready()){
-   items=jdbc.queryForList("""
-     SELECT b.user_type AS userType,b.user_id AS userId,
-            COALESCE(u.nickname,p.nickname,NULLIF(a.nickname,''),a.username,CONCAT(b.user_type,' #',b.user_id)) AS displayName
-     FROM wechat_official_binding b
-     LEFT JOIN `user` u ON b.user_type IN ('USER','GUEST') AND u.id=b.user_id
-     LEFT JOIN player p ON b.user_type='PLAYER' AND p.id=b.user_id
-     LEFT JOIN admin a ON b.user_type IN ('ADMIN','CS') AND a.id=b.user_id
-     ORDER BY b.user_type,b.user_id LIMIT 500
-     """);
+     """,appId);
   }else items=List.of();
   Map<String,Integer> byRole=new LinkedHashMap<>();
   for(var item:items){

@@ -60,9 +60,10 @@ public class WechatWebLoginService {
             claim.put("version", version(user));
         }
         String redirect = origin() + "/api/user/auth/wechat/callback";
+        String scope = policy.wechatUserinfoEnabled() ? "snsapi_userinfo" : "snsapi_base";
         redis.set(STATE + state, claim, 5, TimeUnit.MINUTES);
         return new Authorization("https://open.weixin.qq.com/connect/oauth2/authorize?appid=" + encode(appId)
-                + "&redirect_uri=" + encode(redirect) + "&response_type=code&scope=snsapi_base&state=" + state + "#wechat_redirect", state);
+                + "&redirect_uri=" + encode(redirect) + "&response_type=code&scope=" + scope + "&state=" + state + "#wechat_redirect", state);
     }
 
     // 先比对浏览器状态再领取一次性授权记录；回跳只带短期票据，不在 URL 返回登录令牌。
@@ -72,9 +73,9 @@ public class WechatWebLoginService {
         var claim = checked(redis.getAndDelete(STATE + state));
         if (code == null || code.isBlank() || code.length() > 256)
             return failureRedirect(claim);
-        String openid;
+        WechatProfileSyncService.WechatProfile profile;
         try {
-            openid = officialWechat.exchangeOpenid(claim.get("appId"), code);
+            profile = officialWechat.exchangeWebLoginOAuth(claim.get("appId"), code, policy.wechatUserinfoEnabled());
             checked(claim);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -84,19 +85,32 @@ public class WechatWebLoginService {
             return failureRedirect(claim);
         }
         String target = claim.get("returnTo");
-        claim.put("openid", openid);
-        String ticket = nonce();
-        redis.set(LOGIN + ticket, claim, 2, TimeUnit.MINUTES);
+        attachProfile(claim, profile);
+        String ticket = mintLoginTicket(claim);
         return origin() + "/#" + target + (target.contains("?") ? "&" : "?") + "wechat_ticket=" + ticket;
+    }
+
+    String mintLoginTicket(Map<String, String> claim) {
+        String ticket = nonce();
+        redis.set(LOGIN + ticket, new HashMap<>(claim), 2, TimeUnit.MINUTES);
+        return ticket;
+    }
+
+    static void attachProfile(Map<String, String> claim, WechatProfileSyncService.WechatProfile profile) {
+        claim.put("openid", profile.openid());
+        if (profile.unionid() != null && !profile.unionid().isBlank()) claim.put("unionid", profile.unionid());
+        if (profile.nickname() != null && !profile.nickname().isBlank()) claim.put("nickname", profile.nickname());
+        if (profile.headimgurl() != null && !profile.headimgurl().isBlank()) claim.put("headimgurl", profile.headimgurl());
     }
 
     // 登录票据只能兑换一次；未绑定手机号时只返回绑定凭据，不能进入已登录业务。
     public Completion exchange(String ticket) {
         var claim = checked(redis.getAndDelete(LOGIN + requireTicket(ticket)));
         if (claim.containsKey("account")) throw new BusinessException(401, "登录凭据无效");
-        Completion authenticated = identity.signIfBound(claim.get("openid"));
+        Completion authenticated = identity.signIfBound(claim.get("appId"), claim.get("openid"),
+                claim.getOrDefault("unionid", ""), claim.getOrDefault("nickname", ""), claim.getOrDefault("headimgurl", ""));
         if (authenticated != null) return authenticated;
-        User user = identity.findWechatAccount(claim.get("openid"));
+        User user = identity.findWechatAccount(claim.get("appId"), claim.get("openid"), claim.getOrDefault("unionid", ""));
         return phoneTicket(claim, user);
     }
 
@@ -138,14 +152,14 @@ public class WechatWebLoginService {
         claim.put("phone", phone);
         claim.put("target", existing.getId().toString());
         claim.put("targetVersion", version(existing));
-        String targetWechat = identity.accountWechat(existing.getId(), false);
+        String targetWechat = identity.accountWechat(claim.get("appId"), existing.getId(), false);
         claim.put("targetWechat", targetWechat == null ? "" : targetWechat);
         return confirmationTicket(claim);
     }
 
     private void checkOpenid(Map<String,String> claim) {
         String source = claim.getOrDefault("source", "");
-        identity.checkAvailableOpenidForUser(claim.get("openid"), source.isEmpty() ? null : Long.valueOf(source));
+        identity.checkAvailableOpenidForUser(claim.get("appId"), claim.get("openid"), source.isEmpty() ? null : Long.valueOf(source));
     }
 
     private Completion confirmationTicket(Map<String,String> claim) {
@@ -172,7 +186,9 @@ public class WechatWebLoginService {
             throw new BusinessException(401, "绑定凭据无效");
         var claim = checked(redis.getAndDelete(key));
         try {
-            User source = identity.attachToExisting(accountId, claim.get("version"), claim.get("openid"));
+            User source = identity.attachToExisting(accountId, claim.get("version"), claim.get("appId"),
+                    claim.get("openid"), claim.getOrDefault("unionid", ""),
+                    claim.getOrDefault("nickname", ""), claim.getOrDefault("headimgurl", ""));
             if (source == null) return null;
             if (!accountId.equals(source.getId())) {
                 User target = identity.requireAccount(accountId);
@@ -227,21 +243,33 @@ public class WechatWebLoginService {
 
     @SuppressWarnings("unchecked")
     private HashMap<String,String> checked(Object value) {
-        requireWechat();
-        if (!(value instanceof Map<?,?> claim) || !appId().equals(claim.get("appId")))
+        if (!(value instanceof Map<?,?> raw))
             throw new BusinessException(401, "微信凭据已过期，请重新授权");
-        return new HashMap<>((Map<String,String>) claim);
+        var claim = new HashMap<String, String>((Map<String, String>) raw);
+        String claimAppId = claim.getOrDefault("appId", "");
+        boolean officialMatch = policy.wechatEnabled() && !claimAppId.isEmpty() && claimAppId.equals(appId());
+        boolean openWebMatch = policy.openWebQrEnabled() && !claimAppId.isEmpty() && claimAppId.equals(openWebAppId());
+        if (!officialMatch && !openWebMatch) {
+            if (!policy.wechatEnabled() && !policy.openWebQrEnabled())
+                throw new BusinessException(403, "微信登录暂不可用，请使用手机号登录");
+            throw new BusinessException(401, "微信凭据已过期，请重新授权");
+        }
+        return claim;
     }
 
     private void requireWechat() {
         if (!policy.wechatEnabled()) throw new BusinessException(403, "微信登录暂不可用，请使用手机号登录");
     }
 
-    private String appId() {
+    String appId() {
         return configs.getConfigValue("wechat.official.app_id", "").trim();
     }
 
-    private String origin() {
+    String openWebAppId() {
+        return configs.getConfigValue("wechat.open_web.app_id", "").trim();
+    }
+
+    String origin() {
         String origin = policy.customerOrigin();
         if (origin == null) throw new BusinessException(503, "请先配置客户 H5 站点地址");
         return origin;
