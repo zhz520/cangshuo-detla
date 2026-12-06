@@ -10,7 +10,7 @@ const people=[
   {id:51,nickname:'云鹤',orderCount:0,isOnline:1,canOrder:true},
   {id:52,nickname:'松岚',orderCount:7,isOnline:1,canOrder:true},
   {id:53,nickname:'离线导师',orderCount:10,isOnline:0,canOrder:false},
-].map(p=>({...p,avatar:'/static/images/demo-player-yeyu.webp',levelName:'复盘组',skillTags:'复盘,沟通',story:'先回看对局，再逐段拆解。',albumImages:[covers[1]]}))
+].map(p=>({...p,avatar:'/static/images/demo-player-yeyu.webp',levelName:'复盘组',levelIconPreset:'eclipse_crown',skillTags:'复盘,沟通',story:'先回看对局，再逐段拆解。',albumImages:[covers[1]]}))
 type Role='visitor'|'player'|'user'
 async function fixture(page:Page,role:Role='visitor',defaultCard=goods){
   if(role!=='visitor')await page.addInitScript(role=>localStorage.setItem('delta-h5:session:'+location.host+':'+role,'synthetic-deep-'+role),role)
@@ -126,6 +126,13 @@ for(const role of ['visitor','player','user'] as const)test('目录本地排序�
   await page.goto('/players?level=2')
   const rows=page.locator('.roster-row')
   await expect(rows).toHaveCount(3)
+  if(role==='visitor'){
+    const badge=rows.first().locator('.level-tag-pill > .player-level-icon-wrap')
+    await expect(badge).toBeVisible()
+    await expect(badge).toHaveCSS('padding','0px')
+    await expect(badge).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
+    expect((await badge.boundingBox())?.width).toBeCloseTo(14)
+  }
   const initial=requests()
   await page.getByRole('combobox',{name:'已加载打手排序'}).selectOption('orders')
   await page.getByRole('checkbox',{name:'仅在线'}).check()

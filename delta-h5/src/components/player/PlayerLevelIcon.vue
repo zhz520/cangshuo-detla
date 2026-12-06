@@ -113,6 +113,7 @@ const builtin = computed(() => {
   flex: none;
   background: transparent;
 }
+.player-level-icon-wrap { padding: 0; border: 0; border-radius: 0; background: transparent; box-sizing: content-box; }
 .player-level-icon-img {
   object-fit: contain;
 }

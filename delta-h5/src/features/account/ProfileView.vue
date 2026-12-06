@@ -151,6 +151,7 @@ async function save(){
 .profile-form { display: grid; gap: var(--ui-space-4); }
 .avatar-stage { display: grid; justify-items: center; gap: var(--ui-space-3); padding: var(--ui-space-6) var(--ui-space-4); border-radius: var(--ui-radius-lg); }
 .avatar-stage { background-image:linear-gradient(138deg,color-mix(in srgb,var(--tier-accent) 18%,transparent),transparent 65%); }
+.avatar-stage :deep(.membership-badge-inline) { justify-self: center; }
 .avatar-ring { position: relative; width: 88px; height: 88px; }
 .avatar { width: 88px; height: 88px; aspect-ratio: 1; border-radius: 50%; }
 .camera-badge {

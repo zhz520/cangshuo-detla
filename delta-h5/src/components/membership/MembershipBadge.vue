@@ -62,7 +62,7 @@ const hasBadge = computed(() => tier.value && Boolean(
 .membership-badge-inline { display: inline-flex; align-items: center; gap: .3em; width: fit-content; max-width: 100%; min-width: 0; justify-self: start; align-self: flex-start; flex: 0 0 auto; vertical-align: middle; }
 .membership-badge-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
 .membership-badge { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
-.membership-luxury-wrap { display: inline-flex; align-items: center; justify-content: center; background: transparent; }
+.membership-luxury-wrap { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 0; background: transparent; box-sizing: content-box; }
 .membership-luxury-svg { width: 100%; height: 100%; overflow: visible; }
 .membership-motion-gold { animation: mb-gold-luster 3.2s ease-in-out infinite; }
 .membership-motion-ember { animation: mb-ember-pulse 2.6s ease-in-out infinite; }

@@ -220,7 +220,8 @@ usePullRefresh(() => {
 .player-copy small { font-size: .75rem; color: var(--muted); }
 .player-copy small span + span { border-inline-start: 1px solid var(--line); padding-inline-start: var(--ui-space-2); }
 .tags { gap: var(--ui-space-1); }
-.tags span { max-width: 100%; background: var(--ui-subtle); border-radius: var(--ui-radius-pill); padding: 1px var(--ui-space-2); font-size: .75rem; line-height: 1.5; }
+.tags > span { max-width: 100%; background: var(--ui-subtle); border-radius: var(--ui-radius-pill); padding: 1px var(--ui-space-2); font-size: .75rem; line-height: 1.5; }
+.level-tag-pill { display: inline-flex; align-items: center; gap: 4px; }
 .roster-actions { display: grid; justify-items: end; align-items: center; gap: var(--ui-space-1); }
 .roster-actions small { display: inline-flex; align-items: center; gap: var(--ui-space-1); font-size: .75rem; color: var(--muted); }
 .roster-actions small::before { content: ''; width: 7px; height: 7px; border: 1.5px solid currentColor; border-radius: var(--ui-radius-pill); }
