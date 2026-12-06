@@ -1,6 +1,8 @@
 # 当前状态
 
-**1.50.0 候选，尚未在生产切换。** 已从 1.49.1 基线重放功能和审计修复；仅在双绿、520 签收后推广共享组。授权中心 0.9.20 已上线，聊天审查默认关闭。
+**[1.50.0 正式版](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.50.0)（`dd9dfbe7`）已上线五户。** [CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47636577162)、[冻结](https://github.com/zhz520/cangshuo-detla/actions/runs/47635668465)双绿。公网和源站各 15/15，财务 60/60，零 MySQL DDL。
+
+共享计划 `a57e45b2-5762-4a32-8073-807ba0163e69` 成功。520 19:15、共享组 20:15 的调度策略读取成功，审查默认关闭。Delta 回退 1.49.1，Authorize 0.9.20 回退 0.9.19；旧对象按已验证清单裁剪。
 
 **[1.49.1 安全回退基线](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.49.1)（`e14befcd`）已上线 520、JAX、742、747、751。** 520 先行签收；共享计划 `aace80ad-3376-4820-8880-7858bc0f3495` 由原生 worker 完成。公网和源站三端各 15/15、五库财务各 12/12，零 MySQL DDL。已在同一个隔离 MySQL 8.4 数据库验证从微信打赏候选切回仍保护原订单、会员消费和退款状态。
 
