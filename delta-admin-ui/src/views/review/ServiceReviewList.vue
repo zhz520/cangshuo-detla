@@ -92,7 +92,7 @@
         </template>
 
         <el-pagination v-if="total > 0" class="review-pagination" :current-page="pageNum" :page-size="pageSize" :total="total"
-          :disabled="loading || deleting" :pager-count="5" :layout="isCompact ? 'prev, pager, next' : 'total, prev, pager, next'"
+          :disabled="loading || deleting" :pager-count="5" layout="total, prev, pager, next, jumper"
           @current-change="goToPage" />
       </template>
     </el-card>

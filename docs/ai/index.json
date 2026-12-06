@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.50.0",
-  "inputDigest": "sha256:efd29bff38fa934a004b628be608e136f83ebae4dda323681e7cddf6f92acac0",
+  "inputDigest": "sha256:0a9a3ec93a9e1ee2c169e39e0070b2a37b7228b1e3cc4dc21d0f200adc781309",
   "counts": {
     "modules": 19,
-    "controllers": 133,
-    "adminViews": 107,
+    "controllers": 134,
+    "adminViews": 108,
     "adminRoutes": 83,
     "h5Pages": 70,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 207,
+    "backendTests": 208,
     "adminTests": 106,
     "h5Tests": 91
   },
@@ -179,6 +179,7 @@
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserAuthPolicyGateTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserEngagementControllerTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/UserLoginPolicyControllerTest.java",
+        "delta-game/delta-admin/src/test/java/com/delta/admin/UserProfileReviewServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatIdentityServiceTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatNotificationSenderRequestTest.java",
         "delta-game/delta-admin/src/test/java/com/delta/admin/WechatWebLoginServiceTest.java",
@@ -1078,7 +1079,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 52,
+      "mainJavaCount": 55,
       "controllers": [
         {
           "name": "AppHomeController",
@@ -1118,7 +1119,7 @@
         {
           "name": "UserController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/UserController.java",
-          "endpoints": 4
+          "endpoints": 5
         },
         {
           "name": "UserEngagementController",
@@ -1134,6 +1135,11 @@
           "name": "UserLoginPolicyController",
           "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/UserLoginPolicyController.java",
           "endpoints": 1
+        },
+        {
+          "name": "UserProfileReviewController",
+          "file": "delta-game/delta-user/src/main/java/com/delta/user/controller/UserProfileReviewController.java",
+          "endpoints": 2
         },
         {
           "name": "WalletController",
@@ -1262,6 +1268,7 @@
       "delta-admin-ui/src/views/player/PlayerOrdersDialog.vue",
       "delta-admin-ui/src/views/player/PlayerReviewDialog.vue",
       "delta-admin-ui/src/views/player/RewardList.vue",
+      "delta-admin-ui/src/views/player/UserProfileReviewPanel.vue",
       "delta-admin-ui/src/views/product/CategoryFieldList.vue",
       "delta-admin-ui/src/views/product/CategoryList.vue",
       "delta-admin-ui/src/views/product/ProductAddonEditor.vue",
@@ -2016,13 +2023,16 @@
           "adminUserSetMembershipLevel",
           "adminUserUpdate",
           "adminUserUpdateStatus",
+          "csReviewUserProfile",
           "csUserDetail",
           "csUserList",
+          "csUserProfileReviews",
           "csUserUpdateStatus"
         ],
         "urls": [
           "/admin/user/list",
           "/admin/user/membership-levels",
+          "/cs/user-profile-reviews",
           "/cs/user/list"
         ]
       },
@@ -2614,8 +2624,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 638,
-    "operations": 638,
-    "schemas": 423
+    "endpoints": 641,
+    "operations": 641,
+    "schemas": 425
   }
 }

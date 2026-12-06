@@ -15,6 +15,7 @@ import { rememberReferral } from './features/account/referral'
 import './styles.css'
 import { installCenterDrag } from '../../contracts/center-modal-gesture'
 import { closeChoice } from './shared/choiceLifecycle'
+import { installListScrollReveal } from './shared/scrollReveal'
 
 const redirect = legacyDestination(location.pathname, location.search, location.hash)
 if (redirect) history.replaceState(history.state, '', redirect)
@@ -59,7 +60,8 @@ void router.isReady().then(async() => {
   app.mount('#app')
   const offDrag = installCenterDrag('header','dialog[data-presentation=center]:modal:not(.entry-panel)',
     '.notice-close,.ui-overlay-foot button[type=button]:first-child:not(.primary)')
-  if (import.meta.hot) import.meta.hot.dispose(offDrag)
+  const offReveal = installListScrollReveal('#app')
+  if (import.meta.hot) import.meta.hot.dispose(() => { offDrag(); offReveal() })
   entry?.mounted()
   finishEntryPolicy(true)
 }).catch((error: unknown) => {

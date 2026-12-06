@@ -64,4 +64,6 @@ test('both independently deployed apps provide the same eight badge shapes', asy
   assert.equal(new Set(artwork.map(match => match[2])).size, 8)
   assert.equal(await read('src/components/membership/MembershipBadge.vue'),
     await read('../delta-h5/src/components/membership/MembershipBadge.vue'))
+  assert.equal(await read('src/components/membership/luxuryBadgeIcons.ts'),
+    await read('../delta-h5/src/components/membership/luxuryBadgeIcons.ts'))
 })

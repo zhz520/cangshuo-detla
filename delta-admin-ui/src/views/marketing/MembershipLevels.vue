@@ -64,7 +64,7 @@
       </template>
     </el-card>
 
-    <el-dialog v-model="iconDialog" append-to-body title="设置等级图标" width="min(480px, calc(100vw - 24px))"
+    <el-dialog v-model="iconDialog" append-to-body title="设置等级图标" width="min(560px, calc(100vw - 24px))"
       :close-on-click-modal="false" :close-on-press-escape="!uploadingIcon" :show-close="!uploadingIcon">
       <template v-if="iconDraft && editingRow">
         <div class="icon-preview">
@@ -72,13 +72,32 @@
           <strong>{{ editingRow.name || '等级预览' }}</strong>
         </div>
         <fieldset class="badge-fieldset" :disabled="uploadingIcon">
-          <legend>内置图标</legend>
+          <legend>经典等级图标</legend>
           <el-radio-group v-model="iconDraft.iconKey" aria-label="内置图标" class="icon-options" :disabled="uploadingIcon">
             <el-radio value="" @change="iconDraft.iconUrl = null">按等级</el-radio>
             <el-radio v-for="key in iconKeys" :key="key" :value="key" @change="iconDraft.iconUrl = null">
               <MembershipBadge :tier="{ iconKey: key }" /> {{ key.toUpperCase() }}
             </el-radio>
           </el-radio-group>
+        </fieldset>
+        <fieldset class="badge-fieldset" :disabled="uploadingIcon">
+          <legend>高级动效徽章（20 款）</legend>
+          <div class="luxury-icon-grid" role="radiogroup" aria-label="高级动效徽章">
+            <button
+              v-for="item in luxuryIcons"
+              :key="item.key"
+              type="button"
+              class="luxury-icon-item"
+              :class="{ 'is-active': !iconDraft.iconUrl && iconDraft.iconKey === item.key }"
+              :aria-checked="!iconDraft.iconUrl && iconDraft.iconKey === item.key"
+              role="radio"
+              :disabled="uploadingIcon"
+              @click="selectLuxuryIcon(item.key)"
+            >
+              <MembershipBadge :tier="{ iconKey: item.key, iconSize: 22 }" />
+              <span class="luxury-icon-label">{{ item.label }}</span>
+            </button>
+          </div>
         </fieldset>
         <div class="upload-controls">
           <label for="membership-icon-file">自定义图片（PNG / JPG，最多 2 MB）</label>
@@ -107,9 +126,11 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import LoadFeedback from '@/components/LoadFeedback.vue'
 import MembershipBadge from '@/components/membership/MembershipBadge.vue'
+import { LUXURY_BADGE_ICONS } from '@/components/membership/luxuryBadgeIcons'
 import { getMembershipConfig, saveMembershipConfig, uploadMembershipIcon } from '@/api/marketing'
 
 const iconKeys = Array.from({ length: 8 }, (_, i) => `lv${i + 1}`)
+const luxuryIcons = LUXURY_BADGE_ICONS
 const loading = ref(false)
 const loadError = ref('')
 const saving = ref(false)
@@ -178,6 +199,12 @@ function addTier() {
     minSpend: Math.min((last?.minSpend ?? -500) + 500, 100000000), discountRate: last?.discountRate ?? 1,
     iconKey: '', iconUrl: null, iconSize: 18,
   })
+}
+
+function selectLuxuryIcon(key) {
+  if (!iconDraft.value || uploadingIcon.value) return
+  iconDraft.value.iconKey = key
+  iconDraft.value.iconUrl = null
 }
 
 function editIcon(row) {
@@ -277,6 +304,38 @@ onUnmounted(() => window.removeEventListener('beforeunload', warnUnload))
 .badge-fieldset { border: 1px solid var(--el-border-color); border-radius: 8px; padding: 8px 12px; }
 .icon-options { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .icon-options :deep(.el-radio) { margin-right: 0; min-height: 36px; }
+.luxury-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 8px;
+  max-height: 210px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.luxury-icon-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--el-border-color-lighter);
+  background: transparent;
+  color: var(--el-text-color-regular);
+  cursor: pointer;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.luxury-icon-item:hover {
+  border-color: var(--el-color-primary-light-5);
+}
+.luxury-icon-item.is-active {
+  border-color: var(--el-color-primary);
+  box-shadow: 0 0 0 1px var(--el-color-primary);
+  color: var(--el-text-color-primary);
+  font-weight: 600;
+}
+.luxury-icon-label { font-size: 12px; line-height: 1.2; text-align: center; }
 .upload-controls { display: grid; gap: 8px; justify-items: start; }
 .upload-controls input { max-width: 100%; }
 .upload-error { color: var(--el-color-danger); }

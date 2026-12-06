@@ -90,7 +90,7 @@
       v-model:page-size="pageSize"
       :page-sizes="[20, 50, 100]"
       :total="displayRows.length"
-      layout="total, sizes, prev, pager, next"
+      layout="total, sizes, prev, pager, next, jumper"
       class="notice-pagination"
     />
   </component>

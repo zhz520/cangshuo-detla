@@ -57,6 +57,17 @@ class MembershipTierRulesTest {
                 .containsExactly("lv1", "lv2", "lv3", "lv4", "lv5", "lv6", "lv7", "lv8", "lv8", "lv8");
     }
 
+    @Test
+    void acceptsLuxuryAnimatedBuiltInIconKeys() {
+        var tiers = MembershipTierRules.parseStrict("["
+                + "{\"code\":\"T1\",\"name\":\"凡蛊\",\"minSpend\":0,\"discountRate\":1,\"iconKey\":\"jade_totem\"},"
+                + "{\"code\":\"T2\",\"name\":\"仙尊\",\"minSpend\":1000,\"discountRate\":0.95,\"iconKey\":\"eclipse_crown\"},"
+                + "{\"code\":\"T3\",\"name\":\"大爱\",\"minSpend\":5000,\"discountRate\":0.93,\"iconKey\":\"immortal_halo\"},"
+                + "{\"code\":\"T4\",\"name\":\"沧溟\",\"minSpend\":9000,\"discountRate\":0.9,\"iconKey\":\"celestial_orb\"}]");
+        assertThat(tiers).extracting(MembershipTierRules.Tier::iconKey)
+                .containsExactly("jade_totem", "eclipse_crown", "immortal_halo", "celestial_orb");
+    }
+
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {
             "\"iconKey\":\"lv9\"", "\"iconSize\":13", "\"iconSize\":41",

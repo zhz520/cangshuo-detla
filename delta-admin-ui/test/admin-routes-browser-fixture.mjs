@@ -67,7 +67,8 @@ function read(pathname) {
     return ok({ summary: {}, records: [], total: 0, trend: [], ranking: [], distribution: [], page: 1, pageSize: 20 })
   }
   if (pathname === '/admin/grab-risk/overview') return ok({ totalEvents: 0, openEvents: 0, whitelistedEvents: 0, activeWhitelist: 0, byReason: [] })
-  if (['/admin/grab-risk/events', '/admin/grab-risk/whitelist'].includes(pathname)) return ok({ records: [], total: 0, page: 1, size: 20 })
+  if (pathname === '/admin/grab-risk/events' || pathname === '/admin/grab-risk/whitelist') return ok({ records: [], total: 0, page: 1, size: 20 })
+  if (pathname === '/cs/user-profile-reviews') return ok({ records: [], total: 0, pendingCount: 0, pageNum: 1, pageSize: 20 })
   if (pathname === '/product/900001/skus') return ok([seededSku])
   if (pathname === '/product/900001/addons') return ok([])
   if (pathname === '/workbench/tasks') return ok({ tasks: [], hasMore: false })

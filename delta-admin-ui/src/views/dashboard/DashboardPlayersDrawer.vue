@@ -23,7 +23,7 @@
       <el-pagination
         v-if="playerTotal > playerPageSize"
         class="player-pagination"
-        layout="prev, pager, next"
+        layout="total, prev, pager, next, jumper"
         :total="playerTotal"
         :page-size="playerPageSize"
         :current-page="playerPage"

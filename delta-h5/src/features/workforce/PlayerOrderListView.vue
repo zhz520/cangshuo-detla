@@ -13,6 +13,7 @@ import { getCategories } from '../catalog/api'
 import { orderStatusLabel } from '../order/order-tabs'
 import UiIcon from '../../shared/UiIcon.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ListPager from '../../shared/ListPager.vue'
 import PlayerAcceptControl from './PlayerAcceptControl.vue'
 import { workList } from './api'
 import { orderCard } from './orderCard'
@@ -38,7 +39,7 @@ const ids=computed(()=>{
   const item=categories.data.value?.find(c=>String(c.id)===category.value)
   return item?categoryIds(item).join(','):category.value||undefined
 })
-const {rows,pending,error,more,load,reload,refresh}=usePagedList(
+const {rows,pending,error,more,currentPage,totalPages,total,load,goToPage,reload,refresh}=usePagedList(
   ()=>active()?JSON.stringify([active(),hall,hall?ids.value:status.value]):'',
   (page,signal)=>workList(active(),hall,page,signal,{categoryIds:ids.value,status:status.value}),20
 )
@@ -97,6 +98,7 @@ const cards=computed(()=>rows.value.map(item=>({item,view:orderCard(item,hall)})
       </article>
     </section>
     <button v-if="more" class="button" :disabled="pending" @click="load">{{ pending?'正在加载…':'加载更多' }}</button>
+    <ListPager v-if="totalPages > 1" :page="currentPage" :total-pages="totalPages" :total="total" :disabled="pending" @change="goToPage" />
   </template>
 </template>
 <style scoped>

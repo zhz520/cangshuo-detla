@@ -279,6 +279,10 @@ class PublicUserHomeIntegrationTest {
             db.execute("CREATE TABLE `user`(id BIGINT PRIMARY KEY,manual_membership_level_id BIGINT,nickname VARCHAR(64),avatar VARCHAR(512),created_at TIMESTAMP,"
                     + "openid VARCHAR(64),status INT,deleted INT,is_guest INT,phone VARCHAR(32),password VARCHAR(128),bio VARCHAR(160),"
                     + "public_show_reviews TINYINT NOT NULL DEFAULT 1,public_show_follows TINYINT NOT NULL DEFAULT 1)");
+            db.execute("CREATE TABLE user_profile_review(id BIGINT AUTO_INCREMENT PRIMARY KEY,user_id BIGINT NOT NULL,"
+                    + "current_nickname VARCHAR(64),current_avatar VARCHAR(500),requested_nickname VARCHAR(64),requested_avatar VARCHAR(500),"
+                    + "status VARCHAR(20) NOT NULL DEFAULT 'PENDING',reviewer_id BIGINT,reviewer_role VARCHAR(20),review_note VARCHAR(255),"
+                    + "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,reviewed_at TIMESTAMP,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
             db.execute("CREATE TABLE player(id BIGINT PRIMARY KEY,openid VARCHAR(64),status VARCHAR(20),level INT,deleted INT,nickname VARCHAR(64),"
                     + "avatar VARCHAR(512),is_online TINYINT,avg_rating DECIMAL(3,2))");
             db.execute("CREATE TABLE player_level(id INT PRIMARY KEY,status INT,deleted INT,name VARCHAR(32))");

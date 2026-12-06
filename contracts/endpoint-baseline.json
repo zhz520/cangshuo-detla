@@ -2196,6 +2196,18 @@
     "path": "/cs/shift/toggle"
   },
   {
+    "controller": "UserProfileReviewController",
+    "handler": "list",
+    "method": "GET",
+    "path": "/cs/user-profile-reviews/"
+  },
+  {
+    "controller": "UserProfileReviewController",
+    "handler": "review",
+    "method": "PUT",
+    "path": "/cs/user-profile-reviews/{id}"
+  },
+  {
     "controller": "CsUserController",
     "handler": "list",
     "method": "GET",
@@ -3772,6 +3784,12 @@
     "handler": "updateProfile",
     "method": "PUT",
     "path": "/user/profile"
+  },
+  {
+    "controller": "UserController",
+    "handler": "cancelProfileReview",
+    "method": "DELETE",
+    "path": "/user/profile/review"
   },
   {
     "controller": "RewardController",

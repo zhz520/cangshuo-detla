@@ -14,6 +14,7 @@ import AvatarImage from '../../shared/AvatarImage.vue'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 import { publicUserHome } from '../../shared/publicUser'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ListPager from '../../shared/ListPager.vue'
 import { useShellUnread } from '../chat/shellUnread'
 import { badgeText } from '../chat/badgeSnapshot'
 const {badges}=useShellUnread('user')
@@ -31,28 +32,44 @@ const visible=computed(()=> items.value.filter(item => tab.value.statuses.length
   tab.value.statuses.some(status=>status===item.status)))
 
 const items = shallowRef<CustomerOrder[]>([])
-const next = ref(1), ended = ref(false), pending = ref(false), error = ref('')
+const next = ref(1), currentPage = ref(1), totalPages = ref(1), total = ref(0)
+const ended = ref(false), pending = ref(false), error = ref('')
 let job: AbortController | undefined
-async function load() {
-  const token = actorToken.value, scope=role.value, page = next.value
-  if (!token || pending.value || ended.value) return
+async function fetchOrderPage(page: number, replace: boolean) {
+  const token = actorToken.value, scope=role.value
+  if (!token || pending.value || (!replace && ended.value)) return
+  if (replace) job?.abort()
   const current = new AbortController()
   job = current; pending.value = true; error.value = ''
   try {
     const result = await getOrderList(page, token, current.signal,scope,directStatus.value)
     if (current.signal.aborted || token !== actorToken.value || scope!==role.value) return
     const rows = result.records ?? []
-    const byId = new Map(items.value.map(order => [order.id, order]))
-    rows.forEach(order => { if (order.id) byId.set(order.id,order) })
-    items.value = [...byId.values()]
+    if (replace) {
+      items.value = rows.filter(order => !!order.id)
+      window.scrollTo?.({ top: 0, behavior: 'smooth' })
+    } else {
+      const byId = new Map(items.value.map(order => [order.id, order]))
+      rows.forEach(order => { if (order.id) byId.set(order.id,order) })
+      items.value = [...byId.values()]
+    }
+    const rawTotal = Number(result.total)
+    const rawPages = Number(result.pages)
+    if (Number.isFinite(rawTotal) && rawTotal > 0) total.value = rawTotal
+    if (Number.isFinite(rawPages) && rawPages > 0) totalPages.value = rawPages
+    else if (total.value > 0) totalPages.value = Math.max(1, Math.ceil(total.value / 20))
+    else totalPages.value = rows.length >= 20 ? Math.max(totalPages.value, page + 1) : Math.max(page, 1)
+    currentPage.value = page
     next.value = page + 1
-    ended.value = !rows.length || (Number(result.pages) > 0 ? page >= Number(result.pages) : rows.length < 20)
+    ended.value = !rows.length || (rawPages > 0 ? page >= rawPages : rows.length < 20)
   } catch (e) {
     if (!current.signal.aborted) error.value = e instanceof Error ? e.message : '订单列表读取失败'
   } finally { if (!current.signal.aborted) pending.value = false }
 }
+const load = () => fetchOrderPage(next.value, false)
+const goToPage = (target: number) => fetchOrderPage(target, true)
 function reload() {
-  job?.abort(); items.value = []; next.value = 1; ended.value = false; pending.value = false; error.value = ''
+  job?.abort(); items.value = []; next.value = 1; currentPage.value = 1; totalPages.value = 1; total.value = 0; ended.value = false; pending.value = false; error.value = ''
   void load()
 }
 watch([role,actorToken,directStatus], reload, { immediate: true,flush:'sync' })
@@ -92,6 +109,7 @@ onUnmounted(() => job?.abort())
     <p v-if="!pending&&!error&&!ended&&!visible.length" class="muted">已加载的订单中没有这一状态，可继续加载。</p>
     <LoadFeedback :pending="pending" :error="error" :empty="ended && !visible.length" @retry="load" />
     <button v-if="!ended && !pending && !error" class="button" @click="load">加载更多</button>
+    <ListPager v-if="totalPages > 1" :page="currentPage" :total-pages="totalPages" :total="total" :disabled="pending" @change="goToPage" />
   </section>
 </template>
 <style scoped>

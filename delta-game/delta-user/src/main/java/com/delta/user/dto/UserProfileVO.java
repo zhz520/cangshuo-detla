@@ -14,6 +14,7 @@ public class UserProfileVO {
     private String phone;
     private java.math.BigDecimal balance;
     private Integer unreadMessageCount;
+    private UserProfileReviewVO profileReview;
 
     /** Use a decimal string for identity checks in clients without 64-bit JSON integers. */
     public String getUid() {

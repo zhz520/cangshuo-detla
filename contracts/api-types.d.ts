@@ -3077,6 +3077,11 @@ export interface ReviewCreateRequest {
   anonymous?: boolean
 }
 
+export interface ReviewDecision {
+  approved?: boolean
+  note?: string
+}
+
 export interface ReviewRequest {
   approve?: boolean
   note?: string
@@ -3579,6 +3584,23 @@ export interface UserGameInfo {
   createdAt?: string
 }
 
+export interface UserProfileReviewVO {
+  id?: number
+  userId?: number
+  phone?: string
+  currentNickname?: string
+  currentAvatar?: string
+  requestedNickname?: string
+  requestedAvatar?: string
+  status?: string
+  reviewerId?: number
+  reviewerRole?: string
+  reviewerName?: string
+  reviewNote?: string
+  createdAt?: string
+  reviewedAt?: string
+}
+
 export interface UserProfileUpdateRequest {
   nickname?: string
   avatar?: string
@@ -3597,6 +3619,7 @@ export interface UserProfileVO {
   phone?: string
   balance?: number
   unreadMessageCount?: number
+  profileReview?: UserProfileReviewVO
   uid?: string
 }
 

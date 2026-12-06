@@ -43,9 +43,16 @@ export const cancelWechatQrScan = (scanId: string, confirmToken: string) =>
   post<{ status: string }>('/wechat/qr/cancel', { scanId, confirmToken })
 const userAuth = (token?: string) => token ? { role: 'user' as const, token } : {}
 export type ProfileEdits = { nickname:string; avatar:string; bio:string; publicShowReviews:boolean; publicShowFollows:boolean }
-export type Profile = Partial<ProfileEdits> & { id:number|string; uid?:string; phone?:string }
+export type ProfileReview = {
+  id:number|string; status:'PENDING'|'APPROVED'|'REJECTED'|'CANCELLED'
+  requestedNickname?:string|null; requestedAvatar?:string|null
+  reviewNote?:string|null; createdAt?:string|null; reviewedAt?:string|null
+}
+export type Profile = Partial<ProfileEdits> & { id:number|string; uid?:string; phone?:string; profileReview?:ProfileReview|null }
 export const updateProfile = (token:string, body:Partial<ProfileEdits>) =>
   request<void>('/user/profile', { role:'user', token, method:'PUT', body })
+export const cancelProfileReview = (token:string) =>
+  request<void>('/user/profile/review', { role:'user', token, method:'DELETE' })
 export type PublicPlayerCard = {
   playerId:string; nickname:string; avatar?:string|null; onlineStatus:boolean
   levelName?:string|null; avgRating?:number|null

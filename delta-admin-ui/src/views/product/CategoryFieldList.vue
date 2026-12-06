@@ -41,7 +41,8 @@
         <!-- 未选择分类的空状态 -->
         <el-empty v-if="!selectedCategoryId" description="选择游戏分类后可配置下单表单字段" :image-size="120" />
         <!-- 字段表格 -->
-        <el-table v-else :data="fieldList" v-loading="loading" stripe>
+        <template v-else>
+        <el-table :data="pagedFields" v-loading="loading" stripe>
           <el-table-column prop="fieldLabel" label="字段名称" min-width="130">
             <template #default="{ row }">
               <span style="font-weight:500">{{ row.fieldLabel }}</span>
@@ -83,6 +84,8 @@
             <el-empty description="该分类尚未配置字段，点击上方“新增字段”添加" :image-size="80" />
           </template>
         </el-table>
+        <Pagination v-if="fieldTotal > 0" :total="fieldTotal" v-model:page="fieldPage" v-model:limit="fieldLimit" />
+        </template>
       </el-card>
     </div>
 
@@ -133,11 +136,14 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { getCategoryTree, getCategoryFieldList, addCategoryField, updateCategoryField, deleteCategoryField } from '@/api/product'
 import { ElMessage } from 'element-plus'
 import { Plus, Check } from '@element-plus/icons-vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 
 const parentCategories = ref([])
 const selectedCategoryId = ref(null)
 const selectedCategoryName = computed(() => parentCategories.value.find(c => c.id === selectedCategoryId.value)?.name || '')
 const fieldList = ref([])
+const { page: fieldPage, limit: fieldLimit, total: fieldTotal, pagedRows: pagedFields } = useLocalPagination(fieldList, 10)
 const loading = ref(false)
 
 async function loadCategories() {

@@ -6,6 +6,7 @@ import com.delta.common.domain.R;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.user.dto.UserProfileVO;
 import com.delta.user.dto.UserProfileUpdateRequest;
+import com.delta.user.service.UserProfileReviewService;
 import com.delta.user.service.UserProfileService;
 import com.delta.user.entity.User;
 import com.delta.user.service.UserService;
@@ -13,7 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Import({VerifiedPhoneBinding.class, UserProfileService.class})
+@Import({VerifiedPhoneBinding.class, UserProfileService.class, UserProfileReviewService.class})
 @RequestMapping("/user")
 @RequiredArgsConstructor
 public class UserController {
@@ -21,6 +22,7 @@ public class UserController {
 
     private final UserService userService;
     private final UserProfileService profiles;
+    private final UserProfileReviewService profileReviews;
     private final com.delta.common.security.service.VerificationService verification;
     @GetMapping("/profile")
     public R<UserProfileVO> profile() {
@@ -30,6 +32,12 @@ public class UserController {
     @PutMapping("/profile")
     public R<Void> updateProfile(@RequestBody UserProfileUpdateRequest request) {
         profiles.update(SecurityUtils.getUserId(), request);
+        return R.ok();
+    }
+
+    @DeleteMapping("/profile/review")
+    public R<Void> cancelProfileReview() {
+        profileReviews.cancelPending(SecurityUtils.getUserId());
         return R.ok();
     }
 

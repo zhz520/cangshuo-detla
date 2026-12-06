@@ -15,7 +15,7 @@
       </template>
       <el-table
         ref="tableRef"
-        :data="filteredTree"
+        :data="pagedTree"
         v-loading="loading"
         stripe
         row-key="id"
@@ -55,6 +55,7 @@
           </template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="treeTotal > 0" :total="treeTotal" v-model:page="treePage" v-model:limit="treeLimit" />
     </el-card>
     <el-dialog v-model="dialogVisible" :title="dialogTitle" width="min(520px, calc(100vw - 24px))" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="80px">
@@ -134,6 +135,8 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { getAllCategories, addCategory, updateCategory, deleteCategory } from '@/api/product'
 import { ElMessage } from 'element-plus'
 import ImageUpload from '@/components/ImageUpload.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 import { categoryTree } from './categoryTree.js'
 
 const loading = ref(false)
@@ -147,6 +150,7 @@ const filteredTree = computed(() => {
   if (!parentFilter.value) return tree.value
   return tree.value.filter(p => p.id === parentFilter.value)
 })
+const { page: treePage, limit: treeLimit, total: treeTotal, pagedRows: pagedTree } = useLocalPagination(filteredTree, 10)
 
 async function fetchData() {
   loading.value = true

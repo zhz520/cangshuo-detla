@@ -58,7 +58,7 @@
         </div>
       </template>
 
-      <el-table :data="tableData" stripe row-key="statDate">
+      <el-table :data="pagedDaily" stripe row-key="statDate">
         <el-table-column type="expand" width="48">
           <template #default="{ row }">
             <div class="income-detail">
@@ -107,6 +107,7 @@
           <template #default="{ row }">¥{{ formatAmount(row.commissionIncome) }}</template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="dailyTotal > 0" :total="dailyTotal" v-model:page="dailyPage" v-model:limit="dailyLimit" />
     </el-card>
     </template>
   </div>
@@ -117,6 +118,8 @@ import BusinessRouteLinks from '@/views/user/BusinessRouteLinks.vue'
 import { isH5Path } from '@/utils/h5-route'
 import { useRoute } from 'vue-router'
 import LoadFeedback from '@/components/LoadFeedback.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 import { createLatestTask } from '@/utils/latest-task'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { getStatisticsIncomeDaily } from '@/api/dashboard'
@@ -138,6 +141,7 @@ function getDefaultRange() {
 
 const loading = ref(false)
 const tableData = ref([])
+const { page: dailyPage, limit: dailyLimit, total: dailyTotal, pagedRows: pagedDaily } = useLocalPagination(tableData, 15)
 const summary = ref({})
 const query = reactive({
   dateRange: getDefaultRange()

@@ -15,6 +15,7 @@ import { installViewport } from './utils/responsive'
 import { installClientPlatform } from './utils/client-platform'
 import { loadingFeedback, failNavigation } from './utils/loading-feedback'
 import { isChunkFailure, recoverChunk, revealApp, showBootFailure } from './utils/entry-recovery'
+import { installListScrollReveal } from './utils/scroll-reveal'
 
 function renderFailure(error) {
   const pending = loadingFeedback.destination
@@ -62,7 +63,8 @@ try {
   const offDrag = installCenterDrag('.el-dialog__header,.el-message-box__header',
     '.el-overlay .el-dialog:not(.is-fullscreen,.is-draggable,[data-presentation=media]),.el-overlay .el-message-box:not(.is-draggable)',
     '.el-dialog__headerbtn,.el-message-box__headerbtn')
-  if (import.meta.hot) import.meta.hot.dispose(offDrag)
+  const offReveal = installListScrollReveal('#app-root')
+  if (import.meta.hot) import.meta.hot.dispose(() => { offDrag(); offReveal() })
   router.isReady().then(async () => {
     await nextTick()
     revealApp()

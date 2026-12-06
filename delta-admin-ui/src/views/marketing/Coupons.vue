@@ -10,7 +10,7 @@
           <el-button type="primary" @click="openCreate">新建优惠券</el-button>
         </div>
       </template>
-      <el-table v-loading="loading" :data="rows" stripe>
+      <el-table v-loading="loading" :data="pagedTemplates" stripe>
         <el-table-column prop="name" label="名称" min-width="140" />
         <el-table-column label="类型" width="100">
           <template #default="{ row }">{{ row.type === 'DISCOUNT' ? '折扣券' : '满减券' }}</template>
@@ -29,11 +29,12 @@
           <template #default="{ row }"><el-button link type="primary" @click="openEdit(row)">编辑</el-button></template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="tplTotal > 0" :total="tplTotal" v-model:page="tplPage" v-model:limit="tplLimit" />
     </el-card>
 
     <el-card class="records-card">
       <template #header><div class="card-header"><strong>最近领取与核销</strong><el-button :loading="recordsLoading" @click="loadRecords">刷新</el-button></div></template>
-      <el-table :data="records" v-loading="recordsLoading" stripe>
+      <el-table :data="pagedRecords" v-loading="recordsLoading" stripe>
         <el-table-column label="用户" min-width="120"><template #default="{ row }">{{ row.nickname || '-' }}</template></el-table-column>
         <el-table-column label="手机号" width="130"><template #default="{ row }">{{ maskPhone(row.phone) }}</template></el-table-column>
         <el-table-column prop="coupon_name" label="优惠券" min-width="150" />
@@ -42,6 +43,7 @@
         <el-table-column label="有效期至" min-width="170"><template #default="{ row }">{{ formatTime(row.expires_at) }}</template></el-table-column>
         <el-table-column label="使用订单" width="110"><template #default="{ row }">{{ row.used_order_id || '-' }}</template></el-table-column>
       </el-table>
+      <Pagination v-if="recTotal > 0" :total="recTotal" v-model:page="recPage" v-model:limit="recLimit" />
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑优惠券' : '新建优惠券'" width="min(92vw, 520px)" destroy-on-close>
@@ -73,11 +75,15 @@ import { vElasticCount } from '@/utils/elastic-count.js'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { createCouponTemplate, getCouponRecords, getCouponTemplates, updateCouponTemplate } from '@/api/marketing'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 
 const loading = ref(false)
 const saving = ref(false)
 const rows = ref([])
 const records = ref([])
+const { page: tplPage, limit: tplLimit, total: tplTotal, pagedRows: pagedTemplates } = useLocalPagination(rows, 10)
+const { page: recPage, limit: recLimit, total: recTotal, pagedRows: pagedRecords } = useLocalPagination(records, 10)
 const recordsLoading = ref(false)
 const dialogVisible = ref(false)
 const editingId = ref(null)

@@ -16,6 +16,13 @@ import java.util.regex.Pattern;
 public final class MembershipTierRules {
     private static final BigDecimal MAX_THRESHOLD = new BigDecimal("100000000.00");
     private static final Pattern ICON_KEY = Pattern.compile("lv[1-8]");
+    private static final Set<String> LUXURY_ICON_KEYS = Set.of(
+            "eclipse_crown", "immortal_halo", "jade_totem", "celestial_orb",
+            "crown", "diamond", "phoenix", "dragon",
+            "flame", "wings", "lotus", "gem",
+            "lightning", "star", "shield", "sword",
+            "trident", "medal", "trophy", "spark"
+    );
     // Match the public file handler, excluding audio and private media.
     private static final Pattern ICON_PATH = Pattern.compile(
             "/file/(?:(?<tenant>[a-z0-9][a-z0-9-]{0,47})/)?\\d{4}/\\d{2}/\\d{2}/[a-fA-F0-9-]{32,36}\\.(?i:png|jpe?g|gif|webp)");
@@ -90,8 +97,8 @@ public final class MembershipTierRules {
             if (rate == null || rate.signum() <= 0 || rate.compareTo(BigDecimal.ONE) > 0)
                 throw invalid("会员折扣率须大于 0 且不超过 1");
             String iconKey = blankToNull(source.iconKey());
-            if (iconKey != null && !ICON_KEY.matcher(iconKey).matches())
-                throw invalid("会员内置图标须为 lv1 至 lv8");
+            if (iconKey != null && !isValidIconKey(iconKey))
+                throw invalid("会员内置图标须为有效内置预设");
             String iconUrl = blankToNull(source.iconUrl());
             if (iconUrl != null) iconTenant(iconUrl);
             int iconSize = source.iconSize() == null ? DEFAULT_ICON_SIZE : source.iconSize();
@@ -120,6 +127,10 @@ public final class MembershipTierRules {
         var match = ICON_PATH.matcher(path);
         if (!match.matches()) throw invalid("会员图标须使用本站公开图片");
         return match.group("tenant");
+    }
+
+    public static boolean isValidIconKey(String key) {
+        return key != null && (ICON_KEY.matcher(key).matches() || LUXURY_ICON_KEYS.contains(key));
     }
 
     private static String blankToNull(String value) {

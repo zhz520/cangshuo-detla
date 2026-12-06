@@ -7,25 +7,27 @@
     <el-card>
       <el-tabs v-model="tab">
         <el-tab-pane label="邀请关系" name="relations">
-          <el-table :data="relations" v-loading="loading" stripe>
+          <el-table :data="pagedRelations" v-loading="loading" stripe>
             <el-table-column prop="inviter_nickname" label="邀请人" min-width="140" />
             <el-table-column prop="invitee_nickname" label="被邀请人" min-width="140" />
             <el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="relationTag(row.status)">{{ relationText(row.status) }}</el-tag></template></el-table-column>
             <el-table-column label="创建时间" min-width="180"><template #default="{ row }">{{ formatTime(row.created_at) }}</template></el-table-column>
           </el-table>
+          <Pagination v-if="relTotal > 0" :total="relTotal" v-model:page="relPage" v-model:limit="relLimit" />
         </el-tab-pane>
         <el-tab-pane label="奖励记录" name="rewards">
-          <el-table :data="rewards" v-loading="loading" stripe>
+          <el-table :data="pagedRewards" v-loading="loading" stripe>
             <el-table-column prop="inviter_nickname" label="邀请人" min-width="140" />
             <el-table-column label="金额" width="110"><template #default="{ row }">¥{{ Number(row.amount || 0).toFixed(2) }}</template></el-table-column>
             <el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="rewardTag(row.status)">{{ rewardText(row.status) }}</el-tag></template></el-table-column>
             <el-table-column prop="order_id" label="首单编号" width="110" />
             <el-table-column label="创建时间" min-width="180"><template #default="{ row }">{{ formatTime(row.created_at) }}</template></el-table-column>
           </el-table>
+          <Pagination v-if="rewTotal > 0" :total="rewTotal" v-model:page="rewPage" v-model:limit="rewLimit" />
         </el-tab-pane>
         <el-tab-pane label="待追回台账" name="debts">
           <el-alert title="余额不足的退款冲正会记录在这里；请通过线下沟通或后续钱包扣减处理后再标记已追回。" type="warning" :closable="false" show-icon />
-          <el-table :data="debts" v-loading="loading" stripe>
+          <el-table :data="pagedDebts" v-loading="loading" stripe>
             <el-table-column prop="inviter_nickname" label="邀请人" min-width="140" />
             <el-table-column label="待追回金额" width="130"><template #default="{ row }">¥{{ Number(row.amount || 0).toFixed(2) }}</template></el-table-column>
             <el-table-column label="状态" width="110"><template #default="{ row }"><el-tag :type="row.status === 'RECOVERED' ? 'success' : row.status === 'CANCELLED' ? 'info' : 'warning'">{{ debtText(row.status) }}</el-tag></template></el-table-column>
@@ -33,6 +35,7 @@
             <el-table-column label="创建时间" min-width="180"><template #default="{ row }">{{ formatTime(row.created_at) }}</template></el-table-column>
             <el-table-column label="操作" width="120" fixed="right"><template #default="{ row }"><el-button v-if="row.status === 'PENDING'" link type="primary" @click="recover(row)">标记已追回</el-button><span v-else>已处理</span></template></el-table-column>
           </el-table>
+          <Pagination v-if="debtTotal > 0" :total="debtTotal" v-model:page="debtPage" v-model:limit="debtLimit" />
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -43,8 +46,13 @@
 import { onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { getInviteOperations, markInviteDebtRecovered } from '@/api/marketing'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 const loading = ref(false), tab = ref('relations')
 const relations = ref([]), rewards = ref([]), debts = ref([])
+const { page: relPage, limit: relLimit, total: relTotal, pagedRows: pagedRelations } = useLocalPagination(relations, 10)
+const { page: rewPage, limit: rewLimit, total: rewTotal, pagedRows: pagedRewards } = useLocalPagination(rewards, 10)
+const { page: debtPage, limit: debtLimit, total: debtTotal, pagedRows: pagedDebts } = useLocalPagination(debts, 10)
 const relationText = status => ({ PENDING:'等待首单', REWARDED:'已奖励', REFUNDED:'已退款冲正', CANCELLED:'已失效' })[status] || status
 const relationTag = status => status === 'REWARDED' ? 'success' : (status === 'REFUNDED' || status === 'CANCELLED') ? 'info' : 'warning'
 const rewardText = status => ({ PENDING:'待入账', PAID:'已发放', REVOKED:'已冲正', CANCELLED:'已取消' })[status] || status

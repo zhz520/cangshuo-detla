@@ -16,6 +16,25 @@ CREATE TABLE IF NOT EXISTS `wechat_login_identity` (
   KEY `idx_wechat_login_unionid` (unionid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS `user_profile_review` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '审核记录ID',
+  `user_id` BIGINT NOT NULL COMMENT '用户ID',
+  `current_nickname` VARCHAR(64) NULL COMMENT '提交时原昵称',
+  `current_avatar` VARCHAR(500) NULL COMMENT '提交时原头像',
+  `requested_nickname` VARCHAR(64) NULL COMMENT '申请修改的新昵称',
+  `requested_avatar` VARCHAR(500) NULL COMMENT '申请修改的新头像',
+  `status` VARCHAR(20) NOT NULL DEFAULT 'PENDING' COMMENT '审核状态：PENDING/APPROVED/REJECTED/CANCELLED',
+  `reviewer_id` BIGINT NULL COMMENT '审核人ID（管理员或客服）',
+  `reviewer_role` VARCHAR(20) NULL COMMENT '审核人角色：ADMIN/CS',
+  `review_note` VARCHAR(255) NULL COMMENT '审核备注或驳回原因',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `reviewed_at` DATETIME NULL COMMENT '审核时间',
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  KEY `idx_user_profile_review_status_created` (status, created_at),
+  KEY `idx_user_profile_review_user_status` (user_id, status, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 SET @delta_ddl = IF(EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='wechat_notice_recipient' AND index_name='uk_wechat_notice_app_role_openid'), 'DO 0',
   'ALTER TABLE `wechat_notice_recipient` ADD UNIQUE KEY `uk_wechat_notice_app_role_openid` (`app_id`, `user_type`, `openid`)');
 PREPARE delta_step FROM @delta_ddl; EXECUTE delta_step; DEALLOCATE PREPARE delta_step;

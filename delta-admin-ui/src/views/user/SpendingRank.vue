@@ -11,10 +11,10 @@
           </el-select>
         </div>
       </template>
-      <el-table :data="list" v-loading="loading" stripe>
-        <el-table-column label="排名" width="70" type="index" :index="i => i + 1">
+      <el-table :data="pagedList" v-loading="loading" stripe>
+        <el-table-column label="排名" width="70">
           <template #default="{ $index }">
-            <span :class="['rank', $index < 3 ? 'rank-top' : '']">{{ $index + 1 }}</span>
+            <span :class="['rank', (rankPage - 1) * rankLimit + $index < 3 ? 'rank-top' : '']">{{ (rankPage - 1) * rankLimit + $index + 1 }}</span>
           </template>
         </el-table-column>
         <el-table-column label="用户" min-width="180">
@@ -30,6 +30,7 @@
           <template #default="{ row }"><span class="amount">¥{{ Number(row.total_amount || 0).toFixed(2) }}</span></template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="rankTotal > 0" :total="rankTotal" v-model:page="rankPage" v-model:limit="rankLimit" />
     </el-card>
   </div>
 </template>
@@ -39,10 +40,13 @@ import { ref, onMounted } from 'vue'
 import { getSpendingRank } from '@/api/dashboard'
 import { useUserStore } from '@/stores/user'
 import {thumbnailUrl} from '@/utils/image'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 
 const userStore = useUserStore()
 const loading = ref(false)
 const list = ref([])
+const { page: rankPage, limit: rankLimit, total: rankTotal, pagedRows: pagedList } = useLocalPagination(list, 10)
 const limit = ref(50)
 
 async function fetchData() {

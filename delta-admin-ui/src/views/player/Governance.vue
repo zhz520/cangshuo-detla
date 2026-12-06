@@ -11,7 +11,7 @@
 
     <template v-if="kind==='invitations'">
       <el-alert title="链接绑定创建人作为推荐人。设备限制以浏览器设备标识为依据；清理存储或更换浏览器会改变标识，疑似重复注册仍需人工审核。" :closable="false"/>
-      <el-table :data="rows">
+      <el-table :data="pagedRows">
         <el-table-column prop="name" label="链接名称" min-width="160"/>
         <el-table-column prop="referrer_id" label="推荐人ID"/>
         <el-table-column prop="registrations" label="注册数"/>
@@ -24,6 +24,7 @@
           </template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
     </template>
 
     <div v-if="route.query.taskId" style="margin-bottom:10px">
@@ -31,20 +32,33 @@
     </div>
 
     <template v-if="kind==='revisions'">
-      <el-alert title="文本违规规则始终生效。图片/语音可自动检测或直接人工审核；自动服务未配置或不可用时转人工。人工审核通过前，公开资料保持原样。" :closable="false"/>
-      <el-table :data="rows">
-        <el-table-column prop="nickname" label="打手" min-width="140"/>
-        <el-table-column label="状态" min-width="130"><template #default="{row}">{{ status[row.status] || row.status }}</template></el-table-column>
-        <el-table-column prop="risk_reason" label="检测/审核状态" min-width="250"/>
-        <el-table-column prop="review_note" label="审核备注" min-width="150"/>
-        <el-table-column label="操作" min-width="180">
-          <template #default="{row}">
-            <el-button link @click="preview(row)">查看资料</el-button>
-            <el-button v-if="row.status==='PENDING_SYSTEM'" link @click="recheck(row)">重新检测</el-button>
-            <el-button v-if="row.status==='PENDING_REVIEW'" link type="primary" @click="review(row)">审核</el-button>
+      <el-tabs v-model="reviewTab" class="review-tabs">
+        <el-tab-pane label="打手主页审核" name="player" />
+        <el-tab-pane name="user-profile">
+          <template #label>
+            <span>用户头像/昵称审核</span>
+            <el-badge v-if="userReviewPending > 0" :value="userReviewPending" class="tab-badge" />
           </template>
-        </el-table-column>
-      </el-table>
+        </el-tab-pane>
+      </el-tabs>
+      <template v-if="reviewTab==='player'">
+        <el-alert title="文本违规规则始终生效。图片/语音可自动检测或直接人工审核；自动服务未配置或不可用时转人工。人工审核通过前，公开资料保持原样。" :closable="false"/>
+        <el-table :data="pagedRows">
+          <el-table-column prop="nickname" label="打手" min-width="140"/>
+          <el-table-column label="状态" min-width="130"><template #default="{row}">{{ status[row.status] || row.status }}</template></el-table-column>
+          <el-table-column prop="risk_reason" label="检测/审核状态" min-width="250"/>
+          <el-table-column prop="review_note" label="审核备注" min-width="150"/>
+          <el-table-column label="操作" min-width="180">
+            <template #default="{row}">
+              <el-button link @click="preview(row)">查看资料</el-button>
+              <el-button v-if="row.status==='PENDING_SYSTEM'" link @click="recheck(row)">重新检测</el-button>
+              <el-button v-if="row.status==='PENDING_REVIEW'" link type="primary" @click="review(row)">审核</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
+      </template>
+      <UserProfileReviewPanel v-else ref="userProfileReviewRef" @pending-change="userReviewPending = $event" />
     </template>
 
     <template v-if="kind==='privacy'">
@@ -62,7 +76,7 @@
         <el-input v-model="privacyFilter.keyword" placeholder="搜索用户ID / 昵称 / 手机号" clearable style="width:230px" @keyup.enter="load" @clear="load" />
         <el-button type="primary" :loading="busy" @click="load">查询</el-button>
       </div>
-      <el-table :data="rows">
+      <el-table :data="pagedRows">
         <el-table-column prop="user_id" label="用户ID" width="90"/>
         <el-table-column label="用户" min-width="165">
           <template #default="{row}">
@@ -117,11 +131,12 @@
           </template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
     </template>
 
     <template v-if="kind==='shifts'">
       <el-alert title="客服可以操作自己的上下班，并在打手管理中让打手下班；不能替打手上班。" :closable="false"/>
-      <el-table :data="rows">
+      <el-table :data="pagedRows">
         <el-table-column prop="nickname" label="员工"/>
         <el-table-column label="状态"><template #default="{row}">{{ row.online ? '上班中' : '已下班' }}</template></el-table-column>
         <el-table-column label="操作">
@@ -130,6 +145,7 @@
           </template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
     </template>
 
     <el-dialog v-model="inviteVisible" title="创建入驻邀请" width="560px">
@@ -212,6 +228,10 @@
 
 <script setup>
 import LoadFeedback from '@/components/LoadFeedback.vue'
+import Pagination from '@/components/Pagination.vue'
+import UserProfileReviewPanel from '@/views/player/UserProfileReviewPanel.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
+import { csUserProfileReviews } from '@/api/users'
 import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import request from '@/utils/request'
@@ -224,10 +244,14 @@ const route = useRoute()
 const kind = computed(() => props.fixedKind || route.meta.governance)
 const title = computed(() => props.fixedKind === 'invitations' ? '邀请链接' : route.meta.title)
 const rows = ref([])
+const { page: rowPage, limit: rowLimit, total: rowTotal, pagedRows } = useLocalPagination(rows, 10)
 const busy = ref(false)
 const saving = ref(false)
 const inviteVisible = ref(false)
 const reviewVisible = ref(false)
+const reviewTab = ref(route.query.tab === 'user-profile' ? 'user-profile' : 'player')
+const userReviewPending = ref(0)
+const userProfileReviewRef = ref(null)
 const selected = ref(null)
 const payload = ref({})
 const me = getUserInfo() || {}
@@ -264,6 +288,15 @@ async function load() {
       : { taskId: route.query.taskId }
     const { data } = await request.get(kind.value === 'privacy' ? '/admin/privacy/requests' : '/cs/governance/' + kind.value, { params })
     if (seq === latestRead) rows.value = data || []
+    if (kind.value === 'revisions') {
+      if (reviewTab.value === 'user-profile' && userProfileReviewRef.value) {
+        userProfileReviewRef.value.load()
+      } else {
+        csUserProfileReviews({ status: 'PENDING', pageNum: 1, pageSize: 1 })
+          .then(res => { userReviewPending.value = Number(res?.data?.pendingCount || 0) })
+          .catch(() => {})
+      }
+    }
   } catch { /* The layout owns the read error and retry. */ }
   finally { if (seq === latestRead) busy.value = false }
 }
@@ -309,12 +342,17 @@ async function submitPrivacyReview() {
 }
 
 async function shift(row) { await request.put('/cs/governance/shifts/' + row.id, { online: !row.online }); await load() }
+watch(() => route.query.tab, tab => {
+  if (tab === 'user-profile') reviewTab.value = 'user-profile'
+})
 watch([kind, () => route.query.taskId], load, { immediate: true })
 </script>
 
 <style scoped>
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .toolbar strong { margin-right: auto; }
+.review-tabs { margin-bottom: 12px; }
+.tab-badge { margin-left: 6px; vertical-align: middle; }
 .el-alert { margin-bottom: 16px; }
 .media-preview { display: flex; gap: 12px; flex-wrap: wrap; }
 .media-preview .el-image { width: 130px; height: 130px; }

@@ -37,3 +37,9 @@ export function csUserDetail(id) {
 export function csUserUpdateStatus(id, status) {
   return request({ url: `/cs/user/${id}/status`, method: 'put', data: { status } })
 }
+export function csUserProfileReviews(params) {
+  return request({ url: '/cs/user-profile-reviews', method: 'get', params })
+}
+export function csReviewUserProfile(id, data) {
+  return request({ url: `/cs/user-profile-reviews/${id}`, method: 'put', data })
+}

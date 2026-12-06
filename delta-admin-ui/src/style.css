@@ -440,3 +440,23 @@ html[data-client='qq'] .h5-bottom-nav { backdrop-filter: none; background-color:
 .skeleton-preview--phone i { height:72px; background:var(--h5-surface,var(--app-surface-soft)); }
 
 .el-input-number .elastic-ink-hidden { color:transparent!important; -webkit-text-fill-color:transparent; }
+
+/* Smooth scroll-in fade reveal for below-the-fold table rows and cards */
+.sr-pending {
+  opacity: 0;
+  transform: translate3d(0, 10px, 0);
+}
+.sr-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1) var(--sr-delay, 0ms),
+              transform 280ms cubic-bezier(0.22, 1, 0.36, 1) var(--sr-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-pending,
+  .sr-visible {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

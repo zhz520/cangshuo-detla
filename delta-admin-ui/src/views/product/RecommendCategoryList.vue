@@ -7,7 +7,7 @@
           <el-button type="primary" @click="openDialog()">新增分类</el-button>
         </div>
       </template>
-      <el-table :data="list" v-loading="loading" stripe>
+      <el-table :data="pagedList" v-loading="loading" stripe>
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="code" label="编码" width="140" />
         <el-table-column prop="name" label="展示名称" />
@@ -21,6 +21,7 @@
           </template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="listTotal > 0" :total="listTotal" v-model:page="listPage" v-model:limit="listLimit" />
     </el-card>
     <el-dialog v-model="dialogVisible" :title="editingId ? '编辑分类' : '新增分类'" width="480px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
@@ -49,9 +50,12 @@ import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { getRecommendCategoryList, addRecommendCategory, updateRecommendCategory, deleteRecommendCategory } from '@/api/product'
 import { ElMessage } from 'element-plus'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 
 const loading = ref(false)
 const list = ref([])
+const { page: listPage, limit: listLimit, total: listTotal, pagedRows: pagedList } = useLocalPagination(list, 10)
 const dialogVisible = ref(false)
 const editingId = ref(null)
 const submitting = ref(false)

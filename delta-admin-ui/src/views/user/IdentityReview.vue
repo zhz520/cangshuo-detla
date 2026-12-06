@@ -16,7 +16,7 @@
           </div>
         </div>
       </template>
-      <el-table v-loading="loading" :data="rows" row-key="user_id" stripe empty-text="暂无实名认证申请">
+      <el-table v-loading="loading" :data="pagedRows" row-key="user_id" stripe empty-text="暂无实名认证申请">
         <el-table-column prop="user_id" label="用户ID" width="90" />
         <el-table-column prop="nickname" label="用户昵称" min-width="130" />
         <el-table-column prop="real_name" label="姓名" min-width="120" />
@@ -30,6 +30,7 @@
           <template #default="{ row }"><el-button link type="primary" @click="open(row)">{{ row.status === 'PENDING' ? '审核' : '查看' }}</el-button></template>
         </el-table-column>
       </el-table>
+      <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
     </el-card>
     <el-dialog v-model="visible" class="biz-review-dialog" :title="'实名审核 · 用户 ' + selectedId" width="min(760px, 96vw)" destroy-on-close>
       <IdentityReviewPanel v-if="visible && selectedId" :key="selectedId" :user-id="selectedId" @reviewed="load()" />
@@ -42,12 +43,15 @@ import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { getIdentityApplications } from '@/api/identity'
 import IdentityReviewPanel from '@/components/IdentityReviewPanel.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 import { useResponsive } from '@/utils/responsive'
 
 const route = useRoute()
 const router = useRouter()
 const { isCompact } = useResponsive()
 const loading = ref(false), rows = ref([]), status = ref('PENDING')
+const { page: rowPage, limit: rowLimit, total: rowTotal, pagedRows } = useLocalPagination(rows, 10)
 const selectedId = ref(null), visible = ref(false)
 const labels = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已驳回' }
 let revision = 0

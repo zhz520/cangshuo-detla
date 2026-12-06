@@ -7,6 +7,7 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import WithdrawProof from './WithdrawProof.vue'
 import RewardRecords from '../order/RewardRecords.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ListPager from '../../shared/ListPager.vue'
 import { accountKind,money,earnings,earningRows,pendingIncome,statusName,withdrawal,withdrawHistory,type Ledger } from './finance'
 const session=useSession(),route=useRoute(),page=ref(1)
 onScopeDispose(session.observeAccount('player'))
@@ -117,10 +118,7 @@ function filter(){
     <time class="muted">{{ row.createdAt }}</time>
   </RouterLink>
   </nav>
-  <div v-if="!detail&&(page>1||maxPage>1)" class="heading">
-    <button class="button" :disabled="pending||page<=1" @click="page--">上一页</button>
-    <button class="button" :disabled="pending||page>=maxPage" @click="page++">下一页</button>
-  </div>
+  <ListPager v-if="!detail && (page > 1 || maxPage > 1)" :page="page" :total-pages="Math.max(page, maxPage)" :disabled="pending" @change="p => { page = p }" />
   <RouterLink v-if="session.tokens.player" class="button" to="/work/player/withdraw">返回提现</RouterLink>
 </template>
 <style scoped>

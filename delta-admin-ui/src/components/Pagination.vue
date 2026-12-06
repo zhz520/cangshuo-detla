@@ -6,7 +6,7 @@
       :page-sizes="[10, 20, 50, 100]"
       :total="total"
       :pager-count="isNarrow ? 5 : 7"
-      :layout="isNarrow ? 'total, prev, pager, next, sizes' : 'total, sizes, prev, pager, next, jumper'"
+      :layout="isNarrow ? 'total, prev, pager, next, jumper' : 'total, sizes, prev, pager, next, jumper'"
       background
       @size-change="handleSizeChange"
       @current-change="handleChange"

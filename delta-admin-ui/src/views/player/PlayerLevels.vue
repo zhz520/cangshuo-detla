@@ -8,7 +8,7 @@
       </template>
       <p class="tip">分类名称与图标可自定义，排序值越小越靠前。停用后，该分类及其打手会从公开目录隐藏。</p>
       <AsyncState :empty="!loading && !list.length" empty-title="暂无等级分类" empty-description="新增分类后，打手可按等级归类。" @retry="load">
-        <DataTable :loading="loading" :data="list" row-key="id">
+        <DataTable :loading="loading" :data="pagedLevels" row-key="id">
           <el-table-column label="分类名称" min-width="200">
             <template #default="{ row }">
               <span class="level-name-cell">
@@ -24,6 +24,7 @@
           <el-table-column label="抢单图形验证码" width="150"><template #default="{ row }">{{ row.grabCaptchaRequired === 0 ? '免验证' : '需要验证' }}</template></el-table-column>
           <el-table-column label="操作" width="180"><template #default="{ row }"><el-button link type="primary" @click="edit(row)">编辑</el-button><el-button link type="danger" @click="remove(row)">删除</el-button></template></el-table-column>
         </DataTable>
+        <Pagination v-if="levelTotal > 0" :total="levelTotal" v-model:page="levelPage" v-model:limit="levelLimit" />
       </AsyncState>
     </el-card>
 
@@ -110,8 +111,11 @@ import AsyncState from '@/components/AsyncState.vue'
 import DataTable from '@/components/DataTable.vue'
 import ImageUpload from '@/components/ImageUpload.vue'
 import PlayerLevelBadgeIcon from '@/components/PlayerLevelBadgeIcon.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 
 const list = ref([]), loading = ref(false), visible = ref(false), saving = ref(false), original = ref(null)
+const { page: levelPage, limit: levelLimit, total: levelTotal, pagedRows: pagedLevels } = useLocalPagination(list, 10)
 const iconMode = ref('none')
 const form = reactive({
   id: null, name: '', sortOrder: 10, status: 1, grabCaptchaRequired: 1,

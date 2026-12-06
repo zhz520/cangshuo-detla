@@ -1226,6 +1226,43 @@
         }
       }
     },
+    "/cs/user-profile-reviews/{id}" : {
+      "put" : {
+        "tags" : [ "user-profile-review-controller" ],
+        "operationId" : "review",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewDecision"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cs/replace/{id}/reject" : {
       "put" : {
         "tags" : [ "cs-replace-controller" ],
@@ -1606,7 +1643,7 @@
     "/cs/governance/revisions/{id}" : {
       "put" : {
         "tags" : [ "governance-controller" ],
-        "operationId" : "review",
+        "operationId" : "review_1",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1681,7 +1718,7 @@
     "/cs/deposit-refunds/{id}/review" : {
       "put" : {
         "tags" : [ "cs-deposit-refund-controller" ],
-        "operationId" : "review_1",
+        "operationId" : "review_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -2780,7 +2817,7 @@
     "/admin/privacy/requests/{id}" : {
       "put" : {
         "tags" : [ "privacy-controller" ],
-        "operationId" : "review_2",
+        "operationId" : "review_3",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -3544,7 +3581,7 @@
       },
       "put" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "review_3",
+        "operationId" : "review_4",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -14263,6 +14300,57 @@
         }
       }
     },
+    "/cs/user-profile-reviews" : {
+      "get" : {
+        "tags" : [ "user-profile-review-controller" ],
+        "operationId" : "list_25",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "pageNum",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "pageSize",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/cs/shift/status" : {
       "get" : {
         "tags" : [ "staff-shift-controller" ],
@@ -14284,7 +14372,7 @@
     "/cs/replace/list" : {
       "get" : {
         "tags" : [ "cs-replace-controller" ],
-        "operationId" : "list_25",
+        "operationId" : "list_26",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14343,7 +14431,7 @@
     "/cs/relay/list" : {
       "get" : {
         "tags" : [ "cs-relay-controller" ],
-        "operationId" : "list_26",
+        "operationId" : "list_27",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14505,7 +14593,7 @@
     "/cs/product/list" : {
       "get" : {
         "tags" : [ "cs-product-controller" ],
-        "operationId" : "list_27",
+        "operationId" : "list_28",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14634,7 +14722,7 @@
     "/cs/player/list" : {
       "get" : {
         "tags" : [ "cs-player-controller" ],
-        "operationId" : "list_28",
+        "operationId" : "list_29",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14830,7 +14918,7 @@
     "/cs/order/list" : {
       "get" : {
         "tags" : [ "cs-order-controller" ],
-        "operationId" : "list_29",
+        "operationId" : "list_30",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -14980,7 +15068,7 @@
     "/cs/deposit-refunds/list" : {
       "get" : {
         "tags" : [ "cs-deposit-refund-controller" ],
-        "operationId" : "list_30",
+        "operationId" : "list_31",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -15100,7 +15188,7 @@
     "/cs/complaint/list" : {
       "get" : {
         "tags" : [ "cs-complaint-controller" ],
-        "operationId" : "list_31",
+        "operationId" : "list_32",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -15242,7 +15330,7 @@
     "/cs/category/list" : {
       "get" : {
         "tags" : [ "cs-category-controller" ],
-        "operationId" : "list_32",
+        "operationId" : "list_33",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -15725,7 +15813,7 @@
     "/app/product/list" : {
       "get" : {
         "tags" : [ "app-product-controller" ],
-        "operationId" : "list_33",
+        "operationId" : "list_34",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -15775,7 +15863,7 @@
     "/app/players" : {
       "get" : {
         "tags" : [ "public-player-controller" ],
-        "operationId" : "list_34",
+        "operationId" : "list_35",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -16060,7 +16148,7 @@
     "/admin/withdraw/list" : {
       "get" : {
         "tags" : [ "admin-withdraw-controller" ],
-        "operationId" : "list_35",
+        "operationId" : "list_36",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -16294,7 +16382,7 @@
     "/admin/user/list" : {
       "get" : {
         "tags" : [ "admin-user-controller" ],
-        "operationId" : "list_36",
+        "operationId" : "list_37",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -16561,7 +16649,7 @@
     "/admin/settlements" : {
       "get" : {
         "tags" : [ "settlement-ledger-controller" ],
-        "operationId" : "list_37",
+        "operationId" : "list_38",
         "parameters" : [ {
           "name" : "from",
           "in" : "query",
@@ -16624,7 +16712,7 @@
     "/admin/rewards" : {
       "get" : {
         "tags" : [ "reward-controller" ],
-        "operationId" : "list_38",
+        "operationId" : "list_39",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -16729,7 +16817,7 @@
     "/admin/review/list" : {
       "get" : {
         "tags" : [ "admin-review-controller" ],
-        "operationId" : "list_39",
+        "operationId" : "list_40",
         "parameters" : [ {
           "name" : "pageNum",
           "in" : "query",
@@ -16887,7 +16975,7 @@
     "/admin/recommend-category/list" : {
       "get" : {
         "tags" : [ "admin-recommend-category-controller" ],
-        "operationId" : "list_40",
+        "operationId" : "list_41",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -16905,7 +16993,7 @@
     "/admin/privacy/requests" : {
       "get" : {
         "tags" : [ "privacy-controller" ],
-        "operationId" : "list_41",
+        "operationId" : "list_42",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -17040,7 +17128,7 @@
     "/admin/player/list" : {
       "get" : {
         "tags" : [ "admin-player-controller" ],
-        "operationId" : "list_42",
+        "operationId" : "list_43",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -17147,7 +17235,7 @@
     "/admin/player-level/list" : {
       "get" : {
         "tags" : [ "admin-player-level-controller" ],
-        "operationId" : "list_43",
+        "operationId" : "list_44",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -17201,7 +17289,7 @@
     "/admin/platform/themes" : {
       "get" : {
         "tags" : [ "theme-controller" ],
-        "operationId" : "list_44",
+        "operationId" : "list_45",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -17687,7 +17775,7 @@
     "/admin/order/list" : {
       "get" : {
         "tags" : [ "admin-order-controller" ],
-        "operationId" : "list_45",
+        "operationId" : "list_46",
         "parameters" : [ {
           "name" : "query",
           "in" : "query",
@@ -18008,7 +18096,7 @@
         "tags" : [ "media-library-controller" ],
         "summary" : "列出租户已索引图片",
         "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
-        "operationId" : "list_46",
+        "operationId" : "list_47",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -18083,7 +18171,7 @@
         "tags" : [ "media-library-controller" ],
         "summary" : "列出租户已索引图片",
         "description" : "total 是筛选后的数量；summary 是当前租户的已索引图片总量和字节数，不随筛选变化。sort 支持 created_desc、size_desc、size_asc；createdFrom 和 createdTo 均包含当日。",
-        "operationId" : "list_47",
+        "operationId" : "list_48",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -18200,7 +18288,7 @@
     "/admin/invites" : {
       "get" : {
         "tags" : [ "invite-admin-controller" ],
-        "operationId" : "list_48",
+        "operationId" : "list_49",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -18218,7 +18306,7 @@
     "/admin/identity/applications" : {
       "get" : {
         "tags" : [ "identity-verification-controller" ],
-        "operationId" : "list_49",
+        "operationId" : "list_50",
         "parameters" : [ {
           "name" : "taskId",
           "in" : "query",
@@ -18553,7 +18641,7 @@
     "/admin/category-field/list" : {
       "get" : {
         "tags" : [ "admin-category-field-controller" ],
-        "operationId" : "list_50",
+        "operationId" : "list_51",
         "parameters" : [ {
           "name" : "categoryId",
           "in" : "query",
@@ -18712,6 +18800,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/RMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/user/profile/review" : {
+      "delete" : {
+        "tags" : [ "user-controller" ],
+        "operationId" : "cancelProfileReview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
                 }
               }
             }
@@ -24403,6 +24509,9 @@
           "unreadMessageCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "profileReview" : {
+            "$ref" : "#/components/schemas/UserProfileReviewVO"
           },
           "uid" : {
             "type" : "string"
@@ -30615,6 +30724,71 @@
           }
         },
         "required" : [ "confirmToken", "scanId" ]
+      },
+      "ReviewDecision" : {
+        "type" : "object",
+        "properties" : {
+          "approved" : {
+            "type" : "boolean"
+          },
+          "note" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 0
+          }
+        }
+      },
+      "UserProfileReviewVO" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "currentNickname" : {
+            "type" : "string"
+          },
+          "currentAvatar" : {
+            "type" : "string"
+          },
+          "requestedNickname" : {
+            "type" : "string"
+          },
+          "requestedAvatar" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "reviewerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reviewerRole" : {
+            "type" : "string"
+          },
+          "reviewerName" : {
+            "type" : "string"
+          },
+          "reviewNote" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       }
     },
     "securitySchemes" : {

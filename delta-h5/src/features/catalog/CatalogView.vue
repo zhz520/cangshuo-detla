@@ -10,6 +10,7 @@ import { getCategories,getProducts } from './api'
 import { usePagedList } from '../../shared/usePagedList'
 import { usePublicResource } from '../../shared/useResource'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ListPager from '../../shared/ListPager.vue'
 import ProductCards from './ProductCards.vue'
 import ProductCart from './ProductCart.vue'
 import CategoryIcon from './CategoryIcon.vue'
@@ -56,7 +57,7 @@ watch([roots,activeParent,category], async()=>{
 const rootLink=(id:number,hasChildren:boolean)=>filter(hasChildren?{parent:String(id)}:{category:String(id)})
 const selectChild=(id:number)=>filter({parent:activeParent.value,category:String(id)})
 const loadedPages=ref(0)
-const {rows:items,pending,error,more,load,refresh:refreshCatalog}=usePagedList(
+const {rows:items,pending,error,more,currentPage,totalPages,total,load,goToPage,refresh:refreshCatalog}=usePagedList(
   ()=>JSON.stringify([category.value,parent.value,currentKeyword.value,currentSort.value]),
   async(page,signal)=>{
     if(page===1)loadedPages.value=0
@@ -126,6 +127,7 @@ if(Number.isSafeInteger(wanted) && wanted>1){
       <div v-if="items.length" ref="container"><ProductCards :items="items" :player="player" :card-media-default="site.data.value?.product_card_media" :layout="mode" /></div>
       <LoadFeedback :pending="pending&&!items.length" :error="error" :empty="!items.length" @retry="load" />
       <button v-if="more" class="button" :disabled="pending" @click="load">加载更多服务</button>
+      <ListPager v-if="totalPages > 1" :page="currentPage" :total-pages="totalPages" :total="total" :disabled="pending" @change="goToPage" />
     </section>
   </div>
 </template>

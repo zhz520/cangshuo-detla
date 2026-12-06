@@ -239,7 +239,7 @@
       </el-table>
       <el-pagination v-if="!candidateError && assignmentCandidates?.players?.total > candidatePageSize"
         v-model:current-page="candidatePage" :page-size="candidatePageSize" :total="Number(assignmentCandidates.players.total)"
-        layout="prev, pager, next" :pager-count="5" :disabled="assigning" @current-change="fetchPlayers" />
+        layout="total, prev, pager, next, jumper" :pager-count="5" :disabled="assigning" @current-change="fetchPlayers" />
     </el-dialog>
   </div>
 </template>

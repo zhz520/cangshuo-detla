@@ -43,7 +43,8 @@
       <el-card shadow="never">
         <template #header><div class="card-header"><div><h2>发送记录</h2><p>失败邮件最多自动重试 5 次，超过一天的待发记录会过期。</p></div><el-button :loading="recordsLoading" @click="loadRecords">刷新记录</el-button></div></template>
         <LoadFeedback :loading="recordsLoading && !records.length" :error="recordsError" label="发送记录" @retry="loadRecords" />
-        <el-table v-if="records.length" :data="records" stripe><el-table-column prop="recipient" label="收件邮箱" min-width="200"/><el-table-column prop="subject" label="主题" min-width="220" show-overflow-tooltip/><el-table-column prop="event_type" label="事件" min-width="160"/><el-table-column label="状态" min-width="110"><template #default="{row}"><el-tag :type="statusType(row.status)" size="small">{{ statusLabels[row.status] || row.status }}</el-tag></template></el-table-column><el-table-column prop="attempts" label="尝试"/><el-table-column prop="last_error" label="错误代码" min-width="180"/><el-table-column label="创建时间" min-width="180"><template #default="{row}">{{ time(row.created_at) }}</template></el-table-column><el-table-column label="操作"><template #default="{row}"><el-button v-if="['FAILED','RETRY'].includes(row.status)" link type="primary" :loading="retrying===row.id" @click="retry(row.id)">重试</el-button></template></el-table-column></el-table>
+        <el-table v-if="records.length" :data="pagedRecords" stripe><el-table-column prop="recipient" label="收件邮箱" min-width="200"/><el-table-column prop="subject" label="主题" min-width="220" show-overflow-tooltip/><el-table-column prop="event_type" label="事件" min-width="160"/><el-table-column label="状态" min-width="110"><template #default="{row}"><el-tag :type="statusType(row.status)" size="small">{{ statusLabels[row.status] || row.status }}</el-tag></template></el-table-column><el-table-column prop="attempts" label="尝试"/><el-table-column prop="last_error" label="错误代码" min-width="180"/><el-table-column label="创建时间" min-width="180"><template #default="{row}">{{ time(row.created_at) }}</template></el-table-column><el-table-column label="操作"><template #default="{row}"><el-button v-if="['FAILED','RETRY'].includes(row.status)" link type="primary" :loading="retrying===row.id" @click="retry(row.id)">重试</el-button></template></el-table-column></el-table>
+        <Pagination v-if="recordTotal > 0" :total="recordTotal" v-model:page="recordPage" v-model:limit="recordLimit" />
         <el-empty v-else-if="!recordsLoading && !recordsError" description="暂无发送记录"/>
       </el-card>
     </template>
@@ -54,6 +55,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import LoadFeedback from '@/components/LoadFeedback.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 import { getEmailNotificationRecords, getEmailNotificationSettings, retryEmailNotification, saveEmailNotificationSettings, sendEmailNotificationTest } from '@/api/email-notifications'
 
 const props = defineProps({ embedded: Boolean })
@@ -61,6 +64,7 @@ const emit = defineEmits(['dirty', 'saved', 'busy'])
 const baseline = ref(null)
 const form = ref(null), availableEvents = ref([]), loading = ref(false), loadError = ref('')
 const records = ref([]), recordsLoading = ref(false), recordsError = ref('')
+const { page: recordPage, limit: recordLimit, total: recordTotal, pagedRows: pagedRecords } = useLocalPagination(records, 10)
 const saving = ref(false), testing = ref(false), retrying = ref(''), recipientDraft = ref('')
 const dirty = computed(() => baseline.value !== null && (JSON.stringify(form.value) !== baseline.value || Boolean(recipientDraft.value.trim())))
 watch(dirty, value => emit('dirty', value), { immediate: true })

@@ -7,6 +7,7 @@ import { useScopedResource } from '../../shared/useScopedResource'
 import { usePublicResource } from '../../shared/useResource'
 import { usePullRefresh } from '../../shared/usePullRefresh'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
+import ListPager from '../../shared/ListPager.vue'
 import AvatarImage from '../../shared/AvatarImage.vue'
 import PublicUserLink from '../../shared/PublicUserLink.vue'
 import MembershipBadge from '../../components/membership/MembershipBadge.vue'
@@ -65,7 +66,19 @@ async function save() {
 }
 
 const items = computed(() => publicRows.data.value?.items ?? [])
-const hasPodium = computed(() => tab.value === 'rank' && items.value.length > 0)
+const pageSize = 20
+const page = ref(1)
+const totalPages = computed(() => Math.max(1, Math.ceil(items.value.length / pageSize)))
+watch([tab, items], () => {
+  if (page.value > totalPages.value) page.value = totalPages.value
+  if (page.value < 1) page.value = 1
+})
+watch(tab, () => { page.value = 1 })
+const pagedItems = computed(() => {
+  const start = (page.value - 1) * pageSize
+  return items.value.slice(start, start + pageSize).map((item, idx) => ({ item, rankIndex: start + idx }))
+})
+const hasPodium = computed(() => tab.value === 'rank' && page.value === 1 && items.value.length > 0)
 const publicRankUser = (item: DisplayRow) => item.anonymous === false && !isHiddenIdentity(item.isGuest)
 const formatSpend = (value?: string | number) => {
   if (value == null || value === '') return '—'
@@ -111,17 +124,17 @@ const rankTierClass = (index: number) => {
       :class="{ 'rank-grid': hasPodium, 'rank-single': hasPodium && items.length === 1, 'rank-duo': hasPodium && items.length === 2 }"
       :aria-label="tab === 'rank' ? '消费排名' : '购买动态'"
     >
-      <li v-for="(item, index) in items" :key="index" :class="rankTierClass(index)">
-        <template v-if="tab === 'rank' && index < 3">
+      <li v-for="{ item, rankIndex } in pagedItems" :key="rankIndex" :class="rankTierClass(rankIndex)">
+        <template v-if="tab === 'rank' && rankIndex < 3">
           <div class="podium-shine" aria-hidden="true"></div>
           <div class="podium-crest" aria-hidden="true">
-            <svg v-if="index === 0" viewBox="0 0 24 24" class="crest-svg crest-gold">
+            <svg v-if="rankIndex === 0" viewBox="0 0 24 24" class="crest-svg crest-gold">
               <path d="M3 18h18l-1.5-10-4.2 3.8L12 5.5 8.7 11.8 4.5 8 3 18Zm1.5 2.5h15a1 1 0 0 1 0 2h-15a1 1 0 0 1 0-2Z" fill="currentColor" />
             </svg>
-            <svg v-else viewBox="0 0 24 24" class="crest-svg" :class="index === 1 ? 'crest-silver' : 'crest-bronze'">
+            <svg v-else viewBox="0 0 24 24" class="crest-svg" :class="rankIndex === 1 ? 'crest-silver' : 'crest-bronze'">
               <path d="M12 2.5 14.9 8.4l6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5Z" fill="currentColor" />
             </svg>
-            <span class="podium-rank-num">NO.{{ index + 1 }}</span>
+            <span class="podium-rank-num">NO.{{ rankIndex + 1 }}</span>
           </div>
 
           <PublicUserLink
@@ -146,7 +159,7 @@ const rankTierClass = (index: number) => {
         </template>
 
         <template v-else-if="tab === 'rank'">
-          <span class="position" aria-hidden="true">{{ index + 1 }}</span>
+          <span class="position" aria-hidden="true">{{ rankIndex + 1 }}</span>
           <PublicUserLink
             :identity="publicRankUser(item) ? item : undefined"
             :aria-label="publicRankUser(item) ? '查看' + (item.nickname || '用户') + '的主页' : undefined"
@@ -175,6 +188,7 @@ const rankTierClass = (index: number) => {
         </template>
       </li>
     </ol>
+    <ListPager v-if="totalPages > 1" :page="page" :total-pages="totalPages" :total="items.length" @change="p => { page = p }" />
   </section>
 
   <LoadFeedback v-if="session.tokens.user" :pending="pending && !data" :error="error" @retry="reload" />

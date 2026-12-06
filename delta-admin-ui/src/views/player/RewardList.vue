@@ -29,7 +29,7 @@
       <el-table-column prop="pendingRecovery" label="待追回" width="100" /><el-table-column prop="createdAt" label="时间" min-width="170" />
       <el-table-column label="操作" width="100" :fixed="isCompact ? false : 'right'"><template #default="{row}"><el-button link @click="show(row)">详情</el-button><el-button v-if="canReverse(row)" link type="danger" :disabled="reversing" @click="reverse(row)">{{ row.status==='REVERSAL_PENDING'?'重试冲正':'冲正' }}</el-button></template></el-table-column>
     </el-table>
-    <el-pagination v-model:current-page="query.pageNum" :page-size="20" :total="total" :pager-count="isCompact ? 5 : 7" :layout="isCompact?'prev, pager, next':'total, prev, pager, next'" @current-change="load" style="margin-top:20px" />
+    <el-pagination v-model:current-page="query.pageNum" :page-size="20" :total="total" :pager-count="isCompact ? 5 : 7" :layout="isCompact?'total, prev, pager, next, jumper':'total, prev, pager, next, jumper'" @current-change="load" style="margin-top:20px" />
   </el-card><el-dialog v-model="visible" title="打赏详情" :width="isCompact?'94%':'680px'" destroy-on-close><el-descriptions v-if="selected" :column="1" border><el-descriptions-item v-for="(label,key) in detailFields" :key="key" :label="label">{{ selected[key] ?? '-' }}</el-descriptions-item></el-descriptions><p>以上余额为操作时的账目快照；管理操作记录可在系统操作日志中查询。</p></el-dialog></div>
 </template>
 <script setup>

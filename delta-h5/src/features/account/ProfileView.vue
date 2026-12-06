@@ -11,7 +11,7 @@ import AccountUid from './AccountUid.vue'
 import MembershipBadge from '../../components/membership/MembershipBadge.vue'
 import { membership } from './accountSummary'
 import { membershipPresentation } from './membershipPresentation'
-import { getProfile, updateProfile, type ProfileEdits } from './api'
+import { cancelProfileReview, getProfile, updateProfile, type ProfileEdits } from './api'
 const session=useSession()
 const {data,pending,error,reload}=useScopedResource(()=>session.tokens.user,
   signal=>getProfile(session.tokens.user,signal))
@@ -30,9 +30,18 @@ async function image(e:Event){
   el.value=''
   if(!token||!file||busy.value||!data.value)return
   busy.value=true;issue.value='';notice.value=''
-  try{const url=await uploadPublicImage('user',token,file);if(token===session.tokens.user){avatar.value=url;notice.value='头像已更新，记得保存资料'}}
+  try{const url=await uploadPublicImage('user',token,file);if(token===session.tokens.user){avatar.value=url;notice.value='新头像已上传，保存后将提交客服或管理员审核'}}
   catch(err){issue.value=err instanceof Error?err.message:'头像上传未确认'}
   finally{busy.value=false}
+}
+async function withdrawReview(){
+  const token=session.tokens.user
+  if(!token||busy.value)return
+  busy.value=true;issue.value='';notice.value=''
+  try{
+    await cancelProfileReview(token)
+    if(token===session.tokens.user){await reload();if(token===session.tokens.user&&!error.value)notice.value='已撤回待审核的资料修改'}
+  }catch(err){issue.value=err instanceof Error?err.message:'撤回失败'}finally{busy.value=false}
 }
 async function save(){
   const token=session.tokens.user
@@ -46,8 +55,17 @@ async function save(){
     if(signature !== (before.bio??''))edits.bio=signature
     if(publicShowReviews.value !== (before.publicShowReviews===true))edits.publicShowReviews=publicShowReviews.value
     if(publicShowFollows.value !== (before.publicShowFollows===true))edits.publicShowFollows=publicShowFollows.value
+    const moderated='nickname' in edits || 'avatar' in edits
+    const direct='bio' in edits || 'publicShowReviews' in edits || 'publicShowFollows' in edits
     if(Object.keys(edits).length)await updateProfile(token,edits)
-    if(token===session.tokens.user){await reload();if(token===session.tokens.user && !error.value)notice.value='资料已保存'}
+    if(token===session.tokens.user){
+      await reload()
+      if(token===session.tokens.user && !error.value){
+        notice.value=moderated
+          ? (direct ? '主页设置已保存；头像/昵称修改已提交客服或管理员审核' : '头像/昵称修改已提交，等待客服或管理员审核')
+          : '资料已保存'
+      }
+    }
   }catch(err){issue.value=err instanceof Error?err.message:'保存未确认'}finally{busy.value=false}
 }
 </script>
@@ -68,6 +86,28 @@ async function save(){
       </label>
     </section>
 
+    <section v-if="data.profileReview?.status==='PENDING'" class="card review-banner pending" role="status" aria-label="资料审核中">
+      <div class="review-head">
+        <strong>头像/昵称修改审核中</strong>
+        <button type="button" class="review-withdraw" :disabled="busy" @click="withdrawReview">撤回申请</button>
+      </div>
+      <p class="review-desc">客服或管理员审核通过后自动生效，审核前仍展示当前资料。</p>
+      <div class="review-items">
+        <div v-if="data.profileReview.requestedAvatar!=null" class="review-item">
+          <span>待审头像</span>
+          <AvatarImage :src="data.profileReview.requestedAvatar" alt="待审头像" class="review-thumb" />
+        </div>
+        <div v-if="data.profileReview.requestedNickname" class="review-item">
+          <span>待审昵称</span>
+          <strong>{{ data.profileReview.requestedNickname }}</strong>
+        </div>
+      </div>
+    </section>
+    <section v-else-if="data.profileReview?.status==='REJECTED'" class="card review-banner rejected" role="alert" aria-label="资料审核未通过">
+      <strong>上次头像/昵称修改未通过审核</strong>
+      <p class="review-desc">{{ data.profileReview.reviewNote || '头像或昵称不符合规范，请修改后重新提交' }}</p>
+    </section>
+
     <section class="card field-card" aria-label="基本信息">
       <label class="control">
         <span class="field-label"><span>昵称</span><small>{{ nickname.length }}/30</small></span>
@@ -76,6 +116,7 @@ async function save(){
           <button v-if="nickname" type="button" class="clear-nick" aria-label="清空昵称" @click="nickname=''"><UiIcon name="ui-close" :size="15"/></button>
         </span>
       </label>
+      <p class="review-tip">更换头像或昵称需经客服或管理员审核通过后生效</p>
     </section>
 
     <section class="card field-card" aria-label="主页设置">
@@ -144,4 +185,16 @@ async function save(){
 .save-btn { min-height: 48px; border-radius: var(--ui-radius-pill); font-size: 1rem; }
 .status-msg { text-align: center; font-size: .875rem; color: var(--ui-error); }
 .status-msg.ok { color: var(--muted); }
+.review-tip { margin: 8px 0 0; font-size: .75rem; color: var(--muted); }
+.review-banner { display: grid; gap: 8px; padding: var(--ui-space-4); border-radius: var(--ui-radius-lg); }
+.review-banner.pending { border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); }
+.review-banner.rejected { border: 1px solid color-mix(in srgb, var(--ui-error) 36%, transparent); }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.review-desc { margin: 0; font-size: .8125rem; color: var(--muted); line-height: 1.5; }
+.review-banner.rejected .review-desc { color: var(--ui-error); }
+.review-withdraw { border: 0; background: transparent; color: var(--accent); font-size: .8125rem; font-weight: 600; padding: 4px 6px; cursor: pointer; }
+.review-items { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.review-item { display: inline-flex; align-items: center; gap: 8px; font-size: .8125rem; }
+.review-item span { color: var(--muted); }
+.review-thumb { width: 32px; height: 32px; border-radius: 50%; }
 </style>

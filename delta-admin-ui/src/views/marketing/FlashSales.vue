@@ -4,7 +4,7 @@
       <template #actions><el-button type="primary" @click="open()">新增活动</el-button></template>
     </PageHeader>
 
-    <DataTable :loading="busy" :data="rows" row-key="id" empty-text="还没有秒杀活动">
+    <DataTable :loading="busy" :data="pagedRows" row-key="id" empty-text="还没有秒杀活动">
       <el-table-column prop="name" label="活动名称" min-width="160" />
       <el-table-column prop="productName" label="关联商品" min-width="160" />
       <el-table-column label="秒杀价" width="105"><template #default="{ row }">¥{{ formatPrice(row.price) }}</template></el-table-column>
@@ -27,6 +27,7 @@
         </template>
       </el-table-column>
     </DataTable>
+    <Pagination v-if="rowTotal > 0" :total="rowTotal" v-model:page="rowPage" v-model:limit="rowLimit" />
 
     <el-dialog v-model="dialog" :title="form.id ? '编辑秒杀活动' : '新增秒杀活动'" width="min(620px, 94vw)"
       :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving">
@@ -71,10 +72,13 @@ import { onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import PageHeader from '@/components/PageHeader.vue'
 import DataTable from '@/components/DataTable.vue'
+import Pagination from '@/components/Pagination.vue'
+import { useLocalPagination } from '@/utils/local-pagination'
 import { getProductList } from '@/api/product'
 import { deleteFlashSale, getFlashSales, saveFlashSale } from '@/api/flash-sale'
 
 const rows = ref([]), busy = ref(false), saving = ref(false), dialog = ref(false)
+const { page: rowPage, limit: rowLimit, total: rowTotal, pagedRows } = useLocalPagination(rows, 10)
 const products = ref([]), productsBusy = ref(false), productsError = ref(false)
 const blank = () => ({ id: null, name: '', productId: null, price: 1, stock: 10, startsAt: '', endsAt: '', enabled: false, syncProductStatus: false })
 const form = reactive(blank())

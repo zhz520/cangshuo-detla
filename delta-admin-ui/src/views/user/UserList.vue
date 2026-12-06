@@ -2,7 +2,7 @@
   <div class="page-container" :class="{ 'biz-list-page': isH5 }">
     <BusinessRouteLinks v-if="isH5" group="people" />
     <el-card>
-      <template #header><div class="user-header"><span>用户管理</span><div><el-button v-if="identityFeature" @click="router.push('/user/identity-review')">实名审核</el-button><el-button v-if="isAdmin && can('user.manage')" type="primary" @click="openUserEditor()">新增用户</el-button></div></div></template>
+      <template #header><div class="user-header"><span>用户管理</span><div><el-button v-if="can('media.review')" @click="router.push({ path: isH5 ? '/h5/material-review' : '/material-review', query: { tab: 'user-profile' } })">头像/昵称审核</el-button><el-button v-if="identityFeature" @click="router.push('/user/identity-review')">实名审核</el-button><el-button v-if="isAdmin && can('user.manage')" type="primary" @click="openUserEditor()">新增用户</el-button></div></div></template>
       <el-form :inline="true" :model="query" class="search-form">
         <el-form-item><el-input v-model="query.keyword" placeholder="用户名/手机号" clearable @keyup.enter="searchUsers" /></el-form-item>
         <el-form-item><el-select v-model="query.status" placeholder="状态" clearable><el-option label="正常" :value="1" /><el-option label="封禁" :value="0" /></el-select></el-form-item>

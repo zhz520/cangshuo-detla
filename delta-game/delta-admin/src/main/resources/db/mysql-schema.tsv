@@ -914,6 +914,19 @@ C	user_game_info	label	varchar(128)|yes|-	deploy/migration/mysql/V001__baseline.
 C	user_game_info	remark	varchar(500)|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	user_game_info	saved_fields	json|yes|-	deploy/migration/mysql/V001__baseline.sql
 C	user_game_info	user_id	bigint|no|-	deploy/migration/mysql/V001__baseline.sql
+C	user_profile_review	created_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	current_avatar	varchar(500)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	current_nickname	varchar(64)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	id	bigint|no|auto	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	requested_avatar	varchar(500)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	requested_nickname	varchar(64)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	review_note	varchar(255)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	reviewed_at	datetime|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	reviewer_id	bigint|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	reviewer_role	varchar(20)|yes|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	status	varchar(20)|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	updated_at	datetime|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+C	user_profile_review	user_id	bigint|no|-	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 C	user_subscribe	created_at	datetime|no|-	deploy/migration/mysql/V001__baseline.sql
 C	user_subscribe	id	bigint|no|auto	deploy/migration/mysql/V001__baseline.sql
 C	user_subscribe	status	tinyint|no|-	deploy/migration/mysql/V001__baseline.sql
@@ -1361,6 +1374,9 @@ I	user_favorite	idx_user_favorite_product	key|product_id	deploy/migration/mysql/
 I	user_game_info	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	user_game_info	idx_user_category	key|user_id,category_id	deploy/migration/mysql/V001__baseline.sql
 I	user_game_info	idx_user_id	key|user_id	deploy/migration/mysql/V001__baseline.sql
+I	user_profile_review	PRIMARY	unique|id	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	user_profile_review	idx_user_profile_review_status_created	key|status,created_at	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+I	user_profile_review	idx_user_profile_review_user_status	key|user_id,status,id	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 I	user_subscribe	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
 I	user_subscribe	uk_user_template	unique|user_id,template_id	deploy/migration/mysql/V001__baseline.sql
 I	wallet	PRIMARY	unique|id	deploy/migration/mysql/V001__baseline.sql
@@ -1433,7 +1449,7 @@ R	schema_migrations	mysql/V016	562488d79b603550e744f25d15353fbf9ade27cc5c7c6aa8c
 R	schema_migrations	mysql/V017	6e06c28bde9864d0ba37759e5c93b72206afb9e78cffcb6611adaf74c1f0e691	deploy/migration/mysql/V017__media_asset.sql
 R	schema_migrations	mysql/V018	5e88da12840255abd366e27c972288ad33a18c8fff0e47052c3cc063e5a302f3	deploy/migration/mysql/V018__read_indexes_and_comments.sql
 R	schema_migrations	mysql/V019	7e3a62b0ea78168e733c4202b27dd3b004213433e09dfcfcdc28e27a02c75452	deploy/migration/mysql/V019__product_addons_and_order_batches.sql
-R	schema_migrations	mysql/V020	ff281c03179a6f92fcf30b9c9fdc28a436a4c1611ef766038fcbbfca41ccc918	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
+R	schema_migrations	mysql/V020	0dfeb55a8a49a022677c9e8833dc3f33f61b55d1163c5d4db65427ad4e61b171	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 T	admin	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	analytics_daily_visitor	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	banner	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
@@ -1520,6 +1536,7 @@ T	user	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	user_coupon	-	innodb|utf8mb4_0900_ai_ci	deploy/migration/mysql/V001__baseline.sql
 T	user_favorite	-	innodb|utf8mb4_0900_ai_ci	deploy/migration/mysql/V001__baseline.sql
 T	user_game_info	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
+T	user_profile_review	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V020__wechat_login_decouple_and_legal.sql
 T	user_subscribe	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wallet	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
 T	wechat_article_draft	-	innodb|utf8mb4_general_ci	deploy/migration/mysql/V001__baseline.sql
