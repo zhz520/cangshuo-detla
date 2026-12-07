@@ -1,6 +1,6 @@
 import type { ChatActor } from './api'
 
-const kinds={user:['PAY','CONFIRM'],player:['ACCEPT','RELAY_ACCEPT','INVITE','START','DEPOSIT']} as const
+const kinds={user:['PAY','CONFIRM','SET_PASSWORD','BIND_WECHAT_NOTICE'],player:['ACCEPT','RELAY_ACCEPT','INVITE','START','DEPOSIT']} as const
 export type BadgeKind=typeof kinds[ChatActor][number]
 export type BadgeSummary={systemUnread?:number;chatUnread?:number|string;categories?:{kind:string;pending:unknown;unread:unknown}[]}
 const count=(v:unknown)=>{

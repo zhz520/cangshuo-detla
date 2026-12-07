@@ -11,6 +11,7 @@ import { inWechat, savePhoneBinding, wechatAuthorizeUrl } from './wechat'
 import { useSession } from '../../integrations/session'
 import { safeReturn } from '../../app/legacy'
 import { validReferral, rememberReferral, currentReferral, clearReferral } from './referral'
+import { markPostLoginGuide } from './onboarding'
 import UiIcon from '../../shared/UiIcon.vue'
 import LoadFeedback from '../../shared/LoadFeedback.vue'
 import SmsForm from './SmsForm.vue'
@@ -88,9 +89,10 @@ function applyPolicy(result: Policy) {
   else if (wechatAvailable) method.value = 'WECHAT'
 }
 
-async function finish(token: string | undefined, back = target.value) {
+async function finish(token: string | undefined, back = target.value, userId?: number | string | null) {
   if (!token) throw new Error('登录凭据无效')
   session.setToken('user', token)
+  markPostLoginGuide(userId)
   clearReferral()
   await router.replace(back)
 }
@@ -101,14 +103,17 @@ async function completeTicket(ticket: string, back = target.value) {
     savePhoneBinding(result.bindTicket, back)
     await router.replace({ name: 'bind-phone' })
   } else {
-    await finish(result.token, back)
+    await finish(result.token, back, result.userId)
   }
 }
 
 async function phone(input: SmsProof) {
   if (!consent.value || busy.value) return
   busy.value = true; error.value = ''
-  try { await finish((await phoneLogin({ ...input, privacyAccepted: true, inviteCode: invite.value })).token) }
+  try {
+    const res = await phoneLogin({ ...input, privacyAccepted: true, inviteCode: invite.value })
+    await finish(res.token, target.value, res.userId)
+  }
   catch (e) { error.value = e instanceof Error ? e.message : '登录失败' }
   finally { busy.value = false }
 }
@@ -116,7 +121,10 @@ async function phone(input: SmsProof) {
 async function password(input: PasswordLoginRequest) {
   if (!consent.value || busy.value) return
   busy.value = true; error.value = ''
-  try { await finish((await passwordLogin(input)).token) }
+  try {
+    const res = await passwordLogin(input)
+    await finish(res.token, target.value, res.userId)
+  }
   catch (e) {
     error.value = e instanceof Error ? e.message : '登录失败'
     await passwordForm.value?.refresh()

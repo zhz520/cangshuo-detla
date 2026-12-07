@@ -22,4 +22,15 @@ describe('role-scoped badge projections',()=>{
     expect(badgeSnapshot('user').total).toBe(0)
     expect(badgeSnapshot('player').chat).toBe(0)
   })
+  it('includes customer onboarding setup tasks for user role only',()=>{
+    const setup=[
+      {kind:'SET_PASSWORD',pending:1,unread:1},
+      {kind:'BIND_WECHAT_NOTICE',pending:1,unread:0},
+      {kind:'PAY',pending:1,unread:1},
+    ]
+    const u=badgeSnapshot('user',{categories:setup})
+    const p=badgeSnapshot('player',{categories:setup})
+    expect([u.total,u.unread,u.pending('SET_PASSWORD'),u.pending('BIND_WECHAT_NOTICE')]).toEqual([3,2,1,1])
+    expect([p.total,p.unread]).toEqual([0,0])
+  })
 })

@@ -7,6 +7,7 @@ import LoadFeedback from '../../shared/LoadFeedback.vue'
 import ConfirmPrompt from '../../shared/ConfirmPrompt.vue'
 import { changePassword, finishAccountWechat, getAccountSecurity, startAccountWechat, unbindAccountWechat, type SecurityStatus } from './api'
 import { inWechat, savePhoneBinding, wechatAuthorizeUrl } from './wechat'
+import { isValidAccountPassword } from './onboarding'
 
 const route = useRoute(), router = useRouter(), session = useSession()
 const status = shallowRef<SecurityStatus>()
@@ -24,7 +25,12 @@ async function load() {
   pending.value = true; error.value = ''
   try {
     const result = await getAccountSecurity(token, signal)
-    if (!signal.aborted && active(token)) status.value = result
+    if (!signal.aborted && active(token)) {
+      status.value = result
+      if (route.query.setup === 'password' && result.passwordLoginEnabled && result.phoneBound && !result.passwordSet) {
+        editing.value = true
+      }
+    }
   } catch (err) {
     if (!signal.aborted && active(token)) error.value = err instanceof Error ? err.message : '读取账号安全失败'
   } finally { if (!signal.aborted) pending.value = false }
@@ -40,7 +46,7 @@ watch(()=>session.tokens.user,token=>{
 async function updatePassword() {
   const token = session.tokens.user
   if (!token || busy.value || !status.value?.phoneBound || !status.value.passwordLoginEnabled) return
-  if (!/^(?=.*[A-Za-z])(?=.*[0-9]).{8,32}$/.test(password.value)) { actionError.value = '密码须为 8～32 位，且包含字母和数字'; return }
+  if (!isValidAccountPassword(password.value)) { actionError.value = '密码须为 8～32 位，且包含字母和数字'; return }
   if (password.value !== confirmation.value) { actionError.value = '两次输入的密码不一致'; return }
   if (status.value.passwordSet && !current.value) { actionError.value = '请输入当前密码'; return }
   await action(async () => {

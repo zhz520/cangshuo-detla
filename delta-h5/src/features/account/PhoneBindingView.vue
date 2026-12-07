@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { clearReferral } from './referral'
+import { markPostLoginGuide } from './onboarding'
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { completePhoneBinding, confirmPhoneMerge, sendPhoneBindingCode, type SmsProof, type SmsStart, type TicketResult } from './api'
@@ -23,6 +24,7 @@ async function finish(result: TicketResult) {
   }
   if (!result.token) throw new Error('绑定未完成，请重新登录')
   session.setToken('user', result.token)
+  if (!pending?.accountBinding) markPostLoginGuide(result.userId)
   clearReferral()
   clearPhoneBinding()
   await router.replace(safeReturn(pending?.returnTo))

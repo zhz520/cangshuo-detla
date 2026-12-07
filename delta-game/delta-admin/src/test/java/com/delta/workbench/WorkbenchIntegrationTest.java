@@ -76,6 +76,7 @@ class WorkbenchIntegrationTest {
     @MockBean PlatformRemote remote;
     @MockBean com.delta.system.service.SysConfigService config;
     @MockBean com.delta.pay.service.PaymentService payments;
+    @MockBean com.delta.common.workbench.UserAccountTodoQuery userAccountTodoQuery;
 
     @BeforeEach void fixtures() {
         if (!"1".equals(System.getenv("WORKBENCH_TEST_MYSQL"))) {
@@ -302,6 +303,34 @@ class WorkbenchIntegrationTest {
                 .singleElement().extracting(WorkbenchService.Task::reference).isEqualTo("需补缴 ¥40");
         when(payments.playerDepositPaidAmount(44L)).thenReturn(new java.math.BigDecimal("100.00"));
         assertThat(service.summary(scope("PLAYER", 70)).pending()).isZero();
+    }
+
+    @Test void customerAccountSetupTasksAppearInWorkbenchAndClearOnCompletion() throws Exception {
+        when(userAccountTodoQuery.evaluate(100L))
+                .thenReturn(new com.delta.common.workbench.UserAccountTodoQuery.Status(true, true));
+        var user = scope("USER", 100);
+        assertThat(service.summary(user).pending()).isEqualTo(2);
+        assertThat(service.summary(user).unread()).isEqualTo(2);
+        assertThat(service.tasks(user, "", WorkbenchService.Filter.ALL, 1, 10).tasks())
+                .extracting(WorkbenchService.Task::kind, WorkbenchService.Task::id)
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("SET_PASSWORD", "password"),
+                        org.assertj.core.groups.Tuple.tuple("BIND_WECHAT_NOTICE", "wechat-notice"));
+
+        service.readAll(user);
+        assertThat(service.summary(user).unread()).isZero();
+        assertThat(service.summary(user).pending()).isEqualTo(2);
+
+        when(userAccountTodoQuery.evaluate(100L))
+                .thenReturn(new com.delta.common.workbench.UserAccountTodoQuery.Status(false, true));
+        mvc.perform(get("/workbench/tasks").with(auth("USER", 100)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.tasks.length()").value(1))
+                .andExpect(jsonPath("$.data.tasks[0].kind").value("BIND_WECHAT_NOTICE"));
+
+        when(userAccountTodoQuery.evaluate(100L))
+                .thenReturn(new com.delta.common.workbench.UserAccountTodoQuery.Status(false, false));
+        assertThat(service.summary(scope("USER", 100)).pending()).isZero();
     }
 
     private WorkbenchService.Scope scope(String role, long id) { return service.scope(role, id, "test.example"); }

@@ -233,6 +233,12 @@ public class WechatWebLoginService {
                 hasPhone(user), identity.hasWechat(id), policy.wechatEnabled(), user.isPasswordSet(), policy.passwordEnabled());
     }
 
+    public boolean needsPasswordSetup(Long id) {
+        if (!policy.passwordEnabled()) return false;
+        User user = identity.requireAccount(id);
+        return hasPhone(user) && !user.isPasswordSet();
+    }
+
     private static String maskPhone(String phone) {
         return phone != null && phone.matches("^1\\d{10}$") ? phone.substring(0,3) + "****" + phone.substring(7) : "";
     }

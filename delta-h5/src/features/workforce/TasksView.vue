@@ -49,6 +49,8 @@ function choose(value:string) { filter.value=value; page.value=1 }
 function path(t:Task) {
   if (role.value==='player' && t.kind==='INVITE') return '/work/player/invites'
   if (role.value==='player' && t.kind==='DEPOSIT') return '/work/player/withdraw'
+  if (role.value==='user' && t.kind==='SET_PASSWORD') return '/account/security?setup=password'
+  if (role.value==='user' && t.kind==='BIND_WECHAT_NOTICE') return '/account/wechat-notifications'
   if (!/^[1-9]\d{0,18}$/.test(t.id)) return ''
   if (role.value==='player' && ['ACCEPT','RELAY_ACCEPT','START'].includes(t.kind)) return '/work/player/orders/'+t.id
   if(role.value==='user' && t.kind==='PAY') return '/orders/'+t.id+'/pay'

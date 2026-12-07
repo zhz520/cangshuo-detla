@@ -134,6 +134,12 @@ public class OfficialWechatService {
   String value=result.getString("access_token");if(value==null||value.isBlank())throw new DeliveryError("WECHAT_TOKEN_UNAVAILABLE");
   accessTokens.put(key,new AccessToken(value,System.currentTimeMillis()+Math.max(60,result.getIntValue("expires_in")-120)*1000L));return value;
  }
+ public boolean needsNotificationBinding(String rawType,Long id){
+  String type=canonicalUserType(rawType);
+  var sender=senders.current();
+  if(!platform.featureEnabled(FEATURE_ID)||!enabled(sender))return false;
+  return recipient(sender,type,id).isEmpty();
+ }
  public Map<String,Object> binding(String rawType,Long id){
   String type=canonicalUserType(rawType);
   var sender=senders.current();

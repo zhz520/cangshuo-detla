@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.51.0",
-  "inputDigest": "sha256:f082d26c7d09927e976f943497f3bc2c7f20a07e5f7ead49a2d8c2f1e808e43c",
+  "inputDigest": "sha256:c7227005197d444d4884d090e77e05604605497fe48297be41b1c36205f30016",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -10,9 +10,9 @@
     "h5Pages": 70,
     "baseTables": 53,
     "migrations": 46,
-    "backendTests": 208,
+    "backendTests": 209,
     "adminTests": 106,
-    "h5Tests": 92
+    "h5Tests": 94
   },
   "modules": [
     {
@@ -282,7 +282,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 144,
+      "mainJavaCount": 145,
       "controllers": [
         {
           "name": "ChatController",
@@ -649,7 +649,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 54,
+      "mainJavaCount": 55,
       "controllers": [
         {
           "name": "AdminNoticePushController",
@@ -708,6 +708,7 @@
         }
       ],
       "tests": [
+        "delta-game/delta-notification/src/test/java/com/delta/notification/service/DefaultUserAccountTodoQueryTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/EmailNotificationServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationCenterServiceTest.java",
         "delta-game/delta-notification/src/test/java/com/delta/notification/service/NotificationDeliveryJobsTest.java",
@@ -2330,6 +2331,7 @@
       "delta-h5/e2e/parity.pw.ts",
       "delta-h5/e2e/player-booking-ux.pw.ts",
       "delta-h5/e2e/player-hall-refresh.pw.ts",
+      "delta-h5/e2e/post-login-onboarding.pw.ts",
       "delta-h5/e2e/product-card-flight.pw.ts",
       "delta-h5/e2e/product-card-media.pw.ts",
       "delta-h5/e2e/product-detail-media.pw.ts",
@@ -2368,6 +2370,7 @@
       "delta-h5/test/contracts.test.ts",
       "delta-h5/test/detail-entry.test.ts",
       "delta-h5/test/icon-parts.test.ts",
+      "delta-h5/test/onboarding.test.ts",
       "delta-h5/test/player-hall-refresh.test.ts",
       "delta-h5/test/product-card-media.test.ts",
       "delta-h5/test/product-detail-media.test.ts",

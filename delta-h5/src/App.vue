@@ -20,6 +20,12 @@ import { useSession } from './integrations/session'
 import { installSharedMedia } from './shared/sharedMedia'
 import { usePullRefresh } from './shared/usePullRefresh'
 import { maintenanceEvent } from './integrations/http'
+import {
+  clearPostLoginGuide,
+  dismissPostLoginGuide,
+  postLoginGuidePending,
+  shouldOfferPostLoginGuide,
+} from './features/account/onboarding'
 
 const router = useRouter(), session=useSession()
 const routeRefreshNonce = ref(0)
@@ -36,6 +42,7 @@ usePullRefresh(async () => {
     routeRefreshNonce.value += 1
 }, true)
 const IslandDripRefresh = defineAsyncComponent(() => import('./shared/IslandDripRefresh.vue'))
+const PostLoginGuideDialog = defineAsyncComponent(() => import('./features/account/PostLoginGuideDialog.vue'))
 const clientReady = ref(false)
 const currentRoute=router.currentRoute
 const initial=inject(initialHomeKey,undefined)
@@ -109,6 +116,40 @@ const badgePage=()=>tab.value!==null || ['services','inbox','player-inbox','conv
 const unread=provideShellUnread(inboxRole,()=>shellElement.value&&badgePage()?session.tokens[inboxRole()]:'')
 const mineDot=computed(()=>unread.system.value>0 || unread.badges.value.total>0)
 const mineDescription=computed(()=>[unread.system.value?'有未读系统通知':'',unread.badges.value.total?'有待办事项':''].filter(Boolean).join('，'))
+const guideOpen=ref(false)
+const guideNeedsPassword=computed(()=>unread.badges.value.pending('SET_PASSWORD')>0)
+const guideNeedsWechatNotice=computed(()=>unread.badges.value.pending('BIND_WECHAT_NOTICE')>0)
+const guideDecision=computed(()=>clientReady.value && gate.value==='open'
+  ? shouldOfferPostLoginGuide({
+      pendingScope: postLoginGuidePending.value,
+      hasUserToken: !!session.tokens.user,
+      isUserRole: inboxRole()==='user',
+      summaryLoaded: unread.loaded.value,
+      routeName: String(currentRoute.value.name??''),
+      needsPassword: guideNeedsPassword.value,
+      needsWechatNotice: guideNeedsWechatNotice.value,
+    })
+  : 'wait')
+watch(guideDecision,decision=>{
+  if(decision==='open') guideOpen.value=true
+  else if(decision==='consume' && !guideOpen.value) clearPostLoginGuide()
+},{immediate:true})
+watch(()=>session.tokens.user,token=>{
+  if(!token){ guideOpen.value=false; clearPostLoginGuide() }
+},{flush:'sync'})
+function dismissGuide(completed = false){
+  guideOpen.value=false
+  if(completed) clearPostLoginGuide()
+  else dismissPostLoginGuide()
+}
+function openGuideWechat(){
+  guideOpen.value=false
+  clearPostLoginGuide()
+  void router.push('/account/wechat-notifications')
+}
+function onGuidePasswordSaved(){
+  void unread.reload()
+}
 let stopAccounts:(()=>void)[]=[]
 const pageTitle = computed(() => currentRoute.value.name === 'player' && currentRoute.value.query.book === '1'
   ? '预约服务' : String(currentRoute.value.meta.title ?? ''))
@@ -208,6 +249,15 @@ onUnmounted(()=>{
         <span v-if="link.label==='订单'&&unread.badges.value.assigned" id="tab-orders-pending" class="tab-accessible">有待接订单</span>
       </RouterLink>
     </nav>
+    <PostLoginGuideDialog
+      v-if="guideOpen"
+      :open="guideOpen"
+      :needs-password="guideNeedsPassword"
+      :needs-wechat-notice="guideNeedsWechatNotice"
+      @dismiss="dismissGuide"
+      @go-wechat="openGuideWechat"
+      @password-saved="onGuidePasswordSaved"
+    />
   </div>
   </AgeConfirmation>
 </template>

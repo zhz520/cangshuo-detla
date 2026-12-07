@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.delta.common.tenant.TenantRegistry;
+import com.delta.common.workbench.UserAccountTodoQuery;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -41,6 +42,8 @@ public class WorkbenchService {
     private final com.delta.common.membership.CustomerMembershipQuery memberships;
     @Autowired(required = false)
     private TenantRegistry tenantRegistry;
+    @Autowired(required = false)
+    private UserAccountTodoQuery userAccountTodoQuery;
     private boolean mysql;
 
     @PostConstruct void configureCollation() {
@@ -131,6 +134,8 @@ public class WorkbenchService {
                 null, null, null),
         CONFIRM("待确认完成", null, "`order` t", "t.id", "NULL", "t.status", "COALESCE(t.complete_time,t.updated_at)",
                 "t.user_id=? AND t.status='COMPLETED'", "720", null, null),
+        SET_PASSWORD("设置登录密码", null),
+        BIND_WECHAT_NOTICE("绑定微信通知", null),
         DEPOSIT("提现前补缴押金", null),
         CHAT("超时待回复会话", "chat.manage"),
         UPDATE("可更新正式版", "system.manage"),
@@ -173,7 +178,24 @@ public class WorkbenchService {
             }
             return new Scope(type, id, List.of(Kind.INVITE, Kind.ACCEPT, Kind.RELAY_ACCEPT, Kind.START, Kind.DEPOSIT), List.copyOf(tasks));
         }
-        if ("USER".equals(type)) return new Scope(type, id, List.of(Kind.PAY, Kind.CONFIRM), List.of());
+        if ("USER".equals(type)) {
+            var tasks = new ArrayList<PlatformTask>();
+            if (userAccountTodoQuery != null) {
+                var status = userAccountTodoQuery.evaluate(id);
+                if (status != null) {
+                    var today = LocalDate.now(ZONE).atStartOfDay();
+                    if (status.needsPassword()) {
+                        tasks.add(new PlatformTask(Kind.SET_PASSWORD, "password", "unset",
+                                "设置密码后可使用手机号和密码登录", today, false));
+                    }
+                    if (status.needsWechatNotice()) {
+                        tasks.add(new PlatformTask(Kind.BIND_WECHAT_NOTICE, "wechat-notice", "unbound",
+                                "绑定公众号及时接收订单进度与消息通知", today, false));
+                    }
+                }
+            }
+            return new Scope(type, id, List.of(Kind.PAY, Kind.CONFIRM, Kind.SET_PASSWORD, Kind.BIND_WECHAT_NOTICE), List.copyOf(tasks));
+        }
         if (!STAFF.contains(type)) throw new BusinessException(403, "当前账号无法访问待办");
         boolean admin = "ADMIN".equals(type);
         Set<String> granted = new HashSet<>(permissions.forStaff(id, type));

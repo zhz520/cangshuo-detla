@@ -30,7 +30,8 @@ function makeShellUnread(actor:()=>ChatActor,token:()=>string){
   }
   onScopeDispose(clear)
   const badges=computed(()=>badgeSnapshot(actor(),source.data.value))
-  return {actor,token,badges,system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),reload}
+  const loaded=computed(()=>source.data.value!==undefined)
+  return {actor,token,badges,loaded,system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),reload}
 }
 export function provideShellUnread(actor:()=>ChatActor,token:()=>string){
   const result=makeShellUnread(actor,token);provide(key,result);return result
@@ -40,6 +41,6 @@ export function useShellUnread(role:ChatActor|(()=>ChatActor),token?:()=>string)
   const who=()=>typeof role==='function'?role():role
   const active=()=>who()===source.actor()&&!!source.token()&&(!token||source.token()===token())
   const badges=computed(()=>active()?source.badges.value:badgeSnapshot(who()))
-  return {badges,system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),
+  return {badges,loaded:computed(()=>active()&&source.loaded.value),system:computed(()=>badges.value.system),chat:computed(()=>badges.value.chat),
     reload:()=>{if(active())return source.reload()}}
 }
