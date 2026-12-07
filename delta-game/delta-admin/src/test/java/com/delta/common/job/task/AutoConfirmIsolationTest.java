@@ -26,12 +26,14 @@ class AutoConfirmIsolationTest {
                 + "settled INT DEFAULT 0,auto_confirm_deadline TIMESTAMP,confirm_time TIMESTAMP,updated_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE refund_request(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(24))");
         jdbc.execute("CREATE TABLE complaint(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(24))");
+        jdbc.execute("CREATE TABLE payment(order_id BIGINT,biz_type VARCHAR(24),status VARCHAR(24),refund_amount DECIMAL(12,2))");
         jdbc.execute("CREATE TABLE order_progress(order_id BIGINT,type VARCHAR,from_status VARCHAR,to_status VARCHAR,"
                 + "operator_type VARCHAR,content VARCHAR,created_at TIMESTAMP)");
         jdbc.execute("CREATE TABLE system_notification(receiver_type VARCHAR, receiver_id BIGINT,title VARCHAR,content VARCHAR,"
                 + "biz_type VARCHAR,related_id BIGINT,is_read INT,created_at TIMESTAMP)");
-        for (long id = 1; id <= 6; id++) {
-            jdbc.update("INSERT INTO `order`(id,user_id,status,auto_confirm_deadline) VALUES(?,7,'COMPLETED',TIMESTAMP '2001-01-01 00:00:00')", id);
+        for (long id = 1; id <= 8; id++) {
+            jdbc.update("INSERT INTO `order`(id,user_id,player_id,status,auto_confirm_deadline) VALUES(?,7,?,'COMPLETED',TIMESTAMP '2001-01-01 00:00:00')",
+                    id, id == 7 ? null : 17L);
         }
         var config = new Configuration();
         config.addMapper(ScheduledTaskMapper.class);
@@ -42,13 +44,14 @@ class AutoConfirmIsolationTest {
         jdbc.update("INSERT INTO refund_request VALUES(1,5,'FAILED')");
         jdbc.update("UPDATE `order` SET settled=1 WHERE id=6");
         jdbc.update("INSERT INTO complaint VALUES(1,4,'APPEALING')");
-        assertThat(actual.selectAutoConfirmOrderIds()).containsExactlyInAnyOrder(1L, 2L, 3L);
+        assertThat(actual.selectAutoConfirmOrderIds()).containsExactlyInAnyOrder(1L, 2L, 3L, 8L);
         // Deterministically deliver an already-scanned list after a claim and a deadline change.
         jdbc.update("INSERT INTO complaint VALUES(2,1,'PENDING')");
         jdbc.update("UPDATE `order` SET auto_confirm_deadline=NULL WHERE id=4");
         jdbc.update("UPDATE complaint SET status='RESOLVED' WHERE id=1");
+        jdbc.update("INSERT INTO payment(order_id,biz_type,status) VALUES(8,'ORDER','REFUND_FAILED')");
         var staleScan = mock(ScheduledTaskMapper.class, delegatesTo(actual));
-        doReturn(List.of(1L, 2L, 4L, 3L)).when(staleScan).selectAutoConfirmOrderIds();
+        doReturn(List.of(1L, 2L, 4L, 7L, 8L, 3L)).when(staleScan).selectAutoConfirmOrderIds();
         var job = new OrderAutoCompleteTask(staleScan, event -> {
             long orderId = ((OrderConfirmedEvent)event).getOrderId();
             if (orderId == 2) throw new IllegalStateException("fixture: listener failed");

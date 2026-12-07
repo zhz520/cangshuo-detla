@@ -232,9 +232,13 @@ CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_shar
 
 DROP TABLE IF EXISTS order_settlement_ledger;
 CREATE TABLE order_settlement_ledger(order_id BIGINT PRIMARY KEY);
-CREATE TABLE player_income_settlement(order_id BIGINT,player_id BIGINT,amount DECIMAL(12,2),reversed_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20),release_at TIMESTAMP,next_attempt_at TIMESTAMP);
+CREATE TABLE player_income_settlement(id BIGINT AUTO_INCREMENT PRIMARY KEY,order_id BIGINT,player_id BIGINT NOT NULL,
+ amount DECIMAL(12,2) DEFAULT 0,reversed_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20) NOT NULL,
+ release_at TIMESTAMP,next_attempt_at TIMESTAMP);
 CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(16,2));
-CREATE TABLE invite_reward(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(16));
+CREATE TABLE invite_reward(id BIGINT AUTO_INCREMENT PRIMARY KEY,inviter_id BIGINT NOT NULL,invitee_id BIGINT NOT NULL UNIQUE,
+ order_id BIGINT NOT NULL,amount DECIMAL(12,2) NOT NULL,status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+ created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
 
 CREATE TABLE payment(order_id BIGINT NOT NULL, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16),
  payment_no VARCHAR(32), user_id BIGINT, biz_type VARCHAR(20), pay_method VARCHAR(20), paid_at TIMESTAMP,

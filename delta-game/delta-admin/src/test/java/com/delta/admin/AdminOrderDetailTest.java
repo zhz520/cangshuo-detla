@@ -1,5 +1,8 @@
 package com.delta.admin;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.Wrapper;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.delta.admin.controller.AdminOrderController;
 import com.delta.common.mapper.CrossModuleMapper;
 import com.delta.common.mapper.StatsMapper;
@@ -10,6 +13,7 @@ import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
 import com.delta.order.service.OrderViewService;
 import com.delta.pay.refund.OrderRefundWorkflowService;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -25,6 +29,8 @@ import static org.mockito.Mockito.when;
 class AdminOrderDetailTest {
     @Test
     void detailIncludesTeammateProfileStatusAndSplitPlan() {
+        if (TableInfoHelper.getTableInfo(Order.class) == null)
+            TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), "staff-order-detail"), Order.class);
         OrderService orders = mock(OrderService.class);
         OrderPlayerService players = mock(OrderPlayerService.class);
         CrossModuleMapper cross = mock(CrossModuleMapper.class);
@@ -33,6 +39,7 @@ class AdminOrderDetailTest {
         order.setOrderNo("O-9");
         order.setUserId(7L);
         order.setPlayerId(3L);
+        order.setStaffActionBlocks("CLAIM");
         OrderPlayer teammate = new OrderPlayer();
         teammate.setId(21L);
         teammate.setOrderId(9L);
@@ -43,7 +50,7 @@ class AdminOrderDetailTest {
         teammate.setSplitAmount(new BigDecimal("12.50"));
         teammate.setInvitedAt(LocalDateTime.of(2026, 11, 12, 10, 0));
         teammate.setAcceptedAt(LocalDateTime.of(2026, 11, 12, 10, 2));
-        when(orders.getById(9L)).thenReturn(order);
+        when(orders.getOne(any(Wrapper.class))).thenReturn(order);
         when(players.list(any(com.baomidou.mybatisplus.core.conditions.Wrapper.class))).thenReturn(List.of(teammate));
         when(cross.selectUserNickname(7L)).thenReturn("下单用户");
         when(cross.selectUserPhone(7L)).thenReturn("13900000000");
@@ -61,6 +68,7 @@ class AdminOrderDetailTest {
         Order detail = controller.detail(9L).getData();
 
         assertThat(detail.getPlayerName()).isEqualTo("主打手");
+        assertThat(detail.getStaffActionBlocks()).isEqualTo("CLAIM");
         assertThat(detail.getCustomerMembership()).isEqualTo(badge);
         assertThat(detail.getTeammates()).singleElement().satisfies(member -> {
             assertThat(member.getNickname()).isEqualTo("协同打手");
