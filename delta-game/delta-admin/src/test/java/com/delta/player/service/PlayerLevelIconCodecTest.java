@@ -14,7 +14,10 @@ class PlayerLevelIconCodecTest {
         assertThat(preset.iconPreset()).isEqualTo("crown");
         assertThat(preset.iconUrl()).isEmpty();
 
-        for (String mythic : java.util.List.of("eclipse_crown", "immortal_halo", "jade_totem", "celestial_orb")) {
+        for (String mythic : java.util.List.of(
+                "crest_shield", "crest_medal", "crest_star", "crest_diamond",
+                "crest_trophy", "crest_laurel", "crest_crown", "crest_prism",
+                "eclipse_crown", "immortal_halo", "jade_totem", "celestial_orb")) {
             var normalized = PlayerLevelIconCodec.normalize(mythic, null);
             assertThat(normalized.iconPreset()).isEqualTo(mythic);
             assertThat(normalized.iconUrl()).isEmpty();

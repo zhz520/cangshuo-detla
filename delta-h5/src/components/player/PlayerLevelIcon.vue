@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
 })
 
 type PresetDef = {
+  style?: 'fill' | 'stroke'
   gradient: [string, string, string]
   glow: string
   motion: 'gold' | 'ember' | 'aura' | 'prism' | 'gleam'
@@ -19,6 +20,70 @@ type PresetDef = {
 }
 
 const PRESETS: Record<string, PresetDef> = {
+  crest_shield: {
+    style: 'stroke',
+    gradient: ['#94a3b8', '#475569', '#1e293b'],
+    glow: 'rgba(100, 116, 139, 0.48)',
+    motion: 'gleam',
+    path: 'M12 2.8 20 6v5.4c0 4.2-3 7.7-8 9.8-5-2.1-8-5.6-8-9.8V6z',
+    accent: 'm9 11.7 2 2 4-4'
+  },
+  crest_medal: {
+    style: 'stroke',
+    gradient: ['#60a5fa', '#2563eb', '#1e3a8a'],
+    glow: 'rgba(59, 130, 246, 0.48)',
+    motion: 'aura',
+    path: 'M12 2.9a6.1 6.1 0 1 0 0 12.2 6.1 6.1 0 1 0 0-12.2ZM8 14l-2 7 4-2 2 1.5 2-1.5 4 2-2-7',
+    accent: 'M10 9l2-2 2 2-2 2z'
+  },
+  crest_star: {
+    style: 'stroke',
+    gradient: ['#fbbf24', '#d97706', '#92400e'],
+    glow: 'rgba(217, 119, 6, 0.52)',
+    motion: 'gold',
+    path: 'm12 2.8 2.8 5.8 6.4.9-4.6 4.5 1.1 6.3-5.7-3-5.7 3 1.1-6.3-4.6-4.5 6.4-.9z',
+    accent: 'M12 10.4v3.1m-1.55-1.55h3.1'
+  },
+  crest_diamond: {
+    style: 'stroke',
+    gradient: ['#38bdf8', '#0284c7', '#0369a1'],
+    glow: 'rgba(14, 165, 233, 0.52)',
+    motion: 'prism',
+    path: 'm7 4-4 5 9 11 9-11-4-5zM3 9h18',
+    accent: 'M10 4 8.5 9 12 20l3.5-11L14 4'
+  },
+  crest_trophy: {
+    style: 'stroke',
+    gradient: ['#c084fc', '#9333ea', '#6b21a8'],
+    glow: 'rgba(147, 51, 234, 0.52)',
+    motion: 'aura',
+    path: 'M7 4h10v6a5 5 0 0 1-10 0zm0 2H3v2a4 4 0 0 0 4 4m10-6h4v2a4 4 0 0 1-4 4m-5 3v5m-4 0h8',
+    accent: 'M12 7.5v3m-1.5-1.5h3'
+  },
+  crest_laurel: {
+    style: 'stroke',
+    gradient: ['#34d399', '#059669', '#065f46'],
+    glow: 'rgba(16, 185, 129, 0.52)',
+    motion: 'aura',
+    path: 'M12 19c-5.5 0-9-3.9-9-9.8m9 9.8c5.5 0 9-3.9 9-9.8M3 9.2l4 2-2 3m16-5-4 2 2 3M7 16l2-2m8 2-2-2',
+    accent: 'm12 3 1.3 2.7 3 .5-2.1 2.1.5 3-2.7-1.4-2.7 1.4.5-3-2.1-2.1 3-.5z'
+  },
+  crest_crown: {
+    style: 'stroke',
+    gradient: ['#f59e0b', '#b45309', '#451a03'],
+    glow: 'rgba(245, 158, 11, 0.58)',
+    motion: 'gold',
+    path: 'm3 7 5 4 4-7 4 7 5-4-2 11H5zM7 21h10',
+    accent: 'm12 10.5 2 2.5-2 2.5-2-2.5z'
+  },
+  crest_prism: {
+    style: 'stroke',
+    gradient: ['#f472b6', '#8b5cf6', '#06b6d4'],
+    glow: 'rgba(139, 92, 246, 0.55)',
+    motion: 'prism',
+    path: 'm12 3 7 7-7 7-7-7zM2.5 13l2.2 2.3m16.8-2.3-2.2 2.3M12 21l-3.3-3.3M12 21l3.3-3.3',
+    accent: 'm12 6.7 1 2.3 2.3 1-2.3 1-1 2.3-1-2.3-2.3-1 2.3-1z'
+  },
   eclipse_crown: {
     gradient: ['#fff2b2', '#f59e0b', '#b45309'],
     glow: 'rgba(245, 158, 11, 0.55)',
@@ -97,8 +162,30 @@ const builtin = computed(() => {
           <stop offset="100%" :stop-color="builtin.gradient[2]" />
         </linearGradient>
       </defs>
-      <path :d="builtin.path" :fill="`url(#${gradId})`" />
-      <path v-if="builtin.accent" :d="builtin.accent" :fill="builtin.gradient[0]" class="player-level-icon-accent" />
+      <template v-if="builtin.style === 'stroke'">
+        <path
+          :d="builtin.path"
+          fill="none"
+          :stroke="`url(#${gradId})`"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          v-if="builtin.accent"
+          :d="builtin.accent"
+          fill="none"
+          :stroke="builtin.gradient[1]"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="player-level-icon-accent"
+        />
+      </template>
+      <template v-else>
+        <path :d="builtin.path" :fill="`url(#${gradId})`" />
+        <path v-if="builtin.accent" :d="builtin.accent" :fill="builtin.gradient[0]" class="player-level-icon-accent" />
+      </template>
     </svg>
   </span>
 </template>

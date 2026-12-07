@@ -22,8 +22,30 @@
           <stop offset="100%" :stop-color="meta.gradient[2]" />
         </linearGradient>
       </defs>
-      <path :d="meta.path" :fill="`url(#${gradId})`" />
-      <path v-if="meta.accent" :d="meta.accent" :fill="meta.gradient[0]" class="lvl-icon-accent" />
+      <template v-if="meta.style === 'stroke'">
+        <path
+          :d="meta.path"
+          fill="none"
+          :stroke="`url(#${gradId})`"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+        <path
+          v-if="meta.accent"
+          :d="meta.accent"
+          fill="none"
+          :stroke="meta.gradient[1]"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="lvl-icon-accent"
+        />
+      </template>
+      <template v-else>
+        <path :d="meta.path" :fill="`url(#${gradId})`" />
+        <path v-if="meta.accent" :d="meta.accent" :fill="meta.gradient[0]" class="lvl-icon-accent" />
+      </template>
     </svg>
   </span>
 </template>

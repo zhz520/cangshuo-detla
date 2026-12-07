@@ -36,11 +36,11 @@
           <el-form-item label="启用"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
         </FormSection>
 
-        <FormSection title="等级图标" description="可从系统内置的 20 款专属鎏金/流光动效徽章中直接选择，或上传自定义图片（建议 1:1 透明 PNG/SVG，128×128 px）。">
+        <FormSection title="等级图标" :description="`可从系统内置的 ${PLAYER_LEVEL_ICON_PRESETS.length} 款专属线框/鎏金动效徽章中直接选择，或上传自定义图片（建议 1:1 透明 PNG/SVG，128×128 px）。`">
           <el-form-item label="图标来源">
             <el-radio-group v-model="iconMode" @change="onIconModeChange">
               <el-radio value="none">不展示图标</el-radio>
-              <el-radio value="builtin">内置动效图标（20 款）</el-radio>
+              <el-radio value="builtin">内置动效图标（{{ PLAYER_LEVEL_ICON_PRESETS.length }} 款）</el-radio>
               <el-radio value="custom">自定义图片</el-radio>
             </el-radio-group>
           </el-form-item>

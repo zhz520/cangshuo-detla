@@ -34,13 +34,14 @@ try {
   await page.getByRole('button', { name: '新增分类', exact: true }).click()
   let dialog = page.getByRole('dialog', { name: '新增等级分类' })
   await dialog.getByPlaceholder('如九转仙蛊、金牌打手、魔王护').fill('回归分类')
-  await dialog.locator('label.el-radio').filter({ hasText: '内置动效图标（20 款）' }).click()
+  const presetCount = PLAYER_LEVEL_ICON_PRESETS.length
+  await dialog.locator('label.el-radio').filter({ hasText: `内置动效图标（${presetCount} 款）` }).click()
   const options = dialog.locator('.icon-picker-grid button')
-  assert.equal(await options.count(), 20)
-  assert.equal(await options.locator('svg').count(), 20)
-  const preset = PLAYER_LEVEL_ICON_PRESETS[19]
+  assert.equal(await options.count(), presetCount)
+  assert.equal(await options.locator('svg').count(), presetCount)
+  const preset = PLAYER_LEVEL_ICON_PRESETS.find(item => item.key === 'crest_crown') || PLAYER_LEVEL_ICON_PRESETS[0]
   await options.filter({ hasText: preset.label }).click()
-  await preview.locator('svg').waitFor()
+  await preview.locator('svg path[fill="none"]').first().waitFor()
   const save = async (expectedPreset, expectedUrl) => {
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })
@@ -63,7 +64,7 @@ try {
   await save('', '')
   await row.locator('.lvl-icon-wrap svg').waitFor({ state: 'detached' })
   await edit()
-  await dialog.locator('label.el-radio').filter({ hasText: '内置动效图标（20 款）' }).click()
+  await dialog.locator('label.el-radio').filter({ hasText: `内置动效图标（${presetCount} 款）` }).click()
   await dialog.locator('label.el-radio').filter({ hasText: '自定义图片' }).click()
   await dialog.getByPlaceholder('或直接填写 /file/... 或 https://... 图片地址').fill(media)
   await preview.locator('img[src="' + media + '"]').waitFor()
@@ -73,7 +74,7 @@ try {
   assert.equal(writes.length, 3)
   assert.deepEqual([...issues], [])
   await ctx.close()
-  console.log('PASS player-level create/edit; 20 presets, built-in/custom/none, preview and save; zero uncaught errors')
+  console.log(`PASS player-level create/edit; ${presetCount} presets, built-in/custom/none, preview and save; zero uncaught errors`)
 } finally {
   await browser.close()
   await stop()

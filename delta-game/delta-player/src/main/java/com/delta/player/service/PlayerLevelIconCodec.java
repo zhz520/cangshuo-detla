@@ -16,12 +16,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-/** 打手等级分类图标（16 种内置图标 + 自定义图片地址），存储在 content_config 内部键中（零数据库迁移）。 */
+/** 打手等级分类图标（28 种内置动效图标 + 自定义图片地址），存储在 content_config 内部键中（零数据库迁移）。 */
 public final class PlayerLevelIconCodec {
     public static final String ICONS_CONTENT_KEY = "player_level_icons";
     private static final String CACHE_KEY = "player:level:icons:v1";
 
     public static final List<String> BUILTIN_PRESETS = List.of(
+            "crest_shield", "crest_medal", "crest_star", "crest_diamond",
+            "crest_trophy", "crest_laurel", "crest_crown", "crest_prism",
             "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
             "jade_totem", "diamond", "shield", "sword",
             "flame", "lightning", "star", "wings",
@@ -29,6 +31,8 @@ public final class PlayerLevelIconCodec {
             "gem", "medal", "trophy", "spark"
     );
     private static final Set<String> ALLOWED_PRESETS = Set.of(
+            "crest_shield", "crest_medal", "crest_star", "crest_diamond",
+            "crest_trophy", "crest_laurel", "crest_crown", "crest_prism",
             "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
             "jade_totem", "diamond", "shield", "sword",
             "flame", "lightning", "star", "wings",
