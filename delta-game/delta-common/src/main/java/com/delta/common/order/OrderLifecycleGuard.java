@@ -61,7 +61,7 @@ public final class OrderLifecycleGuard {
                 (rs, i) -> !rs.getBoolean("settled") && rs.getTimestamp("settle_time") == null
                         && rs.getBigDecimal("settle_amount") == null, orderId);
         if (pristine.isEmpty()) throw new BusinessException(404, "订单不存在");
-        if (!pristine.getFirst() || hasFulfillmentBooks(jdbc, orderId))
+        if (!pristine.get(0) || hasFulfillmentBooks(jdbc, orderId))
             throw new BusinessException(409, "订单已有账务、待结算或结算记录，不能调整履约人员");
     }
 

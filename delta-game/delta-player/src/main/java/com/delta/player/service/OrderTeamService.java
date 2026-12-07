@@ -31,6 +31,9 @@ import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
+import static com.delta.player.service.OrderTeamAccess.isStaff;
+import static com.delta.player.service.OrderTeamAccess.requireStaff;
+
 /** 负责协同队伍的邀请、换人、分成和主手变更；写操作以当前订单和成员状态为准。 */
 @Service
 @RequiredArgsConstructor
@@ -76,7 +79,7 @@ public class OrderTeamService {
 
     public Candidates candidates(Long orderId, Actor actor, long page, long size, String keyword, boolean primary) {
         Order order = requireOrder(orderId);
-        authorize(order, actor, false);
+        OrderTeamAccess.authorize(csRouting, order, actor, false);
         if (primary) { requireStaff(actor); requirePrimaryOpen(order); }
         else { requireOpen(order); requireCooperation(); }
         if (keyword != null && keyword.length() > 50) throw new BusinessException(400, "搜索内容过长");
@@ -108,7 +111,7 @@ public class OrderTeamService {
 
     private void addMember(Long orderId, Actor actor, Invite request, boolean direct) {
         Order order = requireOrder(orderId);
-        authorize(order, actor, true);
+        OrderTeamAccess.authorize(csRouting, order, actor, true);
         requireOpen(order);
         requireMutableTeam(orderId);
         requireCooperation();
@@ -254,7 +257,7 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void revoke(Long orderId, Actor actor, Long memberId, String rawReason) {
         Order order = requireOrder(orderId);
-        authorize(order, actor, true);
+        OrderTeamAccess.authorize(csRouting, order, actor, true);
         requireOpen(order);
         requireMutableTeam(orderId);
         String reason = reason(rawReason, false);
@@ -269,7 +272,7 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void remove(Long orderId, Actor actor, Long memberId, String rawReason) {
         Order order = requireOrder(orderId);
-        authorize(order, actor, true);
+        OrderTeamAccess.authorize(csRouting, order, actor, true);
         requireOpen(order);
         requireMutableTeam(orderId);
         String reason = reason(rawReason, true);
@@ -284,7 +287,7 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void legacyRemove(Long orderId, Actor actor, Long playerId) {
         Order order = requireOrder(orderId);
-        authorize(order, actor, true);
+        OrderTeamAccess.authorize(csRouting, order, actor, true);
         requireOpen(order);
         requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
@@ -331,10 +334,6 @@ public class OrderTeamService {
             throw new BusinessException(403, "协同打单功能已关闭");
     }
 
-    private static void requireStaff(Actor actor) {
-        if (!isStaff(actor.type())) throw new BusinessException(403, "仅工作人员可直接调整队伍");
-    }
-
     private void requirePrimaryOpen(Order order) {
         if (!Set.of("PAID","ASSIGNED").contains(order.getStatus()) && !OPEN.contains(order.getStatus()))
             throw new BusinessException(409, "当前订单状态不允许更换主打手");
@@ -345,27 +344,12 @@ public class OrderTeamService {
     public void primary(Long orderId, Actor actor, Primary request) {
         requireStaff(actor);
         Order order = requireOrder(orderId);
-        authorize(order, actor, true);
+        OrderTeamAccess.authorize(csRouting, order, actor, true);
         requirePrimaryOpen(order);
         requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
         new OrderTeamPrimaryChange(orders, members, identities, chats, config, journal())
                 .apply(order, actor, request, now, activePlayers(orderId, now));
-    }
-
-    private static boolean isStaff(String type) {
-        return "ADMIN".equals(type) || "CS".equals(type);
-    }
-
-    private void authorize(Order order, Actor actor, boolean writing) {
-        if (actor.id() != null && "ADMIN".equals(actor.type())) return;
-        if (actor.id() != null && "CS".equals(actor.type())) {
-            if (writing) csRouting.assertCsCanWriteLockedOrder(order.getId(), actor.id());
-            else csRouting.assertCsCanHandleOrder(order.getId(), actor.id());
-            return;
-        }
-        if (actor.id() != null && "PLAYER".equals(actor.type()) && actor.id().equals(order.getPlayerId())) return;
-        throw new BusinessException(403, "只有主打手、归属客服或有权限的管理员可以管理协同队伍");
     }
 
     private void requireMutableTeam(Long orderId) {

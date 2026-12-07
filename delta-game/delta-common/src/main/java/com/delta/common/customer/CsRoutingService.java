@@ -94,7 +94,7 @@ public class CsRoutingService {
         List<Long> rows = jdbc.queryForList(
                 "SELECT cs_id FROM `order` WHERE id=? AND deleted=0 FOR UPDATE", Long.class, orderId);
         if (rows.isEmpty()) throw new BusinessException(404, "订单不存在");
-        if (rows.getFirst() != null && !rows.getFirst().equals(csId))
+        if (rows.get(0) != null && !rows.get(0).equals(csId))
             throw new BusinessException(403, "订单已转交其他客服，请刷新");
     }
 

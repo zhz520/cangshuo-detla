@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.51.3",
-  "inputDigest": "sha256:8c02a2b23841193f87d5d53dc00aff6637673c3bcdfeb22b9562b467ec9d44fd",
+  "inputDigest": "sha256:008a6db6c6068ad2e9f3272c493a8a0121287a93a80bd877b39eff91a9086bf6",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -741,7 +741,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 73,
+      "mainJavaCount": 74,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -862,7 +862,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 58,
+      "mainJavaCount": 59,
       "controllers": [
         {
           "name": "PlayerAccountController",
