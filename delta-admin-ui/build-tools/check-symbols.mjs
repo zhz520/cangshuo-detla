@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
 import { templateSymbols } from './template-symbols.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
@@ -25,6 +26,16 @@ function scan(dir) {
   }
 }
 scan(join(root, 'src'))
+scan(join(root, 'public'))
+// Tooling uses the Node/njs host globals, never leak those globals into the
+// client pass. Multiple source roots still resolve actual named module exports.
+const toolRoots = ['vite.config.js', 'docker-healthcheck.js', ...readdirSync(join(root, 'build-tools'))
+  .filter(name => name.endsWith('.mjs')).map(name => 'build-tools/' + name)].map(name => join(root, name))
+script += toolRoots.length
+const tools = ts.createProgram(toolRoots, {
+  allowJs: true, checkJs: true, noEmit: true, skipLibCheck: true,
+  target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.NodeNext, types: ['node'],
+})
 const types = spawnSync(process.execPath,
   [join(dirname(require.resolve('vue-tsc/package.json')), 'bin/vue-tsc.js'), '--project', 'tsconfig.symbols.json', '--pretty', 'false'],
   { cwd: root, encoding: 'utf8', maxBuffer: 24 * 1024 * 1024 })
@@ -34,6 +45,13 @@ if (types.error || types.stderr.trim() || ![0, 2].includes(types.status))
 // are covered by check:api and contract/interaction tests, not implicitly cast.
 const symbols = new Set([1117, 2304, 2305, 2306, 2307, 2451, 2440, 2459, 2552, 2614, 2663, 2694, 2724,
   2792, 2834, 2835, 2875, 5097, 6133, 7009, 1128, 1005, 1109, 18004, 18055])
+for (const issue of ts.getPreEmitDiagnostics(tools)) {
+  if (!issue.file || symbols.has(issue.code)) {
+    diagnostics.push(ts.formatDiagnostic(issue, {
+      getCurrentDirectory: () => root, getCanonicalFileName: name => name, getNewLine: () => '\n'
+    }).trimEnd())
+  }
+}
 for (const line of types.stdout.split(/\r?\n/)) {
   const code = line.match(/\berror TS(\d+):/)
   if (code && (symbols.has(Number(code[1])) || !line.includes('): error TS'))) diagnostics.push(line)
