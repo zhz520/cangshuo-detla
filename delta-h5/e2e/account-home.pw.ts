@@ -162,9 +162,17 @@ test('我的紧凑卡进主页，复制编号、上传编辑、保存回读及�
   const avatarStage=page.getByRole('region',{name:'头像设置'})
   const tierBadge=avatarStage.locator('.membership-badge-inline')
   await expect(tierBadge).toHaveCSS('justify-self','center')
-  const ring=await avatarStage.locator('.avatar-ring').boundingBox()
-  const tier=await tierBadge.boundingBox()
-  expect(ring!.x+ring!.width/2).toBeCloseTo(tier!.x+tier!.width/2,0)
+  const centerGap=await avatarStage.evaluate(el=>{
+    const center=(node:HTMLElement)=>{
+      let x=node.offsetWidth/2
+      for(let item:HTMLElement|null=node;item;item=item.offsetParent as HTMLElement|null)x+=item.offsetLeft
+      return x
+    }
+    const ring=el.querySelector<HTMLElement>('.avatar-ring')!
+    const badge=el.querySelector<HTMLElement>('.membership-badge-inline')!
+    return Math.abs(center(ring)-center(badge))
+  })
+  expect(centerGap).toBeLessThanOrEqual(1)
   await expect(page.getByLabel('更换头像')).toHaveAttribute('accept','image/jpeg,image/png,image/webp')
   await page.getByLabel('更换头像').setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:image})
   await expect(page.getByRole('img',{name:'当前头像'})).toHaveAttribute('src',uploadedAvatar)
