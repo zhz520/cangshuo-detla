@@ -24,21 +24,11 @@ public final class PlayerLevelIconCodec {
     public static final List<String> BUILTIN_PRESETS = List.of(
             "crest_shield", "crest_medal", "crest_star", "crest_diamond",
             "crest_trophy", "crest_laurel", "crest_crown", "crest_prism",
-            "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
-            "jade_totem", "diamond", "shield", "sword",
-            "flame", "lightning", "star", "wings",
-            "lotus", "dragon", "phoenix", "trident",
-            "gem", "medal", "trophy", "spark"
-    );
-    private static final Set<String> ALLOWED_PRESETS = Set.of(
-            "crest_shield", "crest_medal", "crest_star", "crest_diamond",
-            "crest_trophy", "crest_laurel", "crest_crown", "crest_prism",
-            "crown", "eclipse_crown", "immortal_halo", "celestial_orb",
-            "jade_totem", "diamond", "shield", "sword",
-            "flame", "lightning", "star", "wings",
-            "lotus", "dragon", "phoenix", "trident",
-            "gem", "medal", "trophy", "spark",
-            "custom"
+            "eclipse_crown", "immortal_halo", "jade_totem", "celestial_orb",
+            "crown", "diamond", "phoenix", "dragon",
+            "flame", "wings", "lotus", "gem",
+            "lightning", "star", "shield", "sword",
+            "trident", "medal", "trophy", "spark"
     );
 
     public record IconMeta(String iconPreset, String iconUrl) {}
@@ -48,7 +38,7 @@ public final class PlayerLevelIconCodec {
     public static String normalizePreset(String raw) {
         if (raw == null || raw.isBlank()) return "";
         String key = raw.trim().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_PRESETS.contains(key)) {
+        if (!"custom".equals(key) && !BUILTIN_PRESETS.contains(key)) {
             throw new BusinessException(400, "打手等级图标类型无效");
         }
         return key;
@@ -74,12 +64,13 @@ public final class PlayerLevelIconCodec {
                 && !(com.delta.common.tenant.TenantContext.currentIdOrNull() == null
                 && url.matches("/file/[A-Za-z0-9_-]{1,96}\\.(?i:png|jpe?g|gif|webp)")))
             throw new BusinessException(400, "自定义图标须属于当前站点");
-        if (external && uri.getPath().startsWith("/file/"))
-            throw new BusinessException(400, "站点上传图片必须使用本站相对地址");
         if (!local && !external) throw new BusinessException(400, "自定义图标地址必须是公开文件或 HTTPS 图片");
         String rawPath = uri.getRawPath().toLowerCase(Locale.ROOT);
         String path = uri.getPath().toLowerCase(Locale.ROOT);
+        if (external && path.startsWith("/file/"))
+            throw new BusinessException(400, "站点上传图片必须使用本站相对地址");
         if (rawPath.contains("%2f") || rawPath.contains("%5c") || path.contains("%") || path.contains(";")
+                || path.contains("\uFFFD")
                 || path.chars().anyMatch(c -> c < 32 || c == 127)
                 || java.util.Arrays.stream(path.split("/")).anyMatch(Set.of(".", "..", ".private")::contains)) {
             throw new BusinessException(400, "自定义图标地址不允许引用私有或相对路径");

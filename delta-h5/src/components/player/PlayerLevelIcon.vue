@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue'
-import { safeImage } from '../../shared/media'
+import { normalizePlayerLevelIconUrl } from './playerLevelIconUrl'
 
 const props = withDefaults(defineProps<{
   preset?: string | null
@@ -131,11 +131,9 @@ const PRESETS: Record<string, PresetDef> = {
 }
 
 const gradId = 'h5-lvl-' + useId()
-const customSrc = computed(() => props.preset === 'custom' ? safeImage(props.url ?? undefined) : '')
-const builtin = computed(() => {
-  const key = String(props.preset || '').trim().toLowerCase()
-  return key && key !== 'custom' ? PRESETS[key] ?? null : null
-})
+const key = computed(() => (props.preset ?? '').trim().toLowerCase())
+const customSrc = computed(() => key.value === 'custom' ? normalizePlayerLevelIconUrl(props.url) : '')
+const builtin = computed(() => Object.hasOwn(PRESETS, key.value) ? PRESETS[key.value] : null)
 </script>
 
 <template>

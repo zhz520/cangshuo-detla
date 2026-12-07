@@ -1,7 +1,7 @@
 <template>
   <img
-    v-if="preset === 'custom' && url"
-    :src="url"
+    v-if="customSrc"
+    :src="customSrc"
     alt=""
     aria-hidden="true"
     class="lvl-icon-img"
@@ -52,7 +52,7 @@
 
 <script setup>
 import { computed, useId } from 'vue'
-import { getPlayerLevelIconPreset } from '@/utils/player-level-icons'
+import { getPlayerLevelIconPreset, normalizePlayerLevelIconUrl } from '@/utils/player-level-icons'
 
 const props = defineProps({
   preset: { type: String, default: '' },
@@ -62,6 +62,7 @@ const props = defineProps({
 
 const gradId = 'adm-lvl-' + useId()
 const meta = computed(() => getPlayerLevelIconPreset(props.preset))
+const customSrc = computed(() => (props.preset ?? '').trim().toLowerCase() === 'custom' ? normalizePlayerLevelIconUrl(props.url) : '')
 </script>
 
 <style scoped>

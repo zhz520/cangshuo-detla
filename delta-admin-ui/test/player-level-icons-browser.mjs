@@ -35,13 +35,20 @@ try {
   let dialog = page.getByRole('dialog', { name: '新增等级分类' })
   await dialog.getByPlaceholder('如九转仙蛊、金牌打手、魔王护').fill('回归分类')
   const presetCount = PLAYER_LEVEL_ICON_PRESETS.length
+  assert.equal(presetCount, 28)
   await dialog.locator('label.el-radio').filter({ hasText: `内置动效图标（${presetCount} 款）` }).click()
   const options = dialog.locator('.icon-picker-grid button')
   assert.equal(await options.count(), presetCount)
   assert.equal(await options.locator('svg').count(), presetCount)
-  const preset = PLAYER_LEVEL_ICON_PRESETS.find(item => item.key === 'crest_crown') || PLAYER_LEVEL_ICON_PRESETS[0]
+  const classic = PLAYER_LEVEL_ICON_PRESETS.filter(item => item.style === 'stroke')
+  assert.equal(await options.filter({ has: page.locator('svg path[fill="none"][stroke-width="1.8"]') }).count(), classic.length)
+  const preset = classic.find(item => item.key === 'crest_crown')
+  assert.ok(preset)
   await options.filter({ hasText: preset.label }).click()
   await preview.locator('svg path[fill="none"]').first().waitFor()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  assert.equal(await preview.locator('.lvl-icon-wrap').evaluate(el => getComputedStyle(el).animationName), 'none')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
   const save = async (expectedPreset, expectedUrl) => {
     await dialog.getByRole('button', { name: '保存', exact: true }).click()
     await dialog.waitFor({ state: 'hidden' })

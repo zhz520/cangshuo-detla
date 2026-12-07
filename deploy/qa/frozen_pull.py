@@ -130,10 +130,10 @@ def restore_assets(stream, stage, outer, files):
 
 
 # Fixed, separately accepted 520 baseline. Never inspect a tag or scan customer directories.
-BASE_VERSION = "1.51.0"
-BASE_HEAD = "83bea9954d2772913dd9a424943a8dc38221cb92"
-BASE_PINS = "ae52269c5e9391587098cc768a008c5efef1bcf23ebf4c66e2a23f4b08e8ce20"
-BASE_TAR = "a224d23dbdc92251dd2cf2fff4e73d31fa9b7327767ceaa54d81f16aedeba10d"
+BASE_VERSION = "1.51.1"
+BASE_HEAD = "abdaf009aacc8bc408cec1c41b300ac92284a8e2"
+BASE_PINS = "2bf259cff511bd35bd17bb14fcb00dc7d86813b2a25c2c5573a2ea85e383f87c"
+BASE_TAR = "334559b6ecfe6b1ec7504523af732dbf14818d20ce76f7cb8f1cb3fda3cac0d5"
 
 
 def digest(src, size):
@@ -363,8 +363,8 @@ def receive(req):
     need(os.geteuid() == 0, "root required")
     os.umask(0o077)
     head = req["commit"]
-    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.51.1", "release identity")
-    stage = PARENT / ("retry-stage-1.51.1-" + head[:8])
+    need(re.fullmatch("[0-9a-f]{40}", head) and req["version"] == "1.51.2", "release identity")
+    stage = PARENT / ("retry-stage-1.51.2-" + head[:8])
     need(req["stage"] == str(stage) and stage.resolve() == stage, "stage path")
     private_directory(stage)
     fd = os.open(str(stage), os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)

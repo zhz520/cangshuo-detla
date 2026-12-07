@@ -36,7 +36,7 @@
           <el-form-item label="启用"><el-switch v-model="form.status" :active-value="1" :inactive-value="0" /></el-form-item>
         </FormSection>
 
-        <FormSection title="等级图标" :description="`可从系统内置的 ${PLAYER_LEVEL_ICON_PRESETS.length} 款专属线框/鎏金动效徽章中直接选择，或上传自定义图片（建议 1:1 透明 PNG/SVG，128×128 px）。`">
+        <FormSection title="等级图标" :description="`可从系统内置的 ${PLAYER_LEVEL_ICON_PRESETS.length} 款专属线框/鎏金动效徽章中直接选择，或上传自定义图片（建议 1:1 透明 PNG，128×128 px）。`">
           <el-form-item label="图标来源">
             <el-radio-group v-model="iconMode" @change="onIconModeChange">
               <el-radio value="none">不展示图标</el-radio>
@@ -104,7 +104,7 @@ import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { toast, confirmAction } from '@/utils/feedback'
 import { playerLevelList, playerLevelCreate, playerLevelUpdate, playerLevelDelete } from '@/api/business'
-import { PLAYER_LEVEL_ICON_PRESETS, getPlayerLevelIconPreset } from '@/utils/player-level-icons'
+import { PLAYER_LEVEL_ICON_PRESETS, getPlayerLevelIconPreset, normalizePlayerLevelIconUrl } from '@/utils/player-level-icons'
 import PageHeader from '@/components/PageHeader.vue'
 import FormSection from '@/components/FormSection.vue'
 import AsyncState from '@/components/AsyncState.vue'
@@ -161,7 +161,8 @@ function onIconModeChange(mode) {
 async function save() {
   if (!form.name.trim()) return toast.warning('请输入分类名称')
   if (!Number.isFinite(form.priceIncreaseRate) || !Number.isFinite(form.withdrawDepositAmount)) return toast.warning('请输入有效的涨价比例和提现押金')
-  if (iconMode.value === 'custom' && !String(form.iconUrl || '').trim()) return toast.warning('请上传或填写自定义图标地址')
+  const iconUrl = iconMode.value === 'custom' ? normalizePlayerLevelIconUrl(form.iconUrl) : ''
+  if (iconMode.value === 'custom' && !iconUrl) return toast.warning('请上传本站图片或填写有效的 HTTPS 图片地址')
   saving.value = true
   try {
     const data = {
@@ -172,7 +173,7 @@ async function save() {
       priceIncreaseRate: form.priceIncreaseRate,
       withdrawDepositAmount: form.withdrawDepositAmount,
       iconPreset: iconMode.value === 'none' ? '' : (iconMode.value === 'custom' ? 'custom' : form.iconPreset),
-      iconUrl: iconMode.value === 'custom' ? String(form.iconUrl || '').trim() : ''
+      iconUrl
     }
     if (form.id && original.value && Number(form.grabCaptchaRequired) === Number(original.value.grabCaptchaRequired)) delete data.grabCaptchaRequired
     if (form.id) await playerLevelUpdate(form.id, data); else await playerLevelCreate(data)
