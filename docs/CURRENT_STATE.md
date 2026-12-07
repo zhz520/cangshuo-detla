@@ -1,14 +1,16 @@
 # 当前状态
 
-**1.51.2 候选，尚未上线。** 打手等级新增 8 款描边动效，合计 28 款；自定义预览与后端同步拒绝不安全地址，无 DDL。现役为下方 1.51.1。
+**[1.51.2](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.2)（3ea65dd2）已上线 520、JAX、742、747、751。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47787920993)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47787919801)双绿，4 个正式资产摘要一致。打手等级 28 款；零 DDL。五户公网与源站三端各 15/15，财务只读 60/60，原生计划 2d0235b9-9dd4-4650-888c-9775cc46df5b。
 
-**[1.51.1](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.1)（`abdaf009`）已上线 520、JAX、742、747、751。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719741)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719580)通过；4 个正式资产摘要一致。五户公网和源站三端各 15/15，财务只读 60/60；无 DDL。共享组原生计划 `cf245040-a960-4631-a5cc-f80c97489e0d`。
+保留 1.51.1 紧邻回退基线与核验备份，Authorize 0.9.20 保持不动。按摘要裁剪旧共享制品 1 套、旧快照 1 套和 520 未引用旧镜像标签 3 个。清单外旧暂存目录保留。
+
+**[1.51.1](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.1) 为紧邻回退基线。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719741)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719580)通过；4 个正式资产摘要一致。五户公网和源站三端各 15/15，财务只读 60/60；无 DDL。共享组原生计划 `cf245040-a960-4631-a5cc-f80c97489e0d`。
 
 520 备份三端/数据库后先行；只读打开登录与待办入口、验证匿名受拒，未创建生产账号、订单或支付。实际切图、待办标记和轮换由隔离浏览器与后端回归覆盖。
 
 保留 1.51.0 紧邻回退基线、回退前完整备份与 Authorize 0.9.20/0.9.19。按清单裁剪旧共享制品 1 套、旧快照 1 套、未引用旧镜像标签 3 个。 发布后另经独立摘要清单裁剪旧暂存副本，目录与审计回执保留。
 
-**[1.51.0](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.0) 为当前回退基线。** 520 微信真机签收；共享组 V020 与原生计划验收沿用原记录。恢复 1.51.0 不需撤销 V020。
+**[1.51.0](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.0) 为历史上线版本。** 520 微信真机签收；共享组 V020 与原生计划验收沿用原记录。恢复 1.51.0 不需撤销 V020。
 
 **[1.50.0](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.50.0) 为历史基线**（`dd9dfbe7`）。此前五户公网及源站各 15/15、财务 60/60；共享计划 `a57e45b2-5762-4a32-8073-807ba0163e69` 成功，聊天审查默认关闭，零 DDL。
 
