@@ -351,6 +351,65 @@ class AdminOrderManagementTest {
         orders.acceptOrder(designatedOrder, playerB);
         assertThat(orders.getById(designatedOrder).getStatus()).isEqualTo("ACCEPTED");
     }
+    @Test void designatedPlayerRejectionReleasesTheOrderForAnotherPlayerThroughCompletion() {
+        long id = draft(), former = rescuePlayer(), successor = rescuePlayer();
+        long payment = pay(id, "PAID");
+        jdbc.update("UPDATE `order` SET status='ASSIGNED',player_id=?,designated_player_id=? WHERE id=?", former, former, id);
+
+        orders.rejectAssign(id, former, "无法履约");
+        Order released = orders.getById(id);
+        assertThat(released.getStatus()).isEqualTo("PAID");
+        assertThat(released.getPlayerId()).isNull();
+        assertThat(released.getDesignatedPlayerId()).isNull();
+        assertThat(jdbc.queryForObject("SELECT status FROM payment WHERE id=?", String.class, payment)).isEqualTo("PAID");
+        assertThat(jdbc.queryForObject("SELECT content FROM order_progress WHERE order_id=? AND from_status='ASSIGNED' "
+                        + "AND to_status='PAID' AND operator_id=?", String.class, id, former)).contains("已解除原指定打手");
+        assertThatThrownBy(() -> orders.acceptOrder(id, former)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> orders.rejectAssign(id, former, "重复拒单")).isInstanceOf(BusinessException.class);
+
+        orders.acceptOrder(id, successor);
+        orders.startOrder(id, successor);
+        orders.completeOrder(id, successor, "[\"/file/order-rescue-proof.jpg\"]");
+        assertThat(orders.getById(id).getStatus()).isEqualTo("COMPLETED");
+        assertThat(orders.getById(id).getPlayerId()).isEqualTo(successor);
+    }
+
+    @Test void owningCsCanReassignDesignatedOrderButAnotherCsCannot() throws Exception {
+        long id = draft(), former = rescuePlayer(), successor = rescuePlayer();
+        long owner = rescueCs(), other = rescueCs();
+        pay(id, "PAID");
+        jdbc.update("UPDATE `order` SET status='ASSIGNED',player_id=?,designated_player_id=?,cs_id=? WHERE id=?",
+                former, former, owner, id);
+        String path = "/cs/order/" + id + "/assign/" + successor;
+        mvc.perform(post(path).with(authentication(csToken(other)))).andExpect(jsonPath("$.code").value(403));
+        assertThat(orders.getById(id).getDesignatedPlayerId()).isEqualTo(former);
+
+        mvc.perform(post(path).with(authentication(csToken(owner)))).andExpect(jsonPath("$.code").value(200));
+        assertThat(orders.getById(id).getDesignatedPlayerId()).isNull();
+        assertThatThrownBy(() -> orders.rejectAssign(id, former, "过时的拒单")).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> orders.acceptOrder(id, former)).isInstanceOf(BusinessException.class);
+        orders.acceptOrder(id, successor);
+        assertThat(orders.getById(id).getStatus()).isEqualTo("ACCEPTED");
+        assertThat(orders.getById(id).getPlayerId()).isEqualTo(successor);
+    }
+
+    private long rescuePlayer() {
+        String openid = key();
+        jdbc.update("INSERT INTO player(openid,nickname,status,is_online) VALUES(?,'qa','ACTIVE',1)", openid);
+        return jdbc.queryForObject("SELECT id FROM player WHERE openid=?", Long.class, openid);
+    }
+
+    private long rescueCs() {
+        String name = key();
+        jdbc.update("INSERT INTO admin(username,password,role) VALUES(?,'test-only','CS')", name);
+        return jdbc.queryForObject("SELECT id FROM admin WHERE username=?", Long.class, name);
+    }
+
+    private UsernamePasswordAuthenticationToken csToken(long cs) {
+        return new UsernamePasswordAuthenticationToken(Map.of("userId", cs, "userType", "CS", "tenantId", "order-qa"),
+                null, List.of(new SimpleGrantedAuthority("ROLE_CS")));
+    }
+
     // Exercise the production request filters, JWT signature, server-side session generation and account stamp.
     // Only the disposable Redis store, registry and trusted platform registration are test doubles.
     @Test void existingStaffSessionWritesOnlyInItsRegisteredDeployment() throws Exception {
