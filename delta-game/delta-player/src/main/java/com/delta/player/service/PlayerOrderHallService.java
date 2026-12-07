@@ -8,6 +8,8 @@ import com.delta.common.exception.BusinessException;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Order;
 import com.delta.order.service.OrderAcceptanceRefund;
+import com.delta.order.service.OrderAssignmentRules;
+import com.delta.order.service.OrderDispatchRelease;
 import com.delta.order.service.OrderService;
 import com.delta.player.entity.Player;
 import com.delta.common.mapper.CrossModuleMapper;
@@ -40,6 +42,11 @@ public class PlayerOrderHallService {
             throw new BusinessException(409, OrderAcceptanceRefund.MESSAGE);
         if(o==null || !("PAID".equals(o.getStatus())&&o.getPlayerId()==null || "ASSIGNED".equals(o.getStatus())&&id.equals(o.getPlayerId()))
                 || o.getDesignatedPlayerId()!=null&&!id.equals(o.getDesignatedPlayerId())) throw new BusinessException(409,"订单已被抢或当前不可接单");
+        if ("PAID".equals(o.getStatus()) && !OrderDispatchRelease.canGrabAfterRelease(orderService, orderId, id))
+            throw new BusinessException(403, "您的原指派已解除，请等待客服重新指派");
+        OrderAssignmentRules.requireVerifiablePrimary(o, id);
+        if (orderService.exists(new LambdaQueryWrapper<Order>().eq(Order::getId, orderId).exists(OrderDispatchRelease.OPEN_COMPLAINT)))
+            throw new BusinessException(409, "订单存在未结投诉，暂不能接单");
         boolean required=!Integer.valueOf(0).equals(crossModuleMapper.selectGrabCaptchaRequired(id));
         if(o.getRequestedPlayerLevelId()!=null&&!o.getRequestedPlayerLevelId().equals(p.getLevel()))
             throw new BusinessException(403,"该订单仅限所选等级的打手接单");
@@ -56,6 +63,11 @@ public class PlayerOrderHallService {
                 .eq(Order::getArchived, 0)
                 .isNull(Order::getPlayerId)
                 .notExists(OrderAcceptanceRefund.BLOCKING_REQUEST)
+                .notExists(OrderAcceptanceRefund.BLOCKING_CHANNEL)
+                .notExists(OrderDispatchRelease.OPEN_COMPLAINT)
+                .apply(OrderDispatchRelease.FORMER_PRIMARY, playerId)
+                .apply("(NOT " + com.delta.common.order.OrderLifecycleGuard.PREMIUM_WITHOUT_LEVEL
+                        + " OR designated_player_id = {0})", playerId)
                 // 显示未指定打手的订单 + 指定给当前打手的订单
                 .and(aw -> aw.isNull(Order::getDesignatedPlayerId)
                         .or().eq(Order::getDesignatedPlayerId, playerId))

@@ -88,6 +88,16 @@ public class CsRoutingService {
         }
     }
 
+    /** 写入前在同一交易的订单锁上重读客服归属；公共池不等于授权给匿名或失效会话。 */
+    public void assertCsCanWriteLockedOrder(Long orderId, Long csId) {
+        if (csId == null) throw new BusinessException(403, "无法确认操作客服");
+        List<Long> rows = jdbc.queryForList(
+                "SELECT cs_id FROM `order` WHERE id=? AND deleted=0 FOR UPDATE", Long.class, orderId);
+        if (rows.isEmpty()) throw new BusinessException(404, "订单不存在");
+        if (rows.getFirst() != null && !rows.getFirst().equals(csId))
+            throw new BusinessException(403, "订单已转交其他客服，请刷新");
+    }
+
     private RuleResult resolveRule(String matchType, Long targetId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT assignee_type,assignee_id FROM cs_routing_rule " +

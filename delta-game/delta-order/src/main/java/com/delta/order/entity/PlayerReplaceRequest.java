@@ -29,4 +29,7 @@ public class PlayerReplaceRequest {
     private String userNickname;
     @TableField(exist = false)
     private String playerNickname;
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private Boolean approvalAvailable;
 }

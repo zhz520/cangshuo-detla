@@ -25,6 +25,7 @@ record OrderTeamPrimaryChange(OrderService orders, OrderPlayerService members, C
             throw new BusinessException(409, "主打手已变化或与当前选择相同");
         String reason = OrderTeamService.reason(request.reason(), old != null);
         Long next = request.playerId();
+        OrderAssignmentRules.requireVerifiablePrimary(order, next);
 
         if (roster.stream().anyMatch(m -> next.equals(m.getPlayerId())))
             throw new BusinessException(409, "该打手已在队或已有待处理邀请");
@@ -46,14 +47,18 @@ record OrderTeamPrimaryChange(OrderService orders, OrderPlayerService members, C
         String status = "IN_PROGRESS".equals(order.getStatus()) ? "IN_PROGRESS" :
                 OrderTeamService.acceptedCount(team) < OrderTeamService.required(order) ? "WAITING_TEAMMATE" : "ACCEPTED";
         boolean clearDesignated = order.getDesignatedPlayerId() != null && !next.equals(order.getDesignatedPlayerId());
+        OrderDispatchRelease.rememberFormer(members, orderId, old, now);
+        if (clearDesignated && !Objects.equals(old, order.getDesignatedPlayerId()))
+            OrderDispatchRelease.rememberFormer(members, orderId, order.getDesignatedPlayerId(), now);
         if (!orders.update(new LambdaUpdateWrapper<Order>().eq(Order::getId, orderId)
                 .set(Order::getPlayerId,next).set(Order::getAssignTime,now)
                 .set(clearDesignated, Order::getDesignatedPlayerId, null)
                 .set(Order::getAcceptTime,now).set(Order::getStatus,status)
                 .set(Order::getTeammateDeadline,"WAITING_TEAMMATE".equals(status) ?
-                        Optional.ofNullable(order.getTeammateDeadline()).orElse(now.plusHours(2)) : null)
+                        Optional.ofNullable(order.getTeammateDeadline()).filter(d -> d.isAfter(now)).orElse(now.plusHours(2)) : null)
                 .set(Order::getUpdatedAt,now))) throw new BusinessException(409, "订单已变化");
-        String detail = (old == null ? "指定主打手：" : "更换主打手：" + journal.displayName(old) + " → ") + journal.displayName(next);
+        String detail = (old == null ? "指定主打手：" : "更换主打手：" + journal.displayName(old) + " → ") + journal.displayName(next)
+                + (clearDesignated ? "（已解除原指定）" : "");
         journal.log(orderId, actor, "PRIMARY_CHANGED", detail, reason);
         if (order.getUserId()!=null) chats.findOrCreate(ChatParticipantId.encodeUser(order.getUserId()), ChatParticipantId.encodePlayer(next));
         for (var m:team) if ("TEAMMATE".equals(m.getRole()) && "ACCEPTED".equals(m.getStatus())) {
@@ -61,6 +66,8 @@ record OrderTeamPrimaryChange(OrderService orders, OrderPlayerService members, C
             journal.notice("PRIMARY_CHANGED","PLAYER",m.getPlayerId(),orderId,detail);
         }
         journal.notice("PRIMARY_CHANGED","PLAYER",old,orderId,"您已不再是本单主打手");
+        if (clearDesignated && !Objects.equals(old, order.getDesignatedPlayerId()))
+            journal.notice("PRIMARY_CHANGED","PLAYER",order.getDesignatedPlayerId(),orderId,"客户指定订单已改派");
         journal.notice("PRIMARY_CHANGED","PLAYER",next,orderId,"您已成为本单主打手");
         journal.notice("PRIMARY_CHANGED","USER",order.getUserId(),orderId,detail);
     }

@@ -1,14 +1,20 @@
 package com.delta.player.service;
 
 import com.delta.common.domain.OrderCapacity;
+import com.delta.common.domain.PageQuery;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.delta.common.exception.BusinessException;
+import com.delta.common.mapper.CrossModuleMapper;
+import com.delta.order.service.OrderAssignmentRules;
 import com.delta.player.dto.PublicPlayerVO;
 import com.delta.player.entity.Player;
 import com.delta.system.service.SysConfigService;
 import lombok.RequiredArgsConstructor;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -21,6 +27,7 @@ public class PlayerDirectoryService {
     private final com.delta.common.mapper.OrderCapacityMapper capacityMapper;
     private final JdbcTemplate jdbc;
     private final SysConfigService configs;
+    private final CrossModuleMapper statistics;
 
     public void requireEnabled() {
         if ("false".equalsIgnoreCase(configs.getConfigValue("player.directory.enabled", "true"))) {
@@ -31,6 +38,28 @@ public class PlayerDirectoryService {
     public LambdaQueryWrapper<Player> visibleQuery() {
         return new LambdaQueryWrapper<Player>().eq(Player::getStatus,"ACTIVE")
                 .inSql(Player::getLevel,"SELECT id FROM player_level WHERE status=1 AND deleted=0");
+    }
+
+    /** Checkout receives only public candidate fields, never the underlying player entity. */
+    public Map<String, Object> checkoutCandidates(PageQuery query, String keyword) {
+        if (keyword != null && keyword.length() > 50) throw new BusinessException(400, "搜索内容过长");
+        var filter = visibleQuery().like(keyword != null && !keyword.isBlank(), Player::getNickname, keyword)
+                .orderByDesc(Player::getIsOnline).orderByDesc(Player::getAvgRating);
+        var page = players.page(new Page<>(query.getPageNum(), query.getPageSize()), filter);
+        var safe = new Page<Map<String, Object>>(page.getCurrent(), page.getSize(), page.getTotal());
+        safe.setRecords(page.getRecords().stream().map(this::checkoutRow).toList());
+        return Map.of("players", safe, "maxConcurrent", OrderAssignmentRules.maxConcurrent(configs));
+    }
+
+    private Map<String, Object> checkoutRow(Player player) {
+        var view = view(player);
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", player.getId()); row.put("nickname", player.getNickname()); row.put("avatar", player.getAvatar());
+        row.put("levelName", view.getLevelName()); row.put("priceIncreaseRate", view.getPriceIncreaseRate());
+        row.put("isOnline", player.getIsOnline()); row.put("avgRating", player.getAvgRating());
+        row.put("completedOrders", statistics.selectPlayerCompletedOrders(player.getId()));
+        row.put("activeOrders", OrderAssignmentRules.activeOrders(statistics, player.getId()));
+        return row;
     }
     public Player requireVisible(Long id) {
         requireEnabled();

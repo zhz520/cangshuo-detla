@@ -68,8 +68,9 @@ public class AdminOrderController {
 
     @GetMapping("/{id}")
     public R<Order> detail(@PathVariable Long id) {
-        Order order = orderService.getById(id);
-        if (order==null || Integer.valueOf(1).equals(order.getArchived())) return R.fail(404,"订单不存在");
+        Order order = orderService.getOne(com.delta.order.service.StaffOrderExceptions.listQuery(null)
+                .eq(Order::getId, id).eq(Order::getArchived, 0));
+        if (order==null) return R.fail(404,"订单不存在");
         orderView.enrichStaffOrders(List.of(order), false);
         List<OrderPlayer> teammates = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
                 .eq(OrderPlayer::getOrderId, id)
@@ -121,7 +122,7 @@ public class AdminOrderController {
     @PreAuthorize(MANAGE)
     @PostMapping("/{id}/assign/{playerId}")
     public R<Void> assign(@PathVariable Long id, @PathVariable Long playerId) {
-        commands.batch(new Batch(Action.ASSIGN_PLAYER,List.of(id),playerId));
+        commands.assignSingle(id, playerId);
         return R.ok();
     }
 
@@ -134,11 +135,11 @@ public class AdminOrderController {
     }
 
     @OpLog(module = "order", operation = "创建订单退款申请")
-    @PreAuthorize("@staffPermissions.allowed('order.refund')")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.refund')")
     @PostMapping("/{id}/refund")
     public R<RefundRequest> refund(@PathVariable Long id) {
         RefundCreateRequest request = new RefundCreateRequest();
-        request.setReason("管理员发起订单退款申请");
+        request.setReason("CS".equals(SecurityUtils.getUserType()) ? "客服发起订单退款申请" : "管理员发起订单退款申请");
         return R.ok(refunds.createByStaff(id, SecurityUtils.getUserId(), SecurityUtils.getUserType(), request));
     }
 

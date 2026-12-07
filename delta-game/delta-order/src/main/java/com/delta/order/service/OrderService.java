@@ -11,7 +11,7 @@ public interface OrderService extends IService<Order> {
     Order createManualOrder(Long userId, CreateOrderRequest request, Long adminId);
     void cancelPendingByAdmin(Long orderId, Long adminId);
     void cancelOrder(Long orderId, Long userId);
-    void csCancelOrder(Long orderId, Long operatorId);
+    void designateByCustomer(Long orderId, Long playerId, Long customerId, String customerType);
     void assignOrder(Long orderId, Long playerId);
     void assignOrder(Long orderId, Long playerId, String operatorType, Long operatorId);
     void assignCs(Long orderId, Long csId, Long operatorId);

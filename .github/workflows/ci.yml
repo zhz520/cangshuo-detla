@@ -190,6 +190,7 @@ jobs:
           ROUTE_THEME=default node delta-admin-ui/test/admin-routes-browser.mjs
           node delta-admin-ui/test/admin-entry-budget-browser.mjs
           node delta-admin-ui/test/player-level-icons-browser.mjs
+          node delta-admin-ui/test/order-rescue-browser.mjs
           MEMBERSHIP_ADMIN_DIST=delta-admin-ui/dist node delta-admin-ui/test/membership-browser.mjs
       - name: Validate static asset references
         run: |

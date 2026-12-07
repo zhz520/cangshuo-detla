@@ -107,6 +107,11 @@ export interface AppProductDetailVO {
   detailMediaDefault?: string
 }
 
+export interface Approval {
+  remark?: string
+  newPlayerId?: number
+}
+
 export interface Authorization {
   state?: string
   authorizationUrl?: string
@@ -973,6 +978,7 @@ export interface Order {
   updatedAt?: string
   playerName?: string
   exceptionCodes?: string
+  staffActionBlocks?: string
   playerAvatar?: string
   userNickname?: string
   userAvatar?: string
@@ -1075,6 +1081,7 @@ export interface OrderRelayRequest {
   orderAmount?: number
   originalPlayerName?: string
   newPlayerName?: string
+  approvalAvailable?: boolean
 }
 
 export interface OrderWheel {
@@ -1731,6 +1738,7 @@ export interface PlayerReplaceRequest {
   productName?: string
   userNickname?: string
   playerNickname?: string
+  approvalAvailable?: boolean
 }
 
 export interface Poll {
@@ -3029,6 +3037,12 @@ export interface RefundView {
   lastError?: string
   createdAt?: string
   completedAt?: string
+}
+
+export interface Release {
+  expectedPlayerId?: number
+  expectedDesignatedPlayerId?: number
+  reason?: string
 }
 
 export interface ReplaceTeammateRequest {

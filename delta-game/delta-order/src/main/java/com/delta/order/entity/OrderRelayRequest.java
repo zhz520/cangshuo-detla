@@ -34,4 +34,7 @@ public class OrderRelayRequest {
     private String originalPlayerName;
     @TableField(exist = false)
     private String newPlayerName;
+    @TableField(exist = false)
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.READ_ONLY)
+    private Boolean approvalAvailable;
 }

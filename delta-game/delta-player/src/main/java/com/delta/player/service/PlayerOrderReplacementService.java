@@ -4,6 +4,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.delta.common.order.OrderLifecycleGuard;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.delta.common.domain.R;
+import com.delta.common.exception.BusinessException;
 import com.delta.common.event.BusinessEvent;
 import com.delta.common.security.utils.SecurityUtils;
 import com.delta.order.entity.Order;
@@ -36,8 +37,9 @@ public class PlayerOrderReplacementService {
         if (!"IN_PROGRESS".equals(order.getStatus())) return R.fail("当前状态不允许换人");
         if (!playerId.equals(order.getPlayerId())) return R.fail("只有主接单员可以操作");
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, orderId);
         // 清除主接单员，订单回到 PAID 等待重新接单（使用显式更新，确保字段被置空）
-        orderService.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
+        if (!orderService.update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)
                 .set(Order::getPlayerId, null)
                 .set(Order::getDesignatedPlayerId, null)
@@ -46,8 +48,8 @@ public class PlayerOrderReplacementService {
                 .set(Order::getStartTime, null)
                 .set(Order::getTeammateDeadline, null)
                 .set(Order::getStatus, "PAID")
-                .set(Order::getUpdatedAt, LocalDateTime.now()));
-        // 所有参与者标记为 REPLACED（包括主接单员和队友）
+                .set(Order::getUpdatedAt, LocalDateTime.now()))) throw new BusinessException(409, "订单释放未保存");
+        // 当前参与者释放；已交棒的 RELAY_OUT 仍保留分成。
         markAllPlayersReplaced(orderId);
         addProgress(orderId, "PLAYER_REPLACED", "PLAYER", playerId, "接单员主动退出，订单回到接单大厅");
         // 通知用户：订单回到接单大厅
@@ -59,10 +61,12 @@ public class PlayerOrderReplacementService {
     private void markAllPlayersReplaced(Long orderId) {
         List<OrderPlayer> all = orderPlayerService.list(new LambdaQueryWrapper<OrderPlayer>()
                 .eq(OrderPlayer::getOrderId, orderId)
+                .in(OrderPlayer::getRole, "PRIMARY", "TEAMMATE")
                 .in(OrderPlayer::getStatus, "INVITED", "ACCEPTED"));
         for (OrderPlayer op : all) {
-            op.setStatus("REPLACED");
-            orderPlayerService.updateById(op);
+            op.setStatus("INVITED".equals(op.getStatus()) ? "CANCELLED" : "REPLACED");
+            op.setRejectedAt(LocalDateTime.now());
+            if (!orderPlayerService.updateById(op)) throw new BusinessException(409, "队伍已变化");
         }
     }
 

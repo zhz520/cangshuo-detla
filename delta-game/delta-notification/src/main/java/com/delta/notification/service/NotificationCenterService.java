@@ -36,7 +36,7 @@ import java.util.Set;
 public class NotificationCenterService {
     private static final ZoneId BUSINESS_ZONE=ZoneId.of("Asia/Shanghai");
     private static final Set<String> ORDER_EVENTS=Set.of(
-            "ORDER_PAID","ORDER_ASSIGNED","ORDER_ACCEPTED","ORDER_STARTED","ORDER_COMPLETED",
+            "ORDER_PAID","ORDER_ASSIGNED","ORDER_REASSIGNED","ORDER_ACCEPTED","ORDER_STARTED","ORDER_COMPLETED",
             "ORDER_CONFIRMED");
     private static final Set<String> REFUND_EVENTS=Set.of(
             "REFUND_REQUESTED","REFUND_CS_REVIEWING","REFUND_CS_REVIEWED","REFUND_ADMIN_APPROVED",

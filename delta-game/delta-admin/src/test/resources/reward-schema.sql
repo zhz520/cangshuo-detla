@@ -232,8 +232,18 @@ CREATE TABLE player_refund_recovery(order_id BIGINT,player_id BIGINT,refund_shar
 
 DROP TABLE IF EXISTS order_settlement_ledger;
 CREATE TABLE order_settlement_ledger(order_id BIGINT PRIMARY KEY);
+CREATE TABLE player_income_settlement(order_id BIGINT,player_id BIGINT,amount DECIMAL(12,2),reversed_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20),release_at TIMESTAMP,next_attempt_at TIMESTAMP);
+CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(16,2));
+CREATE TABLE invite_reward(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(16));
 
 CREATE TABLE payment(order_id BIGINT NOT NULL, amount DECIMAL(16,2), refund_amount DECIMAL(16,2), status VARCHAR(16),
- payment_no VARCHAR(32), user_id BIGINT, biz_type VARCHAR(20), pay_method VARCHAR(20), paid_at TIMESTAMP, refund_reason VARCHAR(255));
+ payment_no VARCHAR(32), user_id BIGINT, biz_type VARCHAR(20), pay_method VARCHAR(20), paid_at TIMESTAMP,
+ refund_reason VARCHAR(255), refund_no VARCHAR(32), refund_time TIMESTAMP);
 CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, status VARCHAR(32) NOT NULL);
+CREATE TABLE order_relay_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, original_player_id BIGINT NOT NULL,
+ split_type VARCHAR(32), split_amount DECIMAL(10,2), reason VARCHAR(500), status VARCHAR(32) DEFAULT 'PENDING',
+ new_player_id BIGINT, reviewed_by BIGINT, reviewed_at TIMESTAMP, reject_reason VARCHAR(500), created_at TIMESTAMP, updated_at TIMESTAMP);
+CREATE TABLE player_replace_request(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
+ old_player_id BIGINT, reason VARCHAR(500), status VARCHAR(32) DEFAULT 'PENDING', operator_id BIGINT,
+ operator_remark VARCHAR(500), created_at TIMESTAMP, processed_at TIMESTAMP);
 CREATE TABLE complaint(id BIGINT AUTO_INCREMENT PRIMARY KEY, order_id BIGINT, player_id BIGINT, status VARCHAR(20));

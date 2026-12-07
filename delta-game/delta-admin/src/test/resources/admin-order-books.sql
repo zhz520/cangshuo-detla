@@ -8,9 +8,6 @@ CREATE TABLE payment(id BIGINT AUTO_INCREMENT PRIMARY KEY,payment_no VARCHAR(32)
 DROP TABLE IF EXISTS refund_request;
 CREATE TABLE refund_request(id BIGINT AUTO_INCREMENT PRIMARY KEY,refund_no VARCHAR(40),order_id BIGINT,order_no VARCHAR(32),user_id BIGINT,payment_id BIGINT,amount DECIMAL(12,2),reason VARCHAR(500),status VARCHAR(32),order_status_before VARCHAR(32),requester_type VARCHAR(16),requester_id BIGINT,completed_at TIMESTAMP,active_order_id BIGINT);
 ALTER TABLE order_settlement_ledger ADD (amount DECIMAL(16,2),player_amount DECIMAL(16,2),club_amount DECIMAL(16,2),cs_amount DECIMAL(16,2));
-CREATE TABLE player_income_settlement(order_id BIGINT,player_id BIGINT,amount DECIMAL(12,2),reversed_amount DECIMAL(12,2) DEFAULT 0,status VARCHAR(20),release_at TIMESTAMP,next_attempt_at TIMESTAMP);
-CREATE TABLE order_settlement_refund(order_id BIGINT PRIMARY KEY,refund_amount DECIMAL(16,2));
-CREATE TABLE invite_reward(id BIGINT PRIMARY KEY,order_id BIGINT,status VARCHAR(16));
 CREATE TABLE invite_reward_debt(reward_id BIGINT,status VARCHAR(16));
 CREATE TABLE product_sku(id BIGINT AUTO_INCREMENT PRIMARY KEY,product_id BIGINT,name VARCHAR(80),price DECIMAL(10,2),available_stock BIGINT,revision BIGINT DEFAULT 1,enabled BOOLEAN);
 CREATE TABLE order_sku_hold(order_id BIGINT PRIMARY KEY,sku_id BIGINT,quantity INT NOT NULL DEFAULT 1,released_at TIMESTAMP);

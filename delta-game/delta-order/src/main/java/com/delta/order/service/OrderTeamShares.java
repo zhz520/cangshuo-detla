@@ -12,7 +12,17 @@ import java.util.stream.Collectors;
 /** One settlement budget for invitations and immediate staff changes. */
 public final class OrderTeamShares {
     private OrderTeamShares() {}
+
     public static void validateShares(Order order, List<OrderPlayer> roster, SysConfigService config) {
+        validateShares(order, roster, config, false);
+    }
+
+    /** New commitments must leave at least the smallest currency unit for the active primary. */
+    public static void validateNewShares(Order order, List<OrderPlayer> roster, SysConfigService config) {
+        validateShares(order, roster, config, true);
+    }
+
+    private static void validateShares(Order order, List<OrderPlayer> roster, SysConfigService config, boolean reservePrimary) {
         if (roster.isEmpty()) return;
         var current = roster.stream().filter(m -> "ACCEPTED".equals(m.getStatus())).toList();
         var standalone = roster.stream().filter(m -> "INVITED".equals(m.getStatus()) && m.getReplacesParticipantId() == null).toList();
@@ -39,6 +49,8 @@ public final class OrderTeamShares {
             total = total.add(standalone.stream().map(m -> share(m, available, sharing))
                     .sorted(Comparator.reverseOrder()).limit(added).reduce(BigDecimal.ZERO, BigDecimal::add));
             if (total.compareTo(available) > 0) throw new BusinessException(409, "队伍分成总额超过可结算收益");
+            if (reservePrimary && available.subtract(total).compareTo(new BigDecimal("0.01")) < 0)
+                throw new BusinessException(409, "新的分成必须为主打手至少保留一分");
         }
     }
 

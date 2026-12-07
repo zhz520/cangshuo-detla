@@ -147,6 +147,7 @@ public class OrderPricingService {
         quote.setAddons(selectedAddons.stream().map(a -> new OrderQuote.SelectedAddon(a.id(), a.name(), a.price())).toList());
         quote.setAddonAmount(addonAmount);
         quote.setDesignatedPlayerId(playerId);quote.setPlayerLevelId(levelId);
+        if (playerId != null && extra.signum() > 0) quote.setPaidPlayerLevelId(config.getLevelId());
         quote.setPlayerLevelName(config==null?null:config.getLevelName());
         quote.setBaseAmount(base);quote.setPriceIncreaseRate(rate);quote.setPriceIncreaseAmount(extra);
         quote.setMemberTier(memberTier);quote.setMemberDiscountRate(memberRate);quote.setMemberDiscountAmount(memberDiscount);

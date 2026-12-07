@@ -20,4 +20,11 @@ describe('打手列表只展示快照，不把团队收益当作个人分配', (
     expect(orderCard({...base,requiredPlayerCount:undefined},true).label).toBe('订单预计合计')
     expect(orderCard({...base,commissionRate:1},true).income).toBe('0.00')
   })
+  it('撤回指定后重新投影为普通大厅单，不保留原指定标签或改变订单金额', () => {
+    const designated = { ...base, designatedPlayerId: '7' }
+    expect(orderCard(designated, true)).toMatchObject({ tone: 'designated', tags: ['指定单'] })
+    expect(orderCard({ ...designated, designatedPlayerId: null }, true)).toMatchObject({
+      tone: 'normal', tags: ['普通大厅单'], amount: '10.05', income: '9.04'
+    })
+  })
 })

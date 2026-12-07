@@ -76,7 +76,7 @@ public class OrderTeamService {
 
     public Candidates candidates(Long orderId, Actor actor, long page, long size, String keyword, boolean primary) {
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, false);
         if (primary) { requireStaff(actor); requirePrimaryOpen(order); }
         else { requireOpen(order); requireCooperation(); }
         if (keyword != null && keyword.length() > 50) throw new BusinessException(400, "搜索内容过长");
@@ -108,9 +108,9 @@ public class OrderTeamService {
 
     private void addMember(Long orderId, Actor actor, Invite request, boolean direct) {
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, true);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         requireCooperation();
         if (request == null || request.inviteePlayerId() == null || request.inviteePlayerId().equals(order.getPlayerId()))
             throw new BusinessException(400, "请选择其他可用打手");
@@ -165,7 +165,7 @@ public class OrderTeamService {
             active.remove(outgoing);
         }
         active.add(invitation);
-        OrderTeamShares.validateShares(order, active, config);
+        OrderTeamShares.validateNewShares(order, active, config);
         if (!members.save(invitation)) throw new BusinessException(409, "邀请未保存，请重试");
         String prior = order.getStatus();
         updateReadiness(order, active, now);
@@ -194,7 +194,7 @@ public class OrderTeamService {
     public void accept(Long orderId, Long playerId, Long memberId) {
         Order order = requireOrder(orderId);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
         OrderPlayer invite = pending(orderId, playerId, memberId, now);
         if (identities.lockActivePlayer(playerId) == null)
@@ -240,7 +240,7 @@ public class OrderTeamService {
     public void reject(Long orderId, Long playerId, Long memberId) {
         Order order = requireOrder(orderId);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
         OrderPlayer invite = pending(orderId, playerId, memberId, now);
         changeStatus(members, invite, "REJECTED", now);
@@ -254,9 +254,9 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void revoke(Long orderId, Actor actor, Long memberId, String rawReason) {
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, true);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         String reason = reason(rawReason, false);
         LocalDateTime now = LocalDateTime.now();
         var row = activeMembers(orderId, now).stream()
@@ -269,9 +269,9 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void remove(Long orderId, Actor actor, Long memberId, String rawReason) {
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, true);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         String reason = reason(rawReason, true);
         LocalDateTime now = LocalDateTime.now();
         var active = activeMembers(orderId, now);
@@ -284,9 +284,9 @@ public class OrderTeamService {
     @Transactional(rollbackFor = Exception.class)
     public void legacyRemove(Long orderId, Actor actor, Long playerId) {
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, true);
         requireOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
         var active = activeMembers(orderId, now);
         var matches = active.stream().filter(m -> "TEAMMATE".equals(m.getRole()) && (playerId == null || playerId.equals(m.getPlayerId()))).toList();
@@ -322,7 +322,7 @@ public class OrderTeamService {
     private Order requireOrder(Long id) {
         // OrderService locks this row in an active transaction, the same lock used by start/complete and settlement.
         Order order = orders.getById(id);
-        if (order == null) throw new BusinessException(404, "订单不存在");
+        if (order == null || Integer.valueOf(1).equals(order.getArchived())) throw new BusinessException(404, "订单不存在");
         return order;
     }
 
@@ -336,7 +336,8 @@ public class OrderTeamService {
     }
 
     private void requirePrimaryOpen(Order order) {
-        if (!Set.of("PAID","ASSIGNED").contains(order.getStatus())) { requireOpen(order); return; }
+        if (!Set.of("PAID","ASSIGNED").contains(order.getStatus()) && !OPEN.contains(order.getStatus()))
+            throw new BusinessException(409, "当前订单状态不允许更换主打手");
         requireUnsettled(order);
     }
 
@@ -344,9 +345,9 @@ public class OrderTeamService {
     public void primary(Long orderId, Actor actor, Primary request) {
         requireStaff(actor);
         Order order = requireOrder(orderId);
-        authorize(order, actor);
+        authorize(order, actor, true);
         requirePrimaryOpen(order);
-        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        requireMutableTeam(orderId);
         LocalDateTime now = LocalDateTime.now();
         new OrderTeamPrimaryChange(orders, members, identities, chats, config, journal())
                 .apply(order, actor, request, now, activePlayers(orderId, now));
@@ -356,14 +357,20 @@ public class OrderTeamService {
         return "ADMIN".equals(type) || "CS".equals(type);
     }
 
-    private void authorize(Order order, Actor actor) {
-        if ("ADMIN".equals(actor.type())) return;
-        if ("CS".equals(actor.type())) {
-            Long ownerCs = csRouting.orderCsId(order.getId());
-            if (ownerCs == null || actor.id().equals(ownerCs)) return;
+    private void authorize(Order order, Actor actor, boolean writing) {
+        if (actor.id() != null && "ADMIN".equals(actor.type())) return;
+        if (actor.id() != null && "CS".equals(actor.type())) {
+            if (writing) csRouting.assertCsCanWriteLockedOrder(order.getId(), actor.id());
+            else csRouting.assertCsCanHandleOrder(order.getId(), actor.id());
+            return;
         }
-        if ("PLAYER".equals(actor.type()) && actor.id().equals(order.getPlayerId())) return;
+        if (actor.id() != null && "PLAYER".equals(actor.type()) && actor.id().equals(order.getPlayerId())) return;
         throw new BusinessException(403, "只有主打手、归属客服或有权限的管理员可以管理协同队伍");
+    }
+
+    private void requireMutableTeam(Long orderId) {
+        OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, orderId);
     }
 
     private void requireOpen(Order order) {

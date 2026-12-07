@@ -55,10 +55,11 @@ public class CsOrderController {
     @GetMapping("/{id}")
     public R<Order> detail(@PathVariable Long id) {
         csRouting.assertCsCanHandleOrder(id, SecurityUtils.getUserId());
-        Order order = orderService.getById(id);
-        if (order != null) {
-            orderView.enrichStaffOrders(List.of(order), false);
-        }
+        Order order = orderService.getOne(com.delta.order.service.StaffOrderExceptions.listQuery(null)
+                .eq(Order::getId, id).eq(Order::getArchived, 0)
+                .apply("(cs_id = {0} OR cs_id IS NULL)", SecurityUtils.getUserId()));
+        if (order == null) return R.fail(404, "订单不存在或已转派");
+        orderView.enrichStaffOrders(List.of(order), false);
         return R.ok(order);
     }
 
@@ -69,6 +70,8 @@ public class CsOrderController {
                 .eq(OrderProgress::getOrderId, id).orderByAsc(OrderProgress::getCreatedAt)));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('CS') and @staffPermissions.allowed('order.manage')")
+    @com.delta.common.annotation.OpLog(module="order",operation="指派打手")
     @PostMapping("/{id}/assign/{playerId}")
     public R<Void> assign(@PathVariable Long id, @PathVariable Long playerId) {
         csRouting.assertCsCanHandleOrder(id, SecurityUtils.getUserId());
@@ -77,7 +80,7 @@ public class CsOrderController {
     }
 
     // 发起退款需有显式退款权限并能处理该订单；此入口创建申请，不直接打款。
-    @org.springframework.security.access.prepost.PreAuthorize("@staffPermissions.allowed('order.refund')")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('CS') and @staffPermissions.allowed('order.refund')")
     @com.delta.common.annotation.OpLog(module="order",operation="创建订单退款申请")
     @PostMapping("/{id}/refund")
     public R<RefundRequest> refund(@PathVariable Long id) {
@@ -87,6 +90,8 @@ public class CsOrderController {
         return R.ok(refunds.createByStaff(id, SecurityUtils.getUserId(), SecurityUtils.getUserType(), request));
     }
 
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('CS') and @staffPermissions.allowed('order.manage')")
+    @com.delta.common.annotation.OpLog(module="order",operation="手动结单")
     @PostMapping("/{id}/confirm")
     public R<Void> confirm(@PathVariable Long id) {
         csRouting.assertCsCanHandleOrder(id, SecurityUtils.getUserId());

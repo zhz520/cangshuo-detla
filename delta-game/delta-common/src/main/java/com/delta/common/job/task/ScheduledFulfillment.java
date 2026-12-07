@@ -26,11 +26,20 @@ public class ScheduledFulfillment {
 
     /** 逐单开启新事务检查履约条件，跳过有阻断退款或未结投诉的订单；单笔写入失败单独回滚。 */
     void run(Long orderId, Runnable write) {
+        run(orderId, write, false);
+    }
+
+    void runUnbooked(Long orderId, Runnable write) {
+        run(orderId, write, true);
+    }
+
+    private void run(Long orderId, Runnable write, boolean unbooked) {
         LeasedTenantJobs.checkpoint();
         try {
             transaction.executeWithoutResult(tx -> {
                 try {
                     OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+                    if (unbooked) OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, orderId);
                 } catch (BusinessException blocked) {
                     return;
                 }

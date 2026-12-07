@@ -20,8 +20,10 @@ public class RefundDecisionPolicy {
     private final StaffPermissions permissions;
 
     String requireGrant(Long id, String role) {
-        if (id == null || id <= 0 || !Set.of("ADMIN", "CS").contains(role)
-                || !permissions.forStaff(id, role).contains("order.refund"))
+        if (id == null || id <= 0 || !("ADMIN".equals(role) || "CS".equals(role)))
+            throw new BusinessException(403, "当前角色没有退款审批权限");
+        List<String> grants = permissions.forStaff(id, role);
+        if (!grants.contains("order.refund") || grants.contains("demo.read"))
             throw new BusinessException(403, "当前角色没有退款审批权限");
         return role;
     }
@@ -37,8 +39,8 @@ public class RefundDecisionPolicy {
      * Multiple live instructions or any earlier refund (including partial) need reconciliation. */
     public static Map<String, Object> singleFundedPayment(JdbcTemplate jdbc, Long orderId) {
         var rows = jdbc.queryForList("SELECT id,order_id,user_id,biz_type,status,amount,pay_method,refund_no,refund_amount,refund_time " +
-                "FROM payment WHERE order_id=? AND biz_type='ORDER' AND (status<>'CLOSED' OR refund_no IS NOT NULL " +
-                "OR COALESCE(refund_amount,0)<>0 OR refund_time IS NOT NULL) ORDER BY id FOR UPDATE", orderId);
+                "FROM payment WHERE order_id=? AND biz_type='ORDER' AND "
+                + com.delta.common.order.OrderRefundEligibility.LIVE_PAYMENT + " ORDER BY id FOR UPDATE", orderId);
         if (rows.size() != 1) return null;
         var row = rows.get(0);
         if (!"PAID".equals(row.get("status")) || row.get("refund_no") != null || row.get("refund_time") != null
@@ -51,8 +53,9 @@ public class RefundDecisionPolicy {
     private static boolean hasPostedRefund(JdbcTemplate jdbc, Long orderId) {
         return !jdbc.queryForList("SELECT order_id FROM order_settlement_refund WHERE order_id=? AND refund_amount>0 " +
                         "FOR UPDATE", Long.class, orderId).isEmpty()
-                || !jdbc.queryForList("SELECT id FROM `transaction` WHERE related_order_id=? AND user_type='USER' " +
-                        "AND type='REFUND' LIMIT 1 FOR UPDATE", Long.class, orderId).isEmpty();
+                || !jdbc.queryForList("SELECT id FROM `transaction` WHERE related_order_id=? AND "
+                        + com.delta.common.order.OrderRefundEligibility.POSTED_REFUND_TX + " LIMIT 1 FOR UPDATE",
+                        Long.class, orderId).isEmpty();
     }
 
     /** False means the existing channel instruction is already queued; true requires first dispatch. */

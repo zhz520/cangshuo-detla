@@ -21,7 +21,7 @@ public class TeammateTimeoutTask {
     /** 组队期限届满后释放整单回接单池；订单状态更新成功后才释放成员并通知双方。 */
     void executeForTenant() {
         for (Long id : scheduledTaskMapper.selectTeammateTimeoutOrderIds()) {
-            fulfillment.run(id, () -> {
+            fulfillment.runUnbooked(id, () -> {
                 var recipients = scheduledTaskMapper.selectOrderRecipients(id);
                 if (scheduledTaskMapper.releaseTeammateTimeoutOrder(id) != 1) return;
                 scheduledTaskMapper.releaseOrderPlayers(id);

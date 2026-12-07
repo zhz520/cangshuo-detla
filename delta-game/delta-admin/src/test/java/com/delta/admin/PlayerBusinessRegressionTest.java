@@ -247,7 +247,7 @@ class PlayerBusinessRegressionTest {
         assertThat(teammateStatus(2)).isEqualTo("ACCEPTED");
     }
 
-    @Test void staffMustHaveGrantAndAssignmentCannotBeBypassed() throws Exception {
+    @Test void staffNeedsGrantAndCannotCrossCsScopeButCanHandlePublicPool() throws Exception {
         prepareStaffTeam("IN_PROGRESS", 81L);
         mvc.perform(staffInvite("/cs", 82, "CS", 3)).andExpect(jsonPath("$.code").value(403));
         mvc.perform(get("/cs/order/200/teammates").with(staff("CS", 82))).andExpect(jsonPath("$.code").value(403));
@@ -257,14 +257,17 @@ class PlayerBusinessRegressionTest {
         assertThat(teammateStatus(3)).isNull();
         when(staffPermissions.allowed("order.manage")).thenReturn(true);
         jdbc.update("UPDATE \u0060order\u0060 SET cs_id=NULL WHERE id=200");
-        mvc.perform(staffInvite("/cs", 81, "CS", 3)).andExpect(jsonPath("$.code").value(403));
+        mvc.perform(staffInvite("/cs", 81, "CS", 3)).andExpect(jsonPath("$.code").value(200));
+        assertThat(teammateStatus(3)).isEqualTo("INVITED");
+        mvc.perform(post("/cs/order/200/teammates/" + teamRow(3) + "/revoke").with(staff("CS", 81)))
+                .andExpect(jsonPath("$.code").value(200));
         jdbc.update("INSERT INTO order_settlement_ledger(order_id) VALUES(200)");
         mvc.perform(staffInvite("/admin", 91, "ADMIN", 3)).andExpect(jsonPath("$.code").value(409));
         jdbc.update("DELETE FROM order_settlement_ledger WHERE order_id=200");
         jdbc.update("UPDATE \u0060order\u0060 SET status='COMPLETED' WHERE id=200");
         mvc.perform(staffInvite("/admin", 91, "ADMIN", 3)).andExpect(jsonPath("$.code").value(409));
         assertThat(teammateStatus(2)).isEqualTo("ACCEPTED");
-        assertThat(teammateStatus(3)).isNull();
+        assertThat(teammateStatus(3)).isEqualTo("CANCELLED");
     }
 
     @Test void immediateRemovalRequiresReasonAndCancelsAssociatedReplacement() throws Exception {
@@ -409,13 +412,16 @@ class PlayerBusinessRegressionTest {
 
     @Test void halfCentCommissionIsRoundedBeforeValidatingTeamBudget() throws Exception {
         jdbc.update("UPDATE `order` SET status='ACCEPTED',player_id=1,amount=1.05,commission_rate=0.10 WHERE id=200");
-        // 1.05 - round(0.105) = 0.94; rounding net income directly would allow 0.95.
+        // 1.05 - round(0.105) = 0.94; with one cent for the primary, 0.93 is the cap.
         mvc.perform(post("/player/order/200/invite-teammate").with(player(1)).contentType("application/json")
                 .content("{\"inviteePlayerId\":2,\"splitType\":\"CUSTOM\",\"customAmount\":0.95}"))
                 .andExpect(jsonPath("$.code").value(409));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_player WHERE order_id=200", Integer.class)).isZero();
         mvc.perform(post("/player/order/200/invite-teammate").with(player(1)).contentType("application/json")
                 .content("{\"inviteePlayerId\":2,\"splitType\":\"CUSTOM\",\"customAmount\":0.94}"))
+                .andExpect(jsonPath("$.code").value(409));
+        mvc.perform(post("/player/order/200/invite-teammate").with(player(1)).contentType("application/json")
+                .content("{\"inviteePlayerId\":2,\"splitType\":\"CUSTOM\",\"customAmount\":0.93}"))
                 .andExpect(jsonPath("$.code").value(200));
     }
 

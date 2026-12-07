@@ -44,7 +44,7 @@ record PendingOrderDraft(Order order, int payDeadlineMinutes) {
         order.setCouponId(quote.getCouponId());
         order.setCouponName(quote.getCouponName());
         order.setCouponDiscountAmount(quote.getCouponDiscountAmount());
-        order.setRequestedPlayerLevelId(quote.getPlayerLevelId());
+        order.setRequestedPlayerLevelId(quote.getPlayerLevelId() == null ? quote.getPaidPlayerLevelId() : quote.getPlayerLevelId());
         order.setPlayerLevelName(quote.getPlayerLevelName());
         // 抽佣比例：商品级优先，否则用系统默认
         if (product.getCommissionRate() != null) {

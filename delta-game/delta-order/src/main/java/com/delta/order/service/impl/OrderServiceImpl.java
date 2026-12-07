@@ -20,6 +20,7 @@ import com.delta.order.entity.OrderProgress;
 import com.delta.order.mapper.OrderMapper;
 import com.delta.order.service.OrderAcceptanceRefund;
 import com.delta.order.service.OrderAssignmentRules;
+import com.delta.order.service.OrderDispatchRelease;
 import com.delta.order.service.OrderPlayerService;
 import com.delta.order.service.OrderProgressService;
 import com.delta.order.service.OrderService;
@@ -193,18 +194,21 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     private String namespaced(String key) { return tenantKeys == null ? key : tenantKeys.key(key); }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void csCancelOrder(Long orderId, Long operatorId) {
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void designateByCustomer(Long orderId, Long playerId, Long customerId, String customerType) {
+        if (customerId == null || !("USER".equals(customerType) || "GUEST".equals(customerType)))
+            throw new BusinessException(403, "仅订单客户可指定打手");
+        if (playerId == null || playerId <= 0) throw new BusinessException(400, "请选择打手");
         Order order = getById(orderId);
-        if (order == null) throw new BusinessException("订单不存在");
-        String status = order.getStatus();
-        if (!OrderStatusEnum.ASSIGNED.name().equals(status)
-                && !OrderStatusEnum.IN_PROGRESS.name().equals(status)) {
-            throw new BusinessException("当前状态不允许退款");
-        }
-        // 客服只能提交退款申请；实际支付退款只由管理员终审后的资金流程执行。
-        eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_CANCEL_REFUND",
-                "CS", operatorId, orderId, "客服提交订单退款申请，等待管理员终审"));
+        requireVisibleOrder(order);
+        if (!customerId.equals(order.getUserId()) && !("USER".equals(customerType) && order.getUserId() != null
+                && crossModuleMapper.countGuestLink(customerId, order.getUserId()) > 0))
+            throw new BusinessException(404, "订单不存在");
+        if (!"PAID".equals(order.getStatus()) || order.getPlayerId() != null)
+            throw new BusinessException(409, "订单已分配或状态已变化，请刷新");
+        if (!OrderDispatchRelease.canGrabAfterRelease(this, orderId, playerId))
+            throw new BusinessException(409, "该打手的原指派已解除，请联系平台重新指派");
+        assignOrder(orderId, playerId, customerType, customerId);
     }
 
     @Override
@@ -217,6 +221,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void assignOrder(Long orderId, Long playerId, String operatorType, Long operatorId) {
         Order order = getById(orderId);
+        requireVisibleOrder(order);
         OrderAssignmentRules.requireAssignable(order);
         if ("CS".equalsIgnoreCase(operatorType)) {
             // The controller's scope check may predate a simultaneous admin reassignment.
@@ -224,9 +229,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             order.setCsId(jdbc.queryForObject("SELECT cs_id FROM `order` WHERE id=? FOR UPDATE",Long.class,orderId));
         }
         OrderAssignmentRules.requireStaffAssignmentScope(order,operatorType,operatorId);
+        OrderAssignmentRules.requireVerifiablePrimary(order, playerId);
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, orderId);
         String currentStatus = order.getStatus();
         Long previousPlayerId = order.getPlayerId();
+        Long designatedPlayerId = order.getDesignatedPlayerId();
         boolean reassign = OrderStatusEnum.ASSIGNED.name().equals(currentStatus);
         if (reassign && previousPlayerId != null && previousPlayerId.equals(playerId)) {
             throw new BusinessException("订单已指派给该打手，无需重复指派");
@@ -237,6 +245,12 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             throw new BusinessException("目标打手状态不可用，无法指派");
         }
         OrderAssignmentRules.requireRequestedLevel(order, () -> crossModuleMapper.selectPlayerLevelForUpdate(playerId));
+        boolean customerSelection = "USER".equals(operatorType) || "GUEST".equals(operatorType);
+        if (customerSelection) {
+            BigDecimal paidRate = order.getPriceIncreaseRate() == null ? BigDecimal.ZERO : order.getPriceIncreaseRate();
+            if (orderPricing.reassignmentRate(orderId, playerId).compareTo(paidRate) > 0)
+                throw new BusinessException(400, "所选打手需要加价，请在下单时选择该打手");
+        }
         OrderAssignmentRules.requireCapacity(crossModuleMapper, sysConfigService, playerId);
         boolean clearedDesignated = order.getDesignatedPlayerId() != null && !order.getDesignatedPlayerId().equals(playerId);
         order.setPlayerId(playerId);
@@ -247,21 +261,29 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         String progressContent = buildAssignProgressContent(normalizedOperatorType, reassign)
                 + (clearedDesignated ? "（已解除原指定打手）" : "");
         LocalDateTime now = LocalDateTime.now();
-        update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
+        if (previousPlayerId != null && !previousPlayerId.equals(playerId))
+            OrderDispatchRelease.rememberFormer(orderPlayerService, orderId, previousPlayerId, now);
+        if (clearedDesignated && !designatedPlayerId.equals(previousPlayerId))
+            OrderDispatchRelease.rememberFormer(orderPlayerService, orderId, designatedPlayerId, now);
+        if (!update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)
                 .set(Order::getPlayerId, playerId)
                 .set(Order::getAssignTime, order.getAssignTime())
-                .set(clearedDesignated, Order::getDesignatedPlayerId, null)
+                .set(clearedDesignated || customerSelection, Order::getDesignatedPlayerId, customerSelection ? playerId : null)
                 .set(Order::getStatus, OrderStatusEnum.ASSIGNED.name())
-                .set(Order::getUpdatedAt, now));
+                .set(Order::getUpdatedAt, now))) throw new BusinessException(409, "订单指派未保存");
         addProgress(order.getId(), currentStatus, OrderStatusEnum.ASSIGNED.name(),
                 normalizedOperatorType, operatorId, progressContent);
-        if (reassign && previousPlayerId != null) {
-            eventPublisher.publishEvent(new BusinessEvent(this, "订单改派通知",
+        if (previousPlayerId != null && !previousPlayerId.equals(playerId)) {
+            eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_REASSIGNED",
                     "PLAYER", previousPlayerId, orderId, "订单已被重新指派给其他打手"));
         }
+        if (clearedDesignated && !designatedPlayerId.equals(previousPlayerId)) {
+            eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_REASSIGNED",
+                    "PLAYER", designatedPlayerId, orderId, "客户指定订单已改派"));
+        }
         if (clearedDesignated && order.getUserId() != null) {
-            eventPublisher.publishEvent(new BusinessEvent(this, "订单改派通知",
+            eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_REASSIGNED",
                     "USER", order.getUserId(), orderId, "原指定打手暂无法接单，平台已为您重新指派打手"));
         }
         // 通知打手有新指派订单
@@ -309,6 +331,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
                 throw new BusinessException(409,"订单已被抢或当前状态不允许接单");
             if(order.getDesignatedPlayerId()!=null && !playerId.equals(order.getDesignatedPlayerId()))
                 throw new BusinessException(403,"该订单已指定其他打手");
+            if (!assigned && !OrderDispatchRelease.canGrabAfterRelease(this, orderId, playerId))
+                throw new BusinessException(403, "您的原指派已解除，请等待客服重新指派");
+            OrderAssignmentRules.requireVerifiablePrimary(order, playerId);
             OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
             OrderAssignmentRules.requireNotParticipating(orderPlayerService,orderId,playerId);
             String playerStatus=crossModuleMapper.selectPlayerStatus(playerId);
@@ -340,10 +365,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             op.setStatus("ACCEPTED");
             op.setCreatedAt(LocalDateTime.now());
             op.setAcceptedAt(LocalDateTime.now());
-            orderPlayerService.save(op);
+            if (!orderPlayerService.save(op)) throw new BusinessException(409, "接单记录未保存");
 
             // 多人订单判断：如果需要多人，进入WAITING_TEAMMATE
-            if (order.getRequiredPlayerCount() != null && order.getRequiredPlayerCount() > 1) {
+            int requiredTeam = Math.max(0, (order.getRequiredPlayerCount() == null ? 1 : order.getRequiredPlayerCount()) - 1);
+            long acceptedTeam = requiredTeam == 0 ? 0 : orderPlayerService.count(new LambdaQueryWrapper<OrderPlayer>()
+                    .eq(OrderPlayer::getOrderId, orderId).eq(OrderPlayer::getRole, "TEAMMATE")
+                    .eq(OrderPlayer::getStatus, "ACCEPTED"));
+            if (acceptedTeam < requiredTeam) {
                 order.setTeammateDeadline(LocalDateTime.now().plusHours(2));
                 transition(order, OrderStatusEnum.WAITING_TEAMMATE, "PLAYER", playerId, "打手接单，等待组队");
             } else {
@@ -361,18 +390,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Transactional(rollbackFor = Exception.class)
     public void rejectAssign(Long orderId, Long playerId, String reason) {
         Order order = getById(orderId);
+        requireVisibleOrder(order);
+        if (!playerId.equals(order.getPlayerId())) throw new BusinessException(403, "订单不再指派给您");
         validateStatus(order, OrderStatusEnum.ASSIGNED);
-        if (!playerId.equals(order.getPlayerId())) throw new BusinessException("无权操作");
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, orderId);
         boolean clearedDesignated = playerId.equals(order.getDesignatedPlayerId());
-        // 回到PAID状态，等待重新指派：显式置空打手相关字段，避免 null 更新被忽略
-        update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
-                .eq(Order::getId, orderId)
-                .set(Order::getPlayerId, null)
-                .set(Order::getAssignTime, null)
-                .set(clearedDesignated, Order::getDesignatedPlayerId, null)
-                .set(Order::getStatus, OrderStatusEnum.PAID.name())
-                .set(Order::getUpdatedAt, LocalDateTime.now()));
+        OrderDispatchRelease.release(this, orderPlayerService, order, LocalDateTime.now());
         // 记录进度
         addProgress(orderId, order.getStatus(), OrderStatusEnum.PAID.name(),
                 "PLAYER", playerId, "打手拒绝指派: " + reason + (clearedDesignated ? "（已解除原指定打手）" : ""));
@@ -475,8 +499,11 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         jdbc.update("UPDATE order_player SET status='CANCELLED',rejected_at=NOW() "
                 + "WHERE order_id=? AND role='TEAMMATE' AND status='INVITED'", orderId);
         order.setCompleteTime(LocalDateTime.now());
-        int autoConfirmHours = Integer.parseInt(sysConfigService.getConfigValue("order.auto_confirm_hours", "48"));
-        if (autoConfirmHours <= 0 || autoConfirmHours > 720) autoConfirmHours = 48; // 兜底：最大30天
+        int autoConfirmHours = 48;
+        try {
+            int configured = Integer.parseInt(sysConfigService.getConfigValue("order.auto_confirm_hours", "48"));
+            if (configured > 0 && configured <= 720) autoConfirmHours = configured;
+        } catch (NumberFormatException ignored) { /* 不让无效的运营配置阻断完工。 */ }
         order.setAutoConfirmDeadline(LocalDateTime.now().plusHours(autoConfirmHours));
         transition(order, OrderStatusEnum.COMPLETED, "PLAYER", playerId, "服务完成");
         // 通知用户服务已完成
@@ -491,6 +518,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         Order order = getById(orderId);
         if (order == null || !userId.equals(order.getUserId())) throw new BusinessException(404, "订单不存在");
         validateStatus(order, OrderStatusEnum.COMPLETED);
+        requireConfirmablePrimary(order);
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         order.setConfirmTime(LocalDateTime.now());
         transition(order, OrderStatusEnum.CONFIRMED, "USER", userId, "用户确认完成");
@@ -502,12 +530,16 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
     @Transactional(rollbackFor = Exception.class)
     public void manualConfirmOrder(Long orderId, Long operatorId, String operatorType) {
         Order order = getById(orderId);
-        validateStatus(order, OrderStatusEnum.COMPLETED);
-        String normalizedOperatorType = "ADMIN".equals(operatorType) ? "ADMIN" : "CS";
+        requireVisibleOrder(order);
+        if (operatorId == null || !("ADMIN".equals(operatorType) || "CS".equals(operatorType)))
+            throw new BusinessException(403, "仅工作人员可手动结单");
+        String normalizedOperatorType = operatorType;
         if ("CS".equals(normalizedOperatorType)) {
             order.setCsId(jdbc.queryForObject("SELECT cs_id FROM `order` WHERE id=? FOR UPDATE", Long.class, orderId));
             OrderAssignmentRules.requireStaffAssignmentScope(order, normalizedOperatorType, operatorId);
         }
+        validateStatus(order, OrderStatusEnum.COMPLETED);
+        requireConfirmablePrimary(order);
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
         order.setConfirmTime(LocalDateTime.now());
         transition(order, OrderStatusEnum.CONFIRMED, normalizedOperatorType, operatorId,
@@ -558,8 +590,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
             throw new BusinessException("当前状态不允许此操作");
     }
 
+    private static void requireVisibleOrder(Order order) {
+        if (order == null || Integer.valueOf(1).equals(order.getArchived()))
+            throw new BusinessException(404, "订单不存在");
+    }
+
+    private static void requireConfirmablePrimary(Order order) {
+        if (order.getPlayerId() == null) throw new BusinessException(409, "缺少履约打手，不能结单；请联系平台核对订单");
+    }
+
     private String normalizeAssignOperatorType(String operatorType) {
-        if ("ADMIN".equals(operatorType) || "CS".equals(operatorType) || "USER".equals(operatorType)) {
+        if ("ADMIN".equals(operatorType) || "CS".equals(operatorType) || "USER".equals(operatorType) || "GUEST".equals(operatorType)) {
             return operatorType;
         }
         return "SYSTEM";
@@ -569,7 +610,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         return switch (operatorType) {
             case "ADMIN" -> reassign ? "管理员重新指派打手" : "管理员指派打手";
             case "CS" -> reassign ? "客服重新指派打手" : "客服指派打手";
-            case "USER" -> reassign ? "用户重新指定打手" : "用户指定打手";
+            case "USER", "GUEST" -> reassign ? "用户重新指定打手" : "用户指定打手";
             default -> reassign ? "系统重新指派打手" : "系统指派打手";
         };
     }

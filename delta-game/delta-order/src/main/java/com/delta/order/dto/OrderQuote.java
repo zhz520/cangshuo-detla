@@ -20,6 +20,9 @@ public class OrderQuote {
     private Long serverNow;
     private Long designatedPlayerId;
     private Integer playerLevelId;
+    /** Internal paid fulfillment level; not a separate option in the client quote contract. */
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private Integer paidPlayerLevelId;
     private String playerLevelName;
     private BigDecimal baseAmount;
     private java.util.List<SelectedAddon> addons;

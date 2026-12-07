@@ -108,6 +108,7 @@ public class NotificationEventListener {
         return switch (type) {
             case "ORDER_PAID" -> "订单已支付";
             case "ORDER_ASSIGNED" -> "订单已指派";
+            case "ORDER_REASSIGNED" -> "订单指派已调整";
             case "ORDER_ACCEPTED" -> "订单已接单";
             case "ORDER_CANCELLED" -> "订单已取消";
             case "ORDER_REFUNDED" -> "订单已退款";

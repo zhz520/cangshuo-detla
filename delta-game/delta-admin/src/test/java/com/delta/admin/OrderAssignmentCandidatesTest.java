@@ -49,11 +49,13 @@ class OrderAssignmentCandidatesTest {
     @Configuration
     @Import({RewardGrabIntegrationTest.Config.class, StaffPermissionConfig.class, StaffOrderAssignmentController.class,
             StaffOrderTeamController.class, OrderAssignmentCandidateService.class,
+            com.delta.order.service.StaffOrderDispatch.class,
             AdminOrderController.class, CsOrderController.class, OrderViewService.class})
     static class Config {}
 
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.delta.order.service.OrderService orders;
     @MockBean(name = "staffPermissions") StaffPermissions staffPermissions;
     @MockBean OrderRefundWorkflowService refunds;
     @MockBean com.delta.product.service.ProductService products;
@@ -101,6 +103,62 @@ class OrderAssignmentCandidatesTest {
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.requiredLevelId").doesNotExist())
                 .andExpect(jsonPath("$.data.players.total").value(4));
+    }
+
+    @Test void releasingPublicPoolDesignationFencesFormerPlayerWithoutTouchingFunds() throws Exception {
+        jdbc.update("UPDATE `order` SET status='ASSIGNED',cs_id=NULL,player_id=2,designated_player_id=2 WHERE id=200");
+        String release = "/cs/order/200/assign/release";
+        String body = "{\"expectedPlayerId\":2,\"expectedDesignatedPlayerId\":2,\"reason\":\"等待其他打手\"}";
+        mvc.perform(post(release).with(role("CS", 81)).contentType("application/json").content(body))
+                .andExpect(jsonPath("$.code").value(200));
+        var released = orders.getById(200L);
+        assertThat(released.getStatus()).isEqualTo("PAID");
+        assertThat(released.getPlayerId()).isNull();
+        assertThat(released.getDesignatedPlayerId()).isNull();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> orders.acceptOrder(200L, 2L))
+                .isInstanceOf(com.delta.common.exception.BusinessException.class).hasMessageContaining("原指派已解除");
+        orders.acceptOrder(200L, 3L);
+        assertThat(orders.getById(200L).getPlayerId()).isEqualTo(3L);
+    }
+
+    @Test void staffDetailAndListShareReadOnlyBlocksAndPublicPoolScope() throws Exception {
+        jdbc.update("UPDATE `order` SET cs_id=NULL WHERE id=200");
+        mvc.perform(get("/cs/order/200").with(role("CS", 81))).andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.staffActionBlocks").value("REFUND_PAYMENT"));
+        jdbc.update("INSERT INTO refund_request(order_id,status) VALUES(200,'FAILED')");
+        mvc.perform(get("/admin/order/200").with(role("ADMIN", 9))).andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.staffActionBlocks").value("CLAIM,REFUND_PAYMENT,UNPAID_WRITE"));
+        mvc.perform(get("/cs/order/list").param("exceptionType","REFUND_HOLD").with(role("CS", 81)))
+                .andExpect(jsonPath("$.data.records[0].id").value(200))
+                .andExpect(jsonPath("$.data.records[0].staffActionBlocks").value("CLAIM,REFUND_PAYMENT,UNPAID_WRITE"));
+        jdbc.update("UPDATE `order` SET cs_id=82 WHERE id=200");
+        mvc.perform(get("/cs/order/200").with(role("CS", 81))).andExpect(jsonPath("$.code").value(403));
+    }
+
+    @Test void onlyOrderChannelRefundStopsAssignmentAndMissingPrimaryStopsConfirmation() throws Exception {
+        jdbc.update("INSERT INTO payment(order_id,biz_type,status,amount,refund_amount) VALUES(200,'PLAYER_REWARD','REFUND_FAILED',5,5)");
+        var detail = "/cs/order/200";
+        mvc.perform(get(detail).with(role("CS",81)))
+                .andExpect(jsonPath("$.data.staffActionBlocks").value("REFUND_PAYMENT,UNPAID_WRITE"));
+        jdbc.update("INSERT INTO payment(order_id,biz_type,status,amount,refund_amount) VALUES(200,'ORDER','REFUND_FAILED',50,50)");
+        mvc.perform(post(detail + "/assign/2").with(role("CS",81))).andExpect(jsonPath("$.code").value(409));
+        mvc.perform(get(detail).with(role("CS",81)))
+                .andExpect(jsonPath("$.data.staffActionBlocks").value("CLAIM,REFUND_PAYMENT,UNPAID_WRITE"));
+        jdbc.update("DELETE FROM payment WHERE order_id=200 AND biz_type='ORDER'");
+        jdbc.update("UPDATE `order` SET status='COMPLETED',auto_confirm_deadline=TIMESTAMP '2000-01-01 00:00:00' WHERE id=200");
+        mvc.perform(post(detail + "/confirm").with(role("CS",81))).andExpect(jsonPath("$.code").value(409));
+        assertThat(orders.getById(200L).getStatus()).isEqualTo("COMPLETED");
+    }
+
+    @Test void unprovablePaidLevelCannotBeDowngradedAndCustomerCannotOverrideAssignedOrder() throws Exception {
+        jdbc.update("UPDATE `order` SET designated_player_id=2,requested_player_level_id=NULL,price_increase_amount=5 WHERE id=200");
+        mvc.perform(post("/cs/order/200/assign/3").with(role("CS",81))).andExpect(jsonPath("$.code").value(409));
+        assertThat(orders.getById(200L).getDesignatedPlayerId()).isEqualTo(2L);
+        mvc.perform(post("/cs/order/200/assign/2").with(role("CS",81))).andExpect(jsonPath("$.code").value(200));
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> orders.designateByCustomer(200L, 3L, 7L, "USER"))
+                .isInstanceOf(com.delta.common.exception.BusinessException.class).hasMessageContaining("已分配");
+        orders.acceptOrder(200L, 2L);
+        assertThat(orders.getById(200L).getPlayerId()).isEqualTo(2L);
     }
 
     @Test

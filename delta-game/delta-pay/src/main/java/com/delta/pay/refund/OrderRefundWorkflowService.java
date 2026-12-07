@@ -33,9 +33,7 @@ import java.util.Set;
 @Service
 @RequiredArgsConstructor
 public class OrderRefundWorkflowService {
-    private static final Set<String> REFUNDABLE_ORDER_STATUSES = Set.of(
-            "PAID", "ASSIGNED", "ACCEPTED", "WAITING_TEAMMATE", "IN_PROGRESS",
-            "COMPLETED", "CONFIRMED", "REVIEWED", "DISPUTED", "ARBITRATED");
+    private static final Set<String> REFUNDABLE_ORDER_STATUSES = com.delta.common.order.OrderRefundEligibility.STATUSES;
     private static final Set<String> STAFF_TYPES = Set.of("ADMIN", "CS");
 
     private static final Set<String> DECIDABLE = Set.of(
@@ -55,7 +53,8 @@ public class OrderRefundWorkflowService {
 
     @Transactional(rollbackFor = Exception.class)
     public RefundRequest createByStaff(Long orderId, Long actorId, String actorType, RefundCreateRequest input) {
-        return create(orderId, actorType, actorId, input, "STAFF", null, false);
+        String role = decisions.requireGrant(actorId, normalizeActorType(actorType));
+        return create(orderId, role, actorId, input, "STAFF", null, false);
     }
 
     /** Entry point used by legacy order cancellation so it can never bypass approval again. */

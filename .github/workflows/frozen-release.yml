@@ -31,7 +31,7 @@ jobs:
           python -B -m unittest discover -s deploy/qa -p 'test_frozen*.py'
           python scripts/check_version_alignment.py
           v=$(node -p "require('./delta-h5/package.json').version")
-          test "$v" = 1.51.2
+          test "$v" = 1.51.3
           echo "SUFFIX=$v-${GITHUB_SHA:0:8}" >> "$GITHUB_ENV"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
         with:

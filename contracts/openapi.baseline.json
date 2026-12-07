@@ -1319,10 +1319,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "type" : "object",
-                "additionalProperties" : {
-                  "type" : "string"
-                }
+                "$ref" : "#/components/schemas/Approval"
               }
             }
           }
@@ -10438,6 +10435,80 @@
             "format" : "int64"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/cs/order/{id}/assign/release" : {
+      "post" : {
+        "tags" : [ "staff-order-assignment-controller" ],
+        "operationId" : "release",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Release"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/order/{id}/assign/release" : {
+      "post" : {
+        "tags" : [ "staff-order-assignment-controller" ],
+        "operationId" : "release_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Release"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -22744,6 +22815,10 @@
             "type" : "string",
             "readOnly" : true
           },
+          "staffActionBlocks" : {
+            "type" : "string",
+            "readOnly" : true
+          },
           "playerAvatar" : {
             "type" : "string"
           },
@@ -23108,6 +23183,10 @@
           },
           "playerNickname" : {
             "type" : "string"
+          },
+          "approvalAvailable" : {
+            "type" : "boolean",
+            "readOnly" : true
           }
         }
       },
@@ -27465,6 +27544,10 @@
           },
           "newPlayerName" : {
             "type" : "string"
+          },
+          "approvalAvailable" : {
+            "type" : "boolean",
+            "readOnly" : true
           }
         }
       },
@@ -30810,6 +30893,34 @@
           }
         },
         "required" : [ "pollSecret", "scanId" ]
+      },
+      "Approval" : {
+        "type" : "object",
+        "properties" : {
+          "remark" : {
+            "type" : "string"
+          },
+          "newPlayerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "Release" : {
+        "type" : "object",
+        "properties" : {
+          "expectedPlayerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "expectedDesignatedPlayerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
       }
     },
     "securitySchemes" : {

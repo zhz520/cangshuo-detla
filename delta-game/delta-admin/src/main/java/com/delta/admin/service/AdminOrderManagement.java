@@ -124,9 +124,19 @@ public class AdminOrderManagement {
         audit(actor, id, "编辑备注", "更新非资金字段 remark");
     }
 
-    // 批量动作按订单编号锁定并先核对整批；删除只隐藏订单，终态订单还须证明账务已结清。
+    /** Dedicated single-order rescue; the batch endpoint never overrides a customer's designation. */
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public void assignSingle(Long orderId, Long playerId) {
+        executeBatch(new Batch(Action.ASSIGN_PLAYER, List.of(orderId), playerId), true);
+    }
+
+    // 批量动作按订单编号锁定并先核对整批；产生账务的订单永久保留在运营列表中。
     @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     public void batch(Batch input) {
+        executeBatch(input, false);
+    }
+
+    private void executeBatch(Batch input, boolean allowDesignationOverride) {
         long actor = admin();
         if (input == null || input.action()==null || input.ids()==null || input.ids().isEmpty()
                 || input.ids().size()>50 || input.ids().stream().anyMatch(i->i==null || i<=0))
@@ -143,11 +153,6 @@ public class AdminOrderManagement {
         // All rows belong to the authenticated tenant's datasource. No caller-supplied tenant/owner.
         for (long id : ids) {
             Order order = locked(id);
-            if (action==Action.DELETE && Set.of("CONFIRMED","REVIEWED","REFUNDED").contains(order.getStatus())) {
-                new ClosedOrderBooks(jdbc).requireClosed(order);
-                rows.add(order);
-                continue;
-            }
             requireState(order, switch (action) {
                 case ASSIGN_CS -> Set.of("PENDING_PAYMENT","PAID","ASSIGNED");
                 case ASSIGN_PLAYER -> Set.of("PAID","ASSIGNED");
@@ -156,7 +161,7 @@ public class AdminOrderManagement {
             });
             boolean dispatched = Set.of("PAID","ASSIGNED").contains(order.getStatus());
             guardMoney(order, dispatched);
-            if (action==Action.ASSIGN_PLAYER && ids.size()>1 && order.getDesignatedPlayerId()!=null
+            if (action==Action.ASSIGN_PLAYER && !allowDesignationOverride && order.getDesignatedPlayerId()!=null
                     && !target.equals(order.getDesignatedPlayerId())) throw conflict(id,"批量指派不可覆盖已指定打手的订单，请单独改派");
             rows.add(order);
         }
@@ -203,28 +208,22 @@ public class AdminOrderManagement {
         var refunds = jdbc.queryForList("SELECT status FROM refund_request WHERE order_id=? FOR UPDATE",String.class,id);
         if (!refunds.isEmpty() && (!dispatch || refunds.stream().anyMatch(s->!Set.of("ADMIN_REJECTED","REJECTED","CANCELLED").contains(s))))
             throw conflict(id,"有退款记录或退款正在审批");
-        var payments = jdbc.queryForList("SELECT status,biz_type,user_id,amount,refund_amount,refund_no FROM payment WHERE order_id=? ORDER BY id FOR UPDATE",id);
+        var payments = jdbc.queryForList("SELECT status,biz_type,user_id,amount,refund_amount,refund_no,refund_time FROM payment WHERE order_id=? ORDER BY id FOR UPDATE",id);
         int paid = 0;
         for (var p : payments) {
-            if (dispatch && "CLOSED".equals(p.get("status"))) continue;
+            boolean refundInstruction = p.get("refund_no")!=null || p.get("refund_time")!=null
+                    || p.get("refund_amount") instanceof java.math.BigDecimal r && r.signum()!=0;
+            if (dispatch && "CLOSED".equals(p.get("status")) && !refundInstruction) continue;
             if (!dispatch || !"ORDER".equals(p.get("biz_type")) || !"PAID".equals(p.get("status"))
-                    || !o.getUserId().equals(((Number)p.get("user_id")).longValue())
-                    || o.getAmount().compareTo((java.math.BigDecimal)p.get("amount"))!=0
-                    || p.get("refund_no")!=null || p.get("refund_amount") instanceof java.math.BigDecimal r && r.signum()!=0)
+                    || !(p.get("user_id") instanceof Number owner) || !o.getUserId().equals(owner.longValue())
+                    || !(p.get("amount") instanceof java.math.BigDecimal amount) || o.getAmount().compareTo(amount)!=0
+                    || refundInstruction)
                 throw conflict(id,"存在支付、退款或在途资金记录");
             paid++;
         }
         if (dispatch && paid!=1) throw conflict(id,"未找到唯一匹配的实付记录");
-        // Snapshot rows hold checkout terms, not money. Actual ledger/recovery rows must never be hidden.
-        boolean booked = Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS(SELECT 1 FROM order_settlement_ledger WHERE order_id=?)
-                    OR EXISTS(SELECT 1 FROM player_income_settlement WHERE order_id=?)
-                    OR EXISTS(SELECT 1 FROM order_settlement_refund WHERE order_id=?)
-                    OR EXISTS(SELECT 1 FROM player_refund_recovery WHERE order_id=?)
-                    OR EXISTS(SELECT 1 FROM player_reward WHERE order_id=?)
-                    OR EXISTS(SELECT 1 FROM invite_reward WHERE order_id=?)
-                """,Boolean.class,id,id,id,id,id,id));
-        if (booked || (!dispatch && !jdbc.queryForList("SELECT id FROM `transaction` WHERE related_order_id=? LIMIT 1 FOR UPDATE",Long.class,id).isEmpty()))
+        com.delta.common.order.OrderLifecycleGuard.requireUnbookedFulfillment(jdbc, id);
+        if (!dispatch && !jdbc.queryForList("SELECT id FROM `transaction` WHERE related_order_id=? LIMIT 1 FOR UPDATE",Long.class,id).isEmpty())
             throw conflict(id,"已有资金流水、待结算或结算记录");
     }
 

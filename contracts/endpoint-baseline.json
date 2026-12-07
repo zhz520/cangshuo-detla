@@ -492,6 +492,12 @@
     "path": "/admin/order/{id}/assign/candidates"
   },
   {
+    "controller": "StaffOrderAssignmentController",
+    "handler": "release",
+    "method": "POST",
+    "path": "/admin/order/{id}/assign/release"
+  },
+  {
     "controller": "AdminOrderController",
     "handler": "assign",
     "method": "POST",
@@ -1912,6 +1918,12 @@
     "handler": "candidates",
     "method": "GET",
     "path": "/cs/order/{id}/assign/candidates"
+  },
+  {
+    "controller": "StaffOrderAssignmentController",
+    "handler": "release",
+    "method": "POST",
+    "path": "/cs/order/{id}/assign/release"
   },
   {
     "controller": "CsOrderController",

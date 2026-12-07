@@ -106,7 +106,8 @@
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-button v-if="canManage && allowed('DELETE',row)" link type="danger" @click="changeOrders('DELETE',[row],true)">删除</el-button>
             <el-button v-if="canAssign(row)" link type="warning" @click="openAssignDialog(row)">{{ row.status === 'ASSIGNED' ? '重新指派' : '指派' }}</el-button>
-            <el-button v-if="canRefund(row)" link type="danger" @click="handleRefund(row)">退款</el-button>
+            <el-button v-if="actions(row).release" link type="warning" :disabled="savingAction" @click="handleRelease(row)">撤回指派</el-button>
+            <el-button v-if="canRefund(row)" link type="danger" :disabled="savingAction" @click="handleRefund(row)">发起退款</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -172,11 +173,13 @@
           </div>
         </el-descriptions-item>
       </el-descriptions>
-      <OrderTeamPanel v-if="detail && (detail.playerId || detail.teammates?.length || (detail.status === 'PAID' && canManageTeam))" :key="detail.id" :order="detail"
-        :admin="isAdmin" :can-manage="canManageTeam" @changed="refreshTeamOrder" />
+      <OrderTeamPanel v-if="detail && (detail.playerId || detail.teammates?.length || canManageTeam && ['PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS'].includes(detail.status))" :key="detail.id" :order="detail"
+        :admin="isAdmin" :can-manage="canManageTeam" :can-switch-primary="Boolean(actions(detail).primary)" @changed="refreshTeamOrder" />
       <div v-if="detail && !isH5" class="detail-actions">
-        <el-button v-if="canRefund(detail)" type="danger" plain @click="handleRefund(detail)">发起退款</el-button>
-        <el-button v-if="can('order.manage') && detail.status === 'COMPLETED'" type="primary" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
+        <el-button v-if="canAssign(detail)" type="primary" @click="openAssignDialog(detail)">{{ detail.status === 'ASSIGNED' ? '重新指派' : '指派打手' }}</el-button>
+        <el-button v-if="actions(detail).release" :disabled="savingAction" @click="handleRelease(detail)">撤回指派</el-button>
+        <el-button v-if="canRefund(detail)" type="danger" plain :disabled="savingAction" @click="handleRefund(detail)">发起退款</el-button>
+        <el-button v-if="actions(detail).confirm" type="primary" :disabled="savingAction" @click="handleConfirm(detail)">结单</el-button>
       </div>
       <div v-if="progressList.length" class="progress-section">
         <h4 style="margin:20px 0 12px;color:#303133">订单进度</h4>
@@ -202,9 +205,10 @@
       </div>
       <template v-if="isH5" #footer><div class="biz-footer">
         <el-button @click="detailVisible=false">返回列表</el-button>
-        <el-button v-if="detail && canRefund(detail)" type="danger" plain :disabled="detailLoading" @click="handleRefund(detail)">发起退款</el-button>
+        <el-button v-if="actions(detail).release" :disabled="savingAction || detailLoading" @click="handleRelease(detail)">撤回指派</el-button>
+        <el-button v-if="detail && canRefund(detail)" type="danger" plain :disabled="savingAction || detailLoading" @click="handleRefund(detail)">发起退款</el-button>
         <el-button v-if="detail && canAssign(detail)" type="primary" :disabled="detailLoading" @click="openAssignDialog(detail)">{{ detail.status === 'ASSIGNED' ? '重新指派' : '指派打手' }}</el-button>
-        <el-button v-else-if="detail && can('order.manage') && detail.status === 'COMPLETED'" type="primary" :disabled="detailLoading" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
+        <el-button v-else-if="actions(detail).confirm" type="primary" :disabled="savingAction || detailLoading" @click="handleConfirm(detail)">结单</el-button>
       </div></template>
     </el-dialog>
     <!-- 指派弹窗 -->
@@ -259,7 +263,8 @@ import H5PageSkeleton from '@/components/h5/H5PageSkeleton.vue'
 import H5EmptyState from '@/components/h5/H5EmptyState.vue'
 import OrderTeamPanel from './OrderTeamPanel.vue'
 import ManualOrderDialog from './ManualOrderDialog.vue'
-import { adminOrderEditRemark, adminOrderBatch, adminOrderDelete } from '@/api/orders'
+import { adminOrderEditRemark, adminOrderBatch, adminOrderDelete, releaseOrderAssignment } from '@/api/orders'
+import { orderRescueActions } from './order-rescue-actions'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useLoadTask } from '@/composables/useLoadTask'
@@ -275,8 +280,11 @@ const { isCompact, isNarrow } = useResponsive()
 const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
 const canManage = computed(() => isAdmin && !isDemoSession() && can('order.manage'))
-const canManageTeam = computed(() => !isDemoSession() && can('order.manage')
-  && (isAdmin || detail.value?.csId == null || String(detail.value.csId) === String(userStore.adminId)))
+function actions(row) {
+  return orderRescueActions(row, { admin: isAdmin, staffId: userStore.adminId,
+    manage: !isDemoSession() && can('order.manage'), refund: !isDemoSession() && can('order.refund') })
+}
+const canManageTeam = computed(() => Boolean(actions(detail.value).team))
 // 兼容后端大写和前端小写枚举
 const orderStatusMap = {
   PENDING_PAYMENT: '待支付', PAID: '待接单', ASSIGNED: '已指派', ACCEPTED: '已接单',
@@ -300,7 +308,7 @@ function parsedExtraFields(order) {
     return Object.entries(obj).map(([key, value]) => ({ key, value }))
   } catch { return [] }
 }
-const exceptionLabels = { REFUND_HOLD:'退款挂起', REFUND_IN_SERVICE:'履约单有待审退款', UNSETTLED_CONFIRMED:'已完成未结算', REFUND_FAILED:'退款失败', REFUNDED_IN_SERVICE:'已退款仍在履约链', MISSING_PLAYER:'履约缺少主打手', RECOVERY_PENDING:'收益待追回' }
+const exceptionLabels = { REFUND_HOLD:'退款挂起', REFUND_IN_SERVICE:'履约单有待审退款', UNSETTLED_CONFIRMED:'已完成未结算', REFUND_FAILED:'退款失败', REFUNDED_IN_SERVICE:'已退款仍在履约链', MISSING_PLAYER:'履约缺少主打手', PREMIUM_LEVEL_UNVERIFIED:'等级溢价待核账', RECOVERY_PENDING:'收益待追回' }
 const query = reactive({ exceptionType:'', pageNum: 1, pageSize: 10, orderNo: '', status: '', csId: null })
 const csStaff = ref([])
 const detailCsId = ref(0)
@@ -312,10 +320,9 @@ const list = computed(() => result.value.records || [])
 const total = computed(() => Number(result.value.total || 0))
 const manualOpen=ref(false), selected=ref([]), orderTable=ref(null), editing=ref(null), mutating=ref(false)
 const csOpen=ref(false), csIds=ref([]), csTarget=ref(null), batchPlayers=ref([])
-const states={ASSIGN_CS:['PENDING_PAYMENT','PAID','ASSIGNED'], ASSIGN_PLAYER:['PAID','ASSIGNED'],
-  CANCEL:['PENDING_PAYMENT'], DELETE:['PENDING_PAYMENT','CANCELLED','REFUNDED','CONFIRMED','REVIEWED']}
+const batchActionKeys = { ASSIGN_CS: 'assignCs', ASSIGN_PLAYER: 'batchAssign', CANCEL: 'cancel', DELETE: 'remove' }
 function allowed(action,row) {
-  return states[action].includes(row.status) && (!['CONFIRMED','REVIEWED'].includes(row.status) || Number(row.settled)===1)
+  return Boolean(actions(row)[batchActionKeys[action]])
 }
 function eligible(action) {
   return !loading.value && !mutating.value && selected.value.length>0 && selected.value.length<=50 && selected.value.every(row=>allowed(action,row))
@@ -340,7 +347,7 @@ async function changeOrders(action,rows,single=false){
   if(mutating.value || !rows.length)return
   const ids=rows.map(r=>r.id), del=action==='DELETE', label=del?'删除':'取消'
   const what=single?'订单 '+rows[0].orderNo:'选中的 '+ids.length+' 笔订单'
-  try {await ElMessageBox.confirm(del?'从运营列表删除'+what+'？未支付单将取消，已结清订单的账务记录保留。':'取消'+what+'？商品占用将释放。',label+'确认',
+  try {await ElMessageBox.confirm(del?'从运营列表删除'+what+'？待支付订单将先取消并释放商品占用。':'取消'+what+'？商品占用将释放。',label+'确认',
     {type:'warning',confirmButtonText:'确认'+label,cancelButtonText:'返回'})} catch {return}
   mutating.value=true
   try {
@@ -355,7 +362,7 @@ function searchOrders() { query.pageNum = 1; return fetchData() }
 function resetSearch() { query.orderNo = ''; query.status = ''; query.exceptionType = ''; query.csId = null; searchOrders() }
 // 详情
 const detailVisible = ref(false), detail = ref(null), detailLoading = ref(false), progressList = ref([])
-const confirmLoading = ref(false)
+const savingAction = ref(false)
 const openedId = ref(null)
 let detailRequest = 0
 async function showDetail(id) {
@@ -366,15 +373,15 @@ async function showDetail(id) {
     const detailFn = isAdmin ? adminOrderDetail : csOrderDetail
     const progressFn = isAdmin ? adminOrderProgress : csOrderProgress
     const detailRes = await detailFn(id)
-    if (isH5.value && request !== detailRequest) return
+    if (request !== detailRequest) return
     detail.value = detailRes.data
     detailCsId.value = detail.value?.csId || 0
-    try { const timeline = await progressFn(id); if (!isH5.value || request === detailRequest) progressList.value = timeline.data || [] }
-    catch (_) { if (isH5.value && request !== detailRequest) return; progressList.value = []; ElMessage.warning('订单进度加载失败，可稍后重试') }
+    try { const timeline = await progressFn(id); if (request === detailRequest) progressList.value = timeline.data || [] }
+    catch (_) { if (request !== detailRequest) return; progressList.value = []; ElMessage.warning('订单进度加载失败，可稍后重试') }
   } catch (_) {
-    if (isH5.value && request !== detailRequest) return
+    if (request !== detailRequest) return
     ElMessage.error('订单详情加载失败，请稍后重试')
-  } finally { if (!isH5.value || request === detailRequest) detailLoading.value = false }
+  } finally { if (request === detailRequest) detailLoading.value = false }
 }
 async function refreshTeamOrder() {
   const id = detail.value?.id
@@ -407,16 +414,17 @@ async function saveCsAssignment(value) {
   }
 }
 async function handleConfirm(row) {
-  await ElMessageBox.confirm('确定手动结单？订单将变为已确认状态。', '结单确认', { type: 'warning' })
-  confirmLoading.value = true
+  if (savingAction.value || !actions(row).confirm) return
+  savingAction.value = true
   try {
+    try { await ElMessageBox.confirm('确定手动结单？订单将变为已确认状态。', '结单确认', { type: 'warning' }) }
+    catch { return }
     const fn = isAdmin ? adminOrderConfirm : csOrderConfirm
     await fn(row.id)
     ElMessage.success('结单成功')
-    await showDetail(row.id)
-    fetchData()
+    await refreshAfterAction(row.id)
   } finally {
-    confirmLoading.value = false
+    savingAction.value = false
   }
 }
 // 指派
@@ -427,25 +435,19 @@ const assigning = ref(false), assignError = ref('')
 const candidatePageSize = 20
 let candidateRequest = 0
 const playerList = computed(() => playerLoading.value ? [] : assignmentCandidates.value?.players?.records || [])
-const refundableStatuses = ['PAID', 'ASSIGNED', 'ACCEPTED', 'WAITING_TEAMMATE', 'IN_PROGRESS', 'COMPLETED']
-function canRefund(row) {
-  return !isDemoSession() && can('order.refund') && refundableStatuses.includes(row.status)
-    && !String(row.exceptionCodes || '').includes('REFUND_HOLD')
-}
-function canAssign(row) {
-  return !isDemoSession() && can('order.manage') && ((row.status === 'PAID' && !row.playerId) || row.status === 'ASSIGNED')
-}
+const canRefund = row => Boolean(actions(row).refund)
+const canAssign = row => Boolean(actions(row).assign)
 function openBatchPlayers() {
   let rows=selected.value.slice()
-  if (rows.length > 1 && rows.some(r => r.designatedPlayerId)) {
+  if (rows.some(r => r.designatedPlayerId)) {
     return ElMessage.warning('包含客户指定打手的订单不支持批量改派，请单独点击改派')
   }
   if (new Set(rows.map(r=>r.requestedPlayerLevelId).filter(Boolean)).size>1) return ElMessage.warning('所选订单的打手要求不一致，请分批指派')
   openAssignDialog(rows.find(r=>r.requestedPlayerLevelId) || rows[0],rows)
 }
 function openAssignDialog(row, batch=[]) {
+  if (assigning.value || !canAssign(row)) return
   batchPlayers.value=batch
-  if (assigning.value) return
   assignTargetOrder.value = row
   assignOrderId.value = row.id
   assignMode.value = row.status === 'ASSIGNED' ? 'reassign' : 'assign'
@@ -479,11 +481,14 @@ async function fetchPlayers() {
 }
 function isFull(row) {
   return Number(row.activeOrders)+Math.max(1,batchPlayers.value.length)>assignmentCandidates.value?.maxConcurrent ||
-    batchPlayers.value.some(o=>String(o.playerId)===String(row.id) || (batchPlayers.value.length > 1 && o.designatedPlayerId && String(o.designatedPlayerId)!==String(row.id)))
+    batchPlayers.value.some(o=>String(o.playerId)===String(row.id))
 }
 // 指派基于当前可选打手列表；批量走管理端接口，单单按管理员或客服角色提交。
 async function handleAssign(row) {
   if (assigning.value || playerLoading.value || candidateError.value || !playerList.value.includes(row) || isFull(row)) return
+  assigning.value = true
+  assignError.value = ''
+  const orderId = assignOrderId.value
   const targetDesignated = !batchPlayers.value.length ? assignTargetOrder.value?.designatedPlayerId : null
   if (targetDesignated && String(targetDesignated) !== String(row.id)) {
     try {
@@ -492,11 +497,8 @@ async function handleAssign(row) {
         '改派确认',
         { type: 'warning', confirmButtonText: '确认改派', cancelButtonText: '取消' }
       )
-    } catch { return }
+    } catch { assigning.value = false; return }
   }
-  assigning.value = true
-  assignError.value = ''
-  const orderId = assignOrderId.value
   try {
     if (batchPlayers.value.length) await adminOrderBatch({action:'ASSIGN_PLAYER',ids:batchPlayers.value.map(o=>o.id),targetId:row.id})
     else await (isAdmin ? adminOrderAssign : csOrderAssign)(orderId, row.id)
@@ -514,14 +516,36 @@ async function handleAssign(row) {
 watch(assignVisible, visible => { if (!visible) ++candidateRequest })
 onBeforeUnmount(() => { ++candidateRequest })
 async function handleRefund(row) {
+  if (savingAction.value || !canRefund(row)) return
+  savingAction.value = true
   try {
-    await ElMessageBox.confirm('确定为该订单发起整单退款申请？提交后将进入退款审批流程，不会立即打款。', '发起退款确认', { type: 'warning' })
-  } catch { return }
-  const fn = isAdmin ? adminOrderRefund : csOrderRefund
-  await fn(row.id)
-  ElMessage.success('退款申请已提交')
-  fetchData()
-  if (detailVisible.value && detail.value?.id === row.id) showDetail(row.id)
+    try { await ElMessageBox.confirm('确定为该订单发起整单退款申请？提交后将进入退款审批流程，不会立即打款。', '发起退款确认', { type: 'warning' }) }
+    catch { return }
+    await (isAdmin ? adminOrderRefund : csOrderRefund)(row.id)
+    ElMessage.success('退款申请已提交')
+    await refreshAfterAction(row.id)
+  } finally { savingAction.value = false }
+}
+async function handleRelease(row) {
+  if (savingAction.value || !actions(row).release) return
+  savingAction.value = true
+  try {
+    let reason
+    try {
+      const result = await ElMessageBox.prompt('订单将放回待接池，原打手将收到通知。请输入撤回原因。', '撤回指派', {
+        type: 'warning', inputType: 'textarea', confirmButtonText: '确认撤回', cancelButtonText: '返回',
+        inputValidator: value => (value?.trim().length > 0 && value.trim().length <= 200) || '请填写 1 至 200 字'
+      })
+      reason = result.value.trim()
+    } catch { return }
+    await releaseOrderAssignment(isAdmin, row.id, { expectedPlayerId: row.playerId ?? null,
+      expectedDesignatedPlayerId: row.designatedPlayerId ?? null, reason })
+    ElMessage.success('订单已返回待接池')
+    await refreshAfterAction(row.id)
+  } finally { savingAction.value = false }
+}
+async function refreshAfterAction(id) {
+  await Promise.all([fetchData(), detailVisible.value && detail.value?.id === id ? showDetail(id) : null])
 }
 function parsedAddons(row) {
   if (!row?.addonInfo) return []

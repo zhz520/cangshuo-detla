@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 import com.delta.player.service.OrderTeamService;
@@ -34,7 +35,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-@SpringBootTest(classes=OrderAssignmentCandidatesTest.Config.class, properties={
+@SpringBootTest(classes=OrderOpsTeamTest.Fixture.class, properties={
         "spring.profiles.active=test",
         "spring.datasource.url=jdbc:h2:mem:ops-team;MODE=MySQL;DB_CLOSE_DELAY=-1;NON_KEYWORDS=USER,LEVEL,TRANSACTION",
         "spring.datasource.driver-class-name=org.h2.Driver", "spring.datasource.type=com.zaxxer.hikari.HikariDataSource",
@@ -42,6 +43,13 @@ import java.util.concurrent.TimeUnit;
 })
 @AutoConfigureMockMvc(print=org.springframework.boot.test.autoconfigure.web.servlet.MockMvcPrint.NONE)
 class OrderOpsTeamTest {
+    @org.springframework.context.annotation.Configuration
+    @org.springframework.context.annotation.Import({OrderAssignmentCandidatesTest.Config.class,
+            com.delta.cs.controller.CsRelayController.class, com.delta.cs.controller.CsReplaceController.class,
+            com.delta.cs.service.CsRelayReviewService.class, com.delta.cs.service.CsReplacementReviewService.class,
+            com.delta.order.service.impl.OrderRelayRequestServiceImpl.class,
+            com.delta.order.service.impl.PlayerReplaceRequestServiceImpl.class})
+    static class Fixture {}
     // Optional disposable MySQL on a locally owned Windows named pipe. No network URL or external DB accepted.
     private static final String PIPE=System.getenv("ORDER_OPS_TEAM_TEST_PIPE");
     private static final boolean SHARED="1".equals(System.getenv("OPS520_MYSQL"));
@@ -66,6 +74,7 @@ class OrderOpsTeamTest {
     }
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired com.delta.common.mapper.ScheduledTaskMapper scheduledTasks;
     @Autowired OrderTeamService teams;
     @Autowired com.delta.common.mapper.OrderCapacityMapper capacity;
@@ -81,7 +90,7 @@ class OrderOpsTeamTest {
     @MockBean com.delta.common.redis.service.RedisService redis;
     @MockBean org.springframework.data.redis.core.StringRedisTemplate strings;
     @MockBean com.delta.common.chat.service.ChatSessionService chats;
-    @MockBean com.delta.order.service.PlayerReplaceRequestService replacements;
+    @Autowired com.delta.order.service.OrderService orders;
 
 
     static final OrderTeamService.Actor STAFF=new OrderTeamService.Actor("CS",81L);
@@ -94,6 +103,10 @@ class OrderOpsTeamTest {
             else assertThat(jdbc.queryForObject("SELECT marker FROM ops_team_test_guard",Integer.class)).isEqualTo(1);
             jdbc.update("DELETE FROM order_player WHERE order_id IN (200,8200,8201,8202)");
             jdbc.update("DELETE FROM order_progress WHERE order_id IN (200,8200,8201,8202)");
+            jdbc.update("DELETE FROM refund_request WHERE order_id=200");
+            jdbc.update("DELETE FROM player_income_settlement WHERE order_id=200");
+            jdbc.update("DELETE FROM order_relay_request WHERE order_id=200");
+            jdbc.update("DELETE FROM player_replace_request WHERE order_id=200");
             jdbc.update("DELETE FROM `order` WHERE id IN (200,8200,8201,8202)");
             jdbc.update("DELETE FROM player WHERE id BETWEEN 2 AND 6");
             jdbc.update("INSERT INTO `order`(id,order_no,user_id,product_id,product_name,amount,game_account,status) VALUES(200,'ops-order',1,1,'测试',100,'','PAID')");
@@ -186,6 +199,124 @@ class OrderOpsTeamTest {
         send(TEAM + "/primary", 81, "{\"playerId\":4,\"expectedPrimaryId\":2,\"reason\":\"原指定打手离线\"}", 200);
         assertThat(jdbc.queryForObject("SELECT player_id FROM `order` WHERE id=200", Long.class)).isEqualTo(4L);
         assertThat(jdbc.queryForObject("SELECT designated_player_id FROM `order` WHERE id=200", Long.class)).isNull();
+    }
+
+    @Test void publicPoolTeamWriterRechecksCsAfterConcurrentAdminTransfer() throws Exception {
+        jdbc.update("UPDATE `order` SET cs_id=NULL WHERE id=200");
+        var locked = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var transfer = pool.submit(() -> new org.springframework.transaction.support.TransactionTemplate(transactionManager)
+                    .executeWithoutResult(status -> {
+                        jdbc.update("UPDATE `order` SET cs_id=82 WHERE id=200");
+                        locked.countDown();
+                        try { if (!commit.await(8, TimeUnit.SECONDS)) throw new AssertionError("Test did not release transfer"); }
+                        catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new AssertionError(e); }
+                    }));
+            assertThat(locked.await(5, TimeUnit.SECONDS)).isTrue();
+            var direct = pool.submit(() -> {
+                try { teams.directMember(200L, STAFF, invite(3, null)); return 200; }
+                catch (BusinessException e) { return e.getCode(); }
+            });
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> direct.get(300, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(java.util.concurrent.TimeoutException.class);
+            commit.countDown();
+            transfer.get(8, TimeUnit.SECONDS);
+            assertThat(direct.get(8, TimeUnit.SECONDS)).isEqualTo(403);
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM order_player WHERE order_id=200 AND player_id=3",
+                    Integer.class)).isZero();
+            teams.directMember(200L, new OrderTeamService.Actor("CS", 82L), invite(3, null));
+            assertThat(state(member(3))).isEqualTo("ACCEPTED");
+        } finally {
+            commit.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test void holdAndPostedIncomeBlockTeamWritesWithoutChangingParticipants() throws Exception {
+        // Same lifecycle contract in both H2 and the canonical MySQL schema.
+        if (mysql()) {
+            long payment = 60200L;
+            jdbc.update("INSERT INTO payment(id,payment_no,biz_type,order_id,user_id,pay_method,amount,status)"
+                    + " VALUES(?,'ops-payment','ORDER',200,1,'BALANCE',100,'PAID') ON DUPLICATE KEY UPDATE id=id", payment);
+            jdbc.update("INSERT INTO refund_request(id,refund_no,order_id,order_no,user_id,payment_id,payment_method,"
+                    + "amount,reason,requester_type,requester_id,status,order_status_before)"
+                    + " VALUES(60200,'ops-refund',200,'ops-order',1,?,'BALANCE',100,'测试','USER',1,'FAILED','WAITING_TEAMMATE')", payment);
+        } else {
+            jdbc.update("INSERT INTO refund_request(id,order_id,status) VALUES(60200,200,'FAILED')");
+        }
+        send(TEAM + "/direct", 81, "{\"inviteePlayerId\":3,\"splitType\":\"FIFTY_FIFTY\"}", 409);
+        send(TEAM + "/primary", 81, "{\"playerId\":4,\"expectedPrimaryId\":2,\"reason\":\"退款核查\"}", 409);
+        jdbc.update("DELETE FROM refund_request WHERE id=60200");
+        teams.directMember(200L, STAFF, invite(3, null));
+        assertThat(state(member(3))).isEqualTo("ACCEPTED");
+        jdbc.update("INSERT INTO player_income_settlement(order_id,player_id,amount,status,release_at,next_attempt_at)"
+                + " VALUES(200,2,1,'PENDING',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)");
+        send(TEAM + "/primary", 81, "{\"playerId\":4,\"expectedPrimaryId\":2,\"reason\":\"已经入账\"}", 409);
+        assertThat(jdbc.queryForObject("SELECT player_id FROM `order` WHERE id=200", Long.class)).isEqualTo(2L);
+    }
+
+    private void liveDesignatedOrder() {
+        jdbc.update("UPDATE `order` SET status='IN_PROGRESS',start_time=CURRENT_TIMESTAMP,designated_player_id=2 WHERE id=200");
+        jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES(200,2,'PRIMARY','ACCEPTED')");
+    }
+
+    @Test void relayChangesDesignationAfterScopeAndShareChecksThenNewPrimaryCanAccept() throws Exception {
+        liveDesignatedOrder();
+        jdbc.update("INSERT INTO order_player(order_id,player_id,role,status,invited_by,invited_by_type,split_type)"
+                + " VALUES (200,3,'TEAMMATE','ACCEPTED',2,'PLAYER','THIRTY_SEVENTY'),"
+                + " (200,5,'TEAMMATE','INVITED',2,'PLAYER','THIRTY_SEVENTY')");
+        jdbc.update("INSERT INTO order_relay_request(id,order_id,original_player_id,split_type,split_amount)"
+                + " VALUES(601,200,2,'CUSTOM',80)");
+        mvc.perform(get("/cs/relay/list").param("taskId", "601").with(role("CS",81)))
+                .andExpect(jsonPath("$.data.records[0].approvalAvailable").value(true));
+        mvc.perform(get("/cs/relay/list").param("taskId", "601").with(role("CS",82)))
+                .andExpect(jsonPath("$.data.records").isEmpty());
+        send("/cs/relay/601/approve", 82, "{\"newPlayerId\":4}", 403);
+        send("/cs/relay/601/approve", 81, "{\"newPlayerId\":4}", 409);
+        assertThat(state(member(5))).isEqualTo("INVITED");
+        assertThat(orders.getById(200L).getDesignatedPlayerId()).isEqualTo(2L);
+        jdbc.update("UPDATE order_relay_request SET split_amount=10 WHERE id=601");
+        send("/cs/relay/601/approve", 81, "{\"newPlayerId\":4}", 200);
+        send("/cs/relay/601/approve", 81, "{\"newPlayerId\":4}", 409);
+        mvc.perform(get("/cs/relay/list").param("taskId", "601").with(role("CS",81)))
+                .andExpect(jsonPath("$.data.records[0].approvalAvailable").value(false));
+        assertThat(orders.getById(200L).getDesignatedPlayerId()).isNull();
+        assertThat(state(member(5))).isEqualTo("CANCELLED");
+        assertThat(jdbc.queryForObject("SELECT role FROM order_player WHERE id=?", String.class, member(2))).isEqualTo("RELAY_OUT");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> orders.acceptOrder(200L, 2L)).isInstanceOf(BusinessException.class);
+        orders.acceptOrder(200L, 4L);
+        assertThat(orders.getById(200L).getStatus()).isEqualTo("ACCEPTED");
+        orders.startOrder(200L, 4L);
+        assertThat(orders.getById(200L).getStatus()).isEqualTo("IN_PROGRESS");
+    }
+
+    @Test void replacementAndOptionalAssignmentAreAtomicAndApplyAdminScope() throws Exception {
+        liveDesignatedOrder();
+        jdbc.update("INSERT INTO player_replace_request(id,order_id,user_id,old_player_id) VALUES(602,200,1,2)");
+        jdbc.update("UPDATE player SET level=1 WHERE id=4");
+        var path = "/cs/replace/602/approve";
+        mvc.perform(put(path).with(role("CS",82)).contentType("application/json").content("{\"newPlayerId\":3}"))
+                .andExpect(jsonPath("$.code").value(403));
+        mvc.perform(put(path).with(role("CS",81)).contentType("application/json").content("{\"newPlayerId\":4}"))
+                .andExpect(jsonPath("$.code").value(403));
+        assertThat(orders.getById(200L).getStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(state(member(2))).isEqualTo("ACCEPTED");
+        assertThat(orders.getById(200L).getDesignatedPlayerId()).isEqualTo(2L);
+        assertThat(jdbc.queryForObject("SELECT status FROM player_replace_request WHERE id=602",String.class)).isEqualTo("PENDING");
+        mvc.perform(put(path).with(role("ADMIN",9)).contentType("application/json").content("{\"newPlayerId\":3}"))
+                .andExpect(jsonPath("$.code").value(200));
+        assertThat(orders.getById(200L).getStatus()).isEqualTo("ASSIGNED");
+        assertThat(orders.getById(200L).getPlayerId()).isEqualTo(3L);
+        assertThat(orders.getById(200L).getDesignatedPlayerId()).isNull();
+        assertThat(state(member(2))).isEqualTo("REPLACED");
+        assertThat(jdbc.queryForObject("SELECT operator_type FROM order_progress WHERE order_id=200 AND to_status='PAID'",
+                String.class)).isEqualTo("ADMIN");
+        orders.rejectAssign(200L, 3L, "临时无法履约");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> orders.acceptOrder(200L, 2L)).isInstanceOf(BusinessException.class);
+        orders.acceptOrder(200L, 5L);
+        assertThat(orders.getById(200L).getPlayerId()).isEqualTo(5L);
     }
     @Test void teamTimeoutReleasesCurrentSlotsWithoutVoidingHandoffIncome() {
         jdbc.update("DELETE FROM order_player WHERE order_id=200");

@@ -8,6 +8,7 @@ import com.delta.common.domain.R;
 import com.delta.order.entity.PlayerReplaceRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/cs/replace")
@@ -22,12 +23,14 @@ public class CsReplaceController {
     }
 
     @OpLog(module = "order", operation = "同意换人")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
     @PutMapping("/{id}/approve")
-    public R<Void> approve(@PathVariable Long id, @RequestBody(required = false) java.util.Map<String, String> body) {
+    public R<Void> approve(@PathVariable Long id, @RequestBody(required = false) CsReplacementReviewService.Approval body) {
         return workflow.approve(id, body);
     }
 
     @OpLog(module = "order", operation = "拒绝换人")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
     @PutMapping("/{id}/reject")
     public R<Void> reject(@PathVariable Long id, @RequestBody(required = false) java.util.Map<String, String> body) {
         return workflow.reject(id, body);

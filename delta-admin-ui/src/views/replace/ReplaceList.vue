@@ -36,8 +36,9 @@
         </el-table-column>
         <el-table-column label="操作" width="160" :fixed="isCompact ? false : 'right'">
           <template #default="{ row }">
-            <template v-if="row.status === 'PENDING'">
-              <el-button link type="success" @click="openApproveDialog(row)">同意</el-button>
+            <template v-if="row.status === 'PENDING' && mayReview()">
+              <el-button v-if="row.approvalAvailable === true" link type="success" @click="openApproveDialog(row)">同意</el-button>
+              <span v-else>当前不可通过</span>
               <el-button link type="danger" @click="openRejectDialog(row)">拒绝</el-button>
             </template>
             <span v-else style="font-size:12px;color:#999">{{ statusText[row.status] }}</span>
@@ -70,19 +71,19 @@
       <div v-if="showPlayerPicker">
         <el-form :inline="true" class="player-search">
           <el-form-item>
-            <el-input v-model="playerKeyword" placeholder="搜索打手昵称/手机号" clearable @keyup.enter="fetchPlayers" />
+            <el-input v-model="playerKeyword" placeholder="搜索在线打手昵称" clearable @keyup.enter="fetchPlayers" />
           </el-form-item>
           <el-form-item><el-button type="primary" @click="fetchPlayers">搜索</el-button></el-form-item>
         </el-form>
         <el-table :data="playerList" v-loading="playerLoading" stripe size="small" max-height="300">
           <el-table-column prop="nickname" label="昵称" min-width="100" />
-          <el-table-column prop="phone" label="手机" width="120" />
+          <el-table-column prop="levelName" label="打手等级" width="120" />
           <el-table-column label="进行中" width="80" align="center">
             <template #default="{ row }">{{ row.activeOrders ?? '-' }}</template>
           </el-table-column>
           <el-table-column label="操作" width="80" align="center">
             <template #default="{ row }">
-              <el-button link type="primary" @click="doApproveAssign(row)">选择</el-button>
+              <el-button link type="primary" :disabled="approving || playerLoading || row.activeOrders >= maxConcurrent" @click="doApproveAssign(row)">选择</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -110,11 +111,16 @@ import { useRoute, useRouter } from 'vue-router'
 import { watch } from 'vue'
 import { useResponsive } from '@/utils/responsive'
 import { ref, reactive, onMounted } from 'vue'
-import { csReplaceList, csReplaceApprove, csReplaceReject, csPlayerList, csOrderAssign } from '@/api/business'
+import { csReplaceList, csReplaceApprove, csReplaceReject } from '@/api/business'
+import { orderPrimaryCandidates } from '@/api/order-team'
+import { useUserStore } from '@/stores/user'
+import { can, isDemoSession } from '@/utils/staff-permissions'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import Pagination from '@/components/Pagination.vue'
 
 const { isCompact } = useResponsive()
+const admin = useUserStore().role === 'admin'
+const mayReview = () => can('order.manage') && !isDemoSession()
 
 const statusText = { PENDING: '待处理', APPROVED: '已通过', REJECTED: '已拒绝' }
 const statusTagType = { PENDING: 'warning', APPROVED: 'success', REJECTED: 'danger' }
@@ -142,6 +148,8 @@ const showPlayerPicker = ref(false)
 const playerList = ref([])
 const playerLoading = ref(false)
 const playerKeyword = ref('')
+const maxConcurrent = ref(0)
+const approving = ref(false)
 
 function openApproveDialog(row) {
   approveRow.value = row
@@ -163,46 +171,48 @@ function enterPlayerPicker() {
 }
 
 async function fetchPlayers() {
+  const current = approveRow.value
+  if (!current || playerLoading.value) return
   playerLoading.value = true
+  playerList.value = []
   try {
-    const res = await csPlayerList({ pageNum: 1, pageSize: 50, keyword: playerKeyword.value || undefined, status: 'ACTIVE' })
-    playerList.value = res.data?.records ?? []
+    const res = await orderPrimaryCandidates(admin, current.orderId, { pageNum: 1, pageSize: 50, keyword: playerKeyword.value })
+    if (approveRow.value !== current) return
+    maxConcurrent.value = res.data?.maxConcurrent ?? 0
+    playerList.value = res.data?.players?.records ?? []
   } catch (e) {
     ElMessage.error(e?.message || '加载失败')
   } finally { playerLoading.value = false }
 }
 
 async function doApproveHall() {
+  if (approving.value || !approveRow.value) return
+  approving.value = true
   try {
-    await ElMessageBox.confirm('确认同意换人？订单将重新放入接单大厅，被换打手本单无收益。', '确认', { type: 'warning' })
-  } catch { return }
-  try {
+    try { await ElMessageBox.confirm('确认同意换人？订单将重新放入接单大厅，被换打手本单无收益。', '确认', { type: 'warning' }) }
+    catch { return }
     await csReplaceApprove(approveRow.value.id)
     ElMessage.success('已同意，订单已放入接单大厅')
     approveVisible.value = false
     fetchData()
   } catch (e) {
     ElMessage.error(e?.message || '操作失败')
-  }
+  } finally { approving.value = false }
 }
 
 async function doApproveAssign(player) {
+  if (approving.value || !approveRow.value || player.activeOrders >= maxConcurrent.value) return
+  approving.value = true
   try {
-    await ElMessageBox.confirm(`确认同意换人并将订单指派给「${player.nickname}」？被换打手本单无收益。`, '确认', { type: 'warning' })
-  } catch { return }
-  try {
-    await csReplaceApprove(approveRow.value.id)
-    try {
-      await csOrderAssign(approveRow.value.orderId, player.id)
-      ElMessage.success(`已同意，订单已指派给 ${player.nickname}`)
-    } catch (e) {
-      ElMessage.warning('换人成功，但指派失败：' + (e?.message || '请手动指派'))
-    }
+    try { await ElMessageBox.confirm(`确认同意换人并将订单指派给「${player.nickname}」？被换打手本单无收益。`, '确认', { type: 'warning' }) }
+    catch { return }
+    await csReplaceApprove(approveRow.value.id, { newPlayerId: player.id })
+    ElMessage.success(`已同意，订单已指派给 ${player.nickname}`)
     approveVisible.value = false
     fetchData()
   } catch (e) {
     ElMessage.error(e?.message || '操作失败')
-  }
+  } finally { approving.value = false }
 }
 
 // ===== 拒绝 =====

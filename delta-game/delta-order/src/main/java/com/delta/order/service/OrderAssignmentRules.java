@@ -62,4 +62,14 @@ public final class OrderAssignmentRules {
         if (required != null && !required.equals(currentPlayerLevel.get()))
             throw new BusinessException(403, "该订单仅限所选等级的打手接单");
     }
+
+    public static boolean missingPremiumLevel(Order order) {
+        return order.getRequestedPlayerLevelId() == null && order.getPriceIncreaseAmount() != null
+                && order.getPriceIncreaseAmount().signum() > 0;
+    }
+
+    public static void requireVerifiablePrimary(Order order, Long playerId) {
+        if (missingPremiumLevel(order) && (playerId == null || !playerId.equals(order.getDesignatedPlayerId())))
+            throw new BusinessException(409, "订单已支付等级溢价但缺少原等级凭证，请核账或发起退款");
+    }
 }

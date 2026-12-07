@@ -20,6 +20,7 @@ public interface ScheduledTaskMapper {
 
     @Select("SELECT id, required_player_count, requested_player_level_id FROM `order` o WHERE status = 'PAID' " +
             "AND player_id IS NULL AND designated_player_id IS NULL " +
+            "AND NOT " + OrderLifecycleGuard.PREMIUM_WITHOUT_LEVEL + " " +
             "AND created_at < DATE_SUB(NOW(), INTERVAL 10 MINUTE)" + NO_CLAIM + " ORDER BY o.id LIMIT 20")
     List<Map<String, Object>> selectUnassignedOrders();
 
@@ -28,7 +29,8 @@ public interface ScheduledTaskMapper {
 
     @Update("UPDATE `order` SET player_id = #{playerId}, assign_time = NOW(), " +
             "status = 'ASSIGNED', updated_at = NOW() WHERE id = #{orderId} AND status = 'PAID' AND player_id IS NULL " +
-            "AND designated_player_id IS NULL AND (requested_player_level_id IS NULL OR requested_player_level_id=(SELECT level FROM player WHERE id=#{playerId}))")
+            "AND designated_player_id IS NULL AND NOT " + OrderLifecycleGuard.PREMIUM_WITHOUT_LEVEL + " " +
+            "AND (requested_player_level_id IS NULL OR requested_player_level_id=(SELECT level FROM player WHERE id=#{playerId}))")
     int assignOrderToPlayer(@Param("orderId") Long orderId, @Param("playerId") Long playerId);
 
     // ========== OrderAutoCancelTask ==========
@@ -45,11 +47,12 @@ public interface ScheduledTaskMapper {
 
     // ========== OrderAutoCompleteTask ==========
 
-    @Select("SELECT o.id FROM `order` o WHERE o.status='COMPLETED' AND o.auto_confirm_deadline < NOW()" + NO_CLAIM)
+    @Select("SELECT o.id FROM `order` o WHERE o.status='COMPLETED' AND o.player_id IS NOT NULL "
+            + "AND o.auto_confirm_deadline < NOW()" + NO_CLAIM)
     List<Long> selectAutoConfirmOrderIds();
 
     @Update("UPDATE `order` SET status='CONFIRMED',confirm_time=NOW(),updated_at=NOW() "
-            + "WHERE id=#{orderId} AND status='COMPLETED' AND auto_confirm_deadline < NOW()")
+            + "WHERE id=#{orderId} AND status='COMPLETED' AND player_id IS NOT NULL AND auto_confirm_deadline < NOW()")
     int confirmExpiredOrder(@Param("orderId") Long orderId);
 
     @Select("SELECT user_id,player_id FROM `order` WHERE id=#{orderId}")
@@ -71,7 +74,7 @@ public interface ScheduledTaskMapper {
     @Select("SELECT o.id FROM `order` o WHERE o.status='WAITING_TEAMMATE' AND o.teammate_deadline < NOW()" + NO_CLAIM)
     List<Long> selectTeammateTimeoutOrderIds();
 
-    @Update("UPDATE `order` SET status='PAID',player_id=NULL,assign_time=NULL,accept_time=NULL,teammate_deadline=NULL,updated_at=NOW() "
+    @Update("UPDATE `order` SET status='PAID',player_id=NULL,designated_player_id=NULL,assign_time=NULL,accept_time=NULL,teammate_deadline=NULL,updated_at=NOW() "
             + "WHERE id=#{orderId} AND status='WAITING_TEAMMATE' AND teammate_deadline < NOW()")
     int releaseTeammateTimeoutOrder(@Param("orderId") Long orderId);
 

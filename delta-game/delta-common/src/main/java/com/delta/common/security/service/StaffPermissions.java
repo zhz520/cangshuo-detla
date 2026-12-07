@@ -21,6 +21,8 @@ public class StaffPermissions {
         String type=SecurityUtils.getUserType();
         if(!Set.of("ADMIN","CS").contains(type))return false;
         var granted=forStaff(SecurityUtils.getUserId(),type);
+        if (granted.contains("demo.read") && ("order.manage".equals(permission) || "order.refund".equals(permission)))
+            return false;
         // Refund is an explicit grant even for roles with all other permissions.
         return granted.contains(permission)||(!"order.refund".equals(permission)&&granted.contains("*"));
     }

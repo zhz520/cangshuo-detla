@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.51.2",
-  "inputDigest": "sha256:6186b5f84257deed70bf4593f36740ad7b7cf54fe4fb68161cb91d812055d4b2",
+  "catalogVersion": "1.51.3",
+  "inputDigest": "sha256:8c02a2b23841193f87d5d53dc00aff6637673c3bcdfeb22b9562b467ec9d44fd",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 209,
-    "adminTests": 109,
+    "adminTests": 111,
     "h5Tests": 94
   },
   "modules": [
@@ -40,7 +40,7 @@
         "delta-workbench",
         "delta-workforce"
       ],
-      "mainJavaCount": 50,
+      "mainJavaCount": 49,
       "controllers": [
         {
           "name": "AdminCategoryFieldController",
@@ -282,7 +282,7 @@
       "dependsOn": [
         "delta-common"
       ],
-      "mainJavaCount": 145,
+      "mainJavaCount": 146,
       "controllers": [
         {
           "name": "ChatController",
@@ -333,7 +333,7 @@
         "delta-system",
         "delta-user"
       ],
-      "mainJavaCount": 27,
+      "mainJavaCount": 28,
       "controllers": [
         {
           "name": "CsAuthController",
@@ -741,7 +741,7 @@
         "delta-product",
         "delta-system"
       ],
-      "mainJavaCount": 71,
+      "mainJavaCount": 73,
       "controllers": [
         {
           "name": "ComplaintAttachmentController",
@@ -1193,7 +1193,7 @@
         {
           "name": "StaffOrderAssignmentController",
           "file": "delta-game/delta-workforce/src/main/java/com/delta/workforce/controller/StaffOrderAssignmentController.java",
-          "endpoints": 2
+          "endpoints": 4
         },
         {
           "name": "StaffOrderTeamController",
@@ -1738,7 +1738,8 @@
           "csReplaceApprove",
           "csReplaceList",
           "csReplaceReject",
-          "orderProductOptions"
+          "orderProductOptions",
+          "releaseOrderAssignment"
         ],
         "urls": [
           "/admin/order/",
@@ -2168,6 +2169,8 @@
       "delta-admin-ui/test/ops-topic.test.mjs",
       "delta-admin-ui/test/order-assignment-candidates.test.mjs",
       "delta-admin-ui/test/order-management.test.mjs",
+      "delta-admin-ui/test/order-rescue-actions.test.mjs",
+      "delta-admin-ui/test/order-rescue-browser.mjs",
       "delta-admin-ui/test/page-viewport.test.mjs",
       "delta-admin-ui/test/platform-shell.test.mjs",
       "delta-admin-ui/test/player-admin-delete.test.mjs",
@@ -2631,8 +2634,8 @@
     "compatibility": "delta-game/delta-admin/src/main/java/com/delta/admin/config/DatabaseCompatibility.java"
   },
   "contracts": {
-    "endpoints": 641,
-    "operations": 641,
-    "schemas": 426
+    "endpoints": 643,
+    "operations": 643,
+    "schemas": 428
   }
 }

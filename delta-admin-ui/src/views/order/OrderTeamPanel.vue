@@ -105,7 +105,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from '@/utils/confirmation-service'
 import { orderTeamRoster, orderTeamCandidates, orderTeamInvite, orderTeamDirect, orderTeamPrimary, orderPrimaryCandidates, orderTeamRevoke, orderTeamRemove } from '@/api/order-team'
 
-const props = defineProps({ order: { type: Object, required: true }, admin: Boolean, canManage: Boolean })
+const props = defineProps({ order: { type: Object, required: true }, admin: Boolean, canManage: Boolean, canSwitchPrimary: Boolean })
 const emit = defineEmits(['changed'])
 const members = ref([])
 const loading = ref(false), loadError = ref(''), busy = ref(false)
@@ -124,7 +124,7 @@ const statusText = { ACCEPTED:'在队', INVITED:'待接受', REJECTED:'已拒绝
 const splitLabels = { FIFTY_FIFTY:'平分可分配收益', FORTY_SIXTY:'队友 40%', THIRTY_SEVENTY:'队友 30%', CUSTOM:'自定义金额' }
 const editable = computed(() => props.canManage && props.order.playerId && !props.order.settleTime
   && Number(props.order.settled || 0) !== 1 && ['ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS'].includes(props.order.status))
-const primaryEditable = computed(() => props.canManage && !props.order.settleTime && Number(props.order.settled || 0)!==1 &&
+const primaryEditable = computed(() => props.canSwitchPrimary && !props.order.settleTime && Number(props.order.settled || 0)!==1 &&
   ['PAID','ASSIGNED','ACCEPTED','WAITING_TEAMMATE','IN_PROGRESS'].includes(props.order.status))
 const accepted = computed(() => members.value.filter(row => row.status === 'ACCEPTED'))
 const active = computed(() => members.value.filter(row => ['ACCEPTED','INVITED'].includes(row.status)))

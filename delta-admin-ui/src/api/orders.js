@@ -22,6 +22,8 @@ export function adminOrderReassignCs(orderId, csId) {
 export function csOrderAssign(orderId, playerId) {
   return request({ url: `/cs/order/${orderId}/assign/${playerId}`, method: 'post' })
 }
+export const releaseOrderAssignment = (admin, id, input) =>
+  request.post(`/${admin ? 'admin' : 'cs'}/order/${id}/assign/release`, input)
 export function adminOrderRefund(orderId) {
   return request({ url: `/admin/order/${orderId}/refund`, method: 'post' })
 }
@@ -73,8 +75,8 @@ export function adminOrderProgress(id) {
 export function csReplaceList(params) {
   return request({ url: '/cs/replace/list', method: 'get', params })
 }
-export function csReplaceApprove(id, remark) {
-  return request({ url: `/cs/replace/${id}/approve`, method: 'put', data: { remark } })
+export function csReplaceApprove(id, data = {}) {
+  return request({ url: `/cs/replace/${id}/approve`, method: 'put', data })
 }
 export function csReplaceReject(id, remark) {
   return request({ url: `/cs/replace/${id}/reject`, method: 'put', data: { remark } })

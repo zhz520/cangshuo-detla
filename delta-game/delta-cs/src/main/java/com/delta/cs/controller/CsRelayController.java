@@ -8,6 +8,7 @@ import com.delta.common.domain.R;
 import com.delta.order.entity.OrderRelayRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.Map;
 
@@ -24,12 +25,14 @@ public class CsRelayController {
     }
 
     @OpLog(module = "relay", operation = "审核通过接力申请")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
     @PostMapping("/{id}/approve")
     public R<Void> approve(@PathVariable Long id, @RequestBody Map<String, Long> body) {
         return workflow.approve(id, body);
     }
 
     @OpLog(module = "relay", operation = "拒绝接力申请")
+    @PreAuthorize("hasAnyRole('ADMIN','CS') and @staffPermissions.allowed('order.manage')")
     @PostMapping("/{id}/reject")
     public R<Void> reject(@PathVariable Long id, @RequestBody(required = false) Map<String, String> body) {
         return workflow.reject(id, body);

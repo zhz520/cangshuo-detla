@@ -31,7 +31,7 @@ public class OrderAutoAssignTask {
             for (Map<String, Object> order : orders) {
                 Long orderId = ((Number) order.get("id")).longValue();
                 Number level=(Number)order.get("requested_player_level_id");
-                fulfillment.run(orderId, () -> {
+                fulfillment.runUnbooked(orderId, () -> {
                     if (capacity.lockUnassigned(orderId)==null) return;
                     Long playerId=capacity.autoCandidate(orderId,maxActive,level==null?null:level.intValue());
                     if (playerId==null || players.lockActivePlayer(playerId)==null ||

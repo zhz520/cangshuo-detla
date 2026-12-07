@@ -177,20 +177,21 @@ class AdminOrderManagementTest {
         assertThat(count("SELECT available_stock FROM product_sku WHERE id=?",sku)).isOne();
         assertThatThrownBy(()->remove(id)).isInstanceOf(BusinessException.class);assertThat(logs(id)).isEqualTo(3);
     }
-    @Test void archiveSettledAndRefundedKeepsFinancialReadsAndLogs(){
+    @Test void settledAndRefundedCannotBeHiddenEvenWhenBooksAreClosed(){
         long done=draft(),refund=draft();pay(done,"PAID");settlement(done,"RELEASED");
         long payment=pay(refund,"REFUNDED");
         jdbc.update("UPDATE payment SET refund_amount=30,refund_no=?,refund_time=CURRENT_TIMESTAMP WHERE id=?",key(),payment);
         jdbc.update("UPDATE `order` SET status='REFUNDED' WHERE id=?",refund);
         jdbc.update("INSERT INTO refund_request(refund_no,order_id,order_no,user_id,payment_id,amount,reason,status,order_status_before,requester_type,requester_id,completed_at) VALUES(?,?,?,?,?,30,'qa','REFUNDED','PAID','USER',?,CURRENT_TIMESTAMP)",
                 key(),refund,orders.getById(refund).getOrderNo(),user,payment,user);
-        remove(done,refund);
+        assertThatThrownBy(() -> remove(done,refund)).isInstanceOf(BusinessException.class);
+        reject(done);reject(refund);
         assertThat(orders.getById(done).getStatus()).isEqualTo("CONFIRMED");assertThat(orders.getById(refund).getStatus()).isEqualTo("REFUNDED");
-        assertThat(orders.getById(done).getArchived()).isOne();assertThat(orders.getById(refund).getArchived()).isOne();
+        assertThat(orders.getById(done).getArchived()).isZero();assertThat(orders.getById(refund).getArchived()).isZero();
         assertThat(count("SELECT SUM(l.amount) FROM order_settlement_ledger l JOIN `order` o ON o.id=l.order_id WHERE o.id=?",done)).isEqualTo(30);
         assertThat(count("SELECT SUM(p.refund_amount) FROM payment p JOIN refund_request r ON r.payment_id=p.id WHERE r.order_id=?",refund)).isEqualTo(30);
         assertThat(count("SELECT COUNT(*) FROM `transaction` WHERE related_order_id=?",refund)).isEqualTo(2);
-        assertThat(logs(done)).isEqualTo(2);assertThat(logs(refund)).isEqualTo(2);
+        assertThat(logs(done)).isOne();assertThat(logs(refund)).isOne();
     }
     @Test void mixedBatchAndUnclosedMoneyFailWithoutAnyChanges(){
         long clean=draft(),inflight=draft();pay(inflight,"PAYING");
@@ -336,12 +337,17 @@ class AdminOrderManagementTest {
         // Multi-order bulk assign refuses to silently override a customer-designated order.
         assertThatThrownBy(() -> action(Action.ASSIGN_PLAYER, playerB, designatedOrder, otherOrder))
                 .isInstanceOf(BusinessException.class).hasMessageContaining("单独改派");
+        assertThatThrownBy(() -> action(Action.ASSIGN_PLAYER, playerB, designatedOrder))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("单独改派");
 
         // Single-order admin reassign succeeds, clears designated_player_id, and lets playerB accept cleanly.
-        action(Action.ASSIGN_PLAYER, playerB, designatedOrder);
+        service.assignSingle(designatedOrder, playerB);
         var updated = orders.getById(designatedOrder);
         assertThat(updated.getPlayerId()).isEqualTo(playerB);
         assertThat(updated.getDesignatedPlayerId()).isNull();
+        assertThatThrownBy(() -> orders.acceptOrder(designatedOrder, playerA)).isInstanceOf(BusinessException.class);
+        assertThatThrownBy(() -> orders.rejectAssign(designatedOrder, playerA, "过时的拒单"))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("不再指派");
         orders.acceptOrder(designatedOrder, playerB);
         assertThat(orders.getById(designatedOrder).getStatus()).isEqualTo("ACCEPTED");
     }
