@@ -24,7 +24,7 @@ async function finish(result: TicketResult) {
   }
   if (!result.token) throw new Error('绑定未完成，请重新登录')
   session.setToken('user', result.token)
-  if (!pending?.accountBinding) markPostLoginGuide(result.userId)
+  if (!pending?.accountBinding) markPostLoginGuide(result.token, result.userId)
   clearReferral()
   clearPhoneBinding()
   await router.replace(safeReturn(pending?.returnTo))

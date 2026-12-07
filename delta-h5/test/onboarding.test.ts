@@ -6,6 +6,8 @@ import {
   isValidAccountPassword,
   markPostLoginGuide,
   postLoginGuidePending,
+  ownsPostLoginGuide,
+  rotatePostLoginGuideToken,
   shouldOfferPostLoginGuide,
 } from '../src/features/account/onboarding'
 
@@ -34,18 +36,28 @@ describe('post-login onboarding guide state', () => {
   })
 
   it('remembers skip per userId without blocking a different account', () => {
-    markPostLoginGuide(1001)
+    markPostLoginGuide('fixture-a', 1001)
     expect(postLoginGuidePending.value).toBe('1001')
 
     dismissPostLoginGuide()
     expect(postLoginGuidePending.value).toBe('')
     expect(isOnboardingDismissed('1001')).toBe(true)
 
-    markPostLoginGuide(1001)
+    markPostLoginGuide('fixture-a', 1001)
     expect(postLoginGuidePending.value).toBe('')
 
-    markPostLoginGuide(1002)
+    markPostLoginGuide('fixture-b', 1002)
     expect(postLoginGuidePending.value).toBe('1002')
+  })
+
+  it('does not offer another account the current guide, including after rotation', () => {
+    markPostLoginGuide('fixture-a', 1001)
+    expect(ownsPostLoginGuide('fixture-b')).toBe(false)
+    rotatePostLoginGuideToken('fixture-b', 'fixture-other')
+    expect(ownsPostLoginGuide('fixture-a')).toBe(true)
+    rotatePostLoginGuideToken('fixture-a', 'fixture-rotated')
+    expect(ownsPostLoginGuide('fixture-a')).toBe(false)
+    expect(ownsPostLoginGuide('fixture-rotated')).toBe(true)
   })
 
   it('opens only on eligible routes after summary loads, and consumes when nothing is pending', () => {

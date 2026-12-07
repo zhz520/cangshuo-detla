@@ -17,6 +17,7 @@ const SUPPRESSED_ROUTES = new Set([
   'checkout-repeat',
   'order-payment',
   'order-batch-payment',
+  'wallet-recharge',
   'maintenance',
 ])
 
@@ -24,23 +25,26 @@ function storageHost(): string {
   return typeof location !== 'undefined' && location.host ? location.host : 'local'
 }
 
-function pendingKey(): string {
-  return 'delta-h5:post-login-guide:' + storageHost()
-}
-
 function dismissedKey(scope: string): string {
   return 'delta-h5:onboarding-dismissed:' + storageHost() + ':' + scope
 }
 
-function readPending(): string {
-  try {
-    return typeof sessionStorage !== 'undefined' ? sessionStorage.getItem(pendingKey()) || '' : ''
-  } catch {
-    return ''
-  }
+// An outstanding invitation belongs only to the login that just completed.
+// Do not restore it from storage after a reload or reuse it on account switch.
+export const postLoginGuidePending = ref('')
+const guideToken = ref('')
+
+export function ownsPostLoginGuide(token: string): boolean {
+  return !!token && token === guideToken.value
 }
 
-export const postLoginGuidePending = ref<string>(readPending())
+export function rotatePostLoginGuideToken(previous: string, next: string): void {
+  if (ownsPostLoginGuide(previous)) guideToken.value = next
+}
+
+export function allowPostLoginGuideRoute(name: string): boolean {
+  return !SUPPRESSED_ROUTES.has(name)
+}
 
 export function isOnboardingDismissed(scope: string): boolean {
   if (!scope || scope === 'current') return false
@@ -51,31 +55,23 @@ export function isOnboardingDismissed(scope: string): boolean {
   }
 }
 
-export function markPostLoginGuide(userId?: number | string | null): void {
+export function markPostLoginGuide(token: string, userId?: number | string | null): void {
   const scope = userId != null && String(userId).trim() ? String(userId).trim() : 'current'
   if (isOnboardingDismissed(scope)) {
     clearPostLoginGuide()
     return
   }
+  guideToken.value = token
   postLoginGuidePending.value = scope
-  try {
-    if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(pendingKey(), scope)
-  } catch {
-    // Ignore storage quota/privacy mode failures; reactive ref still handles the current session.
-  }
 }
 
 export function clearPostLoginGuide(): void {
+  guideToken.value = ''
   postLoginGuidePending.value = ''
-  try {
-    if (typeof sessionStorage !== 'undefined') sessionStorage.removeItem(pendingKey())
-  } catch {
-    // Ignore storage failures.
-  }
 }
 
 export function dismissPostLoginGuide(): void {
-  const scope = postLoginGuidePending.value || readPending()
+  const scope = postLoginGuidePending.value
   if (scope && scope !== 'current') {
     try {
       if (typeof localStorage !== 'undefined') localStorage.setItem(dismissedKey(scope), '1')
@@ -98,7 +94,7 @@ export function shouldOfferPostLoginGuide(input: {
   needsWechatNotice: boolean
 }): GuideDecision {
   if (!input.pendingScope || !input.hasUserToken) return 'wait'
-  if (!input.isUserRole || SUPPRESSED_ROUTES.has(input.routeName)) return 'wait'
+  if (!input.isUserRole || !allowPostLoginGuideRoute(input.routeName)) return 'wait'
   if (!input.summaryLoaded) return 'wait'
   if (input.needsPassword || input.needsWechatNotice) return 'open'
   return 'consume'

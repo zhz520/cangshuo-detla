@@ -104,7 +104,7 @@ import { vElasticCount } from '@/utils/elastic-count.js'
 import { ref, reactive, onMounted } from 'vue'
 import { toast, confirmAction } from '@/utils/feedback'
 import { playerLevelList, playerLevelCreate, playerLevelUpdate, playerLevelDelete } from '@/api/business'
-import { PLAYER_LEVEL_ICON_PRESETS } from '@/utils/player-level-icons'
+import { PLAYER_LEVEL_ICON_PRESETS, getPlayerLevelIconPreset } from '@/utils/player-level-icons'
 import PageHeader from '@/components/PageHeader.vue'
 import FormSection from '@/components/FormSection.vue'
 import AsyncState from '@/components/AsyncState.vue'
@@ -151,7 +151,7 @@ function onIconModeChange(mode) {
     form.iconPreset = ''
     form.iconUrl = ''
   } else if (mode === 'builtin') {
-    if (!presetOf(form.iconPreset)) form.iconPreset = PLAYER_LEVEL_ICON_PRESETS[0].key
+    if (!getPlayerLevelIconPreset(form.iconPreset)) form.iconPreset = PLAYER_LEVEL_ICON_PRESETS[0].key
     form.iconUrl = ''
   } else {
     form.iconPreset = 'custom'

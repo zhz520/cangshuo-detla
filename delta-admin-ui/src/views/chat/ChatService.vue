@@ -495,41 +495,6 @@ const orderDetailLoading = ref(false)
 const orderProgressList = ref([])
 const orderConfirmLoading = ref(false)
 
-// 修改打手弹窗
-const assignDialogVisible = ref(false)
-const assignPlayerLoading = ref(false)
-const assignPlayers = ref([])
-const assignKeyword = ref('')
-
-async function loadAssignPlayers() {
-  if (!orderDetail.value) return
-  assignPlayerLoading.value = true
-  try {
-    const fn = isAdmin ? adminPlayerList : csPlayerList
-    const res = await fn({ pageNum: 1, pageSize: 20, keyword: assignKeyword.value, status: 'ACTIVE' })
-    assignPlayers.value = res.data?.records || []
-  } finally {
-    assignPlayerLoading.value = false
-  }
-}
-
-function openAssignFromOrderDetail() {
-  if (!orderDetail.value) return
-  assignKeyword.value = ''
-  assignPlayers.value = []
-  assignDialogVisible.value = true
-  loadAssignPlayers()
-}
-
-async function handleAssignPlayer(player) {
-  if (!orderDetail.value || !player?.id) return
-  await orderAssignByRole(orderDetail.value.id, player.id, isAdmin)
-  ElMessage.success('修改打手成功')
-  assignDialogVisible.value = false
-  // 重新加载订单详情
-  await showOrderDetail({ id: orderDetail.value.id })
-}
-
 async function showOrderDetail(data) {
   if (!data?.id) return
   orderDialogVisible.value = true

@@ -182,6 +182,14 @@ class UserAccountIntegrationTest {
         assertThat(tokens.authenticate(oldToken)).isNull();
         String token=(String)data(result).get("token");
         assertThat(tokens.authenticate(token)).isNotNull();
+        Long setupVersion=jdbc.queryForObject("SELECT auth_version FROM `user` WHERE id=7",Long.class);
+        // Old credential cannot be replayed. Repeating first-time setup with the
+        // new credential also cannot change the password without the current one.
+        mvc.perform(put("/user/auth/account-password").header("Authorization","Bearer "+oldToken)
+                .contentType("application/json").content(passwordBody("",PASSWORD,PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(put("/user/auth/account-password").header("Authorization","Bearer "+token)
+                .contentType("application/json").content(passwordBody("",PASSWORD,PASSWORD))).andExpect(jsonPath("$.code").value(400));
+        assertThat(jdbc.queryForObject("SELECT auth_version FROM `user` WHERE id=7",Long.class)).isEqualTo(setupVersion);
         assertThat(encoder.matches(PASSWORD,jdbc.queryForObject("SELECT password FROM `user` WHERE id=7",String.class))).isTrue();
         assertThat(jdbc.queryForObject("SELECT password FROM `user` WHERE id=8",String.class)).isNull();
         mvc.perform(put("/user/auth/account-password").header("Authorization","Bearer "+token)

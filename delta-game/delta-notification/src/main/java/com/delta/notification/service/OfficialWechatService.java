@@ -136,9 +136,9 @@ public class OfficialWechatService {
  }
  public boolean needsNotificationBinding(String rawType,Long id){
   String type=canonicalUserType(rawType);
+  if(!platform.featureEnabled(FEATURE_ID))return false;
   var sender=senders.current();
-  if(!platform.featureEnabled(FEATURE_ID)||!enabled(sender))return false;
-  return recipient(sender,type,id).isEmpty();
+  return enabled(sender) && recipient(sender,type,id).isEmpty();
  }
  public Map<String,Object> binding(String rawType,Long id){
   String type=canonicalUserType(rawType);

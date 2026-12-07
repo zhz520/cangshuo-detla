@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, useId, watch } from 'vue'
 import { useSession } from '../../integrations/session'
 import UiIcon from '../../shared/UiIcon.vue'
 import { changePassword } from './api'
-import { isValidAccountPassword } from './onboarding'
+import { isValidAccountPassword, rotatePostLoginGuideToken } from './onboarding'
 
 const props = defineProps<{
   open: boolean
@@ -14,7 +14,6 @@ const props = defineProps<{
 const emit = defineEmits<{
   dismiss: [completed: boolean]
   goWechat: []
-  passwordSaved: []
 }>()
 
 const session = useSession()
@@ -76,12 +75,13 @@ async function savePassword() {
     })
     if (session.tokens.user !== token) return
     if (!result?.token) throw new Error('密码设置结果异常，请稍后在账号安全页核对')
+    rotatePostLoginGuideToken(token, result.token)
     session.setToken('user', result.token)
     password.value = ''
     confirmation.value = ''
     passwordDone.value = true
-    emit('passwordSaved')
   } catch (err) {
+    if (session.tokens.user !== token) return
     error.value = err instanceof Error ? err.message : '密码保存失败'
   } finally {
     busy.value = false

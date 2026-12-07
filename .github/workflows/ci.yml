@@ -170,11 +170,13 @@ jobs:
         run: python -m unittest discover -s deploy/migration -p 'test_*.py'
       - name: Test and build admin (H5 is built and tested in vue-h5-preview)
         working-directory: delta-admin-ui
-        run: npm ci --no-audit --no-fund && npm test && npm run build
-      - name: Type-check admin API with both locked workspaces
         run: |
-          npm ci --prefix delta-h5 --include=dev --ignore-scripts --no-audit --no-fund
-          npm --prefix delta-admin-ui run check:api
+          npm ci --no-audit --no-fund
+          npm run check:symbols
+          npm run test:unit
+          npm run build
+      - name: Type-check admin API contracts
+        run: npm --prefix delta-admin-ui run check:api
       - name: Check every registered UI route and generated motion tokens
         run: node scripts/check_ui_motion.mjs
       - name: Exercise admin routes, redirects and navigation in Chromium
@@ -187,6 +189,8 @@ jobs:
           node delta-admin-ui/test/admin-boot-browser.mjs
           ROUTE_THEME=default node delta-admin-ui/test/admin-routes-browser.mjs
           node delta-admin-ui/test/admin-entry-budget-browser.mjs
+          node delta-admin-ui/test/player-level-icons-browser.mjs
+          MEMBERSHIP_ADMIN_DIST=delta-admin-ui/dist node delta-admin-ui/test/membership-browser.mjs
       - name: Validate static asset references
         run: |
           node --test deploy/qa/test_precompressed.mjs

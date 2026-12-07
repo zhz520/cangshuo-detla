@@ -60,7 +60,13 @@ try {
   const reopened = page.getByRole('button', { name: '设置 普通会员 图标' })
   await reopened.click()
   const dialog = page.getByRole('dialog', { name: '设置等级图标' })
+  const animated = dialog.locator('.luxury-icon-grid').getByRole('radio')
+  assert.equal(await animated.count(), 20)
+  await animated.first().click()
+  await dialog.locator('.icon-preview .membership-luxury-wrap svg').waitFor()
+  assert.equal(await animated.first().getAttribute('aria-checked'), 'true')
   await dialog.getByText('LV8', { exact: true }).click()
+  await dialog.locator('.icon-preview use[href$="#lv8"]').waitFor()
   const size = dialog.getByRole('spinbutton')
   await size.fill('36')
   await size.press('Tab')
@@ -119,7 +125,7 @@ try {
       await mobile.page.getByRole('main').getByRole('heading', { name: '403', exact: true }).waitFor()
       assert.equal(configReads, 0)
     } else {
-      await mobile.page.getByRole('heading', { name: '会员等级', exact: true, level: 2 }).waitFor()
+      await mobile.page.getByRole('heading', { name: '会员等级', exact: true }).waitFor()
       await mobile.page.locator('svg.membership-badge use[href$="#lv1"]').waitFor()
       assert.equal(configReads, 1)
     }

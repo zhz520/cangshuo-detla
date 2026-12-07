@@ -4,11 +4,13 @@
   "version": "1.51.0",
   "type": "module",
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "check:api": "node ../delta-h5/node_modules/typescript/bin/tsc --project tsconfig.api.json",
+    "test": "npm run check:symbols && npm run test:unit",
+    "check:api": "tsc --project tsconfig.api.json",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:symbols": "node build-tools/check-symbols.mjs",
+    "test:unit": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
@@ -22,6 +24,8 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.2",
-    "vite": "^7.3.1"
+    "typescript": "6.0.3",
+    "vite": "^7.3.1",
+    "vue-tsc": "3.3.14"
   }
 }

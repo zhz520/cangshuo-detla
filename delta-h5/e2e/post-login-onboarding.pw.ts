@@ -8,6 +8,7 @@ async function setupOnboardingFixture(page: Page) {
     needsWechatNotice: true,
     activeToken: 'token-initial',
     passwordChanges: 0,
+    summaryTokens: [] as string[],
   }
 
   await page.routeWebSocket('**/ws/chat', ws => ws.onMessage(raw => {
@@ -66,6 +67,7 @@ async function setupOnboardingFixture(page: Page) {
     if (path === '/user/membership') return ok({ enabled: false })
     if (path === '/player/apply/status') return ok({ registered: false })
     if (path === '/workbench/summary') {
+      state.summaryTokens.push(req.headers().authorization || '')
       const categories = [
         { kind: 'PAY', pending: 0, unread: 0 },
         { kind: 'CONFIRM', pending: 0, unread: 0 },
@@ -161,6 +163,8 @@ test('引导弹窗内设置密码立即轮换凭据并清除密码待办，随�
   expect(state.passwordChanges).toBe(1)
   expect(await page.evaluate(() => localStorage.getItem('delta-h5:session:' + location.host + ':user'))).toBe('token-rotated')
   await expect(page.getByRole('link', { name: /待办事项/ }).locator('.badge-count')).toHaveText('1')
+
+  expect(state.summaryTokens.filter(t => t === 'Bearer token-rotated')).toHaveLength(1)
 
   await dialog.getByRole('button', { name: '去绑定' }).click()
   await expect(page).toHaveURL(/\/account\/wechat-notifications$/)

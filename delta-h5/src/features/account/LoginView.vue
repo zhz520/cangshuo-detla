@@ -92,7 +92,7 @@ function applyPolicy(result: Policy) {
 async function finish(token: string | undefined, back = target.value, userId?: number | string | null) {
   if (!token) throw new Error('登录凭据无效')
   session.setToken('user', token)
-  markPostLoginGuide(userId)
+  markPostLoginGuide(token, userId)
   clearReferral()
   await router.replace(back)
 }

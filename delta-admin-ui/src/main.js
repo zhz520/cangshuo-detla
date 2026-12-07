@@ -31,10 +31,8 @@ window.addEventListener('vite:preloadError', event => {
   if (!loadingFeedback.destination) renderFailure(event.payload)
 })
 window.addEventListener('unhandledrejection', event => {
-  if (isChunkFailure(event.reason)) {
-    renderFailure(event.reason)
-    event.preventDefault()
-  }
+  renderFailure(event.reason)
+  if (isChunkFailure(event.reason)) event.preventDefault()
 })
 
 // Desktop does not need mobile table, picker or keyboard styles. Also handle
@@ -52,7 +50,15 @@ const stopViewport = installViewport()
 if (import.meta.hot) import.meta.hot.dispose(stopViewport)
 
 const app = createApp(App)
-app.config.errorHandler = renderFailure
+app.config.errorHandler = error => {
+  renderFailure(error)
+  // Keep the recovery UI, but report Vue-caught defects as uncaught browser
+  // errors so production-bundle Chromium tests cannot silently pass.
+  if (!isChunkFailure(error)) {
+    if (typeof window.reportError === 'function') window.reportError(error)
+    else queueMicrotask(() => { throw error })
+  }
+}
 bindElementApp(app)
 provideGlobalConfig({ locale: zhCn }, app, true)
 app.use(ElMessage)

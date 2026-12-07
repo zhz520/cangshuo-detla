@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "1.51.0",
-  "inputDigest": "sha256:c7227005197d444d4884d090e77e05604605497fe48297be41b1c36205f30016",
+  "inputDigest": "sha256:dd84851a2db2247c386a46505eb2e208a661ae2b4d6416db07ac502fdb057b63",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -11,7 +11,7 @@
     "baseTables": 53,
     "migrations": 46,
     "backendTests": 209,
-    "adminTests": 106,
+    "adminTests": 108,
     "h5Tests": 94
   },
   "modules": [
@@ -2173,6 +2173,7 @@
       "delta-admin-ui/test/player-admin-delete.test.mjs",
       "delta-admin-ui/test/player-application-review.test.mjs",
       "delta-admin-ui/test/player-image-guidance.test.mjs",
+      "delta-admin-ui/test/player-level-icons-browser.mjs",
       "delta-admin-ui/test/player-routing-browser.mjs",
       "delta-admin-ui/test/player-routing-fixture.mjs",
       "delta-admin-ui/test/product-form-fields.test.mjs",
@@ -2198,6 +2199,7 @@
       "delta-admin-ui/test/staff-session.test.mjs",
       "delta-admin-ui/test/sys-config-brand-browser.mjs",
       "delta-admin-ui/test/system-config.test.mjs",
+      "delta-admin-ui/test/template-symbols.test.mjs",
       "delta-admin-ui/test/update-selection.test.mjs",
       "delta-admin-ui/test/user-membership-api.test.mjs",
       "delta-admin-ui/test/user-membership-browser.mjs",

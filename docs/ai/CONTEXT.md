@@ -114,6 +114,7 @@
 | P0-refund-replay | 退款重复回调/空币种/金额不一致 | 幂等、金额、交易号、币种、日志 |
 | P0-pay-browser | 微信内直付、微信外二维码规则被破坏 | 公众号、桌面轮询、CSP、IPv4 出口 |
 | P1-config-no-effect | 后台配置能保存但前端/后端不读取 | 保存后回读、开关关闭路径、未配置提示 |
+| P1-admin-undefined | Vite 可构建却在管理端事件里引用已删函数，或模板缺失组件/指令 | `npm run check:symbols` 分析全部 Vue 和 JS；守住 `check:api`，在生产构建用 Chromium 点按等级图标，任何页面异常均失败 |
 | P1-pages-unregistered | 新增 H5 页面未注册到路由表 | 构建产物、路由清单 `npm run check:routes` |
 | P1-admin-permission | 只隐藏按钮没做后端权限 | 管理员/客服/越权负向测试 |
 | P1-static-mime | JS/图片 200 但返回 HTML | 公网状态码、Content-Type、实际内容 |

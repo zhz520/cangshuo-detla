@@ -234,7 +234,8 @@
       "terms": ["后台", "管理端", "菜单", "admin", "vue"],
       "paths": ["delta-admin-ui/*"],
       "docs": ["ARCHITECTURE.md", "CONFIGURATION.md", "BUSINESS_RULES.md"],
-      "checks": ["PC / 与 /h5", "权限三层", "保存回读", "主题三套变量", "构建"],
+      "tests": ["delta-admin-ui/test/template-symbols.test.mjs", "delta-admin-ui/test/player-level-icons-browser.mjs", "delta-admin-ui/test/membership-browser.mjs"],
+      "checks": ["PC / 与 /h5", "权限三层", "全量静态符号", "图标弹窗零异常", "保存回读", "主题三套变量", "构建"],
       "commands": ["cd delta-admin-ui && npm test && npm run build"]
     },
     {

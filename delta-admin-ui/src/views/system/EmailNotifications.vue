@@ -73,7 +73,7 @@ const statusLabels = { PENDING: '等待发送', SENDING: '发送中', SENT: '已
 const emailPattern = /^[^\s<>@,;]+@[^\s<>@,;]+\.[^\s<>@,;]+$/
 
 function applySettings(value) {
-  form.value = { enabled: false, host: '', port: 465, security: 'TLS', username: '', fromAddress: '', senderName: '见高山电竞', recipients: [], events: [], password: '', passwordConfigured: false, ...value, recipients: Array.isArray(value?.recipients) ? value.recipients : [], events: Array.isArray(value?.events) ? value.events : [] }
+  form.value = { enabled: false, host: '', port: 465, security: 'TLS', username: '', fromAddress: '', senderName: '见高山电竞', password: '', passwordConfigured: false, ...value, recipients: Array.isArray(value?.recipients) ? value.recipients : [], events: Array.isArray(value?.events) ? value.events : [] }
   availableEvents.value = Array.isArray(value?.availableEvents) ? value.availableEvents : availableEvents.value
   baseline.value = JSON.stringify(form.value)
 }
