@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "1.51.0",
-  "inputDigest": "sha256:dd84851a2db2247c386a46505eb2e208a661ae2b4d6416db07ac502fdb057b63",
+  "catalogVersion": "1.51.1",
+  "inputDigest": "sha256:ce7f98cede597e02483aa40d7672b7c79e77748d0402ffd7842af648c15382cf",
   "counts": {
     "modules": 19,
     "controllers": 134,
@@ -1163,7 +1163,7 @@
         "delta-system",
         "delta-workbench"
       ],
-      "mainJavaCount": 3,
+      "mainJavaCount": 4,
       "controllers": [
         {
           "name": "WorkbenchController",

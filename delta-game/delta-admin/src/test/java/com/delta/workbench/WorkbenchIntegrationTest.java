@@ -52,7 +52,7 @@ class WorkbenchIntegrationTest {
     @Configuration
     @EnableAutoConfiguration(excludeName = "com.alibaba.druid.spring.boot3.autoconfigure.DruidDataSourceAutoConfigure")
     @MapperScan("com.delta.message.mapper")
-    @Import({WorkbenchController.class, WorkbenchService.class, SystemNotificationServiceImpl.class,
+    @Import({WorkbenchController.class, WorkbenchService.class, WorkbenchScopes.class, SystemNotificationServiceImpl.class,
             SecurityConfig.class, JwtAuthenticationFilter.class, AuthenticationEntryPointImpl.class, AccessDeniedHandlerImpl.class})
     static class Config {}
 

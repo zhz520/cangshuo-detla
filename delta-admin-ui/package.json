@@ -1,7 +1,7 @@
 {
   "name": "delta-admin-ui",
   "private": true,
-  "version": "1.51.0",
+  "version": "1.51.1",
   "type": "module",
   "scripts": {
     "test": "npm run check:symbols && npm run test:unit",
