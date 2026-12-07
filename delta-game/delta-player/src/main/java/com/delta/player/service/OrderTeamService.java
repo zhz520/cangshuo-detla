@@ -358,7 +358,10 @@ public class OrderTeamService {
 
     private void authorize(Order order, Actor actor) {
         if ("ADMIN".equals(actor.type())) return;
-        if ("CS".equals(actor.type()) && actor.id().equals(csRouting.orderCsId(order.getId()))) return;
+        if ("CS".equals(actor.type())) {
+            Long ownerCs = csRouting.orderCsId(order.getId());
+            if (ownerCs == null || actor.id().equals(ownerCs)) return;
+        }
         if ("PLAYER".equals(actor.type()) && actor.id().equals(order.getPlayerId())) return;
         throw new BusinessException(403, "只有主打手、归属客服或有权限的管理员可以管理协同队伍");
     }

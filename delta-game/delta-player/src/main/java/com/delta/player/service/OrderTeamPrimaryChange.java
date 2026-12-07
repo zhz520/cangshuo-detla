@@ -45,8 +45,10 @@ record OrderTeamPrimaryChange(OrderService orders, OrderPlayerService members, C
         if (!members.save(primary)) throw new BusinessException(409, "主打手未能保存");
         String status = "IN_PROGRESS".equals(order.getStatus()) ? "IN_PROGRESS" :
                 OrderTeamService.acceptedCount(team) < OrderTeamService.required(order) ? "WAITING_TEAMMATE" : "ACCEPTED";
+        boolean clearDesignated = order.getDesignatedPlayerId() != null && !next.equals(order.getDesignatedPlayerId());
         if (!orders.update(new LambdaUpdateWrapper<Order>().eq(Order::getId, orderId)
                 .set(Order::getPlayerId,next).set(Order::getAssignTime,now)
+                .set(clearDesignated, Order::getDesignatedPlayerId, null)
                 .set(Order::getAcceptTime,now).set(Order::getStatus,status)
                 .set(Order::getTeammateDeadline,"WAITING_TEAMMATE".equals(status) ?
                         Optional.ofNullable(order.getTeammateDeadline()).orElse(now.plusHours(2)) : null)

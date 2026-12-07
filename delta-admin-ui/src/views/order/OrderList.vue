@@ -106,7 +106,7 @@
             <el-button link type="primary" @click="showDetail(row.id)">详情</el-button>
             <el-button v-if="canManage && allowed('DELETE',row)" link type="danger" @click="changeOrders('DELETE',[row],true)">删除</el-button>
             <el-button v-if="canAssign(row)" link type="warning" @click="openAssignDialog(row)">{{ row.status === 'ASSIGNED' ? '重新指派' : '指派' }}</el-button>
-            <el-button v-if="can('order.refund') && ['ASSIGNED','IN_PROGRESS'].includes(row.status)" link type="danger" @click="handleRefund(row)">退款</el-button>
+            <el-button v-if="canRefund(row)" link type="danger" @click="handleRefund(row)">退款</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -152,6 +152,7 @@
         <el-descriptions-item label="客户手机号">{{ detail.userPhone || '-' }}</el-descriptions-item>
         <el-descriptions-item label="订单结算">{{ settlementLabel(detail.settled) }}</el-descriptions-item>
         <el-descriptions-item label="打手">{{ detail.playerName || (detail.playerId ? 'ID: ' + detail.playerId : '未指派') }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail.designatedPlayerId" label="客户指定打手">ID: {{ detail.designatedPlayerId }}（改派其他打手将解除原指定）</el-descriptions-item>
         <el-descriptions-item label="归属客服">
           <el-select v-if="canManage && allowed('ASSIGN_CS',detail)" v-model="detailCsId" size="small" style="width:150px" @change="saveCsAssignment">
             <el-option label="公共池（未分配）" :value="0" />
@@ -174,6 +175,7 @@
       <OrderTeamPanel v-if="detail && (detail.playerId || detail.teammates?.length || (detail.status === 'PAID' && canManageTeam))" :key="detail.id" :order="detail"
         :admin="isAdmin" :can-manage="canManageTeam" @changed="refreshTeamOrder" />
       <div v-if="detail && !isH5" class="detail-actions">
+        <el-button v-if="canRefund(detail)" type="danger" plain @click="handleRefund(detail)">发起退款</el-button>
         <el-button v-if="can('order.manage') && detail.status === 'COMPLETED'" type="primary" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
       </div>
       <div v-if="progressList.length" class="progress-section">
@@ -200,6 +202,7 @@
       </div>
       <template v-if="isH5" #footer><div class="biz-footer">
         <el-button @click="detailVisible=false">返回列表</el-button>
+        <el-button v-if="detail && canRefund(detail)" type="danger" plain :disabled="detailLoading" @click="handleRefund(detail)">发起退款</el-button>
         <el-button v-if="detail && canAssign(detail)" type="primary" :disabled="detailLoading" @click="openAssignDialog(detail)">{{ detail.status === 'ASSIGNED' ? '重新指派' : '指派打手' }}</el-button>
         <el-button v-else-if="detail && can('order.manage') && detail.status === 'COMPLETED'" type="primary" :disabled="detailLoading" :loading="confirmLoading" @click="handleConfirm(detail)">结单</el-button>
       </div></template>
@@ -212,6 +215,9 @@
         {{ assignmentCandidates.requiredLevelId == null ? '订单未限制打手等级' :
           '订单要求等级：' + (assignmentCandidates.requiredLevelName || '等级 #' + assignmentCandidates.requiredLevelId) }}
         · 仅显示在线打手
+      </p>
+      <p v-if="!batchPlayers.length && assignTargetOrder?.designatedPlayerId" class="assignment-note">
+        该订单原由客户指定打手（ID: {{ assignTargetOrder.designatedPlayerId }}），改派给其他打手将解除原指定并通知客户。
       </p>
       <el-form :inline="true" @submit.prevent="searchPlayers">
         <el-form-item><el-input v-model="playerSearch" placeholder="按打手昵称搜索" aria-label="打手昵称" clearable :disabled="assigning" @clear="searchPlayers" /></el-form-item>
@@ -270,7 +276,7 @@ const userStore = useUserStore()
 const isAdmin = userStore.role === 'admin'
 const canManage = computed(() => isAdmin && !isDemoSession() && can('order.manage'))
 const canManageTeam = computed(() => !isDemoSession() && can('order.manage')
-  && (isAdmin || (detail.value?.csId != null && String(detail.value.csId) === String(userStore.adminId))))
+  && (isAdmin || detail.value?.csId == null || String(detail.value.csId) === String(userStore.adminId)))
 // 兼容后端大写和前端小写枚举
 const orderStatusMap = {
   PENDING_PAYMENT: '待支付', PAID: '待接单', ASSIGNED: '已指派', ACCEPTED: '已接单',
@@ -414,25 +420,33 @@ async function handleConfirm(row) {
   }
 }
 // 指派
-const assignVisible = ref(false), assignOrderId = ref(null), assignMode = ref('assign')
+const assignVisible = ref(false), assignOrderId = ref(null), assignMode = ref('assign'), assignTargetOrder = ref(null)
 const playerSearch = ref(''), candidateKeyword = ref(''), candidatePage = ref(1)
 const assignmentCandidates = ref(null), playerLoading = ref(false), candidateError = ref('')
 const assigning = ref(false), assignError = ref('')
 const candidatePageSize = 20
 let candidateRequest = 0
 const playerList = computed(() => playerLoading.value ? [] : assignmentCandidates.value?.players?.records || [])
+const refundableStatuses = ['PAID', 'ASSIGNED', 'ACCEPTED', 'WAITING_TEAMMATE', 'IN_PROGRESS', 'COMPLETED']
+function canRefund(row) {
+  return !isDemoSession() && can('order.refund') && refundableStatuses.includes(row.status)
+    && !String(row.exceptionCodes || '').includes('REFUND_HOLD')
+}
 function canAssign(row) {
   return !isDemoSession() && can('order.manage') && ((row.status === 'PAID' && !row.playerId) || row.status === 'ASSIGNED')
 }
 function openBatchPlayers() {
   let rows=selected.value.slice()
-  if (new Set(rows.map(r=>r.requestedPlayerLevelId).filter(Boolean)).size>1 ||
-      new Set(rows.map(r=>r.designatedPlayerId).filter(Boolean)).size>1) return ElMessage.warning('所选订单的打手要求不一致，请分批指派')
+  if (rows.length > 1 && rows.some(r => r.designatedPlayerId)) {
+    return ElMessage.warning('包含客户指定打手的订单不支持批量改派，请单独点击改派')
+  }
+  if (new Set(rows.map(r=>r.requestedPlayerLevelId).filter(Boolean)).size>1) return ElMessage.warning('所选订单的打手要求不一致，请分批指派')
   openAssignDialog(rows.find(r=>r.requestedPlayerLevelId) || rows[0],rows)
 }
 function openAssignDialog(row, batch=[]) {
   batchPlayers.value=batch
   if (assigning.value) return
+  assignTargetOrder.value = row
   assignOrderId.value = row.id
   assignMode.value = row.status === 'ASSIGNED' ? 'reassign' : 'assign'
   playerSearch.value = ''
@@ -465,11 +479,21 @@ async function fetchPlayers() {
 }
 function isFull(row) {
   return Number(row.activeOrders)+Math.max(1,batchPlayers.value.length)>assignmentCandidates.value?.maxConcurrent ||
-    batchPlayers.value.some(o=>String(o.playerId)===String(row.id) || (o.designatedPlayerId && String(o.designatedPlayerId)!==String(row.id)))
+    batchPlayers.value.some(o=>String(o.playerId)===String(row.id) || (batchPlayers.value.length > 1 && o.designatedPlayerId && String(o.designatedPlayerId)!==String(row.id)))
 }
 // 指派基于当前可选打手列表；批量走管理端接口，单单按管理员或客服角色提交。
 async function handleAssign(row) {
   if (assigning.value || playerLoading.value || candidateError.value || !playerList.value.includes(row) || isFull(row)) return
+  const targetDesignated = !batchPlayers.value.length ? assignTargetOrder.value?.designatedPlayerId : null
+  if (targetDesignated && String(targetDesignated) !== String(row.id)) {
+    try {
+      await ElMessageBox.confirm(
+        `该订单原由客户指定打手（ID: ${targetDesignated}），改派给「${row.nickname || ('打手 #' + row.id)}」将解除原指定并通知客户，确认继续？`,
+        '改派确认',
+        { type: 'warning', confirmButtonText: '确认改派', cancelButtonText: '取消' }
+      )
+    } catch { return }
+  }
   assigning.value = true
   assignError.value = ''
   const orderId = assignOrderId.value
@@ -490,11 +514,14 @@ async function handleAssign(row) {
 watch(assignVisible, visible => { if (!visible) ++candidateRequest })
 onBeforeUnmount(() => { ++candidateRequest })
 async function handleRefund(row) {
-  await ElMessageBox.confirm('确定为该订单退款？订单将被取消并退回支付金额。', '退款确认', { type: 'warning' })
+  try {
+    await ElMessageBox.confirm('确定为该订单发起整单退款申请？提交后将进入退款审批流程，不会立即打款。', '发起退款确认', { type: 'warning' })
+  } catch { return }
   const fn = isAdmin ? adminOrderRefund : csOrderRefund
   await fn(row.id)
-  ElMessage.success('退款已提交')
+  ElMessage.success('退款申请已提交')
   fetchData()
+  if (detailVisible.value && detail.value?.id === row.id) showDetail(row.id)
 }
 function parsedAddons(row) {
   if (!row?.addonInfo) return []

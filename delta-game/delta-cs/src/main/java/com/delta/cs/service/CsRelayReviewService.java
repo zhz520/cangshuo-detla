@@ -118,9 +118,10 @@ public class CsRelayReviewService {
         relay.setUpdatedAt(LocalDateTime.now());
         relayRequestService.updateById(relay);
 
-        // Set order to ASSIGNED for new player to accept
+        // Set order to ASSIGNED for new player to accept; clear any stale designated player lock so relay player can accept.
         orderService.update(null,new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId,order.getId()).set(Order::getPlayerId,newPlayerId)
+                .set(Order::getDesignatedPlayerId,null)
                 .set(Order::getStatus,OrderStatusEnum.ASSIGNED.name()).set(Order::getAssignTime,LocalDateTime.now())
                 .set(Order::getAcceptTime,null).set(Order::getStartTime,null).set(Order::getCompleteTime,null)
                 .set(Order::getAutoConfirmDeadline,null).set(Order::getUpdatedAt,LocalDateTime.now()));

@@ -179,6 +179,14 @@ class OrderOpsTeamTest {
         jdbc.update("UPDATE `order` SET status='COMPLETED' WHERE id=200");
         send(TEAM+"/primary",81,"{\"playerId\":5,\"expectedPrimaryId\":4,\"reason\":\"调整\"}",409);
     }
+
+    @Test void csCanManagePublicPoolOrderAndPrimarySwapClearsDesignatedPlayer() throws Exception {
+        jdbc.update("UPDATE `order` SET cs_id=NULL,designated_player_id=2 WHERE id=200");
+        when(staffPermissions.allowed("order.manage")).thenReturn(true);
+        send(TEAM + "/primary", 81, "{\"playerId\":4,\"expectedPrimaryId\":2,\"reason\":\"原指定打手离线\"}", 200);
+        assertThat(jdbc.queryForObject("SELECT player_id FROM `order` WHERE id=200", Long.class)).isEqualTo(4L);
+        assertThat(jdbc.queryForObject("SELECT designated_player_id FROM `order` WHERE id=200", Long.class)).isNull();
+    }
     @Test void teamTimeoutReleasesCurrentSlotsWithoutVoidingHandoffIncome() {
         jdbc.update("DELETE FROM order_player WHERE order_id=200");
         jdbc.update("INSERT INTO order_player(order_id,player_id,role,status) VALUES " +

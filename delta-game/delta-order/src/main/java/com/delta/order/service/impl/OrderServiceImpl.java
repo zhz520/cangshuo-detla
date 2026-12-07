@@ -238,22 +238,31 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         }
         OrderAssignmentRules.requireRequestedLevel(order, () -> crossModuleMapper.selectPlayerLevelForUpdate(playerId));
         OrderAssignmentRules.requireCapacity(crossModuleMapper, sysConfigService, playerId);
+        boolean clearedDesignated = order.getDesignatedPlayerId() != null && !order.getDesignatedPlayerId().equals(playerId);
         order.setPlayerId(playerId);
         order.setAssignTime(LocalDateTime.now());
+        if (clearedDesignated) order.setDesignatedPlayerId(null);
         String normalizedOperatorType = normalizeAssignOperatorType(operatorType);
         if(operatorId!=null&&java.util.Set.of("ADMIN","CS").contains(normalizedOperatorType))jdbc.update("UPDATE order_finance_snapshot SET cs_id=COALESCE(cs_id,(SELECT cs_id FROM `order` WHERE id=?),?) WHERE order_id=?",orderId,"CS".equals(normalizedOperatorType) ? operatorId : null,orderId);
-        String progressContent = buildAssignProgressContent(normalizedOperatorType, reassign);
-        if (reassign) {
-            order.setUpdatedAt(LocalDateTime.now());
-            updateById(order);
-            addProgress(order.getId(), currentStatus, OrderStatusEnum.ASSIGNED.name(),
-                    normalizedOperatorType, operatorId, progressContent);
-        } else {
-            transition(order, OrderStatusEnum.ASSIGNED, normalizedOperatorType, operatorId, progressContent);
-        }
+        String progressContent = buildAssignProgressContent(normalizedOperatorType, reassign)
+                + (clearedDesignated ? "（已解除原指定打手）" : "");
+        LocalDateTime now = LocalDateTime.now();
+        update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
+                .eq(Order::getId, orderId)
+                .set(Order::getPlayerId, playerId)
+                .set(Order::getAssignTime, order.getAssignTime())
+                .set(clearedDesignated, Order::getDesignatedPlayerId, null)
+                .set(Order::getStatus, OrderStatusEnum.ASSIGNED.name())
+                .set(Order::getUpdatedAt, now));
+        addProgress(order.getId(), currentStatus, OrderStatusEnum.ASSIGNED.name(),
+                normalizedOperatorType, operatorId, progressContent);
         if (reassign && previousPlayerId != null) {
             eventPublisher.publishEvent(new BusinessEvent(this, "订单改派通知",
                     "PLAYER", previousPlayerId, orderId, "订单已被重新指派给其他打手"));
+        }
+        if (clearedDesignated && order.getUserId() != null) {
+            eventPublisher.publishEvent(new BusinessEvent(this, "订单改派通知",
+                    "USER", order.getUserId(), orderId, "原指定打手暂无法接单，平台已为您重新指派打手"));
         }
         // 通知打手有新指派订单
         eventPublisher.publishEvent(new BusinessEvent(this, "ORDER_ASSIGNED",
@@ -355,16 +364,22 @@ public class OrderServiceImpl extends ServiceImpl<OrderMapper, Order> implements
         validateStatus(order, OrderStatusEnum.ASSIGNED);
         if (!playerId.equals(order.getPlayerId())) throw new BusinessException("无权操作");
         OrderLifecycleGuard.requireFulfillable(jdbc, orderId);
+        boolean clearedDesignated = playerId.equals(order.getDesignatedPlayerId());
         // 回到PAID状态，等待重新指派：显式置空打手相关字段，避免 null 更新被忽略
         update(null, new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<Order>()
                 .eq(Order::getId, orderId)
                 .set(Order::getPlayerId, null)
                 .set(Order::getAssignTime, null)
+                .set(clearedDesignated, Order::getDesignatedPlayerId, null)
                 .set(Order::getStatus, OrderStatusEnum.PAID.name())
                 .set(Order::getUpdatedAt, LocalDateTime.now()));
         // 记录进度
         addProgress(orderId, order.getStatus(), OrderStatusEnum.PAID.name(),
-                "PLAYER", playerId, "打手拒绝指派: " + reason);
+                "PLAYER", playerId, "打手拒绝指派: " + reason + (clearedDesignated ? "（已解除原指定打手）" : ""));
+        if (clearedDesignated && order.getUserId() != null) {
+            eventPublisher.publishEvent(new BusinessEvent(this, "ASSIGN_REJECTED",
+                    "USER", order.getUserId(), orderId, "原指定打手暂无法接单，平台正在为您重新安排打手"));
+        }
         // 通知客服重新指派
         eventPublisher.publishEvent(new BusinessEvent(this, "ASSIGN_REJECTED",
                 "CS", null, orderId, "打手拒绝指派，请重新分配"));

@@ -156,8 +156,8 @@ public class AdminOrderManagement {
             });
             boolean dispatched = Set.of("PAID","ASSIGNED").contains(order.getStatus());
             guardMoney(order, dispatched);
-            if (action==Action.ASSIGN_PLAYER && order.getDesignatedPlayerId()!=null
-                    && !target.equals(order.getDesignatedPlayerId())) throw conflict(id,"订单已指定其他打手");
+            if (action==Action.ASSIGN_PLAYER && ids.size()>1 && order.getDesignatedPlayerId()!=null
+                    && !target.equals(order.getDesignatedPlayerId())) throw conflict(id,"批量指派不可覆盖已指定打手的订单，请单独改派");
             rows.add(order);
         }
         if (action==Action.ASSIGN_CS && target>0 && jdbc.queryForList(

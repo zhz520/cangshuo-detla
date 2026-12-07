@@ -319,6 +319,32 @@ class AdminOrderManagementTest {
         assertThat(orders.getById(c).getPlayerId()).isEqualTo(player);assertThat(orders.getById(d).getStatus()).isEqualTo("ASSIGNED");
         assertThat(logs(c)).isEqualTo(2);
     }
+
+    @Test void singleAdminReassignClearsDesignatedPlayerSoNewPlayerCanAcceptWhileBulkStaysGuarded() {
+        long designatedOrder = draft(), otherOrder = draft();
+        pay(designatedOrder, "PAID");
+        pay(otherOrder, "PAID");
+        String openA = key(), openB = key();
+        jdbc.update("INSERT INTO player(openid,nickname,status,is_online) VALUES(?,'指定打手A','ACTIVE',1)", openA);
+        jdbc.update("INSERT INTO player(openid,nickname,status,is_online) VALUES(?,'改派打手B','ACTIVE',1)", openB);
+        long playerA = jdbc.queryForObject("SELECT id FROM player WHERE openid=?", Long.class, openA);
+        long playerB = jdbc.queryForObject("SELECT id FROM player WHERE openid=?", Long.class, openB);
+        jdbc.update("UPDATE `order` SET status='ASSIGNED',player_id=?,designated_player_id=? WHERE id=?", playerA, playerA, designatedOrder);
+        jdbc.update("UPDATE `order` SET status='PAID' WHERE id=?", otherOrder);
+        when(configs.getConfigValue(com.delta.common.domain.OrderCapacity.KEY, com.delta.common.domain.OrderCapacity.DEFAULT)).thenReturn("5");
+
+        // Multi-order bulk assign refuses to silently override a customer-designated order.
+        assertThatThrownBy(() -> action(Action.ASSIGN_PLAYER, playerB, designatedOrder, otherOrder))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("单独改派");
+
+        // Single-order admin reassign succeeds, clears designated_player_id, and lets playerB accept cleanly.
+        action(Action.ASSIGN_PLAYER, playerB, designatedOrder);
+        var updated = orders.getById(designatedOrder);
+        assertThat(updated.getPlayerId()).isEqualTo(playerB);
+        assertThat(updated.getDesignatedPlayerId()).isNull();
+        orders.acceptOrder(designatedOrder, playerB);
+        assertThat(orders.getById(designatedOrder).getStatus()).isEqualTo("ACCEPTED");
+    }
     // Exercise the production request filters, JWT signature, server-side session generation and account stamp.
     // Only the disposable Redis store, registry and trusted platform registration are test doubles.
     @Test void existingStaffSessionWritesOnlyInItsRegisteredDeployment() throws Exception {
