@@ -31,6 +31,9 @@ public class WechatProfileSyncService {
     private static final int MAX_AVATAR_BYTES = 2 * 1024 * 1024;
     private static final Pattern ALLOWED_HOST = Pattern.compile("^(?:thirdwx|wx|[a-z0-9-]+)\\.qlogo\\.cn$");
 
+    private static final Pattern DEFAULT_NICKNAME = Pattern.compile(
+            "(?:玩家|勇者|冒险家|旅行者|星辰|闪电|暗影|烈焰|极光|流星)[0-9]{4}|微信用户|用户[0-9]{4,}");
+
     private final JdbcTemplate jdbc;
     private final UserService users;
     private final FileService files;
@@ -67,17 +70,30 @@ public class WechatProfileSyncService {
         User current = users.getById(userId);
         if (current == null || Integer.valueOf(1).equals(current.getIsGuest())) return;
 
-        String nextNick = (freshlyRegistered || current.getNickname() == null || current.getNickname().isBlank()) ? cleanNick : "";
+        String existingNick = current.getNickname();
+        boolean fillsBlank = freshlyRegistered || existingNick == null || existingNick.isBlank();
+        boolean replacesDefault = !fillsBlank && DEFAULT_NICKNAME.matcher(existingNick).matches()
+                && !DEFAULT_NICKNAME.matcher(cleanNick).matches();
+        String nextNick = fillsBlank || replacesDefault ? cleanNick : "";
         String nextAvatar = "";
         if (!cleanUrl.isEmpty() && shouldFillAvatar(current.getAvatar())) {
             nextAvatar = downloadAndStoreAvatar(cleanUrl);
         }
         if (nextNick.isEmpty() && nextAvatar.isEmpty()) return;
 
-        // A pre-existing nonblank nickname may be a user's own choice, even when it looks generated.
         if (!nextNick.isEmpty()) {
-            jdbc.update("UPDATE `user` SET nickname=? WHERE id=? AND deleted=0 AND COALESCE(nickname,'')=?",
-                    nextNick, userId, current.getNickname() == null ? "" : current.getNickname());
+            String statement = "UPDATE `user` SET nickname=? WHERE id=? AND deleted=0 AND COALESCE(nickname,'')=?";
+            if (replacesDefault) statement += " " + """
+                    AND NOT EXISTS (
+                      SELECT 1 FROM user_profile_review r WHERE r.user_id=`user`.id
+                        AND r.requested_nickname IS NOT NULL AND r.status IN ('PENDING','APPROVED')
+                    ) AND NOT EXISTS (
+                      SELECT 1 FROM operation_log l WHERE l.module='user' AND l.target_type='user' AND l.target_id=`user`.id
+                        AND (l.operation='新增用户' OR
+                             (l.operation='编辑用户' AND l.detail LIKE '%"nicknameChanged":true%'))
+                    )
+                    """;
+            jdbc.update(statement, nextNick, userId, existingNick == null ? "" : existingNick);
         }
         if (!nextAvatar.isEmpty()) {
             jdbc.update("UPDATE `user` SET avatar=? WHERE id=? AND deleted=0 AND COALESCE(avatar,'')=?",
