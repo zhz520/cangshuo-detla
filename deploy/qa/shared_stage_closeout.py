@@ -239,6 +239,27 @@ def tree_build(root):
     return h.hexdigest()
 
 
+def pilot_backup(pilot, suffix, head, pin, frozen):
+    ack=doc(pilot/'520.confirmed.json')
+    switch=pilot/'520.switch.json'
+    need(doc(pilot/'pins.json',pin)==frozen and
+         ack==dict(pins=pin,commit=head,backupManifest=filehash(switch)),'520 confirmation')
+    ps=doc(switch,ack['backupManifest'])
+    retry=P/'backups'/(suffix+'-retry')
+    patch=P/'backups'/(suffix+'-patch')
+    # Match the receipt bytes to a canonical, batch-specific path before opening it.
+    need(ps['pins']==pin and ps['backup'] in (str(retry),str(patch)),'pilot snapshot path')
+    pb=retry if ps['backup']==str(retry) else patch
+    bm=doc(pb/'backup.json')
+    expected=dict(pins=pin,sums=ps['sums'])
+    if pb==patch:
+        need(bm.get('schemaUnchanged') is True,'patch snapshot schema receipt')
+        expected['schemaUnchanged']=True
+    need(bm==expected,'pilot snapshot seal')
+    sealed_backup(pb,ps['sums'],{'active.json','files.tar.gz','520.sql.gz'})
+    return ps,pb
+
+
 def batch(e):
     """Require the already accepted native cleanup; not a replacement or an alternative gate."""
     final,worker,browser,native=e['final'],e['worker'],e['browser'],e['native']
@@ -270,11 +291,8 @@ def batch(e):
     need(ready['pins']==pin and ready['previous']==str(back) and ready['backup']==str(sb) and
          doc(sb/'backup.json')==dict(pins=pin,previous=str(back),sums=ready['sums']),'current preflight receipt')
     sealed_backup(sb,ready['sums'],SNAP)
-    pilot=P/'releases'/('retry-stage-'+suffix);ack=doc(pilot/'520.confirmed.json')
-    need(doc(pilot/'pins.json',pin)==p and ack==dict(pins=pin,commit=h,backupManifest=filehash(pilot/'520.switch.json')),'520 confirmation')
-    ps=doc(pilot/'520.switch.json'); pb=P/'backups'/(suffix+'-retry')
-    need(ps['pins']==pin and ps['backup']==str(pb) and doc(pb/'backup.json')==dict(pins=pin,sums=ps['sums']),'pilot snapshot seal')
-    sealed_backup(pb,ps['sums'],{'active.json','files.tar.gz','520.sql.gz'})
+    pilot=P/'releases'/('retry-stage-'+suffix)
+    ps,pb=pilot_backup(pilot,suffix,h,pin,p)
     core=['kk-520-demo-'+k for k in PART+('mysql','redis')]+['delta-shared-backend','delta-admin-ui','delta-h5','delta-shared-mysql','delta-shared-redis']
     need(run('docker','inspect','-f','{{.State.Health.Status}}',*core).split()==['healthy']*10,'live health mismatch')
     active=Path(ps['active'])

@@ -1,6 +1,9 @@
 deploy/updater/shared-worker.service.template text eol=lf
 deploy/qa/cangshuo-shared-metrics.service text eol=lf
 deploy/qa/cangshuo-shared-metrics.timer text eol=lf
+# The host closeout launcher pins exact script bytes on Windows and Linux.
+/deploy/qa/shared_stage_closeout.py text eol=lf
+/deploy/qa/release_closeout.py text eol=lf
 
 # scripts/migration_registry.py records exact bytes; keep SQL identical on every builder.
 /delta_game*.sql text eol=lf

@@ -3,6 +3,7 @@ import contextlib
 import datetime as dt
 import json
 import os
+import shutil
 import stat
 import tempfile
 import time
@@ -164,6 +165,75 @@ class Closeout(unittest.TestCase):
             original=f.read_bytes();put(f,b'bad')
             with self.subTest(f=f),self.assertRaises(m.Stop):self.preview()
             put(f,original)
+
+    def pilot_receipt(self, suffix='retry'):
+        batch='1.2.0-33333333'
+        stage=m.P/'releases'/('retry-stage-'+batch)
+        switch=stage/'520.switch.json'
+        receipt=stage/'520.confirmed.json'
+        snapshot=m.P/'backups'/(batch+'-'+suffix)
+        if suffix=='patch':
+            shutil.copytree(m.P/'backups'/(batch+'-retry'),snapshot)
+            meta=m.doc(snapshot/'backup.json')
+            put(snapshot/'backup.json',dict(meta,schemaUnchanged=True))
+            self.reseal_pilot(switch,receipt,str(snapshot))
+        return snapshot,switch,receipt
+
+    def reseal_pilot(self,switch,receipt,path):
+        put(switch,dict(m.doc(switch),backup=path))
+        put(receipt,dict(m.doc(receipt),backupManifest=m.filehash(switch)))
+
+    def test_verified_retry_and_patch_snapshot_yield_same_plan(self):
+        before=self.preview()
+        self.pilot_receipt('patch')
+        self.assertEqual(self.preview(),before)
+
+    def test_backup_path_never_inferred_or_normalized_into_scope(self):
+        snapshot,switch,receipt=self.pilot_receipt()
+        outside=self.root/'elsewhere'/snapshot.name
+        shutil.copytree(snapshot,outside)
+        for path in (str(snapshot)+'-copy',str(snapshot).replace('-retry','-PATCH'),
+                     str(snapshot).replace('33333333','22222222'),str(outside),
+                     str(snapshot.parent)+'/../backups/'+snapshot.name,
+                     str(snapshot.parent)+'//'+snapshot.name,
+                     snapshot.name):
+            self.reseal_pilot(switch,receipt,path)
+            with self.subTest(path=path),self.assertRaisesRegex(m.Stop,'pilot snapshot path'):
+                self.preview()
+
+    def test_patch_confirmation_and_each_digest_are_required(self):
+        snapshot,switch,receipt=self.pilot_receipt('patch')
+        for f in (receipt,switch,snapshot/'backup.json'):
+            original=f.read_bytes()
+            f.unlink()
+            with self.subTest(missing=f.name),self.assertRaises((m.Stop, FileNotFoundError)):
+                self.preview()
+            put(f,original)
+        original=m.doc(receipt)
+        put(receipt,dict(original,backupManifest='0'*64))
+        with self.assertRaisesRegex(m.Stop,'520 confirmation'):
+            self.preview()
+        put(receipt,original)
+        with patch.object(m,'filehash',wraps=m.filehash) as check:
+            put(snapshot/'520.sql.gz',b'changed')
+            with self.assertRaisesRegex(m.Stop,'backup fingerprint mismatch'):
+                self.preview()
+            self.assertTrue(any(c.args==(snapshot/'520.sql.gz',) for c in check.call_args_list))
+
+    def test_patch_requires_actual_schema_receipt_and_no_symlink(self):
+        snapshot,switch,receipt=self.pilot_receipt('patch')
+        bm=snapshot/'backup.json'
+        original=m.doc(bm)
+        for flag in (None,False,1,'true'):
+            put(bm,dict(original,schemaUnchanged=flag))
+            with self.subTest(flag=flag),self.assertRaisesRegex(m.Stop,'patch snapshot schema receipt'):
+                self.preview()
+        put(bm,original)
+        other=snapshot.with_name(snapshot.name+'-outside')
+        snapshot.rename(other)
+        snapshot.symlink_to(other,target_is_directory=True)
+        with self.assertRaisesRegex(m.Stop,'escaped sandbox'):
+            self.preview()
 
     def test_journal_busy_queue(self):
         for f in [m.W/'journal.json',m.W/'execute.lock',m.W/'maintenance.flag',m.W/'inbox/one',m.W/'processing/one']:

@@ -16,6 +16,12 @@ def encoded(x):
     return (json.dumps(x,sort_keys=True)+'\n').encode()
 
 
+class EngineIdentity(unittest.TestCase):
+    def test_release_wrapper_pins_checked_in_engine_bytes(self):
+        engine=Path(c.__file__).with_name('shared_stage_closeout.py')
+        self.assertEqual(c.digest(engine.read_bytes()),c.ENGINE_SHA)
+
+
 @unittest.skipUnless(os.name=='posix','Linux journal semantics')
 class Tests(unittest.TestCase):
     def setUp(self):

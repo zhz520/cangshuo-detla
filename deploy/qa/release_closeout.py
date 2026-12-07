@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 
 ENGINE = Path('/usr/local/sbin/delta-shared-stage-closeout')
-ENGINE_SHA = '6f9f8e0063573b4e944de929a62bd50dd1924193dcfda88c833e266a28442249'
+ENGINE_SHA = '69672113a1cb5b6c9519607c53bf7aec01cd5a52e053df79d105b4281da8526d'
 POLICY = Path('/etc/delta-shared/closeout')
 GRANTS = POLICY / 'grants'
 JOURNAL = Path('/var/lib/delta-shared/closeout-authorizations')
