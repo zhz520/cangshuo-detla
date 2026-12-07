@@ -131,7 +131,9 @@ for(const role of ['visitor','player','user'] as const)test('目录本地排序�
     await expect(badge).toBeVisible()
     await expect(badge).toHaveCSS('padding','0px')
     await expect(badge).toHaveCSS('background-color','rgba(0, 0, 0, 0)')
-    expect((await badge.boundingBox())?.width).toBeCloseTo(14)
+    // Measure layout, not the instantaneous scale transform of the animated preset.
+    await expect(badge).toHaveCSS('width','14px')
+    await expect(badge.locator('svg')).toHaveCSS('width','14px')
   }
   const initial=requests()
   await page.getByRole('combobox',{name:'已加载打手排序'}).selectOption('orders')
