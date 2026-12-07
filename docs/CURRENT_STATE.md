@@ -1,12 +1,14 @@
 # 当前状态
 
-**1.51.3 候选，尚未上线。** 订单救单、指定打手改派、协同审核与退款边界修复；零 DDL。现役为下方 1.51.2。
+**[1.51.3](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.3)（69bb2144）已上线 520、JAX、742、747、751。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47830644379)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47830643990)双绿，4 个正式资产摘要一致。订单救单与权限修复，零 DDL。五户公网和源站三端各 15/15，财务只读 60/60；共享组原生计划 6f28a11a-06cf-4aa4-96ec-f70c1f185c4d。
 
-**[1.51.2](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.2)（3ea65dd2）已上线 520、JAX、742、747、751。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47787920993)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47787919801)双绿，4 个正式资产摘要一致。打手等级 28 款；零 DDL。五户公网与源站三端各 15/15，财务只读 60/60，原生计划 2d0235b9-9dd4-4650-888c-9775cc46df5b。
+保留 1.51.2 紧邻回退基线与核验备份；Authorize 0.9.20 保持不动。按摘要裁剪旧共享制品 1 套、旧快照 1 套、520 未引用旧镜像标签 3 个；裁剪后复验核心 10/10，公网/源站各 15/15，财务只读 60/60；无独立冻结清单的旧暂存对象继续保留。
 
-保留 1.51.1 紧邻回退基线与核验备份，Authorize 0.9.20 保持不动。按摘要裁剪旧共享制品 1 套、旧快照 1 套和 520 未引用旧镜像标签 3 个。清单外旧暂存目录保留。
+**[1.51.2](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.2) 为本次紧邻回退基线（3ea65dd2）。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47787920993)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47787919801)双绿，4 个正式资产摘要一致。打手等级 28 款；零 DDL。五户公网与源站三端各 15/15，财务只读 60/60，原生计划 2d0235b9-9dd4-4650-888c-9775cc46df5b。
 
-**[1.51.1](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.1) 为紧邻回退基线。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719741)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719580)通过；4 个正式资产摘要一致。五户公网和源站三端各 15/15，财务只读 60/60；无 DDL。共享组原生计划 `cf245040-a960-4631-a5cc-f80c97489e0d`。
+1.51.2 发版时的回退基线为 1.51.1，Authorize 0.9.20 保持不动。按摘要裁剪旧共享制品 1 套、旧快照 1 套和 520 未引用旧镜像标签 3 个。清单外旧暂存目录保留。
+
+**[1.51.1](https://github.com/zhz520/cangshuo-detla/releases/tag/v1.51.1) 为历史上线版本。** [主线 CI](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719741)和[冻结构建](https://github.com/zhz520/cangshuo-detla/actions/runs/47753719580)通过；4 个正式资产摘要一致。五户公网和源站三端各 15/15，财务只读 60/60；无 DDL。共享组原生计划 `cf245040-a960-4631-a5cc-f80c97489e0d`。
 
 520 备份三端/数据库后先行；只读打开登录与待办入口、验证匿名受拒，未创建生产账号、订单或支付。实际切图、待办标记和轮换由隔离浏览器与后端回归覆盖。
 
